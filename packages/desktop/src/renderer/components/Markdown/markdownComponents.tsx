@@ -41,9 +41,19 @@ export const SANITIZED_HTML_REHYPE_PLUGINS: ReactMarkdownOptions['rehypePlugins'
     rehypeSanitize,
     {
       ...defaultSchema,
+      // `source`/`picture` are not needed for chat or preview rendering. Their
+      // `srcSet` attribute is not covered by rehype-sanitize's `protocols` map
+      // nor by react-markdown's urlTransform, so it can load `file:`/`data:`
+      // resources (e.g. local images on a packaged file:// page) behind both
+      // filters. Dropping the tags closes that bypass; `<img>` fallbacks are
+      // still rendered and keep their `src` handling.
+      tagNames: defaultSchema.tagNames?.filter((tag) => tag !== 'picture' && tag !== 'source'),
       protocols: {
         ...defaultSchema.protocols,
-        src: [...(defaultSchema.protocols?.src || []), 'data', 'file'],
+        // `file:` stays allowed for local image previews via LocalImageView.
+        // `data:` is intentionally NOT allowed: it has no product use here and
+        // widens the sanitize surface unnecessarily.
+        src: [...(defaultSchema.protocols?.src || []), 'file'],
         href: [
           ...(defaultSchema.protocols?.href || []),
           'file',

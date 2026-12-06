@@ -21,6 +21,22 @@ function renderPreviewMarkdown(md: string) {
   return container;
 }
 
+// A no-op urlTransform isolates the sanitize schema under test: react-markdown's
+// default URL filter strips data:/file: by itself, which would hide whether the
+// schema change alone is doing its job.
+function renderWithIdentityUrlTransform(md: string) {
+  const { container } = render(
+    <ReactMarkdown
+      remarkPlugins={MARKDOWN_REMARK_PLUGINS}
+      rehypePlugins={SANITIZED_HTML_REHYPE_PLUGINS}
+      urlTransform={(url) => url}
+    >
+      {md}
+    </ReactMarkdown>
+  );
+  return container;
+}
+
 describe('preview markdown pipeline — math rendering', () => {
   it('renders inline math as a single KaTeX node', () => {
     const c = renderPreviewMarkdown('inline $x + y = z$ here');
@@ -94,5 +110,47 @@ describe('preview markdown pipeline — raw HTML sanitization', () => {
   it('preserves language-* class on code fences for highlighting', () => {
     const c = renderPreviewMarkdown('```ts\nconst a = 1;\n```');
     expect(c.querySelector('code')?.className).toContain('language-ts');
+  });
+});
+
+// P1-2: tighten the sanitize allowlist that commit 876d5b0 widened.
+// `srcSet` is absent from both rehype-sanitize's `protocols` map and
+// react-markdown's URL-attribute table, so a `<source srcset="file:...">`
+// reached the DOM unchecked on a packaged file:// page. Removing the tags and
+// dropping `data:` from `src` closes that bypass while keeping `file:` images
+// (LocalImageView) and local-file links working.
+describe('markdown pipeline — protocol allowlist hardening', () => {
+  it('strips <picture>/<source> so srcSet cannot load local resources', () => {
+    const c = renderWithIdentityUrlTransform(
+      '<picture><source srcset="file:///D:/secrets/a.png"><img src="https://example.com/a.png"></picture>'
+    );
+    expect(c.querySelector('picture')).toBeNull();
+    expect(c.querySelector('source')).toBeNull();
+    // The fallback <img> survives and keeps working.
+    expect(c.querySelector('img')?.getAttribute('src')).toBe('https://example.com/a.png');
+  });
+
+  it('drops data: URLs from image src even without urlTransform filtering', () => {
+    const c = renderWithIdentityUrlTransform('<img src="data:image/png;base64,iVBORw0KGgo=">');
+    expect(c.querySelector('img')?.getAttribute('src')).toBeNull();
+  });
+
+  it('keeps file: URLs in image src so LocalImageView still receives local paths', () => {
+    const c = renderWithIdentityUrlTransform('<img src="file:///D:/AionUi/a.png">');
+    expect(c.querySelector('img')?.getAttribute('src')).toBe('file:///D:/AionUi/a.png');
+  });
+
+  it('keeps file: and Windows drive-letter link hrefs', () => {
+    const c = renderWithIdentityUrlTransform('[a](file:///D:/AionUi/a.md) and [b](C:/AionUi/b.md)');
+    const hrefs = Array.from(c.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual(['file:///D:/AionUi/a.md', 'C:/AionUi/b.md']);
+  });
+
+  it('leaves drive-letter image src stripped (pre-existing since 876d5b0, unchanged here)', () => {
+    // src's protocol list has `file` but not single-letter drive prefixes, while
+    // href's list does. Markdown images written as `![x](C:/...)` therefore lose
+    // their src; relative and file: image paths are the supported forms.
+    const c = renderWithIdentityUrlTransform('![x](C:/AionUi/a.png)');
+    expect(c.querySelector('img')?.getAttribute('src')).toBeNull();
   });
 });
