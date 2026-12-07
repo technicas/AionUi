@@ -4,6 +4,22 @@
 
 ## 2026-12-08
 
+### 04:13 批次 D 构建
+- 基线：`f073aa1`（AionUi）+ AionCore `940a6343`
+- 内容：
+  - `314b6f7`+`433ee05` BUG-021：空 200 保持 loading 并 2s 重试（上限 10 次）；会话切换时清空旧命令数组、重新进入加载
+  - `314b6f7` BUG-025：并行视图按目标/视口矩形差计算滚动增量，左切方向修正
+  - `944504b3`+`e9221d0` REQ-019：会话永久删除（后端接口原已存在，补审计计数与测试；前端菜单危险色 + 二次确认）
+  - `940a6343` BUG-013：渠道 60s 周期 reconcile（幂等、不覆盖用户手动关闭）+ Lark WS 终态回写 error + connected 口径修正
+  - `f12acbf9` BUG-020：POSIX-only URI 测试加 `#[cfg(unix)]` 门控（测试修复，不影响产物）
+- 打包内 aioncore：`9fcf2e4933a422764362c086b148f533c2af06d42673e498fd8dfbf839e648ae`
+- 安装包：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,847,332 B
+- sha256：`75abb1d9943b17d719760e1b1a66d302c8722c89bf07fbda3408a5aeaa3125d2`
+- **迁移复检**：046 `channel_processed_content`=0，045 `channel_processed_messages` 存在 → 数据库保持 45
+- asar：`deletePermanently` 28、`loadingCommands` 27
+- 人工验收：MT-020（命令加载态）、MT-021（左切动画）、MT-022（会话删除）、MT-023（渠道自恢复，可选）
+- 未完成：REQ-010（e2e 阻塞，常量已回退）；REQ-009 阶段 2（验证后判定暂不实现）
+
 ### 00:52 BUG-024 / BUG-021 补齐构建
 - 基线：`a580ccd`（AionUi）+ AionCore `0de2d058`（未变）
 - 内容：
