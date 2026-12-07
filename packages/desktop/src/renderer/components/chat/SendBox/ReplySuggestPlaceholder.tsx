@@ -51,6 +51,10 @@ const ReplySuggestPlaceholder: React.FC<ReplySuggestPlaceholderProps> = ({
         tabIndex={0}
         title={suggestion}
         onClick={onFocusInput}
+        // Drag/drop lands on this strip when the pointer is over the first
+        // line. Accept the drag and let the event bubble to the send box's
+        // existing drop handler; never stop propagation.
+        onDragOver={(event) => event.preventDefault()}
         onKeyDown={(event) => {
           if (event.key !== 'Enter' && event.key !== ' ') return;
           event.preventDefault();
