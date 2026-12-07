@@ -385,19 +385,21 @@ const AionrsSendBox: React.FC<{
   const [selectedSessions, setSelectedSessions] = useState<SessionRef[]>([]);
   const { enabled: crossSessionEnabled } = useCrossSessionMessageEnabled();
 
-  // aionrs backends never support mid-turn delivery: while the agent is
-  // replying, sending is hard-blocked with a toast instead of implicitly
-  // enqueuing. The only way to queue a message while busy is the explicit
-  // "add to queue" entry (handleAddToQueue below).
+  // aionrs backends never support mid-turn delivery, so a send attempt while
+  // the agent is replying is queued instead of rejected — same outcome as the
+  // explicit "add to queue" entry, and attachments ride along in `files`.
+  // Returning `false` is kept for the only failure that must restore the draft
+  // (queue validation rejected it).
   const onSendHandler = async (message: string): Promise<void | false> => {
     if (isBusy) {
-      Message.warning(
-        t('conversation.commandQueue.midturnBlocked', {
-          defaultValue:
-            'This agent is still working, so the message can’t be sent directly. Save it to Draft box and send it later.',
-        })
-      );
-      return false;
+      const files = collectChatFileRefs(uploadFile, atPath);
+      const sessions = selectedSessions.length > 0 ? selectedSessions : undefined;
+      const queued = enqueue({ input: message, files, sessions });
+      if (!queued) return false;
+      clearFiles();
+      setSelectedSessions([]);
+      emitter.emit('aionrs.selected.file.clear');
+      return;
     }
 
     const filesToSend = collectChatFileRefs(uploadFile, atPath);

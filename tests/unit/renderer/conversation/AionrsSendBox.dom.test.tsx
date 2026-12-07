@@ -430,9 +430,10 @@ describe('AionrsSendBox', () => {
   });
 
   describe('mid-turn interjection controls', () => {
-    it('disables the send button and blocks Enter with a toast while replying, without implicitly enqueuing', async () => {
+    it('queues the draft while replying instead of rejecting it', async () => {
       runtimeViewIsProcessingRef.current = true;
       draftContentRef.current = 'hello world';
+      enqueueMock.mockReturnValue({ id: 'q-busy', input: 'Hello', files: [], created_at: 0 });
 
       render(<AionrsSendBox conversation_id='conv-1' modelSelection={modelSelection} />);
       await waitFor(() => expect(ensureConversationRuntimeMock).toHaveBeenCalledWith('conv-1'));
@@ -445,11 +446,9 @@ describe('AionrsSendBox', () => {
       });
 
       expect(sendMessageInvokeMock).not.toHaveBeenCalled();
-      expect(enqueueMock).not.toHaveBeenCalled();
-      expect(clearFilesMock).not.toHaveBeenCalled();
-      expect(Message.warning).toHaveBeenCalledWith(
-        'This agent is still working, so the message can’t be sent directly. Save it to Draft box and send it later.'
-      );
+      expect(enqueueMock).toHaveBeenCalledWith({ input: 'Hello', files: [] });
+      expect(clearFilesMock).toHaveBeenCalled();
+      expect(Message.warning).not.toHaveBeenCalled();
     });
 
     it('sends normally while idle', async () => {

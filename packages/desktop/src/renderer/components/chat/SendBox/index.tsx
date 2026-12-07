@@ -1546,7 +1546,13 @@ const SendBox: React.FC<{
   );
 
   const sendMessageHandler = () => {
-    if (isUploading) return;
+    if (isUploading) {
+      // The send buttons are disabled during upload, but Enter still reaches
+      // this handler. Returning silently made the message look ignored; say
+      // what is happening and leave the draft/attachments untouched.
+      message.warning(t('conversation.sendbox.attachmentsUploading'));
+      return;
+    }
     if (enableBtw && btwQuestion !== null) {
       const normalizedQuestion = btwQuestion.trim();
       if (!normalizedQuestion) {

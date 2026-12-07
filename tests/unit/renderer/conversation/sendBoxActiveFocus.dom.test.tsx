@@ -8,8 +8,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import React, { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-const { layoutState } = vi.hoisted(() => ({
+const { layoutState, uploadingRef, messageWarningMock } = vi.hoisted(() => ({
   layoutState: { isMobile: false },
+  uploadingRef: { current: false },
+  messageWarningMock: vi.fn(),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -99,8 +101,17 @@ vi.mock('@/renderer/hooks/file/usePasteService', () => ({
 }));
 
 vi.mock('@/renderer/hooks/file/useUploadState', () => ({
-  useUploadState: () => ({ isUploading: false }),
+  useUploadState: () => ({ isUploading: uploadingRef.current }),
 }));
+
+vi.mock('@arco-design/web-react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@arco-design/web-react')>();
+  return Object.assign({}, actual, {
+    Message: Object.assign({}, actual.Message, {
+      useMessage: () => [{ warning: messageWarningMock, error: vi.fn(), success: vi.fn(), info: vi.fn() }, null],
+    }),
+  });
+});
 
 vi.mock('@/renderer/hooks/file/useAbortUploadsOnConversationChange', () => ({
   useAbortUploadsOnConversationChange: vi.fn(),
@@ -293,5 +304,25 @@ describe('SendBox selection→focus downward effect', () => {
     screen.getByRole('button', { name: 'outside' }).focus();
     await waitFor(() => expect(screen.getByRole('button', { name: 'outside' })).toHaveFocus());
     expect(textarea).not.toHaveFocus();
+  });
+
+  it('warns and keeps the draft when Enter is pressed while attachments upload', () => {
+    uploadingRef.current = true;
+    messageWarningMock.mockClear();
+    const onSend = vi.fn().mockResolvedValue(undefined);
+
+    try {
+      render(<SendBoxHarness initialValue='photo caption' onSend={onSend} />);
+      const textarea = screen.getByTestId('sendbox-input') as HTMLTextAreaElement;
+
+      fireEvent.keyDown(textarea, { key: 'Enter', code: 'Enter' });
+
+      expect(onSend).not.toHaveBeenCalled();
+      expect(messageWarningMock).toHaveBeenCalledWith('conversation.sendbox.attachmentsUploading');
+      // Neither the text nor the attachments are cleared by a blocked send.
+      expect(textarea.value).toBe('photo caption');
+    } finally {
+      uploadingRef.current = false;
+    }
   });
 });

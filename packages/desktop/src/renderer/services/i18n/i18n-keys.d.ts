@@ -786,6 +786,7 @@ export type I18nKey =
   | 'conversation.planBar.progress'
   | 'conversation.planBar.title'
   | 'conversation.runtimePreparing.sendboxHint'
+  | 'conversation.sendbox.attachmentsUploading'
   | 'conversation.sendbox.hint'
   | 'conversation.sendbox.hintWithSessions'
   | 'conversation.sendbox.mediaPathFallback'
