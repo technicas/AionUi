@@ -4,6 +4,14 @@
 
 ## 2026-12-07
 
+### 19:09 BUG-015/016 修复构建
+- 基线：`ece36f1`（AionUi）+ `13b4d2a7`（AionCore）
+- 内容：Windows 右键定位选中文件（`explorer /select`）；文案统一「在资源管理器中打开」
+- 打包内 aioncore：`c93de568c3a79f9a3b5a58448d807632`（与编译产物一致）
+- 安装包：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,772,474 B
+- sha256：`2b85e6d78a50e5b1aa168a86684dc07923c1e3153523aed37f10d4a5948c089a`
+- 人工验收：MT-009（文案+用真实 doc）、BUG-015（右键选中）
+
 ### 18:42 P5-5 URL / 裸文件名 / 预览能力构建
 - 基线：`7d3b6f5`（含 `a5ac39e` P5-5）
 - 内容：URL 右键默认浏览器、裸文件名定位、按预览能力放行
