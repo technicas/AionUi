@@ -1,0 +1,41 @@
+# Fork 更新记录
+
+记录每次构建/发布的改动清单与产物指纹。上游上游更新不在此列。
+
+## 2026-12-07
+
+### aioncore 修复版（飞书卡片回调）
+- 分支：`fix/lark-maintain`（`maintain/v2.2.x` + cherry-pick PR #604）
+- 依据：BUG-001 / BUG-010
+- 产物：`aioncore.exe` 99,172,352 B
+- sha256：`2f6b6d7505d89db8ba67e49794cf6c11b4cf11451d4c9388b54317174ae666ec`
+- 说明：同时满足迁移 44 与卡片事件处理；ACK 仍超时，待 P4-2
+
+### 应用构建（P3-1 / P3-5 系列）
+- 基线：`e108b6b`（AionUi HEAD）+ `503a871`（AionCore）
+- 包含提交：
+  - `a93e08d` fix(security): Markdown sanitize 收紧
+  - `44ca6a0` test(integration): 夹具临时目录 + 移除空转 contract
+  - `17f1f53` fix(update): 默认 release 仓库指向 fork
+  - `d92957e` chore(release): publish / aioncore 下载指向 technicas
+  - `19b3cc8` + `8134f2f` fix(update): 默认禁用自动更新
+  - `0fa2173` build(win): 独立打包目录 + `bun x` 兼容
+- AionCore 侧：`abb94ef` aionrs 依赖指向 technicas；`38fe5e6` 渠道恢复退避重试
+- 已知产物：
+  - `D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,718,361 B，sha256 `95c936bf87cbcf6712f65acccacb8df054cfb59af1fa16240e975556678683c4`
+  - 免安装版：`D:\AionUi\App\`（与 `out\win-unpacked` 同哈希）
+- 构建注意：
+  - 必须 `AIONUI_HUB_SKIP=1`（hub 下载串行超时）
+  - 本地后端：`AIONUI_BACKEND_LOCAL_BUNDLE_DIR=D:\AionUi\.build\aioncore-bundle`
+  - 打包输出用 `AIONUI_PACK_OUT_DIR`，不要写运行目录
+
+## 构建记录模板
+
+```
+### <日期> <用途>
+- 分支/基线：
+- 包含提交：
+- 产物：路径、大小、sha256
+- 验证：启动/冒烟/关键功能
+- 已知问题：
+```
