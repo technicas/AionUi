@@ -600,6 +600,7 @@
     "hint": "Digite / para comandos, @ para referenciar arquivos, ↑/↓ para o histórico de mensagens",
     "mediaPathFallback": "Este agente não tem suporte nativo para este tipo de arquivo; ele será enviado como um caminho de arquivo.",
     "attachmentsUploading": "Os anexos ainda estão sendo enviados. Aguarde.",
+    "replySuggestMaterialize": "Converter em entrada",
     "hintWithSessions": "/ para comandos, @ para arquivos, @@ para conversas, ↑/↓ para o histórico"
   },
   "agentTip": {

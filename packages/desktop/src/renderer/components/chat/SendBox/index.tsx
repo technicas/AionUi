@@ -16,6 +16,7 @@ import { useLayoutContext } from '@/renderer/hooks/context/LayoutContext';
 import { useConversationContextSafe } from '@/renderer/hooks/context/ConversationContext';
 import { appendPromptToDraft, useConversationSendBoxPrefill } from '@/renderer/hooks/chat/useSendBoxDraft';
 import { usePreviewContext } from '@/renderer/pages/conversation/Preview';
+import ReplySuggestPlaceholder from './ReplySuggestPlaceholder';
 import {
   buildAtFileInsertion,
   getActiveAtFileQuery,
@@ -35,6 +36,7 @@ import { buildAttachedMentionRanges } from '@/renderer/utils/chat/mentionHighlig
 import { applyMentionInsertion, insertMentionAtCaret } from '@/renderer/utils/chat/mentionInsertion';
 import { reconcileSessionRefs } from './sessionMentionReconcile';
 import { getLastAssistantText } from '@/renderer/utils/chat/getLastAssistantText';
+import { getLatestReplySuggest } from '@/renderer/utils/chat/replySuggestParser';
 import { formatRelativeTime } from '@/renderer/utils/chat/relativeTime';
 import { emitter, type ReplyQuote, useAddEventListener } from '@/renderer/utils/emitter';
 import { mergeFileSelectionItems, type FileSelectionItem } from '@/renderer/utils/file/fileSelection';
@@ -361,6 +363,9 @@ const SendBox: React.FC<{
   const latestInputRef = useLatestRef(input);
   const setInputRef = useLatestRef(setInput);
   const messageList = useMessageList();
+  // In-band suggestion from the latest assistant reply. Null for every message
+  // without the marker, so phase 1 is a no-op for existing conversations.
+  const replySuggest = useMemo(() => getLatestReplySuggest(messageList, Boolean(loading)), [messageList, loading]);
   const [historyNavigationIndex, setHistoryNavigationIndex] = useState<number | null>(null);
   const historyDraftRef = useRef<string | null>(null);
   const [replyQuote, setReplyQuote] = useState<ReplyQuote | null>(null);
@@ -1675,6 +1680,7 @@ const SendBox: React.FC<{
   // with no caption). The Draft box keeps its text-only gate: queued items
   // require input text, so enabling it here would produce a dead action.
   const canSubmitMessage = hasDraftToSend || hasPendingAttachments;
+  const showReplySuggest = Boolean(replySuggest) && !input.trim() && !disabled;
 
   const addToDraftLabel = t('conversation.commandQueue.addToQueue', { defaultValue: 'Save to Draft box' });
   const sendNowLabel = t('conversation.commandQueue.sendNow', { defaultValue: 'Send now' });
@@ -2158,6 +2164,24 @@ const SendBox: React.FC<{
             >
               {renderHighlightedInputValue()}
             </div>
+            {showReplySuggest && replySuggest && (
+              <ReplySuggestPlaceholder
+                suggestion={replySuggest}
+                onFocusInput={() => getTextareaElement()?.focus()}
+                onMaterialize={() => {
+                  setInput(replySuggest);
+                  // The controlled value commits on the next render; focus and
+                  // caret placement follow it. Materialising never sends.
+                  requestAnimationFrame(() => {
+                    const textarea = getTextareaElement();
+                    if (!textarea) return;
+                    textarea.focus();
+                    const end = textarea.value.length;
+                    textarea.setSelectionRange(end, end);
+                  });
+                }}
+              />
+            )}
             <Input.TextArea
               autoFocus={active && !isMobile}
               disabled={disabled}

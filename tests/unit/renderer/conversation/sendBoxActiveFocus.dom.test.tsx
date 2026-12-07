@@ -6,15 +6,18 @@
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React, { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { layoutState, uploadingRef, messageWarningMock, pasteOptionsRef, dragOptionsRef } = vi.hoisted(() => ({
-  layoutState: { isMobile: false },
-  uploadingRef: { current: false },
-  messageWarningMock: vi.fn(),
-  pasteOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
-  dragOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
-}));
+const { layoutState, uploadingRef, messageWarningMock, pasteOptionsRef, dragOptionsRef, messageListRef } = vi.hoisted(
+  () => ({
+    layoutState: { isMobile: false },
+    uploadingRef: { current: false },
+    messageWarningMock: vi.fn(),
+    pasteOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
+    dragOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
+    messageListRef: { current: [] as unknown[] },
+  })
+);
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -60,7 +63,7 @@ vi.mock('@/renderer/pages/conversation/Preview', () => ({
 }));
 
 vi.mock('@/renderer/pages/conversation/Messages/hooks', () => ({
-  useMessageList: () => [],
+  useMessageList: () => messageListRef.current,
 }));
 
 vi.mock('@/renderer/hooks/file/useConversationExport', () => ({
@@ -143,6 +146,22 @@ vi.mock('@/renderer/components/chat/SpeechInputButton', () => ({ default: () => 
 vi.mock('@/renderer/components/media/UploadProgressBar', () => ({ default: () => null }));
 
 import SendBox from '@/renderer/components/chat/SendBox';
+
+beforeEach(() => {
+  messageListRef.current = [];
+  uploadingRef.current = false;
+});
+
+const assistantText = (content: string) =>
+  ({
+    id: `m-${content.length}`,
+    msg_id: `m-${content.length}`,
+    type: 'text',
+    position: 'left',
+    conversation_id: 'conversation',
+    created_at: 1,
+    content: { content },
+  }) as never;
 
 const SendBoxHarness = ({
   active,
@@ -405,5 +424,44 @@ describe('SendBox selection→focus downward effect', () => {
     } finally {
       uploadingRef.current = false;
     }
+  });
+
+  it('shows a reply suggestion as a read-only placeholder and materialises it on demand', async () => {
+    messageListRef.current = [assistantText('是否确认？\n\n[REPLY_SUGGEST]是的[/REPLY_SUGGEST]')];
+    const onSend = vi.fn().mockResolvedValue(undefined);
+
+    render(<SendBoxHarness initialValue='' onSend={onSend} />);
+
+    const placeholder = screen.getByTestId('sendbox-reply-suggest');
+    expect(placeholder.textContent).toBe('是的');
+    expect(onSend).not.toHaveBeenCalled();
+
+    fireEvent.contextMenu(placeholder);
+    fireEvent.click(await screen.findByText('conversation.sendbox.replySuggestMaterialize'));
+
+    const textarea = screen.getByTestId('sendbox-input') as HTMLTextAreaElement;
+    await waitFor(() => expect(textarea.value).toBe('是的'));
+    // Materialising only fills the draft; it must never send by itself.
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('sendbox-reply-suggest')).toBeNull();
+  });
+
+  it('hides the suggestion once the user starts typing', () => {
+    messageListRef.current = [assistantText('[REPLY_SUGGEST]好的[/REPLY_SUGGEST]')];
+
+    render(<SendBoxHarness initialValue='' />);
+    expect(screen.queryByTestId('sendbox-reply-suggest')).not.toBeNull();
+
+    fireEvent.change(screen.getByTestId('sendbox-input'), { target: { value: 'x' } });
+
+    expect(screen.queryByTestId('sendbox-reply-suggest')).toBeNull();
+  });
+
+  it('shows no placeholder when the latest reply has no marker', () => {
+    messageListRef.current = [assistantText('是否需要继续？')];
+
+    render(<SendBoxHarness initialValue='' />);
+
+    expect(screen.queryByTestId('sendbox-reply-suggest')).toBeNull();
   });
 });

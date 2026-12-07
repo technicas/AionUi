@@ -707,3 +707,18 @@ span:has(.send-button-custom) {
   border-radius: 50% !important;
   box-shadow: none !important;
 }
+
+/* Read-only AI reply suggestion shown over an empty composer. */
+.sendbox-reply-suggest {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding-top: 4px;
+  line-height: 20px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: auto;
+  user-select: none;
+}

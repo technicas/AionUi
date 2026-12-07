@@ -25,6 +25,7 @@ import MarkdownView from '@renderer/components/Markdown';
 import { stripThinkTags, hasThinkTags } from '@renderer/utils/chat/thinkTagFilter';
 import { buildTurnClipboardText } from '@renderer/utils/chat/turnCopy';
 import { stripSkillSuggest, hasSkillSuggest } from '@renderer/utils/chat/skillSuggestParser';
+import { stripReplySuggest, hasReplySuggest } from '@renderer/utils/chat/replySuggestParser';
 import { isForkEnabled } from '@/common/chat/forkConversation';
 import { useForkConversation } from '@/renderer/hooks/chat/useForkConversation';
 import ForkBranchIcon from '@renderer/components/base/ForkBranchIcon';
@@ -116,6 +117,10 @@ const MessageText: React.FC<{
       // Strip any inline [SKILL_SUGGEST] blocks (now handled via separate skill_suggest message type)
       if (hasSkillSuggest(content)) {
         content = stripSkillSuggest(content);
+      }
+      // [REPLY_SUGGEST] is a composer hint, never part of the visible answer.
+      if (hasReplySuggest(content)) {
+        content = stripReplySuggest(content);
       }
       return content;
     }
