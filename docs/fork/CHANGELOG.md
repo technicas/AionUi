@@ -4,6 +4,17 @@
 
 ## 2026-12-07
 
+### 18:00 前端三项修复构建
+- 基线：`a1f4c32`（maintain/v2.2.x）
+- 包含提交：
+  - `c3e8807` fix(chat): BUG-014 生成中「图片+文字」改为入队
+  - `6c5d38d` feat(preview): REQ-013 已打开的 MD 预览自动刷新
+  - `05d42ac` feat(chat): REQ-012 行内代码路径左键预览 / 右键资源管理器
+- 产物：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,705,393 B
+- sha256：`d814e90e0386cee1806a777e2a155491ea62dcd1eb7bb0243f77da8a628dfd98`
+- 静态验证：新包 `app.asar` 含 `fileWatch` 5 处、`revealInFolder` 3 处、识别根目录数组；`aionpro` 0
+- 人工验收：见 [MANUAL-TESTS.md](./MANUAL-TESTS.md) MT-001~006
+
 ### aioncore 修复版（飞书卡片回调）
 - 分支：`fix/lark-maintain`（`maintain/v2.2.x` + cherry-pick PR #604）
 - 依据：BUG-001 / BUG-010
