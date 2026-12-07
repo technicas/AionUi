@@ -22,7 +22,7 @@
 | REQ-006 | 需求 | 渠道启动失败可退避重试 | P2 | verified | 原实现只恢复一次、失败不重试（代码事实） | `38fe5e6` RestoreRetryPolicy |
 | REQ-007 | 需求 | 运行实例与打包输出目录分离 | P1 | verified | 打包脚本会删/杀运行目录（代码事实） | `0fa2173` + 固定 `D:\AionUi\App` |
 | REQ-008 | 需求 | 项目文档可追溯（需求/Bug/更新记录） | P2 | verified | — | 本目录 |
-| BUG-001 | 缺陷 | 飞书卡片按钮提示「目标回调服务超时未响应」 | 高 | fixing | 长连接下 `card.action.trigger` 未处理、ACK 错（代码事实）；实测事件未分帧、ACK 已选 `{}` 仍超时（实测） | PR604 已合；ACK 载荷待调整 |
+| BUG-001 | 缺陷 | 飞书卡片按钮提示「目标回调服务超时未响应」 | 高 | open | 长连接下 `card.action.trigger` 未处理、ACK 错（代码事实）。实测（日志 `LARK_DATA_FRAME_DIAG`）：卡片事件**未分帧**（sum=1,seq=0）、ACK 已正确选 `{}`、卡片为 1.0 结构，飞书仍判超时 | PR604 已合，**会话可创建、消息正常**，仅提示残留。下一步候选：ACK 改 `{"toast":{"type":"info","content":"…"}}`（飞书文档方式二）。当前暂停，不影响使用 |
 | BUG-002 | 缺陷 | 渠道重启后不自恢复（AionPro） | 高 | wontfix | AionPro 下 `startup_channel_owner_user_id` 必返 None 且无补触发；登录收养 owner 到 `user_xxx`（代码事实） | 转 Local 模式，根因不成立 |
 | BUG-003 | 缺陷 | Markdown `picture/source` srcSet 可加载本地文件 | 中 | fixed | srcSet 不在 sanitize protocols 与 urlTransform（实测） | `a93e08d` 收紧白名单 |
 | BUG-004 | 缺陷 | integration 用例写死 macOS 路径导致 skip | 中 | fixed | 夹具写死 `/Users/zhoukai/...`（代码事实） | `44ca6a0` 改临时目录 |
