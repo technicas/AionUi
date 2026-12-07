@@ -6,6 +6,7 @@
 
 import { initApplicationBridge } from './applicationBridge';
 import { initDialogBridge } from './dialogBridge';
+import { initFileWatchBridge } from './fileWatchBridge';
 import { initUpdateBridge } from './updateBridge';
 import { initSystemSettingsBridge } from './systemSettingsBridge';
 import { initWindowControlsBridge } from './windowControlsBridge';
@@ -19,6 +20,7 @@ export function initAllBridges(_deps: BridgeDependencies = {}): void {
   initDialogBridge();
   initApplicationBridge();
   initWindowControlsBridge();
+  initFileWatchBridge();
   initUpdateBridge();
   initSystemSettingsBridge();
   initNotificationBridge();

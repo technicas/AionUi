@@ -17,6 +17,7 @@ import { listPersistedPreviewScopeKeys, previewScopeStorageKey, type PreviewScop
 import { peKey } from '@/renderer/pages/conversation/explorer/explorerModel';
 import { reflessTabKey } from './reflessTabKey';
 import { onPreviewWatchChange, reconcilePreviewWatch, resetPreviewWatch } from './previewWatchStore';
+import { resolveWatchablePreviewPath, useLocalPreviewFileWatch } from './useLocalPreviewFileWatch';
 
 /** DOM 片段数据结构 / DOM snippet data structure */
 export interface DomSnippet {
@@ -546,6 +547,9 @@ export const PreviewProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // twice), so decisions with observable side effects are made up front.
   const tabsRef = useRef<PreviewTab[]>([]);
   tabsRef.current = tabs;
+  // Assigned once `reloadTabContent` is defined (it lives far below the watch
+  // effects) so those effects can re-read without hoisting the callback.
+  const reloadTabContentRef = useRef<(tabId: string) => Promise<boolean>>(async () => false);
   // Set when a browser-tab open was folded into an existing tab because the cap
   // was reached, so the UI can tell the user instead of silently reusing a tab.
   const [browserTabLimitHitAt, setBrowserTabLimitHitAt] = useState<number | null>(null);
@@ -581,7 +585,11 @@ export const PreviewProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // coalesced into its window rather than accompanying them — those are gone, not
   // delayed. The directory signal is what keeps that from passing as silence.
   useEffect(() => {
-    return onPreviewWatchChange((changedDir, signal) => {
+    // Debounce per tab: a single save is usually several fs events, and every
+    // auto-reload re-reads the file and replaces the rendered content.
+    const reloadTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+    const unsubscribe = onPreviewWatchChange((changedDir, signal) => {
       const affected = tabsRef.current
         .filter((tab) => {
           const ref = tab.metadata?.fileRef;
@@ -604,7 +612,42 @@ export const PreviewProvider: React.FC<{ children: React.ReactNode }> = ({ child
         for (const id of affected) next.add(id);
         return next;
       });
+
+      // Markdown tabs with no unsaved edits are re-read automatically — the
+      // change signal is a real filesystem watch, so there is no reason to make
+      // the user press refresh. Dirty tabs keep the amber control instead of
+      // having their edits silently replaced.
+      for (const id of affected) {
+        const tab = tabsRef.current.find((candidate) => candidate.id === id);
+        if (!tab || tab.content_type !== 'markdown' || tab.isDirty) continue;
+        const pending = reloadTimers.get(id);
+        if (pending) clearTimeout(pending);
+        reloadTimers.set(
+          id,
+          setTimeout(() => {
+            reloadTimers.delete(id);
+            // The user may have started editing during the debounce window;
+            // re-check rather than replacing those keystrokes.
+            const current = tabsRef.current.find((candidate) => candidate.id === id);
+            if (!current || current.isDirty) return;
+            void reloadTabContentRef.current(id).then((reloaded) => {
+              if (!reloaded) return;
+              setTabsWithUpdate((prev) => {
+                if (!prev.has(id)) return prev;
+                const next = new Set(prev);
+                next.delete(id);
+                return next;
+              });
+            });
+          }, 350)
+        );
+      }
     });
+
+    return () => {
+      unsubscribe();
+      for (const timer of reloadTimers.values()) clearTimeout(timer);
+    };
   }, []);
 
   // Route the module-level persist failure hook into this provider's state.
@@ -1092,6 +1135,29 @@ export const PreviewProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return false;
     }
   }, []);
+
+  // The directory-watch effect above runs before this callback exists; give it
+  // the current implementation without re-subscribing on every render.
+  useEffect(() => {
+    reloadTabContentRef.current = reloadTabContent;
+  }, [reloadTabContent]);
+
+  // Files opened from a chat link live outside any project root, where the
+  // directory monitor has nothing to subscribe to. The main process watches the
+  // active tab's one path; switching tabs or closing the panel unsubscribes.
+  useLocalPreviewFileWatch({
+    tabId: activeTab?.id,
+    path: resolveWatchablePreviewPath(activeTab),
+    // Closing the panel unsubscribes; reopening resubscribes with the current tab.
+    enabled: isOpen,
+    shouldReload: () => {
+      const tab = tabsRef.current.find((candidate) => candidate.id === activeTab?.id);
+      return Boolean(tab && !tab.isDirty);
+    },
+    onChanged: () => {
+      void reloadTabContent(activeTab?.id ?? '');
+    },
+  });
 
   const saveContent = useCallback(
     async (tabId?: string) => {

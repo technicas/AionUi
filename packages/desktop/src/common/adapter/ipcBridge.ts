@@ -1045,6 +1045,20 @@ export const fileStream = {
   }>('fileStream.contentUpdate'),
 };
 
+/**
+ * Single-file watch for preview tabs that live outside a project root.
+ *
+ * Project files are covered by the directory monitor above; `local`/`upload`
+ * refs can sit anywhere on the host, so the main process watches the one path
+ * the active preview tab shows and pushes a change event back. Electron-only:
+ * the browser/WebUI build has no main process and keeps the manual refresh.
+ */
+export const fileWatch = {
+  subscribe: bridge.buildProvider<{ watchId: string } | null, { path: string }>('file-watch.subscribe'),
+  unsubscribe: bridge.buildProvider<void, { watchId: string }>('file-watch.unsubscribe'),
+  changed: bridge.buildEmitter<{ watchId: string; path: string }>('file-watch.changed'),
+};
+
 // ---------------------------------------------------------------------------
 // Google Auth — stubbed (Electron-native OAuth flow)
 // ---------------------------------------------------------------------------
