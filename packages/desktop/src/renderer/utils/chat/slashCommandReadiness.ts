@@ -10,6 +10,17 @@ import { BackendHttpError } from '@/common/adapter/httpBridge';
 export const SLASH_COMMANDS_RETRY_MS = 2000;
 
 /**
+ * How many times an empty-but-successful response is retried before accepting
+ * "this agent genuinely has no commands".
+ *
+ * After `runtime/ensure` resolves, aioncore can answer 200 with `[]` for a few
+ * seconds while the CLI finishes `initialize` and registers its catalogue
+ * (measured: ~3 s for a Claude session, then 109 commands). Treating the first
+ * empty 200 as final left the menu stuck on builtins with no `/compact`.
+ */
+export const SLASH_COMMANDS_EMPTY_RETRIES = 10;
+
+/**
  * True when the slash-command catalogue is not available *yet* but the backend
  * says it is worth asking again (no live agent / session still starting).
  *

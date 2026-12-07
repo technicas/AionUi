@@ -17,7 +17,11 @@ import { getConversationOrNull } from '@/renderer/pages/conversation/utils/conve
 import { isConversationProcessing } from '@/renderer/pages/conversation/utils/conversationRuntime';
 import { beginConversationTurn, endConversationTurn } from '@/renderer/pages/conversation/utils/conversationTurnClock';
 import { ensureConversationRuntime } from '@/renderer/pages/conversation/utils/ensureConversationRuntime';
-import { isAgentNotReadyError, SLASH_COMMANDS_RETRY_MS } from '@/renderer/utils/chat/slashCommandReadiness';
+import {
+  isAgentNotReadyError,
+  SLASH_COMMANDS_EMPTY_RETRIES,
+  SLASH_COMMANDS_RETRY_MS,
+} from '@/renderer/utils/chat/slashCommandReadiness';
 import type { ThoughtData } from '@/renderer/components/chat/ThoughtDisplay';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -697,6 +701,7 @@ export const useAcpMessage = (
     }
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let emptyRetries = 0;
     const runtimeReady = options?.prepareRuntime?.() ?? ensureConversationRuntime(conversation_id);
 
     const loadSlashCommands = async (): Promise<void> => {
@@ -706,7 +711,21 @@ export const useAcpMessage = (
         await runtimeReady;
         const commands = await fetchAcpSlashCommands(conversation_id);
         if (cancelled) return;
-        if (commands?.length) setSlashCommands(commands);
+        if (!commands?.length) {
+          // A 200 with an empty list is not proof the agent has no commands: it
+          // returns [] while the CLI is still initialising. Keep the loading
+          // state and poll for a bounded window before accepting empty.
+          if (emptyRetries < SLASH_COMMANDS_EMPTY_RETRIES) {
+            emptyRetries += 1;
+            retryTimer = setTimeout(() => {
+              void loadSlashCommands();
+            }, SLASH_COMMANDS_RETRY_MS);
+            return;
+          }
+          setSlashCommandsLoading(false);
+          return;
+        }
+        setSlashCommands(commands);
         setSlashCommandsLoading(false);
       } catch (error) {
         if (cancelled) return;

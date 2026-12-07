@@ -31,6 +31,7 @@ import TeamActivityView from './activity/TeamActivityView';
 import TeamWarmupOverlay from './components/TeamWarmupOverlay';
 import { useTeamViewMode } from './hooks/useTeamViewMode';
 import { teamColumnStyle, useTeamParallelColumns } from './hooks/useTeamParallelColumns';
+import { computeColumnScrollDelta } from './utils/teamViewScroll';
 import { useTeamWarmup, type TeamWarmupMemberState, type TeamWarmupPhase } from './hooks/useTeamWarmup';
 import { TeamTabsProvider, useTeamTabs } from './hooks/TeamTabsContext';
 import { TeamIdentityProvider } from './identity/TeamIdentityContext';
@@ -721,8 +722,21 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
       if (isSingleView) return;
       requestAnimationFrame(() => {
         const el = assistantRefs.current[slot_id];
+        const container = scrollContainerRef.current;
+        if (el && container) {
+          const elRect = el.getBoundingClientRect();
+          const viewRect = container.getBoundingClientRect();
+          const delta = computeColumnScrollDelta({
+            elementLeft: elRect.left,
+            elementRight: elRect.right,
+            viewLeft: viewRect.left,
+            viewRight: viewRect.right,
+          });
+          // Minimal direction-aware scroll: negative delta animates left, positive
+          // right, zero leaves an already-visible column untouched.
+          if (delta !== 0) container.scrollBy({ left: delta, behavior: 'smooth' });
+        }
         if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
           // Flash: opacity 1→0→1
           setTimeout(() => {
             el.style.transition = 'opacity 150ms ease-out';

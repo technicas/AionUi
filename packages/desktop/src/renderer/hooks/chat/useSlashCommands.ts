@@ -3,7 +3,11 @@ import { isSlashCommandListEnabled } from '@/common/chat/slash/availability';
 import type { SlashCommandItem } from '@/common/chat/slash/types';
 import { ipcBridge } from '@/common';
 import { ensureConversationRuntime } from '@/renderer/pages/conversation/utils/ensureConversationRuntime';
-import { isAgentNotReadyError, SLASH_COMMANDS_RETRY_MS } from '@/renderer/utils/chat/slashCommandReadiness';
+import {
+  isAgentNotReadyError,
+  SLASH_COMMANDS_EMPTY_RETRIES,
+  SLASH_COMMANDS_RETRY_MS,
+} from '@/renderer/utils/chat/slashCommandReadiness';
 import { useEffect, useRef, useState } from 'react';
 
 interface CacheEntry {
@@ -81,6 +85,7 @@ export function useSlashCommandCatalog(
     const requestId = ++requestIdRef.current;
     let isCancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let emptyRetries = 0;
 
     if (!conversation_id || !canUseCachedCommands) {
       setCommands([]);
@@ -107,6 +112,15 @@ export function useSlashCommandCatalog(
         const result = await ipcBridge.conversation.getSlashCommands.invoke({ conversation_id: conversation_id });
         if (isCancelled || requestId !== requestIdRef.current) return;
         if (!result || !Array.isArray(result) || result.length === 0) {
+          // Empty 200 can mean "CLI still initialising", not "no commands".
+          // Retry for a bounded window while keeping the loading state.
+          if (emptyRetries < SLASH_COMMANDS_EMPTY_RETRIES) {
+            emptyRetries += 1;
+            retryTimer = setTimeout(() => {
+              void load();
+            }, SLASH_COMMANDS_RETRY_MS);
+            return;
+          }
           setCommands([]);
           setLoading(false);
           return;

@@ -655,3 +655,20 @@ describe('tokenUsageFromAcpUsage', () => {
     expect(usage.cost).toBeUndefined();
   });
 });
+
+describe('useAcpMessage slash catalogue readiness', () => {
+  it('keeps loading through an empty 200 and swaps in commands once the CLI registers them', async () => {
+    getSlashCommandsInvokeMock
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ command: 'compact', description: 'Compact the session' }]);
+
+    const { result } = renderHook(() => useAcpMessage('conv-slash-empty'));
+
+    expect(result.current.slashCommandsLoading).toBe(true);
+    await waitFor(
+      () => expect(result.current.slashCommands.map((command) => command.name)).toEqual(['compact']),
+      { timeout: 5000 }
+    );
+    expect(result.current.slashCommandsLoading).toBe(false);
+  });
+});

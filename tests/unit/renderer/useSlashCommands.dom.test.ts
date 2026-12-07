@@ -216,3 +216,22 @@ describe('useSlashCommandCatalog loading', () => {
     expect(result.current.commands).toEqual([]);
   });
 });
+
+describe('useSlashCommandCatalog empty-then-ready', () => {
+  it('retries an empty 200 instead of treating it as a final empty catalogue', async () => {
+    getSlashCommandsInvokeMock
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ command: 'compact', description: 'Compact the session' }]);
+
+    const { result } = renderHook(() =>
+      useSlashCommandCatalog('conv-catalog-empty', { conversation_type: 'aionrs', agentStatus: 'active' })
+    );
+
+    expect(result.current.loading).toBe(true);
+    await waitFor(
+      () => expect(result.current.commands.map((command) => command.name)).toEqual(['compact']),
+      { timeout: 5000 }
+    );
+    expect(result.current.loading).toBe(false);
+  });
+});
