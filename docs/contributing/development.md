@@ -200,7 +200,6 @@ Use the Rust MSVC toolchain and install Microsoft C++ Build Tools. After install
 | `bun run test`               | Run all unit tests (vitest)                       |
 | `bun run test:watch`         | Run tests in watch mode                           |
 | `bun run test:coverage`      | Run tests with coverage report                    |
-| `bun run test:contract`      | Run contract tests                                |
 | `bun run test:integration`   | Run integration tests                             |
 | `bun run test:bun`           | Run Bun-specific database driver tests            |
 | `bun run test:e2e`           | Run end-to-end tests (Playwright)                 |
