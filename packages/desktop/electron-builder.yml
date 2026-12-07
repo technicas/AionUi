@@ -218,7 +218,7 @@ electronDownload:
 
 publish:
   provider: github
-  owner: iOfficeAI
+  owner: technicas
   repo: AionUi
   publishAutoUpdate: true
   releaseType: release
