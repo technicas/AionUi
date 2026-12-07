@@ -34,6 +34,7 @@
 | BUG-016 | 缺陷 | 不支持预览的格式，右键菜单文案与其他路径不一致 | 低 | open | 用户实测（9dd5fd2d）：`.doc` 等 unsupported 文件右键显示「打开文件所在目录」，而普通路径显示「在资源管理器中打开」 | 期望：统一为「在资源管理器中打开」（REQ-015 规则） |
 | REQ-014 | 需求 | 团队并行视图的列宽/列数控制 | 中 | open | 现状：各角色列宽固定，长内容被压缩，无法按需调整 | 候选方案：**A** 鼠标拖拽列间分隔线调整相邻列宽并持久化；**B** 设置中选「一屏显示 2/3/4/5 个角色」，当前视口内均分宽度，其余角色横向滚动查看 |
 | REQ-015 | 需求 | URL 链接支持右键「在默认浏览器中打开」 | 中 | fixed | 现状：点击 URL 可能在右侧预览或内置浏览器打开；无法直接交给系统默认浏览器 | `a5ac39e`：新增 URL 识别与 `InlineUrlCode`，Markdown 链接同行右键「系统浏览器打开」；裸文件名定位、按预览能力放行一并完成。测试 112 + 64 passed。**运行时待人工验收（MT-007/008）** |
+| REQ-016 | 需求 | 子代理任务回执机制 | 中 | open | 现状：派发任务后队友不保证立即回执，Lead 只能反复 `team_members`/检查工作区判断是否开工，导致多次 interrupt | 期望：派发后子代理在固定时限内返回「已接收/开始处理」；或任务板自动从 `pending` 置 `in_progress` 并记录开始时间；超时未回执时给 Lead 明确信号（未开始/被阻塞），而不是静默 |
 | REQ-012 | 需求 | 消息中的文件/目录路径可交互：左键预览、右键在资源管理器打开 | 中 | fixed | 注入点：MarkdownView 的 code 分支（`Markdown/index.tsx:91-97`、`CodeBlock.tsx:100-107`）。仅行内单行 code 识别 | `05d42ac`：`inlinePathDetection` 保守识别（绝对路径带扩展名/斜杠，相对路径限 docs/packages/scripts/resources/tests/src）；左键复用 `onLocalFileLink`，右键 `shell.showItemInFolder`；拒绝 URL/glob/traversal。测试 37 + 回归 78 passed。**正文裸露路径未覆盖（后续单列）** |
 | REQ-013 | 需求 | 编辑 MD 文档后，已打开的预览面板自动刷新 | 中 | fixed | 根因：预览打开时一次性读取无重读；既有 fileStream 只覆盖后端写入，目录监听只标记 stale（`PreviewContext.tsx:584-614`、`useLocalFilePreview.ts:29-95`） | `6c5d38d`：project 文件复用目录信号 350ms 防抖重载；local/upload 新增主进程单文件监听（`fileWatchService`，refcount + 绝对路径校验，切换/关闭取消）。单测 280 passed。**Electron 运行时未实测，待出包人工验收** |
 
