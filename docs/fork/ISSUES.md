@@ -1,0 +1,49 @@
+# 需求与缺陷库
+
+一个文件维护需求与缺陷，用「类型」列区分。
+
+- 类型：`需求` / `缺陷`
+- 状态：`open` / `fixing` / `fixed` / `verified` / `wontfix`
+- 证据等级：**代码事实**（读过源码）/ **实测**（命令或运行结果）/ **推断**（未验证）
+
+## 背景
+
+上游 `iOfficeAI/AionUi` 自 v2.2.2（2026-09-09）起近 3 个月未发布安装包，源码已标注 final discontinued build。为保持可用并修复自身问题，本仓库自维护 fork。
+
+## 清单
+
+| ID | 类型 | 标题 | 优先级 | 状态 | 证据 / 根因 | 修复 / 说明 |
+|---|---|---|---|---|---|---|
+| REQ-001 | 需求 | 纯本地 Local 模式运行，不依赖 AionPro 商业层 | P0 | verified | 开源构建的 aioncore 以 `--local` 启动；AionPro 身份层为闭源模块 | 已达成 |
+| REQ-002 | 需求 | 构建与发版可自持 | P0 | verified | 三仓 fork：AionUi / AionCore / aionrs；工具链在 `D:\AionUi\.tools` | 已达成 |
+| REQ-003 | 需求 | 禁用自动更新，避免被上游覆盖 | P0 | verified | 主链路走 `static.aionui.com`（代码事实） | `19b3cc8`+`8134f2f`，默认禁用 |
+| REQ-004 | 需求 | 更新检查与下载源指向自己 fork | P1 | verified | publish / updateBridge 指上游（代码事实） | `d92957e`、`17f1f53` |
+| REQ-005 | 需求 | 飞书长连接下支持卡片按钮（New Session 等） | P1 | fixing | 见 BUG-001 | 会话已能创建，ACK 仍超时 |
+| REQ-006 | 需求 | 渠道启动失败可退避重试 | P2 | verified | 原实现只恢复一次、失败不重试（代码事实） | `38fe5e6` RestoreRetryPolicy |
+| REQ-007 | 需求 | 运行实例与打包输出目录分离 | P1 | verified | 打包脚本会删/杀运行目录（代码事实） | `0fa2173` + 固定 `D:\AionUi\App` |
+| REQ-008 | 需求 | 项目文档可追溯（需求/Bug/更新记录） | P2 | verified | — | 本目录 |
+| BUG-001 | 缺陷 | 飞书卡片按钮提示「目标回调服务超时未响应」 | 高 | fixing | 长连接下 `card.action.trigger` 未处理、ACK 错（代码事实）；实测事件未分帧、ACK 已选 `{}` 仍超时（实测） | PR604 已合；ACK 载荷待调整 |
+| BUG-002 | 缺陷 | 渠道重启后不自恢复（AionPro） | 高 | wontfix | AionPro 下 `startup_channel_owner_user_id` 必返 None 且无补触发；登录收养 owner 到 `user_xxx`（代码事实） | 转 Local 模式，根因不成立 |
+| BUG-003 | 缺陷 | Markdown `picture/source` srcSet 可加载本地文件 | 中 | fixed | srcSet 不在 sanitize protocols 与 urlTransform（实测） | `a93e08d` 收紧白名单 |
+| BUG-004 | 缺陷 | integration 用例写死 macOS 路径导致 skip | 中 | fixed | 夹具写死 `/Users/zhoukai/...`（代码事实） | `44ca6a0` 改临时目录 |
+| BUG-005 | 缺陷 | `test:contract` 空转假绿 | 低 | fixed | `tests/contract` 不存在，靠 `--passWithNoTests`（实测） | `44ca6a0` 删除脚本 |
+| BUG-006 | 缺陷 | 更新检查指向上游仓库 | 中 | fixed | `updateBridge.ts` `DEFAULT_REPO='iOfficeAI/AionUi'`（代码事实） | `17f1f53` 改 technicas |
+| BUG-007 | 缺陷 | 自动更新会下载官方版覆盖 fork | 高 | fixed | 主链路走 `static.aionui.com`（代码事实） | `19b3cc8`+`8134f2f` 默认禁用 |
+| BUG-008 | 缺陷 | 打包脚本会 taskkill 运行中的 AionUi | 高 | fixed | `build-with-builder.js` 删目录失败即杀进程（代码事实） | `0fa2173` 支持独立输出目录 |
+| BUG-009 | 缺陷 | 本机无 `bunx` 导致打包失败 | 中 | fixed | bun 1.4.2 无 bunx 可执行名（实测） | `0fa2173` 改 `bun x` |
+| BUG-010 | 缺陷 | 替换 v0.2.2+604 后提示「需要更新 AionUi」 | 高 | fixed | 该版本仅支持迁移 43，数据库已到 44（实测） | 改 `maintain/v2.2.x`+PR604，sha256 `2f6b6d75…` |
+| BUG-011 | 缺陷 | 队友回合被截断，长任务失败 | 中 | fixed | `acp.promptTimeout` 默认 300 秒，编译需 6–7 分钟（实测） | 调至 900 秒；`agentIdleTimeout` 15 分钟 |
+| BUG-012 | 缺陷 | CLI 报 `unrecognized_model: deepseek-flash[1m]` | 低 | wontfix | CLI 本地上下文标记，发送前剥离（实测） | 无需修复；保留 `[1m]` 才有 1M 上下文判定 |
+
+## 明确不做
+
+- 不复刻 AionPro 登录、云同步、CSRF/provisioning 等闭源能力。
+- 不追上游新功能，只以「可用、可修」为目标。
+- 不向公网上游推送；仅推 `technicas/*` fork。
+
+## 记录规则
+
+1. 新条目先建档再修，ID 递增；需求用 `REQ-`，缺陷用 `BUG-`。
+2. 根因必须标注证据等级，推断不得写成结论。
+3. 修复必须关联提交或产物指纹。
+4. 每次构建同步更新 [CHANGELOG.md](./CHANGELOG.md)。

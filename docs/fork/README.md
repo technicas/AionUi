@@ -6,8 +6,7 @@
 
 | 文档 | 用途 |
 |---|---|
-| [REQUIREMENTS.md](./REQUIREMENTS.md) | 需求库：fork 的目标、必须保留的能力、验收口径 |
-| [BUGS.md](./BUGS.md) | Bug 库：缺陷、根因、修复状态与验证证据 |
+| [ISSUES.md](./ISSUES.md) | 需求与缺陷库：用「类型」列区分 `需求` / `缺陷` |
 | [CHANGELOG.md](./CHANGELOG.md) | 更新记录：每次构建/发布的改动清单与产物指纹 |
 
 ## 维护约定
