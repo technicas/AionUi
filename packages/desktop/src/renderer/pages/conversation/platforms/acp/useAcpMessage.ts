@@ -17,7 +17,7 @@ import { getConversationOrNull } from '@/renderer/pages/conversation/utils/conve
 import { isConversationProcessing } from '@/renderer/pages/conversation/utils/conversationRuntime';
 import { beginConversationTurn, endConversationTurn } from '@/renderer/pages/conversation/utils/conversationTurnClock';
 import { ensureConversationRuntime } from '@/renderer/pages/conversation/utils/ensureConversationRuntime';
-import { isAgentNotReadyError, SLASH_COMMANDS_RETRY_MS } from './slashCommandReadiness';
+import { isAgentNotReadyError, SLASH_COMMANDS_RETRY_MS } from '@/renderer/utils/chat/slashCommandReadiness';
 import type { ThoughtData } from '@/renderer/components/chat/ThoughtDisplay';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 

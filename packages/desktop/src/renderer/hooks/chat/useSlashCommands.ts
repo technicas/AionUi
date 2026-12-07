@@ -3,6 +3,7 @@ import { isSlashCommandListEnabled } from '@/common/chat/slash/availability';
 import type { SlashCommandItem } from '@/common/chat/slash/types';
 import { ipcBridge } from '@/common';
 import { ensureConversationRuntime } from '@/renderer/pages/conversation/utils/ensureConversationRuntime';
+import { isAgentNotReadyError, SLASH_COMMANDS_RETRY_MS } from '@/renderer/utils/chat/slashCommandReadiness';
 import { useEffect, useRef, useState } from 'react';
 
 interface CacheEntry {
@@ -46,69 +47,100 @@ interface UseSlashCommandsOptions {
   prepareRuntime?: () => Promise<void>;
 }
 
-export function useSlashCommands(conversation_id: string, options: UseSlashCommandsOptions = {}) {
+export type SlashCommandCatalog = {
+  commands: SlashCommandItem[];
+  /** True while the catalogue is pending (waiting for the agent or retrying AGENT_NOT_READY). */
+  loading: boolean;
+};
+
+/**
+ * Command catalogue plus its readiness.
+ *
+ * Every platform sharing this hook (currently aionrs; ACP uses useAcpMessage)
+ * needs the same behaviour: show "loading" while the agent has no catalogue
+ * yet, retry the backend's retryable `AGENT_NOT_READY`, and swap in the list as
+ * soon as it arrives. Cached commands are shown immediately without a spinner.
+ */
+export function useSlashCommandCatalog(
+  conversation_id: string,
+  options: UseSlashCommandsOptions = {}
+): SlashCommandCatalog {
   const { conversation_type, codexStatus, agentStatus, prepareRuntime } = options;
   const canUseCachedCommands = isSlashCommandListEnabled({ conversation_type, codexStatus });
   const requestIdRef = useRef(0);
   const [commands, setCommands] = useState<SlashCommandItem[]>(() => {
-    if (!canUseCachedCommands) {
-      return [];
-    }
+    if (!canUseCachedCommands) return [];
     return getCachedCommands(conversation_id) || [];
+  });
+  const [loading, setLoading] = useState<boolean>(() => {
+    if (!conversation_id || !canUseCachedCommands) return false;
+    return !getCachedCommands(conversation_id);
   });
 
   useEffect(() => {
     const requestId = ++requestIdRef.current;
     let isCancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-    if (!conversation_id) {
+    if (!conversation_id || !canUseCachedCommands) {
       setCommands([]);
-      return;
-    }
-
-    if (!canUseCachedCommands) {
-      setCommands([]);
-      return;
-    }
-
-    // Skip fetch until agent is ready (agentStatus becomes non-null)
-    if (agentStatus === null || agentStatus === undefined) {
+      setLoading(false);
       return;
     }
 
     const cached = getCachedCommands(conversation_id);
     if (cached) {
       setCommands(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
     }
 
-    const runtimeReady = prepareRuntime ? prepareRuntime() : ensureConversationRuntime(conversation_id);
-
-    void runtimeReady
-      .then(() => ipcBridge.conversation.getSlashCommands.invoke({ conversation_id: conversation_id }))
-      .then((result) => {
-        if (isCancelled || requestId !== requestIdRef.current) {
-          return;
-        }
+    const load = async (): Promise<void> => {
+      if (isCancelled) return;
+      try {
+        // Wait for the agent: the catalogue endpoint 404s until a live session
+        // exists, and the hook must not report "empty" in the meantime.
+        if (agentStatus === null || agentStatus === undefined) return;
+        const runtimeReady = prepareRuntime ? prepareRuntime() : ensureConversationRuntime(conversation_id);
+        await runtimeReady;
+        const result = await ipcBridge.conversation.getSlashCommands.invoke({ conversation_id: conversation_id });
+        if (isCancelled || requestId !== requestIdRef.current) return;
         if (!result || !Array.isArray(result) || result.length === 0) {
           setCommands([]);
+          setLoading(false);
           return;
         }
         const mapped: SlashCommandItem[] = mapAcpCommandsToSlashCommands(result);
         setCachedCommands(conversation_id, mapped);
         setCommands(mapped);
-      })
-      .catch((error) => {
-        if (isCancelled || requestId !== requestIdRef.current) {
+        setLoading(false);
+      } catch (error) {
+        if (isCancelled || requestId !== requestIdRef.current) return;
+        if (isAgentNotReadyError(error)) {
+          retryTimer = setTimeout(() => {
+            void load();
+          }, SLASH_COMMANDS_RETRY_MS);
           return;
         }
         console.error('[useSlashCommands] Failed to load slash commands:', error);
         setCommands([]);
-      });
+        setLoading(false);
+      }
+    };
+
+    void load();
 
     return () => {
       isCancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
     };
   }, [conversation_id, canUseCachedCommands, codexStatus, conversation_type, agentStatus, prepareRuntime]);
 
-  return commands;
+  return { commands, loading };
+}
+
+/** Backwards-compatible wrapper for callers that only need the list. */
+export function useSlashCommands(conversation_id: string, options: UseSlashCommandsOptions = {}) {
+  return useSlashCommandCatalog(conversation_id, options).commands;
 }

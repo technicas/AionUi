@@ -98,3 +98,24 @@ describe('SlashCommandMenu loading', () => {
     expect(queryByText('Loading commands…')).toBeNull();
   });
 });
+
+describe('SlashCommandMenu loading with existing items', () => {
+  it('shows the loading row and keeps builtin items usable', () => {
+    const onSelectItem = vi.fn();
+    const { getByText } = render(
+      <SlashCommandMenu
+        title='Commands'
+        items={[{ key: 'copy', label: '/copy', description: 'Copy last output' }]}
+        activeIndex={0}
+        loading
+        loadingText='Loading commands…'
+        onHoverItem={vi.fn()}
+        onSelectItem={onSelectItem}
+        emptyText='No commands found'
+      />
+    );
+
+    expect(getByText('Loading commands…')).not.toBeNull();
+    expect(getByText('/copy')).not.toBeNull();
+  });
+});

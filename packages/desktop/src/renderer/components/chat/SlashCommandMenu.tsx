@@ -85,10 +85,11 @@ const SlashCommandMenu: React.FC<SlashCommandMenuProps> = ({
       title={title}
       hint={hint}
     >
+      {/* Loading is shown alongside existing items: builtin commands stay usable
+          while the agent catalogue is still on its way. */}
       {loading && <div className='px-10px py-12px text-13px text-t-secondary'>{loadingText}</div>}
       {!loading && items.length === 0 && <div className='px-10px py-12px text-13px text-t-secondary'>{emptyText}</div>}
-      {!loading &&
-        items.map((item, index) => (
+      {items.map((item, index) => (
           <button
             key={item.key}
             type='button'

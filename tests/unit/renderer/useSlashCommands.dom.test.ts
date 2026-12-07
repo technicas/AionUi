@@ -6,7 +6,8 @@
 
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useSlashCommands } from '@/renderer/hooks/chat/useSlashCommands';
+import { BackendHttpError } from '@/common/adapter/httpBridge';
+import { useSlashCommandCatalog, useSlashCommands } from '@/renderer/hooks/chat/useSlashCommands';
 
 const { ensureRuntimeInvokeMock, getSlashCommandsInvokeMock } = vi.hoisted(() => ({
   ensureRuntimeInvokeMock: vi.fn(),
@@ -160,5 +161,58 @@ describe('useSlashCommands', () => {
     expect(prepareRuntime.mock.invocationCallOrder[0]).toBeLessThan(
       getSlashCommandsInvokeMock.mock.invocationCallOrder[0]
     );
+  });
+});
+
+describe('useSlashCommandCatalog loading', () => {
+  const agentNotReady = () =>
+    new BackendHttpError({
+      method: 'GET',
+      path: '/slash-commands',
+      status: 404,
+      body: { code: 'AGENT_NOT_READY', error: 'no agent', details: { retryable: true } },
+    });
+
+  it('reports loading while the agent is not ready and fetches nothing yet', () => {
+    const { result } = renderHook(() =>
+      useSlashCommandCatalog('conv-catalog-null', { conversation_type: 'aionrs', agentStatus: null })
+    );
+
+    expect(result.current.loading).toBe(true);
+    expect(result.current.commands).toEqual([]);
+    expect(getSlashCommandsInvokeMock).not.toHaveBeenCalledWith({ conversation_id: 'conv-catalog-null' });
+  });
+
+  it('keeps loading through AGENT_NOT_READY and swaps in the catalogue on retry', async () => {
+    getSlashCommandsInvokeMock
+      .mockRejectedValueOnce(agentNotReady())
+      .mockResolvedValueOnce([{ command: 'compact', description: 'Compact the session' }]);
+
+    const { result } = renderHook(() =>
+      useSlashCommandCatalog('conv-catalog-retry', { conversation_type: 'aionrs', agentStatus: 'active' })
+    );
+
+    expect(result.current.loading).toBe(true);
+    await waitFor(
+      () => expect(result.current.commands.map((command) => command.name)).toEqual(['compact']),
+      { timeout: 5000 }
+    );
+    expect(result.current.loading).toBe(false);
+    expect(
+      getSlashCommandsInvokeMock.mock.calls.filter(([args]) => args?.conversation_id === 'conv-catalog-retry')
+    ).toHaveLength(2);
+  });
+
+  it('stops loading after a non-retryable failure', async () => {
+    getSlashCommandsInvokeMock.mockRejectedValueOnce(
+      new BackendHttpError({ method: 'GET', path: '/slash-commands', status: 500, body: { code: 'INTERNAL' } })
+    );
+
+    const { result } = renderHook(() =>
+      useSlashCommandCatalog('conv-catalog-fail', { conversation_type: 'aionrs', agentStatus: 'active' })
+    );
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.commands).toEqual([]);
   });
 });

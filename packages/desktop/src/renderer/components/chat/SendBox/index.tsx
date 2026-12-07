@@ -2047,7 +2047,7 @@ const SendBox: React.FC<{
                 hint={t('messages.slash.hint', { defaultValue: 'Type / to open command menu' })}
                 items={slashMenuItems}
                 activeIndex={slashController.activeIndex}
-                loading={slash_commands_loading && slashMenuItems.length === 0}
+                loading={slash_commands_loading}
                 loadingText={t('messages.slash.loadingCommands', { defaultValue: 'Loading commands…' })}
                 onHoverItem={slashController.setActiveIndex}
                 onSelectItem={(item) => {

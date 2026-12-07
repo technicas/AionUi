@@ -181,7 +181,7 @@ vi.mock('@/renderer/hooks/chat/useSendBoxFiles', () => ({
   createSetUploadFile: () => vi.fn(),
 }));
 vi.mock('@/renderer/hooks/chat/useSlashCommands', () => ({
-  useSlashCommands: () => [],
+  useSlashCommandCatalog: () => ({ commands: [], loading: false }),
 }));
 vi.mock('@/renderer/hooks/file/useOpenFileSelector', () => ({
   useOpenFileSelector: () => ({

@@ -24,7 +24,7 @@ import { useLayoutContext } from '@/renderer/hooks/context/LayoutContext';
 import { useAutoTitle } from '@/renderer/hooks/chat/useAutoTitle';
 import { getSendBoxDraftHook, type FileOrFolderItem } from '@/renderer/hooks/chat/useSendBoxDraft';
 import { createSetUploadFile, useSendBoxFiles } from '@/renderer/hooks/chat/useSendBoxFiles';
-import { useSlashCommands } from '@/renderer/hooks/chat/useSlashCommands';
+import { useSlashCommandCatalog } from '@/renderer/hooks/chat/useSlashCommands';
 import { useOpenFileSelector } from '@/renderer/hooks/file/useOpenFileSelector';
 import { useLatestRef } from '@/renderer/hooks/ui/useLatestRef';
 import {
@@ -206,7 +206,10 @@ const AionrsSendBox: React.FC<{
       });
   }, [conversation_id, prepareRuntimeSync, t]);
 
-  const slash_commands = useSlashCommands(conversation_id, {
+  const {
+    commands: slash_commands,
+    loading: slashCommandsLoading,
+  } = useSlashCommandCatalog(conversation_id, {
     conversation_type: 'aionrs',
     agentStatus: agentWarmed ? 'active' : null,
     prepareRuntime: teamPermission ? prepareRuntimeSync : undefined,
@@ -879,6 +882,7 @@ const AionrsSendBox: React.FC<{
         }
         onSend={onSendHandler}
         slash_commands={slash_commands}
+        slash_commands_loading={slashCommandsLoading}
         onSlashBuiltinCommand={onSlashBuiltinCommand}
         onAddToDraft={handleAddToQueue}
         addToDraftDisabled={!canQueueCurrentDraft}
