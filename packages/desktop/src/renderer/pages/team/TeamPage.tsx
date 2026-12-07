@@ -30,7 +30,7 @@ import TeamViewToggle from './components/TeamViewToggle';
 import TeamActivityView from './activity/TeamActivityView';
 import TeamWarmupOverlay from './components/TeamWarmupOverlay';
 import { useTeamViewMode } from './hooks/useTeamViewMode';
-import { teamColumnBasisPercent, useTeamParallelColumns } from './hooks/useTeamParallelColumns';
+import { teamColumnStyle, useTeamParallelColumns } from './hooks/useTeamParallelColumns';
 import { useTeamWarmup, type TeamWarmupMemberState, type TeamWarmupPhase } from './hooks/useTeamWarmup';
 import { TeamTabsProvider, useTeamTabs } from './hooks/TeamTabsContext';
 import { TeamIdentityProvider } from './identity/TeamIdentityContext';
@@ -554,9 +554,17 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   const isSingleView = viewMode === 'single';
   // 「一屏显示 N 个角色」：全局设置，桌面并行视图按视口均分；移动端保持原布局。
   const [parallelColumns] = useTeamParallelColumns();
-  const parallelColumnBasis = !isMobile
-    ? teamColumnBasisPercent(parallelColumns, assistants.length)
-    : undefined;
+  // Real scroller width, measured rather than assumed. Needed because a
+  // percentage basis was resolving against whatever width the nested flex chain
+  // settled on, which could make N columns fill a clipped container instead of
+  // overflowing the scroller.
+  const [scrollViewportWidth, setScrollViewportWidth] = useState(0);
+  const parallelColumnStyle = teamColumnStyle({
+    columns: parallelColumns,
+    memberCount: assistants.length,
+    viewportWidth: scrollViewportWidth,
+    isMobile,
+  });
 
   const activeAssistant = assistants.find((assistant) => assistant.slot_id === activeSlotId);
   const leadAssistant = assistants.find((assistant) => assistant.role === 'leader');
@@ -668,6 +676,17 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     return <ChatSlider conversation={dispatchConversation} />;
   }, [workspaceEnabled, dispatchConversation]);
 
+  // Keep the measured viewport width in sync with the actual scroller box.
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const updateWidth = () => setScrollViewportWidth(container.clientWidth);
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [viewMode, isMobile]);
+
   const updateScrollArrows = useCallback(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
@@ -683,13 +702,17 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     window.addEventListener('resize', updateScrollArrows);
     const observer = new ResizeObserver(updateScrollArrows);
     observer.observe(container);
-    updateScrollArrows();
+    // The container's border box does not change when the column count does,
+    // and a hidden scrollbar means there may be no scroll event either — so
+    // recompute after any layout input changes, once the browser has laid out.
+    const raf = requestAnimationFrame(updateScrollArrows);
     return () => {
+      cancelAnimationFrame(raf);
       container.removeEventListener('scroll', updateScrollArrows);
       window.removeEventListener('resize', updateScrollArrows);
       observer.disconnect();
     };
-  }, [updateScrollArrows]);
+  }, [updateScrollArrows, parallelColumns, assistants.length, viewMode, isMobile, scrollViewportWidth]);
 
   const handleTabClick = useCallback(
     (slot_id: string) => {
@@ -828,7 +851,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
             </span>
           }
         >
-          <div className='relative flex h-full'>
+          <div className='relative flex h-full w-full min-w-0'>
             <TeamWarmupOverlay
               phase={warmupPhase}
               assistants={assistants}
@@ -888,7 +911,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                 )}
                 <div
                   ref={scrollContainerRef}
-                  className='flex h-full w-full overflow-x-auto overflow-y-hidden [scrollbar-width:none]'
+                  className='flex h-full w-full min-w-0 overflow-x-auto overflow-y-hidden [scrollbar-width:none]'
                   style={{ scrollSnapType: 'x proximity' }}
                 >
                   {assistants.map((assistant, index) => {
@@ -906,22 +929,12 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                         // 列间灰色隔离线：除最后一列外，右侧加一条分隔线，避免多列浅底粘连看不清边界。
                         className={`relative h-full ${isLastColumn ? '' : 'border-e border-solid border-[color:var(--border-base)]'}`}
                         style={
-                          parallelColumnBasis
-                            ? {
-                                // 一屏 N 列：以容器宽度百分比均分（无硬编码像素）。
-                                // 成员多于 N 时总宽超过 100%，现有横向滚动自然接管。
-                                flex: `0 0 ${parallelColumnBasis}`,
-                                width: parallelColumnBasis,
-                                maxWidth: parallelColumnBasis,
-                                minWidth: 0,
-                                scrollSnapAlign: 'start',
-                              }
-                            : {
-                                // 移动端/未启用设置时保留原自适应行为。
-                                flex: '1 1 400px',
-                                minWidth: isSingle ? '240px' : '400px',
-                                scrollSnapAlign: 'start',
-                              }
+                          parallelColumnStyle ?? {
+                            // 移动端/未启用设置时保留原自适应行为。
+                            flex: '1 1 400px',
+                            minWidth: isSingle ? '240px' : '400px',
+                            scrollSnapAlign: 'start',
+                          }
                         }
                       >
                         <AssistantChatSlot

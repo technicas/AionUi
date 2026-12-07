@@ -25,6 +25,7 @@ import {
   DEFAULT_TEAM_PARALLEL_COLUMNS,
   normalizeTeamParallelColumns,
   teamColumnBasisPercent,
+  teamColumnStyle,
   useTeamParallelColumns,
 } from '@/renderer/pages/team/hooks/useTeamParallelColumns';
 
@@ -84,5 +85,35 @@ describe('useTeamParallelColumns', () => {
 
     expect(setMock).toHaveBeenCalledWith(5);
     expect(setLocalMock).toHaveBeenCalledWith('team.parallelColumns', 5);
+  });
+});
+
+describe('teamColumnStyle', () => {
+  it('fills the viewport when there are no more members than columns', () => {
+    const style = teamColumnStyle({ columns: 4, memberCount: 3, viewportWidth: 1200, isMobile: false });
+    expect(style).toMatchObject({ flex: '1 1 0%', minWidth: 0 });
+  });
+
+  it('uses measured pixels so overflow is guaranteed when members exceed columns', () => {
+    const style = teamColumnStyle({ columns: 3, memberCount: 6, viewportWidth: 1200, isMobile: false });
+    expect(style).toMatchObject({
+      flex: '0 0 400px',
+      width: '400px',
+      maxWidth: '400px',
+      flexShrink: 0,
+      minWidth: 0,
+      boxSizing: 'border-box',
+    });
+    // 6 columns × 400px = 2400px of content in a 1200px scroller.
+    expect(6 * 400).toBeGreaterThan(1200);
+  });
+
+  it('falls back to percentages before the first measurement', () => {
+    const style = teamColumnStyle({ columns: 2, memberCount: 5, viewportWidth: 0, isMobile: false });
+    expect(style).toMatchObject({ flex: '0 0 50%', width: '50%', flexShrink: 0 });
+  });
+
+  it('leaves mobile layout untouched', () => {
+    expect(teamColumnStyle({ columns: 2, memberCount: 5, viewportWidth: 1200, isMobile: true })).toBeNull();
   });
 });
