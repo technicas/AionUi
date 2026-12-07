@@ -25,7 +25,7 @@
 | REQ-011 | 需求 | 新增设置：消息立即发送（插话）还是排队 | 中 | open | 当前行为：AI 生成中可输入并发送，消息自动**排队**，等本轮结束再插入会话，不打断。现状只有排队，无选择 | 增加设置项：「立即发送（插话/打断）」或「排队」。默认保持排队，避免误打断 |
 | BUG-014 | 缺陷 | AI 生成中发送「图片+文字」被拒，提示放到草稿箱 | 中 | fixed | 根因（代码事实）：ACP busy 分支 `!supportsMidturnDelivery && isBusy` 直接 toast+拒绝，不读附件（`AcpSendBox.tsx:445-455`）；用户看到提示说明当时 `supportsMidturnDelivery=false`（状态未 hydrate/滞后，推断） | `c3e8807`：busy 且不支持 midturn 时改为 `enqueue({input, files, sessions})`，附件随队列入库；补测试。残留：`isUploading` 静默丢弃未改；AionrsSendBox 同逻辑未改（非 Claude 路径） |
 | REQ-014 | 需求 | 团队并行视图的列宽/列数控制 | 中 | open | 现状：各角色列宽固定，长内容被压缩，无法按需调整 | 候选方案：**A** 鼠标拖拽列间分隔线调整相邻列宽并持久化；**B** 设置中选「一屏显示 2/3/4/5 个角色」，当前视口内均分宽度，其余角色横向滚动查看 |
-| REQ-012 | 需求 | 消息中的文件/目录路径可交互：左键预览、右键在资源管理器打开 | 中 | open | 现状：AI 回复里的路径（如 `D:\doc-center\...md`、`docs/fork/`、安装包路径）不可点击，用户只能手动去资源管理器找 | 期望：①左键可预览文档（MD 等）在右侧预览面板打开；②右键「在资源管理器中打开」（文件定位到所在目录）。范围：回复文本中的路径（含行内代码） |
+| REQ-012 | 需求 | 消息中的文件/目录路径可交互：左键预览、右键在资源管理器打开 | 中 | fixed | 注入点：MarkdownView 的 code 分支（`Markdown/index.tsx:91-97`、`CodeBlock.tsx:100-107`）。仅行内单行 code 识别 | `05d42ac`：`inlinePathDetection` 保守识别（绝对路径带扩展名/斜杠，相对路径限 docs/packages/scripts/resources/tests/src）；左键复用 `onLocalFileLink`，右键 `shell.showItemInFolder`；拒绝 URL/glob/traversal。测试 37 + 回归 78 passed。**正文裸露路径未覆盖（后续单列）** |
 | REQ-013 | 需求 | 编辑 MD 文档后，已打开的预览面板自动刷新 | 中 | fixed | 根因：预览打开时一次性读取无重读；既有 fileStream 只覆盖后端写入，目录监听只标记 stale（`PreviewContext.tsx:584-614`、`useLocalFilePreview.ts:29-95`） | `6c5d38d`：project 文件复用目录信号 350ms 防抖重载；local/upload 新增主进程单文件监听（`fileWatchService`，refcount + 绝对路径校验，切换/关闭取消）。单测 280 passed。**Electron 运行时未实测，待出包人工验收** |
 
 ## 二、已完成（fixed / verified / wontfix）
