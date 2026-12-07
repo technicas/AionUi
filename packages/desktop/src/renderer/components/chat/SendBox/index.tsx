@@ -1584,7 +1584,7 @@ const SendBox: React.FC<{
       message.warning(t('messages.conversationInProgress'));
       return;
     }
-    if (!input.trim() && domSnippets.length === 0) {
+    if (!input.trim() && domSnippets.length === 0 && !hasPendingAttachments) {
       return;
     }
     console.info('[sendbox]', {
@@ -1671,6 +1671,10 @@ const SendBox: React.FC<{
   const { handleLiveTranscript } = useLiveTranscriptInsertion(speechDispatch.dispatch);
 
   const hasDraftToSend = input.trim().length > 0 || domSnippets.length > 0;
+  // Sending is also valid with attachments alone (a pasted or dropped image
+  // with no caption). The Draft box keeps its text-only gate: queued items
+  // require input text, so enabling it here would produce a dead action.
+  const canSubmitMessage = hasDraftToSend || hasPendingAttachments;
 
   const addToDraftLabel = t('conversation.commandQueue.addToQueue', { defaultValue: 'Save to Draft box' });
   const sendNowLabel = t('conversation.commandQueue.sendNow', { defaultValue: 'Send now' });
@@ -1707,7 +1711,7 @@ const SendBox: React.FC<{
     return true;
   };
 
-  const isSendActionDisabled = disabled || sendDisabled || isUploading || !hasDraftToSend;
+  const isSendActionDisabled = disabled || sendDisabled || isUploading || !canSubmitMessage;
   const isDraftActionDisabled = disabled || addToDraftDisabled || isUploading || !hasDraftToSend || !onAddToDraft;
   const hasDraftAction = Boolean(onAddToDraft);
   const sendButtonShapeStyle: React.CSSProperties = {

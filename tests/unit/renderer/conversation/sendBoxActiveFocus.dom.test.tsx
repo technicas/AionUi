@@ -143,6 +143,7 @@ const SendBoxHarness = ({
   initialValue = '',
   onSend = vi.fn().mockResolvedValue(undefined),
   onAddToDraft,
+  hasPendingAttachments = false,
 }: {
   active?: boolean;
   onFocused?: () => void;
@@ -150,6 +151,7 @@ const SendBoxHarness = ({
   initialValue?: string;
   onSend?: (message: string) => Promise<void | false>;
   onAddToDraft?: () => void;
+  hasPendingAttachments?: boolean;
 }) => {
   const [value, setValue] = useState(initialValue);
   return (
@@ -161,6 +163,7 @@ const SendBoxHarness = ({
       onFocused={onFocused}
       disabled={disabled}
       onAddToDraft={onAddToDraft}
+      hasPendingAttachments={hasPendingAttachments}
     />
   );
 };
@@ -304,6 +307,46 @@ describe('SendBox selection→focus downward effect', () => {
     screen.getByRole('button', { name: 'outside' }).focus();
     await waitFor(() => expect(screen.getByRole('button', { name: 'outside' })).toHaveFocus());
     expect(textarea).not.toHaveFocus();
+  });
+
+  it('allows sending an image-only draft (no text) once an attachment is pending', () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(<SendBoxHarness initialValue='' hasPendingAttachments onSend={onSend} />);
+
+    const sendButton = screen.getByTestId('sendbox-send-btn');
+    expect((sendButton as HTMLButtonElement).disabled).toBe(false);
+
+    const textarea = screen.getByTestId('sendbox-input');
+    fireEvent.keyDown(textarea, { key: 'Enter', code: 'Enter' });
+
+    expect(onSend).toHaveBeenCalledWith('');
+  });
+
+  it('keeps send disabled with neither text nor attachments', () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(<SendBoxHarness initialValue='' onSend={onSend} />);
+
+    expect((screen.getByTestId('sendbox-send-btn') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(screen.getByTestId('sendbox-input'), { key: 'Enter', code: 'Enter' });
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('still blocks sending while an attachment uploads', () => {
+    uploadingRef.current = true;
+    messageWarningMock.mockClear();
+    const onSend = vi.fn().mockResolvedValue(undefined);
+
+    try {
+      render(<SendBoxHarness initialValue='' hasPendingAttachments onSend={onSend} />);
+      expect((screen.getByTestId('sendbox-send-btn') as HTMLButtonElement).disabled).toBe(true);
+
+      fireEvent.keyDown(screen.getByTestId('sendbox-input'), { key: 'Enter', code: 'Enter' });
+
+      expect(onSend).not.toHaveBeenCalled();
+      expect(messageWarningMock).toHaveBeenCalledWith('conversation.sendbox.attachmentsUploading');
+    } finally {
+      uploadingRef.current = false;
+    }
   });
 
   it('warns and keeps the draft when Enter is pressed while attachments upload', () => {
