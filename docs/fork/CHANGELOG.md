@@ -4,6 +4,19 @@
 
 ## 2026-12-07
 
+### 22:13 REQ-017 / BUG-014 收尾构建
+- 基线：`f41dce0`（AionUi，`maintain/v2.2.x`）+ AionCore `13b4d2a7`（未变）
+- 内容：
+  - `5a0f627` REQ-017：不支持预览的路径也显示下划线与手形光标
+  - `2713902` BUG-014 收尾：上传中按 Enter 改为 i18n 提示；`AionrsSendBox` busy 改为 `enqueue`
+- 打包内 aioncore：`c93de568c3a79f9a3b5a58448d807632f9e3430932e56db176fb25a0cceb40bd`（与 bundle 一致）
+- 安装包：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,761,133 B
+- sha256：`760a87be96f02316e1e83a2b292923b557382d300f94831b6e9f746cadadb00c`
+- 免安装主程序：`win-unpacked\AionUi.exe` 204,521,984 B，sha256 `81eba6df7e6708fabe6c20e540e83292e0c5265508e3cd0538211a87e6bd8911`
+- asar 抽查：`textUnderlineOffset` 4、`canReveal` 2、`attachmentsUploading` 27、`aionpro` 0
+- 构建：`bun run package` + `bun run dist:win` 均 exit 0，未触碰 `D:\AionUi\App`
+- 人工验收：MT-010（REQ-017）、MT-011/012（BUG-014 收尾）
+
 ### 19:09 BUG-015/016 修复构建
 - 基线：`ece36f1`（AionUi）+ `13b4d2a7`（AionCore）
 - 内容：Windows 右键定位选中文件（`explorer /select`）；文案统一「在资源管理器中打开」
