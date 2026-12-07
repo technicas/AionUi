@@ -595,7 +595,7 @@
     "mediaPathFallback": "This agent has no native support for this file type; it will be sent as a file path.",
     "attachmentsUploading": "Attachments are still uploading. Please wait.",
     "replySuggestMaterialize": "Turn into input",
-    "immediateUnsupported": "This agent cannot receive a mid-turn message; queued instead.",
+    "immediateUnsupported": "This agent cannot accept an immediate insert; queued instead.",
     "hintWithSessions": "Type / for commands, @ for files, @@ for conversations, ↑/↓ for history"
   },
   "agentTip": {

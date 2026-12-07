@@ -597,7 +597,7 @@
     "mediaPathFallback": "Bu ajan bu dosya türünü yerel olarak desteklemiyor; dosya yolu olarak gönderilecek.",
     "attachmentsUploading": "Ekler hâlâ yükleniyor. Lütfen bekleyin.",
     "replySuggestMaterialize": "Girdiye dönüştür",
-    "immediateUnsupported": "Bu ajan tur ortası mesaj kabul etmiyor; mesaj kuyruğa alındı.",
+    "immediateUnsupported": "Bu ajan anında eklemeyi desteklemiyor; mesaj kuyruğa alındı.",
     "hintWithSessions": "Komutlar için /, dosyalar için @, sohbetler için @@, geçmiş için ↑/↓"
   },
   "agentTip": {

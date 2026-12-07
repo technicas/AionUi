@@ -1415,9 +1415,9 @@
   "teamParallelColumns": "Roles por pantalla",
   "teamParallelColumnsDesc": "Vista paralela: cuántos miembros del equipo comparten la pantalla. El resto se desplaza horizontalmente.",
   "chatSendMode": "Envío mientras el agente trabaja",
-  "chatSendModeDesc": "En cola espera a que termine el turno actual. Enviar de inmediato (interrumpir) solo funciona si el agente acepta mensajes a mitad de turno; si no, se encola automáticamente.",
+  "chatSendModeDesc": "En cola envía tras el turno actual. Insertar en el turno actual solo funciona si el agente lo admite; si no, se encola automáticamente.",
   "chatSendModeQueue": "En cola",
-  "chatSendModeImmediate": "Enviar de inmediato (interrumpir)",
+  "chatSendModeImmediate": "Insertar en el turno actual",
   "crossSessionMessageDisabledBanner": "Los mensajes entre conversaciones están desactivados, la mención @@ no está disponible.",
   "crossSessionMessageResume": "Volver a activar",
   "crossSessionMessageUpdateFailed": "No se pudo actualizar el ajuste de mensajes entre conversaciones"

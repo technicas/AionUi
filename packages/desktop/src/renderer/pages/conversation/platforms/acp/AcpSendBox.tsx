@@ -451,7 +451,7 @@ Please check your local CLI tool authentication status`,
         if (wantsImmediate) {
           Message.warning(
             t('conversation.sendbox.immediateUnsupported', {
-              defaultValue: 'This agent cannot receive a mid-turn message; queued instead.',
+              defaultValue: 'This agent cannot accept an immediate insert; queued instead.',
             })
           );
         }

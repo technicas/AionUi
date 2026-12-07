@@ -595,7 +595,7 @@
     "mediaPathFallback": "該 Agent 不原生支援此檔案類型，將以檔案路徑形式傳送。",
     "attachmentsUploading": "附件正在上傳，請稍候。",
     "replySuggestMaterialize": "轉為輸入",
-    "immediateUnsupported": "目前 Agent 不支援中途接收訊息，已改為排隊傳送。",
+    "immediateUnsupported": "該 Agent 不支援立即插入，已改為排隊。",
     "hintWithSessions": "輸入 / 喚起命令，@ 引用檔案，@@ 引用對話，↑/↓ 切換歷史訊息"
   },
   "agentTip": {

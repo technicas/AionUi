@@ -596,7 +596,7 @@
     "mediaPathFallback": "Este agente no admite este tipo de archivo de forma nativa; se enviará como ruta de archivo.",
     "attachmentsUploading": "Los archivos adjuntos aún se están subiendo. Espera, por favor.",
     "replySuggestMaterialize": "Convertir en entrada",
-    "immediateUnsupported": "Este agente no acepta mensajes a mitad de turno; se puso en cola.",
+    "immediateUnsupported": "Este agente no admite inserción inmediata; se puso en cola.",
     "hintWithSessions": "/ para comandos, @ para archivos, @@ para conversaciones, ↑/↓ para el historial"
   },
   "agentTip": {

@@ -1417,9 +1417,9 @@
   "teamParallelColumns": "一屏顯示的角色數",
   "teamParallelColumnsDesc": "並行檢視：同一畫面顯示幾位團隊成員，其餘橫向捲動查看。",
   "chatSendMode": "生成中傳送訊息",
-  "chatSendModeDesc": "排隊會等目前回合結束後傳送；立即傳送（插話）僅在 Agent 支援中途接收時可用，否則自動退回排隊。",
+  "chatSendModeDesc": "排隊會等目前回合結束後傳送；立即插入目前回合僅在 Agent 支援時可用，否則自動退回排隊。",
   "chatSendModeQueue": "排隊",
-  "chatSendModeImmediate": "立即傳送（插話）",
+  "chatSendModeImmediate": "立即插入目前回合",
   "crossSessionMessageDisabledBanner": "跨對話訊息已關閉，輸入框的 @@ 對話提及不可用。",
   "crossSessionMessageResume": "重新開啟",
   "crossSessionMessageUpdateFailed": "跨對話訊息設定更新失敗"

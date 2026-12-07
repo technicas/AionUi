@@ -1415,9 +1415,9 @@
   "teamParallelColumns": "Ekran başına rol",
   "teamParallelColumnsDesc": "Paralel görünüm: aynı ekranda kaç ekip üyesi gösterileceği. Fazlası yatay kaydırılır.",
   "chatSendMode": "Ajan çalışırken gönderme",
-  "chatSendModeDesc": "Kuyruk mevcut turun bitmesini bekler. Hemen gönder (araya gir) yalnızca ajan tur ortası mesaj kabul ediyorsa çalışır; aksi halde mesaj otomatik kuyruğa alınır.",
+  "chatSendModeDesc": "Kuyruk mevcut turdan sonra gönderir. Mevcut tura ekleme yalnızca ajan destekliyorsa çalışır; aksi halde mesaj otomatik kuyruğa alınır.",
   "chatSendModeQueue": "Kuyruk",
-  "chatSendModeImmediate": "Hemen gönder (araya gir)",
+  "chatSendModeImmediate": "Mevcut tura ekle",
   "crossSessionMessageDisabledBanner": "Sohbetler arası mesajlar kapalı, @@ sohbet etiketi kullanılamıyor.",
   "crossSessionMessageResume": "Yeniden aç",
   "crossSessionMessageUpdateFailed": "Sohbetler arası mesaj ayarı güncellenemedi"

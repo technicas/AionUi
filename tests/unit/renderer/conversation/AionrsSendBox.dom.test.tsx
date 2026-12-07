@@ -481,7 +481,7 @@ describe('AionrsSendBox', () => {
       expect(sendMessageInvokeMock).not.toHaveBeenCalled();
       expect(enqueueMock).toHaveBeenCalledWith({ input: 'Hello', files: [] });
       expect(Message.warning).toHaveBeenCalledWith(
-        'This agent cannot receive a mid-turn message; queued instead.'
+        'This agent cannot accept an immediate insert; queued instead.'
       );
     });
 

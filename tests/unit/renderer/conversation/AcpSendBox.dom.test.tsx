@@ -887,7 +887,7 @@ describe('AcpSendBox', () => {
       expect(sendMessageInvokeMock).not.toHaveBeenCalled();
       expect(enqueueMock).toHaveBeenCalledWith({ input: 'Hello', files: [] });
       expect(messageWarningMock).toHaveBeenCalledWith(
-        'This agent cannot receive a mid-turn message; queued instead.'
+        'This agent cannot accept an immediate insert; queued instead.'
       );
     });
 

@@ -1415,9 +1415,9 @@
   "teamParallelColumns": "Rollen pro Bildschirm",
   "teamParallelColumnsDesc": "Parallele Ansicht: Anzahl der gleichzeitig sichtbaren Teammitglieder. Weitere Mitglieder sind horizontal scrollbar.",
   "chatSendMode": "Nachricht während der Antwort",
-  "chatSendModeDesc": "Warteschlange: nach dem aktuellen Turn senden. Sofort senden (einwerfen) nur, wenn der Agent Mid-Turn-Nachrichten unterstützt – sonst wird automatisch eingereiht.",
+  "chatSendModeDesc": "Warteschlange sendet nach dem aktuellen Turn. Einfügen in den aktuellen Turn nur, wenn der Agent es unterstützt – sonst automatisch eingereiht.",
   "chatSendModeQueue": "Warteschlange",
-  "chatSendModeImmediate": "Sofort senden (einwerfen)",
+  "chatSendModeImmediate": "Sofort in aktuellen Turn einfügen",
   "crossSessionMessageDisabledBanner": "Nachrichten zwischen Unterhaltungen sind aus, die @@-Erwähnung ist nicht verfügbar.",
   "crossSessionMessageResume": "Wieder einschalten",
   "crossSessionMessageUpdateFailed": "Einstellung konnte nicht aktualisiert werden"
