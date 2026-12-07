@@ -1414,6 +1414,10 @@
   "crossSessionMessageDesc": "Permet aux agents d'envoyer des messages à vos autres conversations. La désactivation coupe aussi la mention @@ dans la zone de saisie.",
   "teamParallelColumns": "Rôles par écran",
   "teamParallelColumnsDesc": "Vue parallèle : nombre de membres affichés côte à côte. Les autres défilent horizontalement.",
+  "chatSendMode": "Envoi pendant le travail de l’agent",
+  "chatSendModeDesc": "La file attend la fin du tour en cours. L’envoi immédiat (interjection) ne fonctionne que si l’agent accepte les messages en cours de tour ; sinon le message est mis en file.",
+  "chatSendModeQueue": "File d’attente",
+  "chatSendModeImmediate": "Envoyer immédiatement (interjection)",
   "crossSessionMessageDisabledBanner": "Les messages entre conversations sont désactivés, la mention @@ est indisponible.",
   "crossSessionMessageResume": "Réactiver",
   "crossSessionMessageUpdateFailed": "Échec de la mise à jour du réglage des messages entre conversations"

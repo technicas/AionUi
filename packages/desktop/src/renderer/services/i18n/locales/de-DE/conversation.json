@@ -596,6 +596,7 @@
     "mediaPathFallback": "Dieser Agent unterstützt diesen Dateityp nicht nativ; die Datei wird als Dateipfad gesendet.",
     "attachmentsUploading": "Anhänge werden noch hochgeladen. Bitte warten.",
     "replySuggestMaterialize": "Als Eingabe übernehmen",
+    "immediateUnsupported": "Dieser Agent kann keine Nachricht mitten im Turn empfangen; stattdessen eingereiht.",
     "hintWithSessions": "/ für Befehle, @ für Dateien, @@ für Unterhaltungen, ↑/↓ für Verlauf"
   },
   "agentTip": {

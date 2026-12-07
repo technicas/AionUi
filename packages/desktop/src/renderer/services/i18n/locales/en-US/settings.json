@@ -1414,6 +1414,10 @@
   "crossSessionMessageDesc": "Let agents send messages to your other conversations. Turning this off also disables the @@ conversation mention in the input box.",
   "teamParallelColumns": "Roles shown per screen",
   "teamParallelColumnsDesc": "Parallel view: how many team members share the viewport. Extra members scroll horizontally.",
+  "chatSendMode": "Sending while the agent is busy",
+  "chatSendModeDesc": "Queue waits for the current turn to finish. Send immediately (interject) works only when the agent accepts mid-turn messages; otherwise the message is queued automatically.",
+  "chatSendModeQueue": "Queue",
+  "chatSendModeImmediate": "Send immediately (interject)",
   "crossSessionMessageDisabledBanner": "Cross-conversation messages are off, so the @@ conversation mention is unavailable.",
   "crossSessionMessageResume": "Turn back on",
   "crossSessionMessageUpdateFailed": "Failed to update the cross-conversation message setting"

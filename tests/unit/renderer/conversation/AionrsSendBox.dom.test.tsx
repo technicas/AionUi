@@ -22,6 +22,8 @@ const {
   draftMutateMock,
   draftContentRef,
   runtimeViewIsProcessingRef,
+  runtimeSupportsMidturnRef,
+  sendModeRef,
 } = vi.hoisted(() => ({
   ensureConversationRuntimeMock: vi.fn().mockResolvedValue({ recovered: false, config_options: [], runtime: null }),
   sendMessageInvokeMock: vi.fn().mockResolvedValue(undefined),
@@ -37,6 +39,8 @@ const {
   draftMutateMock: vi.fn(),
   draftContentRef: { current: '' },
   runtimeViewIsProcessingRef: { current: false },
+  runtimeSupportsMidturnRef: { current: false },
+  sendModeRef: { current: 'queue' as 'queue' | 'immediate' },
 }));
 
 vi.mock('@/common', () => ({
@@ -212,12 +216,19 @@ vi.mock('@/renderer/pages/conversation/runtime/useConversationRuntimeView', () =
     get isProcessing() {
       return runtimeViewIsProcessingRef.current;
     },
+    get supportsMidturnDelivery() {
+      return runtimeSupportsMidturnRef.current;
+    },
     state: 'idle',
     markSendStarted: markSendStartedMock,
     markSendAccepted: markSendAcceptedMock,
     markSendFailed: markSendFailedMock,
   }),
 }));
+vi.mock('@/renderer/hooks/chat/useChatSendMode', () => ({
+  useChatSendMode: () => [sendModeRef.current, vi.fn()],
+}));
+
 vi.mock('@/renderer/pages/conversation/utils/conversationCache', () => ({
   getConversationOrNull: vi.fn().mockResolvedValue({
     extra: {
@@ -305,6 +316,9 @@ const modelSelection = {
 describe('AionrsSendBox', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    runtimeViewIsProcessingRef.current = false;
+    runtimeSupportsMidturnRef.current = false;
+    sendModeRef.current = 'queue';
     ensureConversationRuntimeMock.mockResolvedValue({ recovered: false, config_options: [], runtime: null });
     useTeamPermissionMock.mockReturnValue(null);
     draftContentRef.current = '';
@@ -448,6 +462,44 @@ describe('AionrsSendBox', () => {
       expect(sendMessageInvokeMock).not.toHaveBeenCalled();
       expect(enqueueMock).toHaveBeenCalledWith({ input: 'Hello', files: [] });
       expect(clearFilesMock).toHaveBeenCalled();
+      expect(Message.warning).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the queue with a notice when immediate mode is unsupported', async () => {
+      runtimeViewIsProcessingRef.current = true;
+      runtimeSupportsMidturnRef.current = false;
+      sendModeRef.current = 'immediate';
+      enqueueMock.mockReturnValue({ id: 'q-immediate', input: 'Hello', files: [], created_at: 0 });
+
+      render(<AionrsSendBox conversation_id='conv-1' modelSelection={modelSelection} />);
+      await waitFor(() => expect(ensureConversationRuntimeMock).toHaveBeenCalledWith('conv-1'));
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'send' }).click();
+      });
+
+      expect(sendMessageInvokeMock).not.toHaveBeenCalled();
+      expect(enqueueMock).toHaveBeenCalledWith({ input: 'Hello', files: [] });
+      expect(Message.warning).toHaveBeenCalledWith(
+        'This agent cannot receive a mid-turn message; queued instead.'
+      );
+    });
+
+    it('delivers mid-turn when immediate mode is selected and the runtime supports it', async () => {
+      runtimeViewIsProcessingRef.current = true;
+      runtimeSupportsMidturnRef.current = true;
+      sendModeRef.current = 'immediate';
+      sendMessageInvokeMock.mockResolvedValue({ turn_id: 'turn-1', runtime: null, msg_id: 'msg-1' });
+
+      render(<AionrsSendBox conversation_id='conv-1' modelSelection={modelSelection} />);
+      await waitFor(() => expect(ensureConversationRuntimeMock).toHaveBeenCalledWith('conv-1'));
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'send' }).click();
+      });
+
+      await waitFor(() => expect(sendMessageInvokeMock).toHaveBeenCalledTimes(1));
+      expect(enqueueMock).not.toHaveBeenCalled();
       expect(Message.warning).not.toHaveBeenCalled();
     });
 

@@ -52,6 +52,7 @@ import { Button, Message, Tag } from '@arco-design/web-react';
 import { Brain, Lightning, MagicHat, Shield } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useChatSendMode } from '@/renderer/hooks/chat/useChatSendMode';
 import { classifyConversationBusyError } from '../conversationBusyError';
 import { useAionrsMessage } from './useAionrsMessage';
 import type { AionrsModelSelection } from './useAionrsModelSelection';
@@ -385,21 +386,33 @@ const AionrsSendBox: React.FC<{
   const [selectedSessions, setSelectedSessions] = useState<SessionRef[]>([]);
   const { enabled: crossSessionEnabled } = useCrossSessionMessageEnabled();
 
-  // aionrs backends never support mid-turn delivery, so a send attempt while
-  // the agent is replying is queued instead of rejected — same outcome as the
-  // explicit "add to queue" entry, and attachments ride along in `files`.
-  // Returning `false` is kept for the only failure that must restore the draft
-  // (queue validation rejected it).
+  // While the agent is replying, the user's setting decides between queueing
+  // (default) and interjecting. aionrs currently reports no mid-turn delivery,
+  // so "immediate" falls back to the queue with an explicit notice. The
+  // capability is read from the runtime instead of hardcoded so a future
+  // backend gains the direct path without touching this branch.
+  const [sendMode] = useChatSendMode();
   const onSendHandler = async (message: string): Promise<void | false> => {
     if (isBusy) {
-      const files = collectChatFileRefs(uploadFile, atPath);
-      const sessions = selectedSessions.length > 0 ? selectedSessions : undefined;
-      const queued = enqueue({ input: message, files, sessions });
-      if (!queued) return false;
-      clearFiles();
-      setSelectedSessions([]);
-      emitter.emit('aionrs.selected.file.clear');
-      return;
+      const wantsImmediate = sendMode === 'immediate';
+      const canInterject = wantsImmediate && runtimeView.supportsMidturnDelivery;
+      if (!canInterject) {
+        if (wantsImmediate) {
+          Message.warning(
+            t('conversation.sendbox.immediateUnsupported', {
+              defaultValue: 'This agent cannot receive a mid-turn message; queued instead.',
+            })
+          );
+        }
+        const files = collectChatFileRefs(uploadFile, atPath);
+        const sessions = selectedSessions.length > 0 ? selectedSessions : undefined;
+        const queued = enqueue({ input: message, files, sessions });
+        if (!queued) return false;
+        clearFiles();
+        setSelectedSessions([]);
+        emitter.emit('aionrs.selected.file.clear');
+        return;
+      }
     }
 
     const filesToSend = collectChatFileRefs(uploadFile, atPath);

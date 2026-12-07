@@ -595,6 +595,7 @@
     "mediaPathFallback": "このエージェントはこのファイル形式をネイティブに扱えないため、ファイルパスとして送信されます。",
     "attachmentsUploading": "添付ファイルをアップロード中です。しばらくお待ちください。",
     "replySuggestMaterialize": "入力欄に反映",
+    "immediateUnsupported": "このエージェントはターン途中のメッセージを受け取れないため、キューに追加しました。",
     "hintWithSessions": "/ でコマンド、@ でファイル、@@ で会話を参照、↑/↓ で履歴"
   },
   "agentTip": {

@@ -276,6 +276,13 @@ vi.mock('@/renderer/pages/conversation/platforms/useConversationCommandQueue', (
 vi.mock('@/renderer/pages/conversation/runtime/useConversationRuntimeView', () => ({
   useConversationRuntimeView: () => runtimeViewMock,
 }));
+
+const { sendModeRef } = vi.hoisted(() => ({
+  sendModeRef: { current: 'queue' as 'queue' | 'immediate' },
+}));
+vi.mock('@/renderer/hooks/chat/useChatSendMode', () => ({
+  useChatSendMode: () => [sendModeRef.current, vi.fn()],
+}));
 vi.mock('@/renderer/pages/conversation/Preview', () => ({
   usePreviewContext: () => ({
     setSendBoxHandler: setSendBoxHandlerMock,
@@ -353,6 +360,7 @@ describe('AcpSendBox', () => {
     runtimeViewMock.canSendMessage = true;
     runtimeViewMock.activeTurnId = null;
     runtimeViewMock.supportsMidturnDelivery = false;
+    sendModeRef.current = 'queue';
     draftContentRef.current = '';
     collectChatFileRefsMock.mockReturnValue([]);
     enqueueMock.mockReturnValue({ id: 'queued-test', input: '', files: [], created_at: 0 });
@@ -826,6 +834,61 @@ describe('AcpSendBox', () => {
       };
       expect(props.onAddToDraft).toBeDefined();
       expect(props.addToDraftDisabled).toBe(true);
+    });
+
+    it('queues for a supporting agent too when the mode is the default queue', async () => {
+      runtimeViewMock.supportsMidturnDelivery = true;
+      runtimeViewMock.isProcessing = true;
+      runtimeViewMock.canSendMessage = true;
+      sendModeRef.current = 'queue';
+
+      render(<AcpSendBox conversation_id='conv-1' backend='claude' messageState={makeMessageState()} />);
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'send' }).click();
+      });
+
+      expect(sendMessageInvokeMock).not.toHaveBeenCalled();
+      expect(enqueueMock).toHaveBeenCalledWith({ input: 'Hello', files: [] });
+      expect(messageWarningMock).not.toHaveBeenCalled();
+    });
+
+    it('delivers mid-turn for a supporting agent when immediate mode is selected', async () => {
+      runtimeViewMock.supportsMidturnDelivery = true;
+      runtimeViewMock.isProcessing = true;
+      runtimeViewMock.canSendMessage = true;
+      sendModeRef.current = 'immediate';
+      sendMessageInvokeMock.mockResolvedValue({ turn_id: 'turn-1', runtime: null, msg_id: 'msg-1' });
+
+      render(<AcpSendBox conversation_id='conv-1' backend='claude' messageState={makeMessageState()} />);
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'send' }).click();
+      });
+
+      await waitFor(() => expect(sendMessageInvokeMock).toHaveBeenCalledTimes(1));
+      expect(enqueueMock).not.toHaveBeenCalled();
+      expect(messageWarningMock).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the queue with a notice when immediate is selected for a non-supporting agent', async () => {
+      runtimeViewMock.supportsMidturnDelivery = false;
+      runtimeViewMock.isProcessing = true;
+      runtimeViewMock.canSendMessage = true;
+      sendModeRef.current = 'immediate';
+      enqueueMock.mockReturnValue({ id: 'q-immediate', input: 'Hello', files: [], created_at: 0 });
+
+      render(<AcpSendBox conversation_id='conv-1' backend='antigravity' messageState={makeMessageState()} />);
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'send' }).click();
+      });
+
+      expect(sendMessageInvokeMock).not.toHaveBeenCalled();
+      expect(enqueueMock).toHaveBeenCalledWith({ input: 'Hello', files: [] });
+      expect(messageWarningMock).toHaveBeenCalledWith(
+        'This agent cannot receive a mid-turn message; queued instead.'
+      );
     });
 
     it('queues the draft for a non-supporting agent while replying instead of rejecting it', async () => {

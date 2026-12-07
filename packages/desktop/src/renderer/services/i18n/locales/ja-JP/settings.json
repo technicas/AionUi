@@ -1416,6 +1416,10 @@
   "crossSessionMessageDesc": "エージェントが他の会話にメッセージを送れるようにします。オフにすると入力欄の @@ 会話メンションも無効になります。",
   "teamParallelColumns": "1画面に表示するロール数",
   "teamParallelColumnsDesc": "並列ビューで同時に表示するチームメンバー数。超過分は横スクロールします。",
+  "chatSendMode": "エージェント実行中の送信",
+  "chatSendModeDesc": "キューは現在のターン終了後に送信します。即時送信（割り込み）はエージェントがターン途中の受信に対応している場合のみ有効で、未対応なら自動的にキューに入ります。",
+  "chatSendModeQueue": "キュー",
+  "chatSendModeImmediate": "即時送信（割り込み）",
   "crossSessionMessageDisabledBanner": "会話間メッセージはオフです。入力欄の @@ 会話メンションは使用できません。",
   "crossSessionMessageResume": "再度オンにする",
   "crossSessionMessageUpdateFailed": "会話間メッセージ設定の更新に失敗しました"
