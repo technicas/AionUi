@@ -165,3 +165,30 @@ describe('useSlashCommandController — Enter never sends while a command query 
     expect(onExecuteBuiltin).not.toHaveBeenCalled();
   });
 });
+
+describe('useSlashCommandController — loading catalogue', () => {
+  it('keeps the menu open with no commands while the catalogue is loading', () => {
+    const { result } = renderHook(() =>
+      useSlashCommandController({ input: '/', commands: [], loading: true })
+    );
+
+    expect(result.current.isOpen).toBe(true);
+    expect(result.current.filteredCommands).toEqual([]);
+  });
+
+  it('closes when loading finishes without commands, and lists once they arrive', () => {
+    const { result, rerender } = renderHook(
+      ({ loading, commands }: { loading: boolean; commands: SlashCommandItem[] }) =>
+        useSlashCommandController({ input: '/', commands, loading }),
+      { initialProps: { loading: true, commands: [] as SlashCommandItem[] } }
+    );
+    expect(result.current.isOpen).toBe(true);
+
+    rerender({ loading: false, commands: [] });
+    expect(result.current.isOpen).toBe(false);
+
+    rerender({ loading: false, commands: COMMANDS });
+    expect(result.current.isOpen).toBe(true);
+    expect(result.current.filteredCommands.map((command) => command.name)).toEqual(['gogogo', 'greet']);
+  });
+});

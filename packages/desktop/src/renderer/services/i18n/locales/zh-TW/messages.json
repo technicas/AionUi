@@ -33,6 +33,7 @@
   "atSession.empty": "找不到對話",
   "atSession.menuLabel": "對話提及",
   "slash.title": "命令",
+  "slash.loadingCommands": "指令載入中…",
   "slash.hint": "輸入 / 開啟命令選單",
   "slash.empty": "找不到命令",
   "export.commandDescription": "將目前對話匯出到檔案或剪貼簿",

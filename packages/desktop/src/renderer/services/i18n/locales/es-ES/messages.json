@@ -33,6 +33,7 @@
   "atSession.empty": "No se encontraron conversaciones",
   "atSession.menuLabel": "Menciones de conversación",
   "slash.title": "Comandos",
+  "slash.loadingCommands": "Cargando comandos…",
   "slash.hint": "Escribe / para abrir el menú de comandos",
   "slash.empty": "No se encontraron comandos",
   "export.commandDescription": "Exportar la conversación actual a un archivo o portapapeles",

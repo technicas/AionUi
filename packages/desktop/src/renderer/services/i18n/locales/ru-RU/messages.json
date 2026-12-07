@@ -31,6 +31,7 @@
   "availableCommands_few": "{{count}} доступные команды",
   "availableCommands_many": "{{count}} доступных команд",
   "slash.title": "Команды",
+  "slash.loadingCommands": "Загрузка команд…",
   "slash.hint": "Введите / для открытия меню команд",
   "slash.empty": "Команды не найдены",
   "export.commandDescription": "Экспортировать текущий диалог в файл или буфер обмена",

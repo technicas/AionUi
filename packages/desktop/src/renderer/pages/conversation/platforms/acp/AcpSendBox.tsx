@@ -122,6 +122,7 @@ const AcpSendBox: React.FC<{
     resetState,
     hasThinkingMessage,
     slashCommands,
+    slashCommandsLoading,
     tokenUsage,
     context_limit,
   } = messageState;
@@ -924,6 +925,7 @@ Please check your local CLI tool authentication status`,
         }
         onSend={onSendHandler}
         slash_commands={slashCommands}
+        slash_commands_loading={slashCommandsLoading}
         onSlashBuiltinCommand={onSlashBuiltinCommand}
         allowSendWhileLoading
         compactActions={false}

@@ -33,6 +33,7 @@
   "atSession.empty": "Keine Unterhaltungen gefunden",
   "atSession.menuLabel": "Unterhaltungs-Erwähnungen",
   "slash.title": "Befehle",
+  "slash.loadingCommands": "Befehle werden geladen…",
   "slash.hint": "/ eingeben, um das Befehlsmenü zu öffnen",
   "slash.empty": "Keine Befehle gefunden",
   "export.commandDescription": "Das aktuelle Gespräch in eine Datei oder Zwischenablage exportieren",

@@ -33,6 +33,7 @@
   "atSession.empty": "No conversations found",
   "atSession.menuLabel": "Conversation mentions",
   "slash.title": "Commands",
+  "slash.loadingCommands": "Loading commands…",
   "slash.hint": "Type / to open command menu",
   "slash.empty": "No commands found",
   "export.commandDescription": "Export the current conversation to a file or clipboard",

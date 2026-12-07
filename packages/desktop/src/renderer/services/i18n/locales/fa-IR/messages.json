@@ -33,6 +33,7 @@
   "atSession.empty": "گفتگویی یافت نشد",
   "atSession.menuLabel": "اشاره به گفتگو",
   "slash.title": "دستورات",
+  "slash.loadingCommands": "در حال بارگذاری دستورات…",
   "slash.hint": "برای باز کردن منوی دستورات / تایپ کنید",
   "slash.empty": "دستوری پیدا نشد",
   "export.commandDescription": "خروجی گرفتن از گفتگوی فعلی به فایل یا کلیپ‌بورد",

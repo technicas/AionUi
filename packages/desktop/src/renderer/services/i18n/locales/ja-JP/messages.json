@@ -33,6 +33,7 @@
   "atSession.empty": "会話が見つかりません",
   "atSession.menuLabel": "会話メンション",
   "slash.title": "コマンド",
+  "slash.loadingCommands": "コマンドを読み込み中…",
   "slash.hint": "/ を入力してコマンドメニューを開く",
   "slash.empty": "コマンドが見つかりません",
   "export.commandDescription": "現在の会話をファイルまたはクリップボードにエクスポートします",

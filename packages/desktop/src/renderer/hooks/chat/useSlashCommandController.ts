@@ -84,12 +84,17 @@ function getSelectionBehavior(command: SlashCommandItem): 'execute' | 'insert' {
 interface UseSlashCommandControllerOptions {
   input: string;
   commands: SlashCommandItem[];
+  /**
+   * The catalogue is still loading. Keeps the `/` menu open even with zero
+   * matches so the user sees a loading row instead of no feedback at all.
+   */
+  loading?: boolean;
   onExecuteBuiltin?: (name: string) => void;
   onSelectTemplate?: (name: string) => void;
 }
 
 export function useSlashCommandController(options: UseSlashCommandControllerOptions) {
-  const { input, commands, onExecuteBuiltin, onSelectTemplate } = options;
+  const { input, commands, loading = false, onExecuteBuiltin, onSelectTemplate } = options;
   const query = useMemo(() => matchSlashQuery(input), [input]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [dismissed, setDismissed] = useState(false);
@@ -109,7 +114,7 @@ export function useSlashCommandController(options: UseSlashCommandControllerOpti
     return filterSlashCommands(commands, query);
   }, [commands, query]);
 
-  const isOpen = query !== null && !dismissed && filteredCommands.length > 0;
+  const isOpen = query !== null && !dismissed && (loading || filteredCommands.length > 0);
 
   // Latest values mirrored into refs so the keydown handler can decide from a
   // freshly-computed command list (see onKeyDown) without depending on the

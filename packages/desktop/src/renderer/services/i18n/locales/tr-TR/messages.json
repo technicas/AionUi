@@ -33,6 +33,7 @@
   "atSession.empty": "Sohbet bulunamadı",
   "atSession.menuLabel": "Sohbet bahsetmeleri",
   "slash.title": "Komutlar",
+  "slash.loadingCommands": "Komutlar yükleniyor…",
   "slash.hint": "/ yazarak komut menüsünü aç",
   "slash.empty": "Komut bulunamadı",
   "export.commandDescription": "Geçerli konuşmayı dosyaya veya panoya aktar",

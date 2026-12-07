@@ -262,6 +262,8 @@ const SendBox: React.FC<{
   addToDraftTooltip?: React.ReactNode;
   sendDisabledTooltip?: React.ReactNode;
   slash_commands?: SlashCommandItem[];
+  /** The agent's command catalogue is still being fetched (AGENT_NOT_READY retries). */
+  slash_commands_loading?: boolean;
   onSlashBuiltinCommand?: (name: string) => void;
   hasPendingAttachments?: boolean;
   enableBtw?: boolean;
@@ -322,6 +324,7 @@ const SendBox: React.FC<{
   addToDraftTooltip,
   sendDisabledTooltip,
   slash_commands = [],
+  slash_commands_loading = false,
   onSlashBuiltinCommand,
   hasPendingAttachments = false,
   enableBtw = false,
@@ -655,6 +658,7 @@ const SendBox: React.FC<{
   const slashController = useSlashCommandController({
     input,
     commands: mergedSlashCommands,
+    loading: slash_commands_loading,
     onExecuteBuiltin: (name) => {
       if (name === 'copy') {
         const lastAssistantText = getLastAssistantText(messageList, Boolean(loading));
@@ -2043,7 +2047,8 @@ const SendBox: React.FC<{
                 hint={t('messages.slash.hint', { defaultValue: 'Type / to open command menu' })}
                 items={slashMenuItems}
                 activeIndex={slashController.activeIndex}
-                loading={false}
+                loading={slash_commands_loading && slashMenuItems.length === 0}
+                loadingText={t('messages.slash.loadingCommands', { defaultValue: 'Loading commands…' })}
                 onHoverItem={slashController.setActiveIndex}
                 onSelectItem={(item) => {
                   const targetIndex = slashController.filteredCommands.findIndex(

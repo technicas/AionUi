@@ -36,6 +36,7 @@
   "atSession.empty": "Розмов не знайдено",
   "atSession.menuLabel": "Згадки розмов",
   "slash.title": "Команди",
+  "slash.loadingCommands": "Завантаження команд…",
   "slash.hint": "Введіть /, щоб відкрити меню команд",
   "slash.empty": "Команд не знайдено",
   "export.commandDescription": "Експортувати поточний діалог у файл або буфер обміну",

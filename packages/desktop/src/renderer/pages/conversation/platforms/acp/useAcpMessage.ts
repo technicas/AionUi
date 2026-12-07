@@ -17,6 +17,7 @@ import { getConversationOrNull } from '@/renderer/pages/conversation/utils/conve
 import { isConversationProcessing } from '@/renderer/pages/conversation/utils/conversationRuntime';
 import { beginConversationTurn, endConversationTurn } from '@/renderer/pages/conversation/utils/conversationTurnClock';
 import { ensureConversationRuntime } from '@/renderer/pages/conversation/utils/ensureConversationRuntime';
+import { isAgentNotReadyError, SLASH_COMMANDS_RETRY_MS } from './slashCommandReadiness';
 import type { ThoughtData } from '@/renderer/components/chat/ThoughtDisplay';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -39,6 +40,8 @@ export type UseAcpMessageReturn = {
   context_limit: number;
   hasThinkingMessage: boolean;
   slashCommands: SlashCommandItem[];
+  /** Catalogue is still being fetched/retried (AGENT_NOT_READY). */
+  slashCommandsLoading: boolean;
   fetchSlashCommands: () => void;
 };
 
@@ -121,6 +124,9 @@ export const useAcpMessage = (
   const [tokenUsage, setTokenUsage] = useState<TokenUsageData | null>(null);
   const [context_limit, setContextLimit] = useState<number>(0);
   const [slashCommands, setSlashCommands] = useState<SlashCommandItem[]>([]);
+  // True until the catalogue arrives (including AGENT_NOT_READY retries) so the
+  // `/` menu can say "loading" instead of rendering nothing.
+  const [slashCommandsLoading, setSlashCommandsLoading] = useState(true);
 
   // Use refs to sync state for immediate access in event handlers
   const runningRef = useRef(running);
@@ -475,6 +481,7 @@ export const useAcpMessage = (
           const cmdData = message.data as { commands?: AvailableCommand[] };
           if (cmdData?.commands && Array.isArray(cmdData.commands)) {
             setSlashCommands(mapAcpCommandsToSlashCommands(cmdData.commands));
+            setSlashCommandsLoading(false);
           }
           break;
         }
@@ -682,20 +689,39 @@ export const useAcpMessage = (
   // StreamRelay is listening, so the initial load must come from HTTP.
   // In team mode, runtime preparation is coordinated by the team send box.
   useEffect(() => {
-    if (options?.skipWarmup && !options.prepareRuntime) return;
+    if (options?.skipWarmup && !options.prepareRuntime) {
+      // Team send box coordinates warmup; nothing is being fetched here, so do
+      // not leave the menu stuck in a loading state.
+      setSlashCommandsLoading(false);
+      return;
+    }
     let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     const runtimeReady = options?.prepareRuntime?.() ?? ensureConversationRuntime(conversation_id);
-    void runtimeReady
-      .then(() => {
+
+    const loadSlashCommands = async (): Promise<void> => {
+      if (cancelled) return;
+      setSlashCommandsLoading(true);
+      try {
+        await runtimeReady;
+        const commands = await fetchAcpSlashCommands(conversation_id);
         if (cancelled) return;
-        return fetchAcpSlashCommands(conversation_id);
-      })
-      .then((commands) => {
+        if (commands?.length) setSlashCommands(commands);
+        setSlashCommandsLoading(false);
+      } catch (error) {
         if (cancelled) return;
-        if (!commands?.length) return;
-        setSlashCommands(commands);
-      })
-      .catch(() => {});
+        if (isAgentNotReadyError(error)) {
+          // No live agent yet: stay in the loading state and ask again; the
+          // available_commands push may also arrive first and end the wait.
+          retryTimer = setTimeout(() => {
+            void loadSlashCommands();
+          }, SLASH_COMMANDS_RETRY_MS);
+          return;
+        }
+        setSlashCommandsLoading(false);
+      }
+    };
+    void loadSlashCommands();
     // Hydrate the context-usage indicator from the backend snapshot. Live
     // acp_context_usage stream events may land first, so never overwrite a
     // value that is already set.
@@ -711,6 +737,7 @@ export const useAcpMessage = (
       .catch(() => {});
     return () => {
       cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
     };
   }, [conversation_id, options?.prepareRuntime, options?.skipWarmup]);
 
@@ -762,6 +789,7 @@ export const useAcpMessage = (
     context_limit,
     hasThinkingMessage,
     slashCommands,
+    slashCommandsLoading,
     fetchSlashCommands,
   };
 };

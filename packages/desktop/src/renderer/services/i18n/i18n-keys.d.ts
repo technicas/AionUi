@@ -1263,6 +1263,7 @@ export type I18nKey =
   | 'messages.scrollToBottom'
   | 'messages.slash.empty'
   | 'messages.slash.hint'
+  | 'messages.slash.loadingCommands'
   | 'messages.slash.title'
   | 'messages.unknownMessageType'
   | 'pet.confirmBubble'

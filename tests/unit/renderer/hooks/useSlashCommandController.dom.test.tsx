@@ -60,3 +60,41 @@ describe('SlashCommandMenu highlights', () => {
     expect(highlighted.every((node) => node.classList.contains('bg-aou-2'))).toBe(true);
   });
 });
+
+describe('SlashCommandMenu loading', () => {
+  it('shows the loading row instead of the empty state while the catalogue loads', () => {
+    const { getByText, queryByText } = render(
+      <SlashCommandMenu
+        title='Commands'
+        items={[]}
+        activeIndex={0}
+        loading
+        loadingText='Loading commands…'
+        onHoverItem={vi.fn()}
+        onSelectItem={vi.fn()}
+        emptyText='No commands found'
+      />
+    );
+
+    expect(getByText('Loading commands…')).not.toBeNull();
+    expect(queryByText('No commands found')).toBeNull();
+  });
+
+  it('shows the list when loading finishes', () => {
+    const { getByText, queryByText } = render(
+      <SlashCommandMenu
+        title='Commands'
+        items={[{ key: 'review', label: '/review', description: 'Review' }]}
+        activeIndex={0}
+        loading={false}
+        loadingText='Loading commands…'
+        onHoverItem={vi.fn()}
+        onSelectItem={vi.fn()}
+        emptyText='No commands found'
+      />
+    );
+
+    expect(getByText('/review')).not.toBeNull();
+    expect(queryByText('Loading commands…')).toBeNull();
+  });
+});
