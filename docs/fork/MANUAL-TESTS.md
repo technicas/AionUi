@@ -17,7 +17,7 @@
 
 | ID | 关联 | 测试步骤 | 预期结果 | 状态 | 验证版本 |
 |---|---|---|---|---|---|
-| MT-010 | REQ-017 | 点我提供的 `D:\AionUi\testdata\sample.xls` 和 `D:\AionUi\testdata\sample.doc` | 两个路径都有下划线、悬停变手形；左键无动作；右键「在资源管理器中打开」可用 | pending | — |
+| MT-010 | REQ-017 | 点我提供的 `D:\AionUi\testdata\sample.xls` 和 `D:\AionUi\testdata\sample.doc` | 两个路径都有下划线、悬停变手形；左键无动作；右键「在资源管理器中打开」可用 | **passed** | 760a87be：用户实测下划线与手形均正常，左键无动作、右键可用 |
 | MT-011 | BUG-014 | 用 `D:\AionUi\testdata\sample.png` 上传，进度未完成时按回车 | 提示「附件正在上传，请稍候。」；输入框文字与附件都还在 | **passed** | 760a87be：用户实测符合预期 |
 | MT-012 | BUG-014 | 在 **aionrs 类 Agent**（不是 Claude Code）的会话中，AI 正在输出时发送「截图/图片 + 文字」 | 不弹「放到草稿箱」拒绝提示，图片和文字一起进入队列，本轮结束后自动发送 | **passed** | 760a87be：用户实测符合预期 |
 
