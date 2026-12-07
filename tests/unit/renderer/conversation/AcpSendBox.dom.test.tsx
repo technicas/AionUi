@@ -34,6 +34,7 @@ const {
   draftContentRef,
   messageWarningMock,
   stopInvokeMock,
+  collectChatFileRefsMock,
 } = vi.hoisted(() => ({
   sendMessageInvokeMock: vi.fn(),
   addOrUpdateMessageMock: vi.fn(),
@@ -76,6 +77,7 @@ const {
   draftContentRef: { current: '' },
   messageWarningMock: vi.fn(),
   stopInvokeMock: vi.fn().mockResolvedValue(undefined),
+  collectChatFileRefsMock: vi.fn(() => []),
 }));
 
 vi.mock('@/common', () => ({
@@ -295,7 +297,7 @@ vi.mock('@/renderer/utils/file/fileSelection', () => ({
   mergeFileSelectionItems: vi.fn(),
 }));
 vi.mock('@/renderer/utils/file/messageFiles', () => ({
-  collectChatFileRefs: () => [],
+  collectChatFileRefs: collectChatFileRefsMock,
   splitChatFileRefs: () => ({ uploadFiles: [], atPath: [] }),
 }));
 vi.mock('@/renderer/pages/conversation/platforms/acp/useAcpInitialMessage', () => ({
@@ -352,6 +354,8 @@ describe('AcpSendBox', () => {
     runtimeViewMock.activeTurnId = null;
     runtimeViewMock.supportsMidturnDelivery = false;
     draftContentRef.current = '';
+    collectChatFileRefsMock.mockReturnValue([]);
+    enqueueMock.mockReturnValue({ id: 'queued-test', input: '', files: [], created_at: 0 });
     useTeamPermissionMock.mockReturnValue(null);
     useAcpConfigOptionsMock.mockReturnValue({
       setStatus: { state: 'idle' },
@@ -824,7 +828,7 @@ describe('AcpSendBox', () => {
       expect(props.addToDraftDisabled).toBe(true);
     });
 
-    it('disables the send button and blocks Enter with a toast for a non-supporting agent while replying, without implicitly enqueuing', async () => {
+    it('queues the draft for a non-supporting agent while replying instead of rejecting it', async () => {
       runtimeViewMock.supportsMidturnDelivery = false;
       runtimeViewMock.isProcessing = true;
       runtimeViewMock.canSendMessage = true;
@@ -847,11 +851,40 @@ describe('AcpSendBox', () => {
       });
 
       expect(sendMessageInvokeMock).not.toHaveBeenCalled();
-      expect(enqueueMock).not.toHaveBeenCalled();
-      expect(clearFilesMock).not.toHaveBeenCalled();
-      expect(messageWarningMock).toHaveBeenCalledWith(
-        'This agent is still working, so the message can’t be sent directly. Save it to Draft box and send it later.'
+      // The mocked SendBox submits a fixed body ('Hello').
+      expect(enqueueMock).toHaveBeenCalledWith({ input: 'Hello', files: [] });
+      expect(clearFilesMock).toHaveBeenCalled();
+      expect(messageWarningMock).not.toHaveBeenCalled();
+    });
+
+    it('keeps image attachments when a busy image+text draft is queued (BUG-014)', async () => {
+      const imageRef = { kind: 'upload' as const, path: '/tmp/pasted-image.png' };
+      collectChatFileRefsMock.mockReturnValue([imageRef]);
+      runtimeViewMock.supportsMidturnDelivery = false;
+      runtimeViewMock.isProcessing = true;
+      runtimeViewMock.canSendMessage = true;
+      draftContentRef.current = 'look at this screenshot';
+
+      render(
+        <AcpSendBox
+          conversation_id='conv-1'
+          backend='claude'
+          workspacePath='/tmp/workspace'
+          messageState={makeMessageState()}
+        />
       );
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'send' }).click();
+      });
+
+      expect(sendMessageInvokeMock).not.toHaveBeenCalled();
+      expect(enqueueMock).toHaveBeenCalledWith({
+        input: 'Hello',
+        files: [imageRef],
+      });
+      expect(clearFilesMock).toHaveBeenCalled();
+      expect(messageWarningMock).not.toHaveBeenCalled();
     });
 
     it('sends normally for a non-supporting agent while idle', async () => {
