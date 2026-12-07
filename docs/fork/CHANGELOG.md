@@ -4,6 +4,19 @@
 
 ## 2026-12-07
 
+### 22:38 BUG-018 / BUG-019 构建
+- 基线：`e627717`（AionUi，`maintain/v2.2.x`）+ AionCore `c00eb8ed`
+- 内容：
+  - `44ad4b8` + `4b89fce` BUG-019：纯图片（无文字）可发送，补粘贴/拖拽两条单测
+  - `AionCore c00eb8ed` BUG-018：Windows 改用 `SHParseDisplayName` + `SHOpenFolderAndSelectItems`，复用资源管理器窗口；失败回退 `explorer /select`
+- 打包内 aioncore：`c108b694529338d4af34b13016b7921bd8b755dcdd190dea0931a98956f354f4`
+- 安装包：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,779,583 B
+- sha256：`4f2e4194013a0e58a0d07620caa35436c9d026536cff29c868a75f6a86fcf952`
+- 免安装主程序：`win-unpacked\AionUi.exe` 204,521,984 B，sha256 `7523fd2762a34b2ad6b04f996e37be51938c150437f7ec5173011f79be723640`
+- asar 抽查：`hasPendingAttachments` 3 处（调用方传值 `T.length>0||y.length>0`）；`canSubmitMessage`/`hasDraftToSend` 均为 0，因局部变量被 minify 改名，非漏打
+- 构建：`bun run package` + `bun run dist:win` 均 exit 0，未触碰 `D:\AionUi\App`
+- 人工验收：MT-013（BUG-018）、MT-014（BUG-019）
+
 ### 22:13 REQ-017 / BUG-014 收尾构建
 - 基线：`f41dce0`（AionUi，`maintain/v2.2.x`）+ AionCore `13b4d2a7`（未变）
 - 内容：
