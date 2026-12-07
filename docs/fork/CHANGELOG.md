@@ -4,6 +4,16 @@
 
 ## 2026-12-08
 
+### 00:52 BUG-024 / BUG-021 补齐构建
+- 基线：`a580ccd`（AionUi）+ AionCore `0de2d058`（未变）
+- 内容：
+  - `5635a47` BUG-024：并行视图改用实测像素宽度，成员多于列数时可横向溢出；滚动箭头在列数/成员/宽度变化后经 rAF 重算
+  - `a580ccd` BUG-021 补齐：`useSlashCommandCatalog` 覆盖 Aionrs，`SendBox` 的 loading 不再被 builtin 命令短路，加载行与 builtin 项可同时显示
+- 安装包：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,859,953 B
+- sha256：`6451fa4ddae40efe6f29b1183dd36b3f6d6299c566ee802f38da8c48b14248d5`
+- asar：`loadingCommands` 27；`useSlashCommandCatalog`/`teamColumnStyle` 为导出函数被压缩改名，grep 不到属正常
+- 人工验收：MT-015 重测、MT-017/019 重测
+
 ### 00:32 BUG-023 持久化去重构建
 - 基线：`95bc62a`（AionUi）+ AionCore `0de2d058`
 - 内容：
