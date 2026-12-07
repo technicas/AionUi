@@ -4,6 +4,22 @@
 
 ## 2026-12-07
 
+### 23:15 批次 B 构建
+- 基线：`3aad850`（AionUi，`maintain/v2.2.x`）+ AionCore `dedafbd9`
+- 内容：
+  - `7a82962` BUG-022：Electron 前台进程 `shell.showItemInFolder`，统一封装 + WebUI 回退
+  - `64380bf` REQ-014：团队并行视图一屏 2/3/4/5 列
+  - `fc538ab` + `3aad850` REQ-011：排队 / 立即插入当前回合
+  - `dedafbd9` BUG-021：命令目录回退持久目录 + 预载 commands + 空推送不覆盖 + `AGENT_NOT_READY`
+  - `7b11b0e` + `c74d1a1` + `4ef8d44` REQ-009 阶段 1：回复建议占位 UI（未接 CLI 参数，暂不显现）
+- 打包内 aioncore：`71b1ae31f8bf052028dfcb88e1a436a6c19567c297309875168188730d100cb9`
+- 安装包：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,819,283 B
+- sha256：`921842678f3a070142906c71706946dcf9a998bf4c12c2e74652c6c2853cb081`
+- 免安装主程序：`win-unpacked\AionUi.exe` 204,521,984 B，sha256 `700283fce5b2a69628cc89e345da6ad1f3531dba32d303b2fa91e772d15051eb`
+- asar 抽查：`revealInFolderLocal` 4、`chatSendMode` 209、`teamParallelColumns` 105、`replySuggestMaterialize` 27
+- 构建：`bun run package` + `bun run dist:win` 均 exit 0，未触碰 `D:\AionUi\App`
+- 人工验收：MT-013 重测、MT-015（REQ-014）、MT-016（REQ-011）、MT-017（BUG-021）
+
 ### 22:38 BUG-018 / BUG-019 构建
 - 基线：`e627717`（AionUi，`maintain/v2.2.x`）+ AionCore `c00eb8ed`
 - 内容：
