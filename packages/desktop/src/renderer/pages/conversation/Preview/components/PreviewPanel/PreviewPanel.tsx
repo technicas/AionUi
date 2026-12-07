@@ -11,6 +11,7 @@ import { CONTENT_FREE_TYPES, formatSizeAboveLimit } from '@/renderer/utils/file/
 import { classifyPreviewError, previewErrorToI18nKey } from '@/renderer/utils/previewError';
 import { copyText } from '@/renderer/utils/ui/clipboard';
 import { isElectronDesktop } from '@/renderer/utils/platform';
+import { revealPathInFolder } from '@/renderer/utils/revealInFolder';
 import { canCopyAbsolutePath, canRevealInFolder, previewTabPaths } from './previewTabPaths';
 import { isRefreshActionable, refreshButtonState, refreshStateToken } from './refreshButtonState';
 import { reloadViaViewer } from '../../context/tabReloaderRegistry';
@@ -582,7 +583,9 @@ const PreviewPanel: React.FC = () => {
 
       const failed = () => messageApi.error(t('preview.openLocationFailed'));
       if (absolute.kind === 'filePath') {
-        void ipcBridge.shell.showItemInFolder.invoke(absolute.value).catch(failed);
+        void revealPathInFolder(absolute.value).then((revealed) => {
+          if (!revealed) failed();
+        }, failed);
         return;
       }
       if (absolute.kind === 'projectRef') {

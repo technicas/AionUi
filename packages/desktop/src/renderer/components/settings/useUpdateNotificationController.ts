@@ -22,6 +22,7 @@ import {
 import { getIncludePrerelease, runUpdateCheck, type CheckUpdateOutcome } from './checkForUpdatesShared';
 import { setUpdateReadyState } from './updateReadyState';
 import { IS_DISCONTINUED_BUILD } from '@/renderer/utils/discontinuedBuild';
+import { revealPathInFolder } from '@/renderer/utils/revealInFolder';
 import { OPEN_MIGRATION_DIALOG_EVENT } from './UpdateMigrationDialog';
 
 type AvailableOutcome = Extract<CheckUpdateOutcome, { kind: 'available' }>;
@@ -398,13 +399,13 @@ export const useUpdateNotificationController = () => {
 
   const showInFolder = useCallback(() => {
     if (!state.downloadPath) return;
-    void ipcBridge.shell.showItemInFolder.invoke(state.downloadPath);
+    void revealPathInFolder(state.downloadPath).catch(() => {});
   }, [state.downloadPath]);
 
   const viewInstallerLastFailureLog = useCallback(() => {
     const logPath = state.installerLastFailure?.logPath;
     if (!logPath) return;
-    void ipcBridge.shell.showItemInFolder.invoke(logPath);
+    void revealPathInFolder(logPath).catch(() => {});
   }, [state.installerLastFailure?.logPath]);
 
   const dismiss = useCallback((reason: 'later' | 'close') => {

@@ -20,7 +20,11 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('@/common', () => ({
   ipcBridge: {
-    shell: { showItemInFolder: { invoke: showItemInFolderMock } },
+    shell: {
+      // Electron path: the component must use the local main-process channel.
+      revealInFolderLocal: { invoke: showItemInFolderMock },
+      showItemInFolder: { invoke: vi.fn() },
+    },
     fs: { pathExists: { invoke: pathExistsMock } },
   },
 }));
@@ -101,7 +105,7 @@ describe('InlinePathCode', () => {
     fireEvent.contextMenu(screen.getByText('docs/fork/ISSUES.md'));
     fireEvent.click(await screen.findByText('preview.openLocation'));
 
-    await waitFor(() => expect(showItemInFolderMock).toHaveBeenCalledWith('/ws/docs/fork/ISSUES.md'));
+    await waitFor(() => expect(showItemInFolderMock).toHaveBeenCalledWith({ path: '/ws/docs/fork/ISSUES.md' }));
   });
 
   it('reveals a directory path too', async () => {
@@ -114,7 +118,7 @@ describe('InlinePathCode', () => {
     fireEvent.contextMenu(screen.getByText('docs/fork/'));
     fireEvent.click(await screen.findByText('preview.openLocation'));
 
-    await waitFor(() => expect(showItemInFolderMock).toHaveBeenCalledWith('/ws/docs/fork/'));
+    await waitFor(() => expect(showItemInFolderMock).toHaveBeenCalledWith({ path: '/ws/docs/fork/' }));
   });
 
   it('reports the attempted bases and does nothing when no candidate exists', async () => {
@@ -200,6 +204,6 @@ describe('InlinePathCode', () => {
     fireEvent.contextMenu(code);
     fireEvent.click(await screen.findByText('preview.openLocation'));
 
-    await waitFor(() => expect(showItemInFolderMock).toHaveBeenCalledWith('/ws/docs/report.doc'));
+    await waitFor(() => expect(showItemInFolderMock).toHaveBeenCalledWith({ path: '/ws/docs/report.doc' }));
   });
 });

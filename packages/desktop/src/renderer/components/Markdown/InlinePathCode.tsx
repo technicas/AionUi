@@ -7,6 +7,7 @@
 import { ipcBridge } from '@/common';
 import { getContentTypeByExtension } from '@/renderer/pages/conversation/Preview/fileUtils';
 import { isElectronDesktop } from '@/renderer/utils/platform';
+import { revealPathInFolder } from '@/renderer/utils/revealInFolder';
 import { Dropdown, Menu, Message } from '@arco-design/web-react';
 import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -129,7 +130,8 @@ const InlinePathCode: React.FC<InlinePathCodeProps> = (props) => {
       return;
     }
     try {
-      await ipcBridge.shell.showItemInFolder.invoke(resolved);
+      const revealed = await revealPathInFolder(resolved);
+      if (!revealed) reportFailure('preview.openLocationFailed', attempted);
     } catch {
       reportFailure('preview.openLocationFailed', attempted);
     }

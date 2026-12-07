@@ -154,6 +154,16 @@ const httpGetClientSetting = <T>(key: string) => ({
 // ---------------------------------------------------------------------------
 export const shell = {
   openFile: httpPost<void, string>('/api/shell/open-file', (file_path) => ({ file_path })),
+  /**
+   * Reveal a file in the OS file manager from the Electron main process.
+   *
+   * The backend live in a background process, so its SHOpenFolderAndSelectItems
+   * call is subject to the Windows foreground lock (the window flashes but may
+   * stay behind). The Electron window is the user-activation context, so the
+   * main process performs the same reveal locally. WebUI has no main process
+   * and keeps using `showItemInFolder` below.
+   */
+  revealInFolderLocal: bridge.buildProvider<boolean, { path: string }>('shell.reveal-in-folder-local'),
   showItemInFolder: httpPost<void, string>('/api/shell/show-item-in-folder', (file_path) => ({ file_path })),
   openExternal: httpPost<void, string>('/api/shell/open-external', (url) => ({ url })),
   checkToolInstalled: httpPost<boolean, { tool: string }>('/api/shell/check-tool-installed'),
