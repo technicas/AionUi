@@ -4,6 +4,21 @@
 
 ## 2026-12-07
 
+### 23:48 批次 C 构建
+- 基线：`670d20c`（AionUi，`maintain/v2.2.x`）+ AionCore `de747f02`
+- 内容：
+  - `1c39745b` BUG-023：飞书 mid-turn 双 relay 修复 + Lark 事件去重 TTL 5 分钟→24 小时
+  - `274e1b5` BUG-021 前端：命令目录未就绪时显示「命令加载中…」
+  - `de747f02` REQ-016：`team_send_message` 有界等待 + 任务绑定自动 `in_progress`
+- 打包内 aioncore：`2123b2352fc3c7d134490b25daad67c8251b991759f6604f7a7d2f564c5f9715`
+- 安装包：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,836,387 B
+- sha256：`43950515591a7b3417544f9b22a030dec96e4183e02fe07acd1ea5c40b70ef77`
+- 免安装主程序：`win-unpacked\AionUi.exe` 204,521,984 B
+- asar 抽查：`slashCommandsLoading` 2、`AGENT_NOT_READY` 1；aioncore.exe 内 `await_started_ms` 6
+- 构建：`bun run package` 34s + `bun run dist:win` 415s，均 exit 0，未触碰 App
+- 压缩对比（P5-28）：`store` 138s / 909MB（867MB 安装包）vs `normal` 384s / 192MB；快 2.8 倍但体积 4.7 倍，**维持默认 normal**
+- 人工验收：MT-018（BUG-023）、MT-019（BUG-021 加载态）
+
 ### 23:15 批次 B 构建
 - 基线：`3aad850`（AionUi，`maintain/v2.2.x`）+ AionCore `dedafbd9`
 - 内容：
