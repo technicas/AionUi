@@ -30,6 +30,7 @@ import TeamViewToggle from './components/TeamViewToggle';
 import TeamActivityView from './activity/TeamActivityView';
 import TeamWarmupOverlay from './components/TeamWarmupOverlay';
 import { useTeamViewMode } from './hooks/useTeamViewMode';
+import { teamColumnBasisPercent, useTeamParallelColumns } from './hooks/useTeamParallelColumns';
 import { useTeamWarmup, type TeamWarmupMemberState, type TeamWarmupPhase } from './hooks/useTeamWarmup';
 import { TeamTabsProvider, useTeamTabs } from './hooks/TeamTabsContext';
 import { TeamIdentityProvider } from './identity/TeamIdentityContext';
@@ -539,6 +540,8 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
 }) => {
   const { t } = useTranslation();
   useActiveLease({ type: 'team', id: team.id });
+  const layout = useLayoutContext();
+  const isMobile = layout?.isMobile ?? false;
   const { assistants, activeSlotId, switchTab, colorOf, colorOfConversation } = useTeamTabs();
   const [, messageContext] = Message.useMessage({ maxCount: 1 });
 
@@ -549,6 +552,11 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   // 视图模式（并行/单聊），按团队记忆。单聊 = 全屏当前选中成员。
   const [viewMode, setViewMode] = useTeamViewMode(team.id);
   const isSingleView = viewMode === 'single';
+  // 「一屏显示 N 个角色」：全局设置，桌面并行视图按视口均分；移动端保持原布局。
+  const [parallelColumns] = useTeamParallelColumns();
+  const parallelColumnBasis = !isMobile
+    ? teamColumnBasisPercent(parallelColumns, assistants.length)
+    : undefined;
 
   const activeAssistant = assistants.find((assistant) => assistant.slot_id === activeSlotId);
   const leadAssistant = assistants.find((assistant) => assistant.role === 'leader');
@@ -897,16 +905,24 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                         data-role={isLeaderSlot ? 'leader' : 'member'}
                         // 列间灰色隔离线：除最后一列外，右侧加一条分隔线，避免多列浅底粘连看不清边界。
                         className={`relative h-full ${isLastColumn ? '' : 'border-e border-solid border-[color:var(--border-base)]'}`}
-                        style={{
-                          // Always flex-grow to fill available space; each slot starts at 400px
-                          // basis so the layout is stable, but spare room is distributed evenly
-                          // instead of leaving empty gaps to the right. When the team is wider
-                          // than the viewport we preserve the 400px floor (prevents shrinking
-                          // into unreadable cards) so horizontal scroll kicks in naturally.
-                          flex: '1 1 400px',
-                          minWidth: isSingle ? '240px' : '400px',
-                          scrollSnapAlign: 'start',
-                        }}
+                        style={
+                          parallelColumnBasis
+                            ? {
+                                // 一屏 N 列：以容器宽度百分比均分（无硬编码像素）。
+                                // 成员多于 N 时总宽超过 100%，现有横向滚动自然接管。
+                                flex: `0 0 ${parallelColumnBasis}`,
+                                width: parallelColumnBasis,
+                                maxWidth: parallelColumnBasis,
+                                minWidth: 0,
+                                scrollSnapAlign: 'start',
+                              }
+                            : {
+                                // 移动端/未启用设置时保留原自适应行为。
+                                flex: '1 1 400px',
+                                minWidth: isSingle ? '240px' : '400px',
+                                scrollSnapAlign: 'start',
+                              }
+                        }
                       >
                         <AssistantChatSlot
                           assistant={assistant}

@@ -1412,6 +1412,8 @@
   },
   "crossSessionMessage": "Nachrichten zwischen Unterhaltungen",
   "crossSessionMessageDesc": "Erlaubt Agenten, Nachrichten an Ihre anderen Unterhaltungen zu senden. Beim Ausschalten wird auch die @@-Erwähnung im Eingabefeld deaktiviert.",
+  "teamParallelColumns": "Rollen pro Bildschirm",
+  "teamParallelColumnsDesc": "Parallele Ansicht: Anzahl der gleichzeitig sichtbaren Teammitglieder. Weitere Mitglieder sind horizontal scrollbar.",
   "crossSessionMessageDisabledBanner": "Nachrichten zwischen Unterhaltungen sind aus, die @@-Erwähnung ist nicht verfügbar.",
   "crossSessionMessageResume": "Wieder einschalten",
   "crossSessionMessageUpdateFailed": "Einstellung konnte nicht aktualisiert werden"

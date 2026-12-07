@@ -11,6 +11,11 @@ import AionScrollArea from '@/renderer/components/base/AionScrollArea';
 import FeedbackButton from '@/renderer/components/base/FeedbackButton';
 import LanguageSwitcher from '@/renderer/components/settings/LanguageSwitcher';
 import { useCrossSessionMessageEnabled } from '@/renderer/hooks/chat/useCrossSessionMessageEnabled';
+import {
+  normalizeTeamParallelColumns,
+  TEAM_PARALLEL_COLUMN_OPTIONS,
+  useTeamParallelColumns,
+} from '@/renderer/pages/team/hooks/useTeamParallelColumns';
 import { getClientBusinessSetting, setClientBusinessSetting } from '@/renderer/services/clientBusinessSettings';
 import {
   DEFAULT_TEXT_PREVIEW_LIMIT_MB,
@@ -20,7 +25,7 @@ import {
 } from '@/renderer/utils/file/previewPayload';
 import { notifyManualRestartRequired } from '@/renderer/utils/appRestart';
 import { isElectronDesktop } from '@/renderer/utils/platform';
-import { Alert, Collapse, Form, InputNumber, Message, Modal, Switch } from '@arco-design/web-react';
+import { Alert, Collapse, Form, InputNumber, Message, Modal, Select, Switch } from '@arco-design/web-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import useSWR from 'swr';
@@ -55,6 +60,7 @@ const SystemModalContent: React.FC = () => {
     platform: 'web',
   });
   const [closeToTray, setCloseToTray] = useState(false);
+  const [teamParallelColumns, setTeamParallelColumns] = useTeamParallelColumns();
   const [gpuStatus, setGpuStatus] = useState<IGpuStatus | null>(null);
   const [notificationEnabled, setNotificationEnabled] = useState(true);
   const [cronNotificationEnabled, setCronNotificationEnabled] = useState(false);
@@ -449,6 +455,19 @@ const SystemModalContent: React.FC = () => {
       label: t('settings.crossSessionMessage'),
       description: t('settings.crossSessionMessageDesc'),
       component: <Switch checked={crossSessionMessageEnabled} onChange={handleCrossSessionMessageChange} />,
+    },
+    {
+      key: 'teamParallelColumns',
+      label: t('settings.teamParallelColumns'),
+      description: t('settings.teamParallelColumnsDesc'),
+      component: (
+        <Select
+          value={teamParallelColumns}
+          onChange={(value) => setTeamParallelColumns(normalizeTeamParallelColumns(value))}
+          style={{ width: 120 }}
+          options={TEAM_PARALLEL_COLUMN_OPTIONS.map((count) => ({ label: String(count), value: count }))}
+        />
+      ),
     },
   ];
 

@@ -1414,6 +1414,8 @@
   },
   "crossSessionMessage": "跨對話訊息",
   "crossSessionMessageDesc": "允許 Agent 向你的其他對話傳送訊息。關閉後，輸入框的 @@ 對話提及與投遞功能會同時停用。",
+  "teamParallelColumns": "一屏顯示的角色數",
+  "teamParallelColumnsDesc": "並行檢視：同一畫面顯示幾位團隊成員，其餘橫向捲動查看。",
   "crossSessionMessageDisabledBanner": "跨對話訊息已關閉，輸入框的 @@ 對話提及不可用。",
   "crossSessionMessageResume": "重新開啟",
   "crossSessionMessageUpdateFailed": "跨對話訊息設定更新失敗"

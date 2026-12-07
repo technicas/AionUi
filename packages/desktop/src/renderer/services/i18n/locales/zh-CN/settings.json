@@ -1413,6 +1413,8 @@
   },
   "crossSessionMessage": "跨会话消息",
   "crossSessionMessageDesc": "允许 Agent 向你的其他会话发送消息。关闭后，输入框的 @@ 会话提及与投递能力同时停用。",
+  "teamParallelColumns": "一屏显示的角色数",
+  "teamParallelColumnsDesc": "并行视图：同一屏显示几个团队成员，其余横向滚动查看。",
   "crossSessionMessageDisabledBanner": "跨会话消息已关闭，输入框的 @@ 会话提及不可用。",
   "crossSessionMessageResume": "重新开启",
   "crossSessionMessageUpdateFailed": "跨会话消息设置更新失败"

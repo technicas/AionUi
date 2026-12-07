@@ -2587,6 +2587,8 @@ export type I18nKey =
   | 'settings.talkToButler.prompt.setupRemote'
   | 'settings.talkToButler.solveViaChat'
   | 'settings.talkToButler.solveWithButler'
+  | 'settings.teamParallelColumns'
+  | 'settings.teamParallelColumnsDesc'
   | 'settings.testAllKeys'
   | 'settings.testConnectionBtn'
   | 'settings.testConnectionFailAcp'

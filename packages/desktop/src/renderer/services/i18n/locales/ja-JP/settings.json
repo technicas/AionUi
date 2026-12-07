@@ -1414,6 +1414,8 @@
   },
   "crossSessionMessage": "会話間メッセージ",
   "crossSessionMessageDesc": "エージェントが他の会話にメッセージを送れるようにします。オフにすると入力欄の @@ 会話メンションも無効になります。",
+  "teamParallelColumns": "1画面に表示するロール数",
+  "teamParallelColumnsDesc": "並列ビューで同時に表示するチームメンバー数。超過分は横スクロールします。",
   "crossSessionMessageDisabledBanner": "会話間メッセージはオフです。入力欄の @@ 会話メンションは使用できません。",
   "crossSessionMessageResume": "再度オンにする",
   "crossSessionMessageUpdateFailed": "会話間メッセージ設定の更新に失敗しました"
