@@ -71,3 +71,60 @@ export const resolveInlinePath = (match: InlinePathMatch, workspace?: string): s
   const relative = match.raw.replace(/^[\\/]+/, '');
   return `${base}/${relative}`;
 };
+
+/** Sibling repository roots tried, in order, under a multi-repo workspace. */
+const SUBREPO_ROOTS = ['AionUi', 'AionCore', 'aionrs'] as const;
+
+/** Absolute-path existence probe; `false` on any failure so a probe never throws mid-resolution. */
+export type PathExistsProbe = (path: string) => Promise<boolean>;
+
+export type InlinePathResolution = {
+  path: string | null;
+  /** Every candidate consulted, in order — surfaced when nothing exists. */
+  attempted: string[];
+};
+
+/**
+ * Candidate absolute paths for a relative inline path, in priority order.
+ *
+ * The conversation workspace can be the parent of the repositories (`D:\AionUi`)
+ * while the answer's path is repository-relative (`docs/...`), so the workspace
+ * itself is tried first and then each sibling repository root. The first real
+ * file wins; nothing is assumed from the path's shape.
+ */
+export const buildInlinePathCandidates = (match: InlinePathMatch, workspace: string): string[] => {
+  const base = workspace.replace(/[\\/]+$/, '');
+  const relative = match.raw.replace(/^[\\/]+/, '');
+  if (!base) return [];
+  return [`${base}/${relative}`, ...SUBREPO_ROOTS.map((root) => `${base}/${root}/${relative}`)];
+};
+
+/**
+ * Resolve a relative path by probing candidates in order.
+ *
+ * On WebUI (no main process) no probe is passed: the workspace candidate is
+ * returned unchanged to preserve the previous behaviour without a false error.
+ * Absolute paths never touch the probe.
+ */
+export const resolveInlinePathAsync = async (
+  match: InlinePathMatch,
+  workspace?: string,
+  probe?: PathExistsProbe
+): Promise<InlinePathResolution> => {
+  if (match.kind === 'absolute') return { path: match.raw, attempted: [] };
+  if (!workspace) return { path: null, attempted: [] };
+
+  const candidates = buildInlinePathCandidates(match, workspace);
+  if (candidates.length === 0) return { path: null, attempted: [] };
+  if (!probe) return { path: candidates[0], attempted: [candidates[0]] };
+
+  const attempted: string[] = [];
+  for (const candidate of candidates) {
+    attempted.push(candidate);
+    // Priority order is the contract: the first existing candidate wins, so
+    // these probes are deliberately sequential (and stop early).
+    // eslint-disable-next-line no-await-in-loop
+    if (await probe(candidate)) return { path: candidate, attempted };
+  }
+  return { path: null, attempted };
+};

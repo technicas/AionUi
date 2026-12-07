@@ -4,10 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  buildInlinePathCandidates,
   detectInlinePath,
   resolveInlinePath,
+  resolveInlinePathAsync,
 } from '@/renderer/components/Markdown/inlinePathDetection';
 
 describe('detectInlinePath', () => {
@@ -83,5 +85,77 @@ describe('resolveInlinePath', () => {
   it('cannot resolve a relative path without a workspace', () => {
     expect(resolveInlinePath({ raw: 'docs/fork/ISSUES.md', kind: 'relative', isDirectory: false }, undefined)).toBeNull();
     expect(resolveInlinePath({ raw: 'docs/fork/ISSUES.md', kind: 'relative', isDirectory: false }, '')).toBeNull();
+  });
+});
+
+describe('buildInlinePathCandidates', () => {
+  it('tries the workspace first, then the sibling repositories in a fixed order', () => {
+    const match = { raw: 'docs/fork/ISSUES.md', kind: 'relative' as const, isDirectory: false };
+    expect(buildInlinePathCandidates(match, 'D:\\AionUi\\')).toEqual([
+      'D:\\AionUi/docs/fork/ISSUES.md',
+      'D:\\AionUi/AionUi/docs/fork/ISSUES.md',
+      'D:\\AionUi/AionCore/docs/fork/ISSUES.md',
+      'D:\\AionUi/aionrs/docs/fork/ISSUES.md',
+    ]);
+  });
+});
+
+describe('resolveInlinePathAsync', () => {
+  const match = { raw: 'docs/fork/ISSUES.md', kind: 'relative' as const, isDirectory: false };
+
+  it('returns an absolute path without probing', async () => {
+    const probe = vi.fn(async () => true);
+    const absolute = { raw: 'D:\\rec\\a.md', kind: 'absolute' as const, isDirectory: false };
+
+    await expect(resolveInlinePathAsync(absolute, 'D:\\ws', probe)).resolves.toEqual({
+      path: 'D:\\rec\\a.md',
+      attempted: [],
+    });
+    expect(probe).not.toHaveBeenCalled();
+  });
+
+  it('uses the workspace candidate when it exists', async () => {
+    const probe = vi.fn(async () => true);
+
+    await expect(resolveInlinePathAsync(match, 'D:\\AionUi', probe)).resolves.toEqual({
+      path: 'D:\\AionUi/docs/fork/ISSUES.md',
+      attempted: ['D:\\AionUi/docs/fork/ISSUES.md'],
+    });
+    expect(probe).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls through to the AionUi sub-repository when the workspace candidate is missing', async () => {
+    const probe = vi
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+
+    await expect(resolveInlinePathAsync(match, 'D:\\AionUi', probe)).resolves.toEqual({
+      path: 'D:\\AionUi/AionUi/docs/fork/ISSUES.md',
+      attempted: ['D:\\AionUi/docs/fork/ISSUES.md', 'D:\\AionUi/AionUi/docs/fork/ISSUES.md'],
+    });
+    expect(probe).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns null and every attempted base when nothing exists', async () => {
+    const probe = vi.fn(async () => false);
+
+    await expect(resolveInlinePathAsync(match, 'D:\\AionUi', probe)).resolves.toEqual({
+      path: null,
+      attempted: [
+        'D:\\AionUi/docs/fork/ISSUES.md',
+        'D:\\AionUi/AionUi/docs/fork/ISSUES.md',
+        'D:\\AionUi/AionCore/docs/fork/ISSUES.md',
+        'D:\\AionUi/aionrs/docs/fork/ISSUES.md',
+      ],
+    });
+    expect(probe).toHaveBeenCalledTimes(4);
+  });
+
+  it('degrades to the workspace candidate when no probe is available (WebUI)', async () => {
+    await expect(resolveInlinePathAsync(match, 'D:\\AionUi')).resolves.toEqual({
+      path: 'D:\\AionUi/docs/fork/ISSUES.md',
+      attempted: ['D:\\AionUi/docs/fork/ISSUES.md'],
+    });
   });
 });

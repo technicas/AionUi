@@ -870,6 +870,12 @@ export const fs = {
   ),
   getImageBase64: httpPost<string | null, { path: string; workspace?: string }>('/api/fs/image-base64'),
   fetchRemoteImage: httpPost<string, { url: string }>('/api/fs/fetch-remote-image'),
+  /**
+   * Read-only existence probe for an absolute path. Electron-only (main-process
+   * fs.existsSync); the WebUI build has no main process and resolves relative
+   * paths to their first candidate without probing.
+   */
+  pathExists: bridge.buildProvider<boolean, { path: string }>('fs.path-exists'),
   readFile: httpPost<string | null, { path: string; workspace?: string }>('/api/fs/read'),
   writeFile: httpPost<boolean, { path: string; data: string; workspace?: string }>('/api/fs/write'),
   getFileMetadata: httpPost<IFileMetadata, { path: string; workspace?: string }>('/api/fs/metadata'),

@@ -5,9 +5,13 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MarkdownView from '@/renderer/components/Markdown';
+
+const { pathExistsMock } = vi.hoisted(() => ({
+  pathExistsMock: vi.fn(async () => true),
+}));
 
 vi.mock('@/renderer/components/Markdown/ShadowView', () => ({
   __esModule: true,
@@ -48,38 +52,45 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/common', () => ({
   ipcBridge: {
     shell: { showItemInFolder: { invoke: vi.fn() } },
+    fs: { pathExists: { invoke: pathExistsMock } },
   },
 }));
 
+beforeEach(() => {
+  pathExistsMock.mockReset();
+  pathExistsMock.mockResolvedValue(true);
+});
+
 describe('MarkdownView inline path wiring', () => {
-  it('turns a workspace-relative inline path into a preview target', () => {
+  it('turns a workspace-relative inline path into a preview target', async () => {
     const onOpen = vi.fn();
     render(
-      <MarkdownView workspace={'D:\\AionUi\\AionUi'} onLocalFileLink={onOpen}>
+      <MarkdownView workspace={'D:\\AionUi'} onLocalFileLink={onOpen}>
         {'Run `docs/fork/ISSUES.md` first'}
       </MarkdownView>
     );
 
-    const code = screen.getByTitle('preview.openInPanelTooltip');
-    fireEvent.click(code);
-    expect(onOpen).toHaveBeenCalledWith('D:\\AionUi\\AionUi/docs/fork/ISSUES.md');
+    fireEvent.click(screen.getByTitle('preview.openInPanelTooltip'));
+
+    await waitFor(() => expect(onOpen).toHaveBeenCalledWith('D:\\AionUi/docs/fork/ISSUES.md'));
   });
 
-  it('opens an absolute inline path without a workspace', () => {
+  it('opens an absolute inline path on click without probing for existence', async () => {
     const onOpen = vi.fn();
-    render(
-      <MarkdownView onLocalFileLink={onOpen}>{'see `D:\\doc-center\\report.md`'}</MarkdownView>
-    );
+    render(<MarkdownView onLocalFileLink={onOpen}>{'see `D:\\doc-center\\report.md`'}</MarkdownView>);
 
     fireEvent.click(screen.getByTitle('preview.openInPanelTooltip'));
-    expect(onOpen).toHaveBeenCalledWith('D:\\doc-center\\report.md');
+
+    await waitFor(() => expect(onOpen).toHaveBeenCalledWith('D:\\doc-center\\report.md'));
+    expect(pathExistsMock).not.toHaveBeenCalled();
   });
 
   it('leaves a relative path inert when no workspace is available', () => {
     render(<MarkdownView onLocalFileLink={vi.fn()}>{'see `docs/fork/ISSUES.md`'}</MarkdownView>);
 
     expect(screen.queryByTitle('preview.openInPanelTooltip')).toBeNull();
-    expect(screen.getByTestId('plain-code')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(pathExistsMock).not.toHaveBeenCalled();
   });
 
   it('leaves ordinary inline code untouched', () => {

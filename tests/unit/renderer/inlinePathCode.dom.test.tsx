@@ -5,11 +5,13 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { showItemInFolderMock } = vi.hoisted(() => ({
+const { showItemInFolderMock, pathExistsMock, messageErrorMock } = vi.hoisted(() => ({
   showItemInFolderMock: vi.fn(async () => undefined),
+  pathExistsMock: vi.fn(async () => true),
+  messageErrorMock: vi.fn(),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -19,12 +21,20 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/common', () => ({
   ipcBridge: {
     shell: { showItemInFolder: { invoke: showItemInFolderMock } },
+    fs: { pathExists: { invoke: pathExistsMock } },
   },
 }));
 
 vi.mock('@/renderer/utils/platform', () => ({
   isElectronDesktop: () => true,
 }));
+
+vi.mock('@arco-design/web-react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@arco-design/web-react')>();
+  return Object.assign({}, actual, {
+    Message: Object.assign({}, actual.Message, { error: messageErrorMock }),
+  });
+});
 
 import InlinePathCode from '@/renderer/components/Markdown/InlinePathCode';
 
@@ -33,26 +43,44 @@ const dirMatch = { raw: 'docs/fork/', kind: 'relative' as const, isDirectory: tr
 
 beforeEach(() => {
   showItemInFolderMock.mockClear();
+  pathExistsMock.mockReset();
+  pathExistsMock.mockResolvedValue(true);
+  messageErrorMock.mockClear();
 });
 
 describe('InlinePathCode', () => {
-  it('opens a file in the preview panel on left click', () => {
+  it('resolves a file against the workspace and opens it on left click', async () => {
     const onOpen = vi.fn();
     render(
-      <InlinePathCode match={fileMatch} resolvedPath='/ws/docs/fork/ISSUES.md' onOpen={onOpen}>
+      <InlinePathCode match={fileMatch} workspace={'D:\\AionUi'} onOpen={onOpen}>
         docs/fork/ISSUES.md
       </InlinePathCode>
     );
 
     fireEvent.click(screen.getByText('docs/fork/ISSUES.md'));
 
-    expect(onOpen).toHaveBeenCalledWith('/ws/docs/fork/ISSUES.md');
+    await waitFor(() => expect(onOpen).toHaveBeenCalledWith('D:\\AionUi/docs/fork/ISSUES.md'));
+    expect(pathExistsMock).toHaveBeenCalledWith({ path: 'D:\\AionUi/docs/fork/ISSUES.md' });
+  });
+
+  it('falls through to the AionUi sub-repository when the workspace candidate is absent', async () => {
+    pathExistsMock.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const onOpen = vi.fn();
+    render(
+      <InlinePathCode match={fileMatch} workspace={'D:\\AionUi'} onOpen={onOpen}>
+        docs/fork/ISSUES.md
+      </InlinePathCode>
+    );
+
+    fireEvent.click(screen.getByText('docs/fork/ISSUES.md'));
+
+    await waitFor(() => expect(onOpen).toHaveBeenCalledWith('D:\\AionUi/AionUi/docs/fork/ISSUES.md'));
   });
 
   it('does not try to preview a directory on left click', () => {
     const onOpen = vi.fn();
     render(
-      <InlinePathCode match={dirMatch} resolvedPath='/ws/docs/fork/' onOpen={onOpen}>
+      <InlinePathCode match={dirMatch} workspace='/ws' onOpen={onOpen}>
         docs/fork/
       </InlinePathCode>
     );
@@ -60,11 +88,12 @@ describe('InlinePathCode', () => {
     fireEvent.click(screen.getByText('docs/fork/'));
 
     expect(onOpen).not.toHaveBeenCalled();
+    expect(pathExistsMock).not.toHaveBeenCalled();
   });
 
-  it('reveals the file through the backend shell on right click', async () => {
+  it('reveals the resolved file through the backend shell on right click', async () => {
     render(
-      <InlinePathCode match={fileMatch} resolvedPath='/ws/docs/fork/ISSUES.md' onOpen={vi.fn()}>
+      <InlinePathCode match={fileMatch} workspace='/ws' onOpen={vi.fn()}>
         docs/fork/ISSUES.md
       </InlinePathCode>
     );
@@ -72,12 +101,12 @@ describe('InlinePathCode', () => {
     fireEvent.contextMenu(screen.getByText('docs/fork/ISSUES.md'));
     fireEvent.click(await screen.findByText('preview.openLocation'));
 
-    expect(showItemInFolderMock).toHaveBeenCalledWith('/ws/docs/fork/ISSUES.md');
+    await waitFor(() => expect(showItemInFolderMock).toHaveBeenCalledWith('/ws/docs/fork/ISSUES.md'));
   });
 
   it('reveals a directory path too', async () => {
     render(
-      <InlinePathCode match={dirMatch} resolvedPath='/ws/docs/fork/'>
+      <InlinePathCode match={dirMatch} workspace='/ws'>
         docs/fork/
       </InlinePathCode>
     );
@@ -85,12 +114,35 @@ describe('InlinePathCode', () => {
     fireEvent.contextMenu(screen.getByText('docs/fork/'));
     fireEvent.click(await screen.findByText('preview.openLocation'));
 
-    expect(showItemInFolderMock).toHaveBeenCalledWith('/ws/docs/fork/');
+    await waitFor(() => expect(showItemInFolderMock).toHaveBeenCalledWith('/ws/docs/fork/'));
   });
 
-  it('renders plain code when the path could not be resolved', () => {
-    render(<InlinePathCode match={fileMatch} resolvedPath={null} onOpen={vi.fn()} />);
+  it('reports the attempted bases and does nothing when no candidate exists', async () => {
+    pathExistsMock.mockResolvedValue(false);
+    const onOpen = vi.fn();
+    render(
+      <InlinePathCode match={fileMatch} workspace='/ws' onOpen={onOpen}>
+        docs/fork/ISSUES.md
+      </InlinePathCode>
+    );
 
-    expect(showItemInFolderMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('docs/fork/ISSUES.md'));
+
+    await waitFor(() => expect(messageErrorMock).toHaveBeenCalled());
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(messageErrorMock.mock.calls[0][0]).toContain('tried:');
+    expect(messageErrorMock.mock.calls[0][0]).toContain('/ws/docs/fork/ISSUES.md');
+    expect(pathExistsMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('stays inert without a workspace and without an absolute path', () => {
+    render(
+      <InlinePathCode match={fileMatch} onOpen={vi.fn()}>
+        docs/fork/ISSUES.md
+      </InlinePathCode>
+    );
+
+    expect(screen.queryByTitle('preview.openInPanelTooltip')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });

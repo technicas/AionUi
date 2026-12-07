@@ -7,14 +7,18 @@
 import { ipcBridge } from '@/common';
 import { isElectronDesktop } from '@/renderer/utils/platform';
 import { Dropdown, Menu, Message } from '@arco-design/web-react';
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { InlinePathMatch } from './inlinePathDetection';
+import {
+  resolveInlinePathAsync,
+  type InlinePathMatch,
+  type PathExistsProbe,
+} from './inlinePathDetection';
 
 type InlinePathCodeProps = {
   match: InlinePathMatch;
-  /** Absolute path, or null when a relative path had no workspace to resolve against. */
-  resolvedPath: string | null;
+  /** Base directory for repository-relative paths. Absolute paths ignore it. */
+  workspace?: string;
   /** Opens a file in the preview panel. Absent on surfaces without a preview. */
   onOpen?: (path: string) => void;
   className?: string;
@@ -24,48 +28,93 @@ type InlinePathCodeProps = {
 /**
  * An inline code span that turned out to be a file path.
  *
- * Left click opens the file in the existing preview panel (files only — a
- * directory has nothing to preview, so it keeps the right-click action). The
- * context menu's "Show in folder" goes through the backend shell endpoint,
- * which canonicalises the path and rejects missing entries; only an absolute
- * path is ever sent, and nothing is opened or executed here.
+ * Resolution runs at click time, not at render time: the conversation workspace
+ * may be the parent of several repositories, so the path is only turned into an
+ * absolute one after probing the real candidates. Left click opens a file in the
+ * existing preview panel; the context menu's "Show in folder" goes through the
+ * backend shell endpoint, which canonicalises the path and rejects missing
+ * entries. Nothing is opened or executed here.
  */
-const InlinePathCode: React.FC<InlinePathCodeProps> = ({ match, resolvedPath, onOpen, className, children }) => {
+const InlinePathCode: React.FC<InlinePathCodeProps> = ({ match, workspace, onOpen, className, children }) => {
   const { t } = useTranslation();
-  const canOpen = Boolean(onOpen && resolvedPath && !match.isDirectory);
-  const canReveal = Boolean(resolvedPath) && isElectronDesktop();
+  const desktop = isElectronDesktop();
+  const hasBase = match.kind === 'absolute' || Boolean(workspace);
+  const canOpen = Boolean(onOpen && !match.isDirectory && hasBase);
+  const canReveal = desktop && hasBase;
+
+  const probe = useMemo<PathExistsProbe | undefined>(
+    () =>
+      desktop
+        ? async (candidate) => {
+            try {
+              return await ipcBridge.fs.pathExists.invoke({ path: candidate });
+            } catch {
+              return false;
+            }
+          }
+        : undefined,
+    [desktop]
+  );
+
+  const resolve = useCallback(() => resolveInlinePathAsync(match, workspace, probe), [match, workspace, probe]);
+
+  const reportFailure = useCallback(
+    (baseKey: 'preview.missingFile.title' | 'preview.openLocationFailed', attempted: string[]) => {
+      const suffix = attempted.length > 0 ? ` (tried: ${attempted.join(' | ')})` : '';
+      try {
+        Message.error(`${t(baseKey)}${suffix}`);
+      } catch {
+        // Arco portals can miss the Shadow DOM; the failure is non-critical.
+        console.error('[inline-path] resolution failed', { attempted });
+      }
+    },
+    [t]
+  );
 
   const handleClick = useCallback(
-    (event: React.MouseEvent<HTMLElement>) => {
-      if (!canOpen || !resolvedPath || !onOpen) return;
+    async (event: React.MouseEvent<HTMLElement>) => {
+      if (!canOpen || !onOpen) return;
       event.preventDefault();
       event.stopPropagation();
-      onOpen(resolvedPath);
+      const { path: resolved, attempted } = await resolve();
+      if (!resolved) {
+        reportFailure('preview.missingFile.title', attempted);
+        return;
+      }
+      onOpen(resolved);
     },
-    [canOpen, onOpen, resolvedPath]
+    [canOpen, onOpen, resolve, reportFailure]
   );
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
-      if (!canOpen || !resolvedPath || !onOpen) return;
+      if (!canOpen || !onOpen) return;
       event.preventDefault();
-      onOpen(resolvedPath);
+      void (async () => {
+        const { path: resolved, attempted } = await resolve();
+        if (!resolved) {
+          reportFailure('preview.missingFile.title', attempted);
+          return;
+        }
+        onOpen(resolved);
+      })();
     },
-    [canOpen, onOpen, resolvedPath]
+    [canOpen, onOpen, resolve, reportFailure]
   );
 
-  const reveal = useCallback(() => {
-    if (!resolvedPath) return;
-    void ipcBridge.shell.showItemInFolder.invoke(resolvedPath).catch(() => {
-      try {
-        Message.error(t('preview.openLocationFailed'));
-      } catch {
-        // Arco portals can miss the Shadow DOM; the failure is non-critical.
-        console.error('[inline-path] failed to reveal path');
-      }
-    });
-  }, [resolvedPath, t]);
+  const reveal = useCallback(async () => {
+    const { path: resolved, attempted } = await resolve();
+    if (!resolved) {
+      reportFailure('preview.openLocationFailed', attempted);
+      return;
+    }
+    try {
+      await ipcBridge.shell.showItemInFolder.invoke(resolved);
+    } catch {
+      reportFailure('preview.openLocationFailed', attempted);
+    }
+  }, [resolve, reportFailure]);
 
   const title = canOpen ? t('preview.openInPanelTooltip') : canReveal ? t('preview.openLocation') : undefined;
 
@@ -94,7 +143,7 @@ const InlinePathCode: React.FC<InlinePathCodeProps> = ({ match, resolvedPath, on
       droplist={
         <Menu
           onClickMenuItem={(key: string) => {
-            if (key === 'revealInFolder') reveal();
+            if (key === 'revealInFolder') void reveal();
           }}
         >
           <Menu.Item key='revealInFolder'>{t('preview.openLocation')}</Menu.Item>

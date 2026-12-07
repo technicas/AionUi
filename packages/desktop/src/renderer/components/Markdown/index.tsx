@@ -22,7 +22,7 @@ import { convertLatexDelimiters } from '@renderer/utils/chat/latexDelimiters';
 import LocalImageView from '@renderer/components/media/LocalImageView';
 import CodeBlock from './CodeBlock';
 import InlinePathCode from './InlinePathCode';
-import { detectInlinePath, resolveInlinePath } from './inlinePathDetection';
+import { detectInlinePath } from './inlinePathDetection';
 import LocalFileLink from './LocalFileLink';
 import ShadowView from './ShadowView';
 import { DEFAULT_REHYPE_PLUGINS, MARKDOWN_REMARK_PLUGINS, MarkdownTable, MarkdownTd } from './markdownComponents';
@@ -104,10 +104,9 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
           const inlineClass = typeof props.className === 'string' ? props.className : '';
           if (inlineText && !inlineClass && !inlineText.includes('\n')) {
             const match = detectInlinePath(inlineText);
-            const resolvedPath = match ? resolveInlinePath(match, workspace) : null;
-            if (match && resolvedPath) {
+            if (match) {
               return (
-                <InlinePathCode match={match} resolvedPath={resolvedPath} onOpen={onLocalFileLink}>
+                <InlinePathCode match={match} workspace={workspace} onOpen={onLocalFileLink}>
                   {props.children as React.ReactNode}
                 </InlinePathCode>
               );

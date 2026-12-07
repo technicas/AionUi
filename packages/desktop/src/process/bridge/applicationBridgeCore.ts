@@ -9,6 +9,7 @@
  * Safe to use in both Electron and WebUI server mode.
  * Electron-only handlers (restart, devtools, zoom, CDP) remain in applicationBridge.ts.
  */
+import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { ipcBridge } from '@/common';
@@ -22,6 +23,19 @@ export function initApplicationBridgeCore(): void {
   ipcBridge.fs.readSkillFile.provider(({ skill_location, relative_path }) =>
     skillFiles.read(skill_location, relative_path)
   );
+
+  // Read-only existence probe used by the chat's inline-path resolver to pick
+  // the right repository root under a multi-repo workspace. Absolute paths only:
+  // a relative value would resolve against the main process's CWD, which is not
+  // what the renderer meant. Never reads or opens the file.
+  ipcBridge.fs.pathExists.provider(({ path: target }) => {
+    if (typeof target !== 'string' || !path.isAbsolute(target)) return false;
+    try {
+      return fs.existsSync(target);
+    } catch {
+      return false;
+    }
+  });
 
   // application.systemInfo is served by the backend via HTTP; updateSystemInfo
   // and getPath below remain buildProvider (true IPC) because they need
