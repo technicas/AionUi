@@ -4,6 +4,13 @@
 
 ## 2026-12-07
 
+### 18:24 P5-4 相对路径基准修复
+- 基线：`1e60e1f`（maintain/v2.2.x）
+- 包含：`105874a` fix(chat): 相对路径按真实仓库根解析；新增只读 IPC `fs.pathExists`
+- 产物：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,715,639 B
+- sha256：`7a91457a7a2125a984e10ac22110b75d1b4b43749e2feabad027da880f7cbd5a`
+- 人工验收：MT-004 / MT-005 重测
+
 ### 18:00 前端三项修复构建
 - 基线：`a1f4c32`（maintain/v2.2.x）
 - 包含提交：
