@@ -806,6 +806,12 @@ export function initUpdateBridge(): void {
       msg?: string;
     }> => {
       try {
+        // Fork: auto-update is disabled by default (see index.ts), so the
+        // service is never initialized. Report that explicitly instead of
+        // surfacing the generic "not initialized" throw.
+        if (!autoUpdaterService.isInitialized) {
+          return { success: false, msg: 'Auto-update is disabled in this fork build.' };
+        }
         // Set prerelease preference before checking
         const includePrerelease = Boolean(params?.includePrerelease);
         autoUpdaterService.setAllowPrerelease(includePrerelease);
