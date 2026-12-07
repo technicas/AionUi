@@ -9,6 +9,7 @@ This repository is a self-maintained fork. Before starting any fork work:
 1. Read [docs/fork/ISSUES.md](docs/fork/ISSUES.md) — the single backlog for requirements and bugs. Pick work from the「待处理」section.
 2. Record every new requirement or bug there **before** implementing; cite evidence level (code fact / measured / inferred).
 3. Update [docs/fork/CHANGELOG.md](docs/fork/CHANGELOG.md) after every build or release (baseline, commits, artifact sha256).
+4. Any change that needs human confirmation must be added to [docs/fork/MANUAL-TESTS.md](docs/fork/MANUAL-TESTS.md) before the build.
 
 ## Code Conventions
 
