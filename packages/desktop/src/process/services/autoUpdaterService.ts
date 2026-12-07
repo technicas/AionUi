@@ -24,7 +24,7 @@ import {
   recordAutoUpdateQuitAndInstall,
   recordAutoUpdateStatus,
 } from './autoUpdateDiagnostics';
-import { buildCdnFeedOptions } from './updateFeed';
+import { buildCdnFeedOptions, isAutoUpdateEnabled } from './updateFeed';
 
 const FORCE_DEV_AUTO_UPDATE_ENV = 'AIONUI_FORCE_DEV_AUTO_UPDATE';
 const DEBUG_AUTO_UPDATE_CURRENT_VERSION_ENV = 'AIONUI_DEBUG_AUTO_UPDATE_CURRENT_VERSION';
@@ -127,9 +127,11 @@ class AutoUpdaterService extends EventEmitter {
     autoUpdater.logger = log;
     (autoUpdater.logger as typeof log).transports.file.level = 'debug';
 
-    // Disable auto-download for manual control
+    // Disable auto-download for manual control. Auto-install on quit is gated by
+    // the fork's update policy (see isAutoUpdateEnabled); initialize() re-applies
+    // it so tests and env-based opt-in see the intended value.
     autoUpdater.autoDownload = false;
-    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.autoInstallOnAppQuit = isAutoUpdateEnabled();
     this.configureDevAutoUpdateDebug();
     const cdnFeedOptions = buildCdnFeedOptions();
 
@@ -233,6 +235,12 @@ class AutoUpdaterService extends EventEmitter {
   initialize(statusBroadcastCallback?: StatusBroadcastCallback): void {
     this._statusBroadcastCallback = statusBroadcastCallback ?? null;
     this._isInitialized = true;
+    autoUpdater.autoInstallOnAppQuit = isAutoUpdateEnabled();
+    if (!isAutoUpdateEnabled()) {
+      log.warn(
+        '[auto-update] automatic updates are disabled in this fork build; feed checks and auto-install are skipped (set AIONUI_ENABLE_AUTO_UPDATE=1 to enable)'
+      );
+    }
 
     // Setup event handlers only once
     if (!this._eventHandlersSetup) {
@@ -605,6 +613,14 @@ class AutoUpdaterService extends EventEmitter {
 
   async checkForUpdates(): Promise<{ success: boolean; updateInfo?: UpdateInfo; error?: string }> {
     try {
+      // Fork guard: return "no update" before touching the network. The manual
+      // check entry point stays available in the UI but must never reach the
+      // upstream feed (see isAutoUpdateEnabled).
+      if (!isAutoUpdateEnabled()) {
+        log.info('[auto-update] automatic updates are disabled in this fork build; update check skipped');
+        return { success: true };
+      }
+
       if (!this._isInitialized) {
         throw new Error('AutoUpdaterService not initialized');
       }
@@ -904,6 +920,11 @@ class AutoUpdaterService extends EventEmitter {
    */
   async checkForUpdatesAndNotify(): Promise<void> {
     try {
+      // Fork guard: startup auto-check must not contact the upstream feed.
+      if (!isAutoUpdateEnabled()) {
+        log.info('[auto-update] automatic updates are disabled in this fork build; startup check skipped');
+        return;
+      }
       // Ensure clean state: prevent stale allowDowngrade=true from prior setAllowPrerelease(true) calls
       autoUpdater.allowDowngrade = false;
       await autoUpdater.checkForUpdatesAndNotify();

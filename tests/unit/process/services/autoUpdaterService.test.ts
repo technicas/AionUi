@@ -92,6 +92,9 @@ describe('AutoUpdaterService', () => {
     appMock.isPackaged = false;
     delete process.env.AIONUI_FORCE_DEV_AUTO_UPDATE;
     delete process.env.AIONUI_DEBUG_AUTO_UPDATE_CURRENT_VERSION;
+    // These suites exercise upstream behaviour; fork builds disable it by
+    // default, so opt in explicitly. The disabled path has its own test below.
+    process.env.AIONUI_ENABLE_AUTO_UPDATE = '1';
     nativeAutoUpdaterMock.on.mockReset();
     nativeAutoUpdaterMock.removeListener.mockReset();
     Object.defineProperty(autoUpdaterMock, 'currentVersion', {
@@ -104,6 +107,21 @@ describe('AutoUpdaterService', () => {
     vi.clearAllTimers();
     vi.useRealTimers();
     setPlatform(originalPlatform);
+    delete process.env.AIONUI_ENABLE_AUTO_UPDATE;
+  });
+
+  it('skips upstream checks and auto-install by default (fork policy)', async () => {
+    delete process.env.AIONUI_ENABLE_AUTO_UPDATE;
+    const { autoUpdaterService } = await import('@/process/services/autoUpdaterService');
+
+    autoUpdaterService.initialize();
+    const result = await autoUpdaterService.checkForUpdates();
+    await autoUpdaterService.checkForUpdatesAndNotify();
+
+    expect(result).toEqual({ success: true });
+    expect(autoUpdaterMock.checkForUpdates).not.toHaveBeenCalled();
+    expect(autoUpdaterMock.checkForUpdatesAndNotify).not.toHaveBeenCalled();
+    expect(autoUpdaterMock.autoInstallOnAppQuit).toBe(false);
   });
 
   it('does not use the stable CDN updater when prerelease manual mode is enabled', async () => {

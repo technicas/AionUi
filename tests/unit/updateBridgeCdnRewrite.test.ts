@@ -166,6 +166,12 @@ const stubCdnAndGitHubFetch = () => {
 describe('updateBridge CDN URL rewriting', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Fork builds default to disabled; these cases cover the opt-in path.
+    process.env.AIONUI_ENABLE_AUTO_UPDATE = '1';
+  });
+
+  afterEach(() => {
+    delete process.env.AIONUI_ENABLE_AUTO_UPDATE;
   });
 
   it('rewrites asset.url to the CDN path and keeps GitHub URL in fallbackUrl', async () => {
@@ -289,12 +295,15 @@ describe('autoUpdate quitAndInstall lifecycle', () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     setPlatform('win32');
+    // Fork builds default to disabled; the IPC cases cover the opt-in path.
+    process.env.AIONUI_ENABLE_AUTO_UPDATE = '1';
   });
 
   afterEach(() => {
     vi.clearAllTimers();
     vi.useRealTimers();
     setPlatform(originalPlatform);
+    delete process.env.AIONUI_ENABLE_AUTO_UPDATE;
   });
 
   it('waits for the pre-install cleanup before starting the installer', async () => {

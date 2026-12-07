@@ -25,6 +25,7 @@ import * as path from 'path';
 import semver from 'semver';
 import { autoUpdaterService } from '../services/autoUpdaterService';
 import { consumeInstallerLastFailure } from '../services/installerLastFailure';
+import { isAutoUpdateEnabled } from '../services/updateFeed';
 
 /** Lazily loads i18n to avoid pulling in initStorage chain at module load time */
 let _i18nCache: Promise<typeof import('../services/i18n')> | null = null;
@@ -675,6 +676,13 @@ export function initUpdateBridge(): void {
   ipcBridge.update.check.provider(
     async (params): Promise<{ success: boolean; data?: UpdateCheckResult; msg?: string }> => {
       try {
+        // Fork guard: the manual check entry must not reach the upstream CDN.
+        // Report "no update" so the UI stays functional without any network I/O.
+        if (!isAutoUpdateEnabled()) {
+          log.info('[manual-update] automatic updates are disabled in this fork build; manual check skipped');
+          return { success: true, data: { currentVersion: app.getVersion(), updateAvailable: false } };
+        }
+
         const repo = resolveRepo(params?.repo);
         const currentVersion = app.getVersion();
 
@@ -806,11 +814,16 @@ export function initUpdateBridge(): void {
       msg?: string;
     }> => {
       try {
-        // Fork: auto-update is disabled by default (see index.ts), so the
-        // service is never initialized. Report that explicitly instead of
-        // surfacing the generic "not initialized" throw.
+        // Fork guard: never contact the upstream feed. Return a success with no
+        // updateInfo so the renderer treats it as "no update" rather than an error.
+        if (!isAutoUpdateEnabled()) {
+          log.info('[auto-update] automatic updates are disabled in this fork build; IPC check skipped');
+          return { success: true, data: {} };
+        }
+        // When enabled but the service was skipped (CI/E2E), report that
+        // explicitly instead of surfacing the generic "not initialized" throw.
         if (!autoUpdaterService.isInitialized) {
-          return { success: false, msg: 'Auto-update is disabled in this fork build.' };
+          return { success: false, msg: 'Auto-updater service is not initialized in this runtime.' };
         }
         // Set prerelease preference before checking
         const includePrerelease = Boolean(params?.includePrerelease);
@@ -841,6 +854,10 @@ export function initUpdateBridge(): void {
 
   ipcBridge.autoUpdate.download.provider(async (): Promise<{ success: boolean; msg?: string }> => {
     try {
+      if (!isAutoUpdateEnabled()) {
+        log.warn('[auto-update] automatic updates are disabled in this fork build; download refused');
+        return { success: false, msg: 'Automatic updates are disabled in this build.' };
+      }
       const result = await autoUpdaterService.downloadUpdate();
       return { success: result.success, msg: result.error };
     } catch (err: unknown) {
@@ -851,6 +868,10 @@ export function initUpdateBridge(): void {
   ipcBridge.autoUpdate.restoreDownloaded.provider(
     async (): Promise<{ success: boolean; data: AutoUpdateReadyResult; msg?: string }> => {
       try {
+        if (!isAutoUpdateEnabled()) {
+          log.info('[auto-update] automatic updates are disabled in this fork build; restore skipped');
+          return { success: true, data: { ready: false } };
+        }
         const result = await autoUpdaterService.restoreDownloadedUpdateIfAvailable();
         return { success: result.success, data: result.data, msg: result.error };
       } catch (err: unknown) {
@@ -873,6 +894,10 @@ export function initUpdateBridge(): void {
   });
 
   ipcBridge.autoUpdate.quitAndInstall.provider(async (): Promise<void> => {
+    if (!isAutoUpdateEnabled()) {
+      log.warn('[auto-update] automatic updates are disabled in this fork build; quitAndInstall ignored');
+      return;
+    }
     await autoUpdaterService.quitAndInstall();
   });
 }

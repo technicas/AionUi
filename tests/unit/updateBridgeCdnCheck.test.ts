@@ -148,10 +148,13 @@ const jsonResponse = (body: unknown) => new Response(JSON.stringify(body), { sta
 describe('update.check CDN-first', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Fork builds default to disabled; these cases cover the opt-in path.
+    process.env.AIONUI_ENABLE_AUTO_UPDATE = '1';
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    delete process.env.AIONUI_ENABLE_AUTO_UPDATE;
   });
 
   it('reports an update from the CDN manifest and attaches GitHub notes', async () => {
@@ -213,5 +216,56 @@ describe('update.check CDN-first', () => {
     const handler = await getCheckHandler();
     const res = await handler({});
     expect(res.success).toBe(false);
+  });
+});
+
+// P3-4: fork builds ship with auto-update disabled. Both check entry points
+// must report "no update" without touching the network — otherwise the
+// upstream CDN could hand this build the official package.
+describe('update entries are disabled in fork builds', () => {
+  const noNetworkFetch = () => {
+    const fetchMock = vi.fn(() => {
+      throw new Error('network must not be used when auto-update is disabled');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    delete process.env.AIONUI_ENABLE_AUTO_UPDATE;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete process.env.AIONUI_ENABLE_AUTO_UPDATE;
+  });
+
+  it('returns no update from the manual check without any network request', async () => {
+    const fetchMock = noNetworkFetch();
+    const handler = await getCheckHandler();
+
+    const res = await handler({});
+
+    expect(res.success).toBe(true);
+    expect(res.data?.updateAvailable).toBe(false);
+    expect(res.data?.latest).toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('returns no update from the auto-update IPC check without any network request', async () => {
+    const fetchMock = noNetworkFetch();
+    vi.resetModules();
+    const { initUpdateBridge } = await import('@process/bridge/updateBridge');
+    const { ipcBridge } = await import('@/common');
+    initUpdateBridge();
+
+    const provider = vi.mocked(ipcBridge.autoUpdate.check.provider);
+    const lastCall = provider.mock.calls.at(-1);
+    if (!lastCall) throw new Error('autoUpdate.check handler not registered');
+    const res = await lastCall[0]({ includePrerelease: true });
+
+    expect(res).toEqual({ success: true, data: {} });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
