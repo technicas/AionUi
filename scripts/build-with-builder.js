@@ -531,7 +531,7 @@ function createMacArtifactsWithPrepackaged(appDir, targetArch) {
   const appPath = path.join(appDir, appName);
 
   execSync(
-    `bunx electron-builder --config packages/desktop/electron-builder.yml --mac dmg zip --${targetArch} --prepackaged "${appPath}" --publish=never`,
+    `bun x electron-builder --config packages/desktop/electron-builder.yml --mac dmg zip --${targetArch} --prepackaged "${appPath}" --publish=never`,
     {
       stdio: 'inherit',
       shell: process.platform === 'win32',
@@ -577,8 +577,8 @@ function buildWithDmgRetry(cmd, targetArch) {
 }
 
 // Clean stale Windows packaging outputs from previous runs
-function cleanupWindowsPackOutput() {
-  const outDir = path.resolve(__dirname, '../out');
+function cleanupWindowsPackOutput(targetDir) {
+  const outDir = targetDir || path.resolve(__dirname, '../out');
   if (!fs.existsSync(outDir)) return;
 
   const removed = [];
@@ -717,7 +717,7 @@ try {
   if (!skipViteBuild) {
     // Run electron-vite to build all bundles (main + preload + renderer)
     console.log(`📦 Building ${targetArch}...`);
-    execSync(`bunx electron-vite build --config packages/desktop/electron.vite.config.ts`, {
+    execSync(`bun x electron-vite build --config packages/desktop/electron.vite.config.ts`, {
       stdio: 'inherit',
       shell: process.platform === 'win32',
       env: {
@@ -840,8 +840,15 @@ try {
     // Multi-arch builds: Architecture detection not supported yet
   }
 
+  // Fork: allow an isolated packaging directory (AIONUI_PACK_OUT_DIR) so a
+  // running AionUi launched from out/win-unpacked is neither deleted nor killed.
+  // 本 fork 支持独立打包目录，避免删除/杀掉正在运行的 AionUi。
+  const packOutDir = process.env.AIONUI_PACK_OUT_DIR
+    ? path.resolve(process.env.AIONUI_PACK_OUT_DIR)
+    : outDir;
+
   if (process.platform === 'win32' && builderArgs.includes('--win')) {
-    const winUnpackedDir = path.join(outDir, 'win-unpacked');
+    const winUnpackedDir = path.join(packOutDir, 'win-unpacked');
     let cleaned = tryRemoveDir(winUnpackedDir);
     if (!cleaned) {
       const aionRunning = isProcessRunningWindows('AionUi.exe');
@@ -860,14 +867,15 @@ try {
   const isWindowsBuild = builderArgs.includes('--win') || builderArgs.includes('--all');
   if (isWindowsBuild) {
     patchElectronBuilderNsisInstaller();
-    cleanupWindowsPackOutput();
+    cleanupWindowsPackOutput(packOutDir);
   }
 
-  const builderCommand = `bunx electron-builder --config packages/desktop/electron-builder.yml ${builderArgs} ${archFlag} ${nsisInclude} ${publishArg}`;
+  const outputArg = packOutDir === outDir ? '' : ` --config.directories.output="${packOutDir}"`;
+  const builderCommand = `bun x electron-builder --config packages/desktop/electron-builder.yml ${builderArgs} ${archFlag} ${nsisInclude} ${publishArg}${outputArg}`;
   try {
     buildWithDmgRetry(builderCommand, targetArch);
   } catch (error) {
-    const winExePath = path.join(outDir, 'win-unpacked', 'AionUi.exe');
+    const winExePath = path.join(packOutDir, 'win-unpacked', 'AionUi.exe');
     const firstError = formatExecError(error);
     const canRetryWithoutExecutableEdit =
       process.platform === 'win32' && isWindowsBuild && process.env.CI !== 'true' && fs.existsSync(winExePath);
