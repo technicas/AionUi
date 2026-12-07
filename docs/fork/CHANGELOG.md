@@ -2,7 +2,20 @@
 
 记录每次构建/发布的改动清单与产物指纹。上游上游更新不在此列。
 
-## 2026-12-07
+## 2026-12-08
+
+### 00:32 BUG-023 持久化去重构建
+- 基线：`95bc62a`（AionUi）+ AionCore `0de2d058`
+- 内容：
+  - `c8e1817a`：迁移 045 `channel_processed_messages`，转发前按 (platform, message_id) 原子去重，7 天清理，DB 失败 fail-open
+  - `9fe3d95e`：回滚 1c39745b 的 mid-turn 简化修复（有丢消息风险），改为 per-chat `RelayRegistry`
+  - `0de2d058`：dispatch 日志带 message_id
+- 打包内 aioncore：`47565db1f5f81f2b95f6493c37f631276629257a32847c0cb21f6d4fd6312c25`
+- 安装包：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,816,531 B
+- sha256：`90032914acb1dd47eba0ab0b4a1f43e2c49d8156d44b4e4a5b3b4f1b86d23fb1`
+- 迁移 045 已在产物中（`channel_processed_messages` 6 处）
+- **不可逆**：首次运行数据库升至 45，之后不能回退到支持 44 的旧版。部署前已在线备份：`D:\AionUi\.backup\aionui-backend-20261208-002527.db`（39,272,448 B，35 表，迁移 44）
+- 人工验收：MT-018（飞书静置不主动推送）
 
 ### 23:48 批次 C 构建
 - 基线：`670d20c`（AionUi，`maintain/v2.2.x`）+ AionCore `de747f02`
