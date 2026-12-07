@@ -128,3 +128,152 @@ export const resolveInlinePathAsync = async (
   }
   return { path: null, attempted };
 };
+
+// ---------------------------------------------------------------------------
+// URLs in inline code — separate recogniser, never mixed with file paths.
+// ---------------------------------------------------------------------------
+
+/** Absolute http(s) URL, no whitespace or markup characters. */
+const INLINE_URL = /^https?:\/\/[^\s<>"'`]+$/i;
+
+export const detectInlineUrl = (text: string): string | null => {
+  const raw = text.trim();
+  if (!raw || raw.length > 2048) return null;
+  if (!INLINE_URL.test(raw)) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+  } catch {
+    return null;
+  }
+  return raw;
+};
+
+// ---------------------------------------------------------------------------
+// Bare file names (`package.json`, `index.php`) — located at click time only.
+// ---------------------------------------------------------------------------
+
+/** One path segment with a letter-led extension; no separators, whitespace or globs. */
+const BARE_FILENAME = /^[^.\s/\\][^\s/\\]*\.[A-Za-z][A-Za-z0-9_-]{0,11}$/;
+/** `v2.2.2`, `1.5`, `2024.12` — versions, not files. */
+const VERSION_LIKE = /^v?\d+(?:\.\d+)+$/i;
+
+/**
+ * Extensions a bare name may carry.
+ *
+ * Deliberately an allowlist rather than "anything after a dot": inline code is
+ * full of `console.log`, `Array.prototype` and `event.target`, and every one of
+ * those would otherwise become a clickable "file". Only extensions that
+ * plausibly name a real file are accepted, and ambiguous ones (`log`, `map`,
+ * method-like words) are left out on purpose.
+ */
+const BARE_FILENAME_EXTENSIONS = new Set([
+  'bat',
+  'c',
+  'cfg',
+  'conf',
+  'cpp',
+  'css',
+  'csv',
+  'diff',
+  'doc',
+  'docm',
+  'docx',
+  'env',
+  'go',
+  'gif',
+  'h',
+  'heic',
+  'html',
+  'htm',
+  'ico',
+  'ini',
+  'java',
+  'jpeg',
+  'jpg',
+  'js',
+  'json',
+  'jsx',
+  'lock',
+  'md',
+  'markdown',
+  'odp',
+  'ods',
+  'odt',
+  'pdf',
+  'php',
+  'patch',
+  'png',
+  'ppt',
+  'pptm',
+  'pptx',
+  'ps1',
+  'py',
+  'rb',
+  'rs',
+  'scss',
+  'sh',
+  'sql',
+  'svelte',
+  'svg',
+  'toml',
+  'ts',
+  'tsx',
+  'txt',
+  'vue',
+  'webp',
+  'xls',
+  'xlsx',
+  'xml',
+  'yaml',
+  'yml',
+  'zip',
+]);
+
+/**
+ * A bare file name has no directory of its own, so it is only actionable if one
+ * of the candidate roots actually contains it. That decision is made when the
+ * user clicks — at render time every unknown token would otherwise have to be
+ * checked, and a miss must stay silent rather than becoming an error.
+ */
+export const detectBareFilename = (text: string): { raw: string } | null => {
+  const raw = text.trim();
+  if (!raw || raw.length > 255) return null;
+  if (VERSION_LIKE.test(raw)) return null;
+  if (/[<>{}*?|"]/.test(raw)) return null;
+  if (!BARE_FILENAME.test(raw)) return null;
+  const extension = raw.slice(raw.lastIndexOf('.') + 1).toLowerCase();
+  if (!BARE_FILENAME_EXTENSIONS.has(extension)) return null;
+  return { raw };
+};
+
+export const buildBareFilenameCandidates = (raw: string, workspace: string): string[] => {
+  const base = workspace.replace(/[\\/]+$/, '');
+  if (!base) return [];
+  return [`${base}/${raw}`, ...SUBREPO_ROOTS.map((root) => `${base}/${root}/${raw}`)];
+};
+
+/**
+ * Locate a bare file name under the candidate roots.
+ *
+ * Without a probe (WebUI) nothing can be verified, so the file stays inert —
+ * unlike a relative path there is no meaningful single candidate to fall back to.
+ */
+export const resolveBareFilenameAsync = async (
+  raw: string,
+  workspace?: string,
+  probe?: PathExistsProbe
+): Promise<InlinePathResolution> => {
+  if (!workspace) return { path: null, attempted: [] };
+  const candidates = buildBareFilenameCandidates(raw, workspace);
+  if (candidates.length === 0) return { path: null, attempted: [] };
+  if (!probe) return { path: null, attempted: candidates };
+
+  const attempted: string[] = [];
+  for (const candidate of candidates) {
+    attempted.push(candidate);
+    // eslint-disable-next-line no-await-in-loop
+    if (await probe(candidate)) return { path: candidate, attempted };
+  }
+  return { path: null, attempted };
+};

@@ -32,6 +32,8 @@ vi.mock('@/renderer/utils/chat/latexDelimiters', () => ({
 
 vi.mock('@/renderer/utils/platform', () => ({
   openExternalUrl: vi.fn(),
+  // Keep the web/browser rendering path: no system-browser context menu wrapper.
+  isElectronDesktop: () => false,
 }));
 
 vi.mock('@/renderer/utils/ui/clipboard', () => ({

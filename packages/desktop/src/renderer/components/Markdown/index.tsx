@@ -12,9 +12,10 @@ import rehypeRaw from 'rehype-raw';
 // Import KaTeX CSS to make it available in the document
 import 'katex/dist/katex.min.css';
 
-import { openExternalUrl } from '@/renderer/utils/platform';
+import { isElectronDesktop, openExternalUrl } from '@/renderer/utils/platform';
 import { parseHttpUrl } from '@/renderer/utils/url';
 import { useOptionalPreviewContext } from '@/renderer/pages/conversation/Preview/context/PreviewContext';
+import { Dropdown, Menu } from '@arco-design/web-react';
 import classNames from 'classnames';
 import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,8 +23,10 @@ import { convertLatexDelimiters } from '@renderer/utils/chat/latexDelimiters';
 import LocalImageView from '@renderer/components/media/LocalImageView';
 import CodeBlock from './CodeBlock';
 import InlinePathCode from './InlinePathCode';
-import { detectInlinePath } from './inlinePathDetection';
+import InlineUrlCode from './InlineUrlCode';
+import { detectBareFilename, detectInlinePath, detectInlineUrl } from './inlinePathDetection';
 import LocalFileLink from './LocalFileLink';
+import { isHttpUrl, openUrlInSystemBrowser } from './openInSystemBrowser';
 import ShadowView from './ShadowView';
 import { DEFAULT_REHYPE_PLUGINS, MARKDOWN_REMARK_PLUGINS, MarkdownTable, MarkdownTd } from './markdownComponents';
 import { resolveLocalFileLinkPath, resolveLocalFileLinkReference } from './markdownUtils';
@@ -65,14 +68,11 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
       return childrenProp;
     }, [childrenProp]);
 
-    const handleLinkClick = useCallback(
-      (e: React.MouseEvent<HTMLAnchorElement>) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const href = (e.currentTarget as HTMLAnchorElement).href;
+    // Shared left-click behaviour for both markdown links and inline-code URLs:
+    // prefer the built-in browser tab; fall back to the system browser.
+    const openUrlLeftClick = useCallback(
+      (href: string) => {
         if (!href) return;
-        // Prefer the built-in browser tab for http(s) links; fall back to the
-        // system browser for other schemes or when no Preview panel is available.
         const httpUrl = parseHttpUrl(href);
         if (httpUrl && preview) {
           preview.openBrowserTab(httpUrl);
@@ -83,6 +83,15 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
         });
       },
       [t, preview]
+    );
+
+    const handleLinkClick = useCallback(
+      (e: React.MouseEvent<HTMLAnchorElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openUrlLeftClick((e.currentTarget as HTMLAnchorElement).href);
+      },
+      [openUrlLeftClick]
     );
 
     // Memoize components so React preserves component identity across re-renders.
@@ -103,10 +112,26 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
           const inlineText = typeof props.children === 'string' ? props.children : '';
           const inlineClass = typeof props.className === 'string' ? props.className : '';
           if (inlineText && !inlineClass && !inlineText.includes('\n')) {
+            const url = detectInlineUrl(inlineText);
+            if (url) {
+              return (
+                <InlineUrlCode url={url} onOpen={openUrlLeftClick}>
+                  {props.children as React.ReactNode}
+                </InlineUrlCode>
+              );
+            }
             const match = detectInlinePath(inlineText);
             if (match) {
               return (
                 <InlinePathCode match={match} workspace={workspace} onOpen={onLocalFileLink}>
+                  {props.children as React.ReactNode}
+                </InlinePathCode>
+              );
+            }
+            const bare = detectBareFilename(inlineText);
+            if (bare) {
+              return (
+                <InlinePathCode bareFilename={bare.raw} workspace={workspace} onOpen={onLocalFileLink}>
                   {props.children as React.ReactNode}
                 </InlinePathCode>
               );
@@ -132,8 +157,29 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
               </LocalFileLink>
             );
           }
-          return (
+          const anchor = (
             <a {...anchorProps} href={anchorProps.href} target='_blank' rel='noreferrer' onClick={handleLinkClick} />
+          );
+          if (!isElectronDesktop() || !isHttpUrl(rawHref)) return anchor;
+          return (
+            <Dropdown
+              trigger='contextMenu'
+              droplist={
+                <Menu
+                  onClickMenuItem={(key: string) => {
+                    if (key === 'openInSystemBrowser') {
+                      void openUrlInSystemBrowser(rawHref).catch(() => {
+                        console.error('[markdown-link] failed to open URL in system browser');
+                      });
+                    }
+                  }}
+                >
+                  <Menu.Item key='openInSystemBrowser'>{t('common.openInSystemBrowser')}</Menu.Item>
+                </Menu>
+              }
+            >
+              {anchor}
+            </Dropdown>
           );
         },
         table: MarkdownTable,
@@ -147,7 +193,7 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
           return <img {...imgProps} alt={imgProps.alt || ''} />;
         },
       }),
-      [codeStyle, hiddenCodeCopyButton, handleLinkClick, onLocalFileLink, workspace]
+      [codeStyle, hiddenCodeCopyButton, handleLinkClick, onLocalFileLink, openUrlLeftClick, workspace, t]
     );
 
     const rehypePlugins = useMemo(() => (allowHtml ? [rehypeRaw, rehypeKatex] : DEFAULT_REHYPE_PLUGINS), [allowHtml]);

@@ -6,8 +6,12 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import {
+  buildBareFilenameCandidates,
   buildInlinePathCandidates,
+  detectBareFilename,
   detectInlinePath,
+  detectInlineUrl,
+  resolveBareFilenameAsync,
   resolveInlinePath,
   resolveInlinePathAsync,
 } from '@/renderer/components/Markdown/inlinePathDetection';
@@ -156,6 +160,112 @@ describe('resolveInlinePathAsync', () => {
     await expect(resolveInlinePathAsync(match, 'D:\\AionUi')).resolves.toEqual({
       path: 'D:\\AionUi/docs/fork/ISSUES.md',
       attempted: ['D:\\AionUi/docs/fork/ISSUES.md'],
+    });
+  });
+});
+
+describe('detectInlineUrl', () => {
+  it.each(['https://example.com/docs', 'http://127.0.0.1:3000/x?y=1#z', '  https://a.com/b  '])('accepts %s', (raw) => {
+    expect(detectInlineUrl(raw)).toBe(raw.trim());
+  });
+
+  it.each([
+    'ftp://example.com/a',
+    'file:///D:/a.md',
+    'javascript:alert(1)',
+    'vscode://settings',
+    'https://example.com/a b',
+    'example.com/a',
+    'docs/fork/ISSUES.md',
+    'https://',
+  ])('rejects %s', (raw) => {
+    expect(detectInlineUrl(raw)).toBeNull();
+  });
+});
+
+describe('detectBareFilename', () => {
+  it.each(['package.json', 'index.php', 'report.md', 'config.yaml', 'component.tsx', 'styles.css'])(
+    'accepts %s',
+    (raw) => {
+      expect(detectBareFilename(raw)).toEqual({ raw });
+    }
+  );
+
+  it.each([
+    // Versions / decimals.
+    'v2.2.2',
+    '2.2.2',
+    '1.5',
+    // Not a bare name.
+    'docs/fork/ISSUES.md',
+    'D:\\repo\\a.md',
+    '/etc/hosts',
+    '.env',
+    // No letter-led extension or no extension.
+    'README',
+    'file.123',
+    // Whitespace / glob / URL / traversal shapes.
+    'my file.md',
+    'index.*.php',
+    'https://example.com/a.md',
+    '..',
+    // Code-like tokens that are not files (the allowlist keeps these inert).
+    'console.log',
+    'Array.prototype',
+    'data.length',
+    'event.target',
+    'archive.tar.gz',
+  ])('rejects %s', (raw) => {
+    expect(detectBareFilename(raw)).toBeNull();
+  });
+});
+
+describe('bare filename resolution', () => {
+  it('tries the workspace, then each sibling repository', () => {
+    expect(buildBareFilenameCandidates('package.json', 'D:\\AionUi\\')).toEqual([
+      'D:\\AionUi/package.json',
+      'D:\\AionUi/AionUi/package.json',
+      'D:\\AionUi/AionCore/package.json',
+      'D:\\AionUi/aionrs/package.json',
+    ]);
+  });
+
+  it('returns the first existing candidate', async () => {
+    const probe = vi.fn(async (candidate: string) => candidate.endsWith('/AionUi/package.json'));
+
+    await expect(resolveBareFilenameAsync('package.json', 'D:\\AionUi', probe)).resolves.toEqual({
+      path: 'D:\\AionUi/AionUi/package.json',
+      attempted: ['D:\\AionUi/package.json', 'D:\\AionUi/AionUi/package.json'],
+    });
+  });
+
+  it('returns null when no root contains the name', async () => {
+    const probe = vi.fn(async () => false);
+
+    await expect(resolveBareFilenameAsync('package.json', 'D:\\AionUi', probe)).resolves.toEqual({
+      path: null,
+      attempted: [
+        'D:\\AionUi/package.json',
+        'D:\\AionUi/AionUi/package.json',
+        'D:\\AionUi/AionCore/package.json',
+        'D:\\AionUi/aionrs/package.json',
+      ],
+    });
+  });
+
+  it('stays unresolvable without a workspace or without a probe (WebUI)', async () => {
+    await expect(resolveBareFilenameAsync('package.json', undefined, vi.fn(async () => true))).resolves.toEqual({
+      path: null,
+      attempted: [],
+    });
+    await expect(resolveBareFilenameAsync('package.json', 'D:\\AionUi')).resolves.toEqual({
+      path: null,
+      attempted: [
+        'D:\\AionUi/package.json',
+        'D:\\AionUi/AionUi/package.json',
+        'D:\\AionUi/AionCore/package.json',
+        'D:\\AionUi/aionrs/package.json',
+      ],
     });
   });
 });

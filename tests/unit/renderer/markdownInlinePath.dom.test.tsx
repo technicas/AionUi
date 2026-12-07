@@ -9,8 +9,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MarkdownView from '@/renderer/components/Markdown';
 
-const { pathExistsMock } = vi.hoisted(() => ({
+const { pathExistsMock, openExternalMock, openExternalUrlMock } = vi.hoisted(() => ({
   pathExistsMock: vi.fn(async () => true),
+  openExternalMock: vi.fn(async () => undefined),
+  openExternalUrlMock: vi.fn(async () => undefined),
 }));
 
 vi.mock('@/renderer/components/Markdown/ShadowView', () => ({
@@ -38,7 +40,7 @@ vi.mock('@/renderer/utils/chat/latexDelimiters', () => ({
 
 vi.mock('@/renderer/utils/platform', () => ({
   isElectronDesktop: () => true,
-  openExternalUrl: vi.fn(),
+  openExternalUrl: openExternalUrlMock,
 }));
 
 vi.mock('@/renderer/utils/ui/clipboard', () => ({
@@ -51,7 +53,10 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('@/common', () => ({
   ipcBridge: {
-    shell: { showItemInFolder: { invoke: vi.fn() } },
+    shell: {
+      showItemInFolder: { invoke: vi.fn() },
+      openExternal: { invoke: openExternalMock },
+    },
     fs: { pathExists: { invoke: pathExistsMock } },
   },
 }));
@@ -59,6 +64,8 @@ vi.mock('@/common', () => ({
 beforeEach(() => {
   pathExistsMock.mockReset();
   pathExistsMock.mockResolvedValue(true);
+  openExternalMock.mockClear();
+  openExternalUrlMock.mockClear();
 });
 
 describe('MarkdownView inline path wiring', () => {
@@ -94,10 +101,19 @@ describe('MarkdownView inline path wiring', () => {
   });
 
   it('leaves ordinary inline code untouched', () => {
-    render(<MarkdownView workspace='/ws' onLocalFileLink={vi.fn()}>{'run `package.json` now'}</MarkdownView>);
+    render(<MarkdownView workspace='/ws' onLocalFileLink={vi.fn()}>{'run `npm run build` now'}</MarkdownView>);
 
     expect(screen.queryByTitle('preview.openInPanelTooltip')).toBeNull();
-    expect(screen.getByTestId('plain-code').textContent).toBe('package.json');
+    expect(screen.getByTestId('plain-code').textContent).toBe('npm run build');
+  });
+
+  it('turns a bare file name into a preview target when it can be located', async () => {
+    const onOpen = vi.fn();
+    render(<MarkdownView workspace='/ws' onLocalFileLink={onOpen}>{'open `package.json`'}</MarkdownView>);
+
+    fireEvent.click(screen.getByTitle('preview.openInPanelTooltip'));
+
+    await waitFor(() => expect(onOpen).toHaveBeenCalledWith('/ws/package.json'));
   });
 
   it('does not turn a fenced code block into a path target', () => {
@@ -108,5 +124,31 @@ describe('MarkdownView inline path wiring', () => {
     );
 
     expect(screen.queryByTitle('preview.openInPanelTooltip')).toBeNull();
+  });
+
+  it('opens an inline-code URL with the existing left-click behaviour', async () => {
+    render(<MarkdownView onLocalFileLink={vi.fn()}>{'see `https://example.com/a`'}</MarkdownView>);
+
+    fireEvent.click(screen.getByText('https://example.com/a'));
+
+    await waitFor(() => expect(openExternalUrlMock).toHaveBeenCalledWith('https://example.com/a'));
+  });
+
+  it('offers the system browser for an inline-code URL on right click', async () => {
+    render(<MarkdownView onLocalFileLink={vi.fn()}>{'see `https://example.com/a`'}</MarkdownView>);
+
+    fireEvent.contextMenu(screen.getByText('https://example.com/a'));
+    fireEvent.click(await screen.findByText('common.openInSystemBrowser'));
+
+    await waitFor(() => expect(openExternalMock).toHaveBeenCalledWith('https://example.com/a'));
+  });
+
+  it('offers the system browser for a markdown link on right click', async () => {
+    render(<MarkdownView onLocalFileLink={vi.fn()}>{'[docs](https://example.com/docs)'}</MarkdownView>);
+
+    fireEvent.contextMenu(screen.getByText('docs'));
+    fireEvent.click(await screen.findByText('common.openInSystemBrowser'));
+
+    await waitFor(() => expect(openExternalMock).toHaveBeenCalledWith('https://example.com/docs'));
   });
 });

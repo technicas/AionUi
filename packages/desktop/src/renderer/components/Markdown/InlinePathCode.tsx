@@ -5,19 +5,20 @@
  */
 
 import { ipcBridge } from '@/common';
+import { getContentTypeByExtension } from '@/renderer/pages/conversation/Preview/fileUtils';
 import { isElectronDesktop } from '@/renderer/utils/platform';
 import { Dropdown, Menu, Message } from '@arco-design/web-react';
 import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  resolveBareFilenameAsync,
   resolveInlinePathAsync,
   type InlinePathMatch,
   type PathExistsProbe,
 } from './inlinePathDetection';
 
-type InlinePathCodeProps = {
-  match: InlinePathMatch;
-  /** Base directory for repository-relative paths. Absolute paths ignore it. */
+type InlinePathCodeCommonProps = {
+  /** Base directory for repository-relative and bare file names. */
   workspace?: string;
   /** Opens a file in the preview panel. Absent on surfaces without a preview. */
   onOpen?: (path: string) => void;
@@ -25,21 +26,31 @@ type InlinePathCodeProps = {
   children?: React.ReactNode;
 };
 
+type InlinePathCodeProps = InlinePathCodeCommonProps &
+  ({ match: InlinePathMatch; bareFilename?: never } | { bareFilename: string; match?: never });
+
 /**
- * An inline code span that turned out to be a file path.
+ * An inline code span that turned out to be a file path or a bare file name.
  *
  * Resolution runs at click time, not at render time: the conversation workspace
- * may be the parent of several repositories, so the path is only turned into an
- * absolute one after probing the real candidates. Left click opens a file in the
- * existing preview panel; the context menu's "Show in folder" goes through the
- * backend shell endpoint, which canonicalises the path and rejects missing
- * entries. Nothing is opened or executed here.
+ * may be the parent of several repositories, and a bare name (`package.json`)
+ * is only actionable if one of those roots actually contains it. Left click
+ * opens a previewable file in the existing preview panel; the context menu's
+ * "Show in folder" goes through the backend shell endpoint, which canonicalises
+ * the path and rejects missing entries. Formats the preview cannot render
+ * (`doc`, `heic`, …) keep the context menu but have no left-click action.
  */
-const InlinePathCode: React.FC<InlinePathCodeProps> = ({ match, workspace, onOpen, className, children }) => {
+const InlinePathCode: React.FC<InlinePathCodeProps> = (props) => {
+  const { match, bareFilename, workspace, onOpen, className, children } = props;
   const { t } = useTranslation();
   const desktop = isElectronDesktop();
-  const hasBase = match.kind === 'absolute' || Boolean(workspace);
-  const canOpen = Boolean(onOpen && !match.isDirectory && hasBase);
+
+  const isDirectory = Boolean(match && match.isDirectory);
+  const hasBase = bareFilename ? Boolean(workspace) : Boolean(match && (match.kind === 'absolute' || workspace));
+  // Extension → preview capability is a pure filename decision, so it is safe
+  // to apply at render time and keeps unsupported formats from looking clickable.
+  const previewable = !isDirectory && getContentTypeByExtension(match?.raw ?? bareFilename ?? '') !== 'unsupported';
+  const canOpen = Boolean(onOpen && hasBase && previewable);
   const canReveal = desktop && hasBase;
 
   const probe = useMemo<PathExistsProbe | undefined>(
@@ -56,7 +67,13 @@ const InlinePathCode: React.FC<InlinePathCodeProps> = ({ match, workspace, onOpe
     [desktop]
   );
 
-  const resolve = useCallback(() => resolveInlinePathAsync(match, workspace, probe), [match, workspace, probe]);
+  const resolve = useCallback(
+    () =>
+      bareFilename
+        ? resolveBareFilenameAsync(bareFilename, workspace, probe)
+        : resolveInlinePathAsync(match as InlinePathMatch, workspace, probe),
+    [bareFilename, match, workspace, probe]
+  );
 
   const reportFailure = useCallback(
     (baseKey: 'preview.missingFile.title' | 'preview.openLocationFailed', attempted: string[]) => {
@@ -78,12 +95,14 @@ const InlinePathCode: React.FC<InlinePathCodeProps> = ({ match, workspace, onOpe
       event.stopPropagation();
       const { path: resolved, attempted } = await resolve();
       if (!resolved) {
-        reportFailure('preview.missingFile.title', attempted);
+        // A bare name that cannot be located stays silent by design; there was
+        // never a path to promise the user.
+        if (!bareFilename) reportFailure('preview.missingFile.title', attempted);
         return;
       }
       onOpen(resolved);
     },
-    [canOpen, onOpen, resolve, reportFailure]
+    [bareFilename, canOpen, onOpen, resolve, reportFailure]
   );
 
   const handleKeyDown = useCallback(
@@ -94,19 +113,19 @@ const InlinePathCode: React.FC<InlinePathCodeProps> = ({ match, workspace, onOpe
       void (async () => {
         const { path: resolved, attempted } = await resolve();
         if (!resolved) {
-          reportFailure('preview.missingFile.title', attempted);
+          if (!bareFilename) reportFailure('preview.missingFile.title', attempted);
           return;
         }
         onOpen(resolved);
       })();
     },
-    [canOpen, onOpen, resolve, reportFailure]
+    [bareFilename, canOpen, onOpen, resolve, reportFailure]
   );
 
   const reveal = useCallback(async () => {
     const { path: resolved, attempted } = await resolve();
     if (!resolved) {
-      reportFailure('preview.openLocationFailed', attempted);
+      if (!bareFilename) reportFailure('preview.openLocationFailed', attempted);
       return;
     }
     try {
@@ -114,7 +133,7 @@ const InlinePathCode: React.FC<InlinePathCodeProps> = ({ match, workspace, onOpe
     } catch {
       reportFailure('preview.openLocationFailed', attempted);
     }
-  }, [resolve, reportFailure]);
+  }, [bareFilename, resolve, reportFailure]);
 
   const title = canOpen ? t('preview.openInPanelTooltip') : canReveal ? t('preview.openLocation') : undefined;
 

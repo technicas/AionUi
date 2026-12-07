@@ -145,4 +145,55 @@ describe('InlinePathCode', () => {
     expect(screen.queryByTitle('preview.openInPanelTooltip')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('locates a bare file name under the workspace and previews it', async () => {
+    const onOpen = vi.fn();
+    render(
+      <InlinePathCode bareFilename='package.json' workspace='/ws' onOpen={onOpen}>
+        package.json
+      </InlinePathCode>
+    );
+
+    fireEvent.click(screen.getByText('package.json'));
+
+    await waitFor(() => expect(onOpen).toHaveBeenCalledWith('/ws/package.json'));
+  });
+
+  it('stays silently inert when a bare name is not found anywhere', async () => {
+    pathExistsMock.mockResolvedValue(false);
+    const onOpen = vi.fn();
+    render(
+      <InlinePathCode bareFilename='notfound.json' workspace='/ws' onOpen={onOpen}>
+        notfound.json
+      </InlinePathCode>
+    );
+
+    fireEvent.click(screen.getByText('notfound.json'));
+
+    await waitFor(() => expect(pathExistsMock).toHaveBeenCalledTimes(4));
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(messageErrorMock).not.toHaveBeenCalled();
+  });
+
+  it('gives an unsupported format no left-click action but keeps the reveal menu', async () => {
+    const onOpen = vi.fn();
+    render(
+      <InlinePathCode
+        match={{ raw: 'docs/report.doc', kind: 'relative', isDirectory: false }}
+        workspace='/ws'
+        onOpen={onOpen}
+      >
+        docs/report.doc
+      </InlinePathCode>
+    );
+
+    expect(screen.queryByRole('button')).toBeNull();
+    fireEvent.click(screen.getByText('docs/report.doc'));
+    expect(onOpen).not.toHaveBeenCalled();
+
+    fireEvent.contextMenu(screen.getByText('docs/report.doc'));
+    fireEvent.click(await screen.findByText('preview.openLocation'));
+
+    await waitFor(() => expect(showItemInFolderMock).toHaveBeenCalledWith('/ws/docs/report.doc'));
+  });
 });
