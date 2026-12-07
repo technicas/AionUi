@@ -175,7 +175,7 @@ describe('InlinePathCode', () => {
     expect(messageErrorMock).not.toHaveBeenCalled();
   });
 
-  it('gives an unsupported format no left-click action but keeps the reveal menu', async () => {
+  it('gives an unsupported format the interactive affordance but no left-click action', async () => {
     const onOpen = vi.fn();
     render(
       <InlinePathCode
@@ -187,11 +187,17 @@ describe('InlinePathCode', () => {
       </InlinePathCode>
     );
 
+    // REQ-017: right-click is available, so the span must look interactive even
+    // though left-click does nothing.
+    const code = screen.getByText('docs/report.doc');
+    expect(code.style.cursor).toBe('pointer');
+    expect(code.style.textDecoration).toBe('underline');
     expect(screen.queryByRole('button')).toBeNull();
-    fireEvent.click(screen.getByText('docs/report.doc'));
+
+    fireEvent.click(code);
     expect(onOpen).not.toHaveBeenCalled();
 
-    fireEvent.contextMenu(screen.getByText('docs/report.doc'));
+    fireEvent.contextMenu(code);
     fireEvent.click(await screen.findByText('preview.openLocation'));
 
     await waitFor(() => expect(showItemInFolderMock).toHaveBeenCalledWith('/ws/docs/report.doc'));

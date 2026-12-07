@@ -142,7 +142,10 @@ const InlinePathCode: React.FC<InlinePathCodeProps> = (props) => {
       className={className}
       style={{
         fontWeight: 'bold',
-        ...(canOpen ? { cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: '2px' } : {}),
+        // Any actionable path shows the affordance, including formats the
+        // preview cannot render: those have no left-click action but do have a
+        // right-click menu, and without the hint the user never looks for it.
+        ...(canOpen || canReveal ? { cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: '2px' } : {}),
       }}
       title={title}
       role={canOpen ? 'button' : undefined}
