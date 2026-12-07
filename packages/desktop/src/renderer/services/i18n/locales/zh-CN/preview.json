@@ -47,7 +47,7 @@
   "closeUnmodified": "关闭未修改",
   "copyPath": "复制路径",
   "copyRelativePath": "复制相对路径",
-  "openLocation": "打开文件所在目录",
+  "openLocation": "在资源管理器中打开",
   "openLocationFailed": "无法打开所在目录",
   "readOnlyLabel": "只读预览",
   "pathLabel": "路径",

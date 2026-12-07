@@ -376,7 +376,7 @@
     "dragFailed": "拖拽导入失败，请重试。",
     "contextMenu": {
       "open": "打开",
-      "openLocation": "打开文件所在目录",
+      "openLocation": "在资源管理器中打开",
       "preview": "预览",
       "previewFailed": "预览失败",
       "deleteTitle": "删除文件",
