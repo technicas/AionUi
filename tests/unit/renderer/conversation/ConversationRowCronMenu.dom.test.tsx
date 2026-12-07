@@ -68,6 +68,7 @@ const makeProps = (overrides: Partial<ConversationRowProps> = {}): ConversationR
   onEditStart: vi.fn(),
   onCreateCronTask: vi.fn(),
   onArchive: vi.fn(),
+  onDelete: vi.fn(),
   onTogglePin: vi.fn(),
   getJobStatus: () => 'none',
   ...overrides,
@@ -99,5 +100,17 @@ describe('conversation scheduled-task menu item', () => {
     render(<ConversationRow {...makeProps({ batchMode: true, menuVisible: false })} />);
 
     expect(screen.queryByText('conversation.history.createCronTask')).not.toBeInTheDocument();
+  });
+});
+
+describe('conversation permanent-delete menu item', () => {
+  it('renders a danger "delete permanently" action that invokes onDelete', async () => {
+    const onDelete = vi.fn();
+    render(<ConversationRow {...makeProps({ onDelete })} />);
+
+    const deleteItem = await screen.findByText('conversation.history.deletePermanently');
+
+    fireEvent.click(deleteItem);
+    await waitFor(() => expect(onDelete).toHaveBeenCalledWith(conversation));
   });
 });
