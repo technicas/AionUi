@@ -21,6 +21,8 @@ import { useTranslation } from 'react-i18next';
 import { convertLatexDelimiters } from '@renderer/utils/chat/latexDelimiters';
 import LocalImageView from '@renderer/components/media/LocalImageView';
 import CodeBlock from './CodeBlock';
+import InlinePathCode from './InlinePathCode';
+import { detectInlinePath, resolveInlinePath } from './inlinePathDetection';
 import LocalFileLink from './LocalFileLink';
 import ShadowView from './ShadowView';
 import { DEFAULT_REHYPE_PLUGINS, MARKDOWN_REMARK_PLUGINS, MarkdownTable, MarkdownTd } from './markdownComponents';
@@ -40,12 +42,17 @@ type MarkdownViewProps = {
   className?: string;
   onRef?: (el?: HTMLDivElement | null) => void;
   onLocalFileLink?: (path: string, reference?: LocalFileLinkReference) => void | Promise<void>;
+  /**
+   * Base directory for repository-relative paths written in inline code
+   * (`docs/...`, `packages/...`). Absolute paths work without it.
+   */
+  workspace?: string;
   /** Enable raw HTML rendering in markdown content. Use with caution — only for trusted sources. */
   allowHtml?: boolean;
 };
 
 const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
-  ({ hiddenCodeCopyButton, codeStyle, className, onRef, onLocalFileLink, allowHtml, children: childrenProp }) => {
+  ({ hiddenCodeCopyButton, codeStyle, className, onRef, onLocalFileLink, workspace, allowHtml, children: childrenProp }) => {
     const { t } = useTranslation();
     const preview = useOptionalPreviewContext();
 
@@ -88,14 +95,33 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
             {ch as React.ReactNode}
           </span>
         ),
-        code: (props: Record<string, unknown>) => (
-          <CodeBlock
-            {...(props as Parameters<typeof CodeBlock>[0])}
-            codeStyle={codeStyle}
-            hiddenCodeCopyButton={hiddenCodeCopyButton}
-            diagramPanZoom
-          />
-        ),
+        code: (props: Record<string, unknown>) => {
+          // Inline code that is unambiguously a path becomes actionable: left
+          // click opens it in the preview panel, right click reveals it in the
+          // OS file manager. Everything else (fenced blocks, math spans,
+          // ordinary inline code) goes to CodeBlock unchanged.
+          const inlineText = typeof props.children === 'string' ? props.children : '';
+          const inlineClass = typeof props.className === 'string' ? props.className : '';
+          if (inlineText && !inlineClass && !inlineText.includes('\n')) {
+            const match = detectInlinePath(inlineText);
+            const resolvedPath = match ? resolveInlinePath(match, workspace) : null;
+            if (match && resolvedPath) {
+              return (
+                <InlinePathCode match={match} resolvedPath={resolvedPath} onOpen={onLocalFileLink}>
+                  {props.children as React.ReactNode}
+                </InlinePathCode>
+              );
+            }
+          }
+          return (
+            <CodeBlock
+              {...(props as Parameters<typeof CodeBlock>[0])}
+              codeStyle={codeStyle}
+              hiddenCodeCopyButton={hiddenCodeCopyButton}
+              diagramPanZoom
+            />
+          );
+        },
         a: ({ node: _node, ...rest }: Record<string, unknown>) => {
           const anchorProps = rest as React.AnchorHTMLAttributes<HTMLAnchorElement>;
           const rawHref = typeof anchorProps.href === 'string' ? anchorProps.href : '';
@@ -122,7 +148,7 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
           return <img {...imgProps} alt={imgProps.alt || ''} />;
         },
       }),
-      [codeStyle, hiddenCodeCopyButton, handleLinkClick, onLocalFileLink]
+      [codeStyle, hiddenCodeCopyButton, handleLinkClick, onLocalFileLink, workspace]
     );
 
     const rehypePlugins = useMemo(() => (allowHtml ? [rehypeRaw, rehypeKatex] : DEFAULT_REHYPE_PLUGINS), [allowHtml]);
