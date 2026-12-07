@@ -8,10 +8,12 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import React, { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-const { layoutState, uploadingRef, messageWarningMock } = vi.hoisted(() => ({
+const { layoutState, uploadingRef, messageWarningMock, pasteOptionsRef, dragOptionsRef } = vi.hoisted(() => ({
   layoutState: { isMobile: false },
   uploadingRef: { current: false },
   messageWarningMock: vi.fn(),
+  pasteOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
+  dragOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
 }));
 
 vi.mock('react-i18next', () => ({
@@ -93,11 +95,17 @@ vi.mock('@/renderer/components/chat/BtwOverlay/useBtwCommand', () => ({
 }));
 
 vi.mock('@/renderer/hooks/file/useDragUpload', () => ({
-  useDragUpload: () => ({ isFileDragging: false, dragHandlers: {} }),
+  useDragUpload: (options: { onFilesAdded?: (files: Array<{ path: string }>) => void }) => {
+    dragOptionsRef.current = options;
+    return { isFileDragging: false, dragHandlers: {} };
+  },
 }));
 
 vi.mock('@/renderer/hooks/file/usePasteService', () => ({
-  usePasteService: () => ({ onPaste: vi.fn(), onFocus: vi.fn() }),
+  usePasteService: (options: { onFilesAdded?: (files: Array<{ path: string }>) => void }) => {
+    pasteOptionsRef.current = options;
+    return { onPaste: vi.fn(), onFocus: vi.fn() };
+  },
 }));
 
 vi.mock('@/renderer/hooks/file/useUploadState', () => ({
@@ -154,6 +162,9 @@ const SendBoxHarness = ({
   hasPendingAttachments?: boolean;
 }) => {
   const [value, setValue] = useState(initialValue);
+  // Mirrors the real parents (Acp/AionrsSendBox): files added by paste or drop
+  // land in caller state, which is what the send gate reads.
+  const [attachedFiles, setAttachedFiles] = useState<string[]>([]);
   return (
     <SendBox
       value={value}
@@ -163,7 +174,8 @@ const SendBoxHarness = ({
       onFocused={onFocused}
       disabled={disabled}
       onAddToDraft={onAddToDraft}
-      hasPendingAttachments={hasPendingAttachments}
+      hasPendingAttachments={hasPendingAttachments || attachedFiles.length > 0}
+      onFilesAdded={(files) => setAttachedFiles((prev) => [...prev, ...files.map((file) => file.path)])}
     />
   );
 };
@@ -319,6 +331,32 @@ describe('SendBox selection→focus downward effect', () => {
     const textarea = screen.getByTestId('sendbox-input');
     fireEvent.keyDown(textarea, { key: 'Enter', code: 'Enter' });
 
+    expect(onSend).toHaveBeenCalledWith('');
+  });
+
+  it('sends an image pasted with no text', () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(<SendBoxHarness initialValue='' onSend={onSend} />);
+
+    act(() => {
+      pasteOptionsRef.current?.onFilesAdded?.([{ path: '/tmp/pasted.png' }]);
+    });
+
+    expect((screen.getByTestId('sendbox-send-btn') as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.keyDown(screen.getByTestId('sendbox-input'), { key: 'Enter', code: 'Enter' });
+    expect(onSend).toHaveBeenCalledWith('');
+  });
+
+  it('sends an image dropped with no text', () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    render(<SendBoxHarness initialValue='' onSend={onSend} />);
+
+    act(() => {
+      dragOptionsRef.current?.onFilesAdded?.([{ path: '/tmp/dropped.png' }]);
+    });
+
+    expect((screen.getByTestId('sendbox-send-btn') as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.keyDown(screen.getByTestId('sendbox-input'), { key: 'Enter', code: 'Enter' });
     expect(onSend).toHaveBeenCalledWith('');
   });
 
