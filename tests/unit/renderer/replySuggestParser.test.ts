@@ -9,6 +9,7 @@ import {
   getLatestReplySuggest,
   hasReplySuggest,
   parseReplySuggest,
+  parseReplySuggests,
   stripReplySuggest,
 } from '@/renderer/utils/chat/replySuggestParser';
 import { getLastAssistantText } from '@/renderer/utils/chat/getLastAssistantText';
@@ -38,9 +39,38 @@ describe('parseReplySuggest', () => {
     expect(parseReplySuggest('[REPLY_SUGGEST][/REPLY_SUGGEST]')).toBeNull();
     expect(parseReplySuggest('[REPLY_SUGGEST]line1\nline2[/REPLY_SUGGEST]')).toBeNull();
     expect(parseReplySuggest('[REPLY_SUGGEST]/clear[/REPLY_SUGGEST]')).toBeNull();
+    expect(parseReplySuggest('[REPLY_SUGGEST]:command[/REPLY_SUGGEST]')).toBeNull();
     expect(parseReplySuggest('[REPLY_SUGGEST]ask @someone[/REPLY_SUGGEST]')).toBeNull();
-    expect(parseReplySuggest(`[REPLY_SUGGEST]${'x'.repeat(201)}[/REPLY_SUGGEST]`)).toBeNull();
     expect(parseReplySuggest('[REPLY_SUGGEST]open[/REPLY_SUGGEST')).toBeNull();
+  });
+
+  it('enforces the 40-character limit on characters, not UTF-16 units', () => {
+    expect(parseReplySuggest(`[REPLY_SUGGEST]${'x'.repeat(40)}[/REPLY_SUGGEST]`)).toBe('x'.repeat(40));
+    expect(parseReplySuggest(`[REPLY_SUGGEST]${'x'.repeat(41)}[/REPLY_SUGGEST]`)).toBeNull();
+    // 40 CJK characters are 40 characters even though they are 2 UTF-16 units each.
+    expect(parseReplySuggest(`[REPLY_SUGGEST]${'是'.repeat(40)}[/REPLY_SUGGEST]`)).toBe('是'.repeat(40));
+    expect(parseReplySuggest(`[REPLY_SUGGEST]${'是'.repeat(41)}[/REPLY_SUGGEST]`)).toBeNull();
+  });
+
+  it('normalizes NFC, dedupes and keeps at most five entries', () => {
+    const nfc = 'caf' + String.fromCharCode(0xe9);
+    const nfd = 'cafe' + String.fromCharCode(0x301);
+    const text = [
+      `[REPLY_SUGGEST]${nfd}[/REPLY_SUGGEST]`,
+      `[REPLY_SUGGEST]${nfc}[/REPLY_SUGGEST]`,
+      '[REPLY_SUGGEST]:skip[/REPLY_SUGGEST]',
+      '[REPLY_SUGGEST]一[/REPLY_SUGGEST]',
+      '[REPLY_SUGGEST]二[/REPLY_SUGGEST]',
+      '[REPLY_SUGGEST]三[/REPLY_SUGGEST]',
+      '[REPLY_SUGGEST]四[/REPLY_SUGGEST]',
+      '[REPLY_SUGGEST]五[/REPLY_SUGGEST]',
+      '[REPLY_SUGGEST]六[/REPLY_SUGGEST]',
+    ].join('\n');
+
+    const suggestions = parseReplySuggests(text);
+    expect(suggestions).toHaveLength(5);
+    expect(suggestions[0]).toBe(nfc);
+    expect(suggestions.slice(1)).toEqual(['一', '二', '三', '四']);
   });
 });
 
