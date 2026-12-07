@@ -9,7 +9,13 @@
 
 ## 背景
 
-上游 `iOfficeAI/AionUi` 自 v2.2.2（2026-09-09）起近 3 个月未发布安装包，源码已标注 final discontinued build。为保持可用并修复自身问题，本仓库自维护 fork。
+上游 `iOfficeAI/AionUi` 自 v2.2.2（2026-09-09）起近 3 个月未发布安装包，源码已标注为 final discontinued build（见 `discontinuedBuild.ts`）。同期 AionCore 与 aionrs 也停止发版，仅剩零散的依赖版本提交。
+
+因此本仓库转为自维护 fork。目标不是追上游新功能，而是：
+
+1. **保证日常使用不中断**：渠道、模型、构建链路保持可用；
+2. **修复自身实际遇到的问题**：以本表格为准，逐条记录、逐条验收；
+3. **构建、发版、文档全部自持**：不依赖上游的 CDN、Release 或自动更新。
 
 ---
 
