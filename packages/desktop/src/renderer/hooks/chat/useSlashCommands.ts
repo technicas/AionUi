@@ -98,6 +98,9 @@ export function useSlashCommandCatalog(
       setCommands(cached);
       setLoading(false);
     } else {
+      // Switching conversations must not display the previous catalogue while
+      // the new one is still loading.
+      setCommands([]);
       setLoading(true);
     }
 

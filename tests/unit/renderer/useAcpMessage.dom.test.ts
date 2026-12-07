@@ -672,3 +672,27 @@ describe('useAcpMessage slash catalogue readiness', () => {
     expect(result.current.slashCommandsLoading).toBe(false);
   });
 });
+
+describe('useAcpMessage slash catalogue on conversation switch', () => {
+  it('clears the previous catalogue and reloads for the new conversation', async () => {
+    const next = deferred<Array<{ command: string; description: string }>>();
+    getSlashCommandsInvokeMock.mockImplementation(({ conversation_id }: { conversation_id: string }) =>
+      conversation_id === 'conv-switch-a'
+        ? Promise.resolve([{ command: 'alpha', description: 'Alpha' }])
+        : next.promise
+    );
+
+    const { result, rerender } = renderHook(({ id }: { id: string }) => useAcpMessage(id), {
+      initialProps: { id: 'conv-switch-a' },
+    });
+
+    await waitFor(() => expect(result.current.slashCommands.map((command) => command.name)).toEqual(['alpha']));
+
+    rerender({ id: 'conv-switch-b' });
+    await waitFor(() => expect(result.current.slashCommands).toEqual([]));
+    expect(result.current.slashCommandsLoading).toBe(true);
+
+    next.resolve([{ command: 'beta', description: 'Beta' }]);
+    await waitFor(() => expect(result.current.slashCommands.map((command) => command.name)).toEqual(['beta']));
+  });
+});

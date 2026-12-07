@@ -693,6 +693,9 @@ export const useAcpMessage = (
   // StreamRelay is listening, so the initial load must come from HTTP.
   // In team mode, runtime preparation is coordinated by the team send box.
   useEffect(() => {
+    // Conversation switched (same mounted component): never let the previous
+    // conversation's catalogue linger in the menu while the new one loads.
+    setSlashCommands([]);
     if (options?.skipWarmup && !options.prepareRuntime) {
       // Team send box coordinates warmup; nothing is being fetched here, so do
       // not leave the menu stuck in a loading state.
