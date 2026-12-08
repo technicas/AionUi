@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/github/v/release/iOfficeAI/AionUi?style=flat-square&color=32CD32" alt="Version">
+  <img src="https://img.shields.io/github/v/release/technicas/AionUi?style=flat-square&color=32CD32" alt="Version">
   &nbsp;
   <img src="https://img.shields.io/badge/license-Apache--2.0-32CD32?style=flat-square&logo=apache&logoColor=white" alt="License">
   &nbsp;
@@ -18,13 +18,25 @@
 
 ---
 
+> ### ⚠️ Unofficial fork / 非官方分支
+>
+> This repository is a community-maintained fork of **[iOfficeAI/AionUi](https://github.com/iOfficeAI/AionUi)**, maintained at **[technicas/AionUi](https://github.com/technicas/AionUi)**.
+> It is **not** affiliated with, sponsored by, or endorsed by the original authors. Upstream has not published a release since v2.2.2; this fork exists to keep the app usable and to fix issues we actually hit.
+>
+> 本仓库是 [iOfficeAI/AionUi](https://github.com/iOfficeAI/AionUi) 的非官方维护分支，与原作者无隶属或背书关系。上游自 v2.2.2 后未再发布安装包，本分支用于维持可用并修复实际遇到的问题。
+>
+> License: Apache-2.0 (unchanged). All modifications are documented in [docs/fork/](./docs/fork/).
+> 许可仍为 Apache-2.0；所有修改记录见 [docs/fork/](./docs/fork/)。
+
+---
+
 <p align="center">
   <strong>A free, open-source, Cowork app with AI Agents</strong><br>
   <em>Built-in Agent | Zero Setup | Any API Key | Multi-Agents | Remote Access | Cross-Platform | 24/7 Automation</em>
 </p>
 
 <p align="center">
-  <a href="https://github.com/iOfficeAI/AionUi/releases">
+  <a href="https://github.com/technicas/AionUi/releases">
     <img src="https://img.shields.io/badge/⬇️%20Download%20Now-Latest%20Release-32CD32?style=for-the-badge&logo=github&logoColor=white" alt="Download Latest Release" height="50">
   </a>
 </p>
@@ -633,7 +645,7 @@ A: All data is stored locally in a SQLite database. Nothing is uploaded to any s
 ### Install
 
 <p>
-  <a href="https://github.com/iOfficeAI/AionUi/releases">
+  <a href="https://github.com/technicas/AionUi/releases">
     <img src="https://img.shields.io/badge/Download-Latest%20Release-32CD32?style=for-the-badge&logo=github&logoColor=white" alt="Download Latest Release" height="50">
   </a>
 </p>
@@ -694,7 +706,7 @@ brew install aionui
 
 - [GitHub Discussions](https://github.com/iOfficeAI/AionUi/discussions) — share ideas and exchange tips
 - [Report Issues](https://github.com/iOfficeAI/AionUi/issues) — bugs and feature requests
-- [Release Updates](https://github.com/iOfficeAI/AionUi/releases) — get the latest version
+- [Release Updates](https://github.com/technicas/AionUi/releases) — get the latest version
 - [Discord Community](https://discord.gg/2QAwJn7Egx) — English community
 - [WeChat Group](./resources/wx-27.png) — Chinese community
 
