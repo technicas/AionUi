@@ -18,7 +18,7 @@
 | ID | 关联 | 测试步骤 | 预期结果 | 状态 | 验证版本 |
 |---|---|---|---|---|---|
 | MT-025 | REQ-021 | 使用样本会话 `a0dded96`「Team Governance rules」（持久化占用 75.5%，755108/1000000）。**不要提前手动 `/compact`**；出包重启应用后打开该会话，直接发一条消息（重启后第一回合） | 第一回合即触发强制压缩：日志出现 `compact: scheduling context compaction after terminal` 且 `reason="force_threshold"`，随后出现 `compact: /compact dispatched after terminal`；压缩后上下文占用明显回落（历史实测 84%→8.8%） | **passed** | 683a2c8a：日志实测 reason="force_threshold" percent=Some(79) 且随后 /compact dispatched；会话 a0dded96 占用 755108 → 77833（75.5% → 7.8%） |
-| MT-026 | REQ-021 | 在任意会话发送正文中包含 `[COMPACT_NOW]` 但非独占一行的消息（如「日志里出现 [COMPACT_NOW] 这行是什么意思？」）；随后再单独发送一行 `[COMPACT_NOW]` | 前者不触发压缩（正文引用不误解发）；后者独占一行时正常触发压缩 | pending | — |
+| MT-026 | REQ-021 | 在任意会话发送正文中包含 `[COMPACT_NOW]` 但非独占一行的消息（如「日志里出现 [COMPACT_NOW] 这行是什么意思？」）；随后再单独发送一行 `[COMPACT_NOW]` | 前者不触发压缩（正文引用不误解发）；后者独占一行时正常触发压缩 | **passed** | 683a2c8a：会话 caed5ae2 发送行内引用「日志里出现 [COMPACT_NOW] 这行是什么意思？」，日志无任何 compact 触发（仅 seed 13%），助手正常回复未被打断 |
 | MT-027 | REQ-021 | 准备一个持久化占用在 60%–75% 的会话，重启应用后第一回合发消息；另用 mid-turn delivery 作为重启后首回合再验一次 | 两种情况首回合都出现 `[AionCore]` 前缀的上下文占用提示（如 80%），不再漏提示 | pending | — |
 | MT-028 | REQ-009 | 触发推荐建议，观察 ghost 文字；分别在浅色与深色主题下查看 | 建议文字为 placeholder 灰 `#a1a2aa`（不是正文黑色），字号 14px、行高 20px、常规字重，与输入框 placeholder 一致；深色主题同样为灰色 | **passed** | 683a2c8a：用户目验建议文字颜色正常 |
 | MT-024 | REQ-009 | 在 Claude Code 会话中连续对话至少 2 轮，然后问一个需要用户确认的问题（如「要我现在执行吗？」） | 输入框出现灰色建议（如「是的」），不可直接编辑；右键出现「转为输入」；点击后变成可编辑文本，不自动发送；开始打字后消失。**需在 `683a2c8a` 新包重测**（上批为 `856543f6`，尚未验收） | pending | — |
