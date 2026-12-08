@@ -140,6 +140,25 @@ describe('useDesktopTurnNotification', () => {
     expect(showInvoke).toHaveBeenCalledTimes(1);
   });
 
+  it('still notifies for a teammate confirmation while the team report switch is off', () => {
+    teams = [{ assistants: [{ role: 'teammate', conversation_id: 'tm1' }] }];
+    renderHook(() => useDesktopTurnNotification());
+    emitStream({ type: 'acp_permission', conversation_id: 'tm1', msg_id: 'm-conf' });
+    expect(showInvoke).toHaveBeenCalledWith({
+      title: 'AionUi',
+      body: 'settings.browserNotification.bodyConfirmation',
+      conversation_id: 'tm1',
+    });
+  });
+
+  it('suppresses a teammate confirmation when the global switch is off', () => {
+    teams = [{ assistants: [{ role: 'teammate', conversation_id: 'tm1' }] }];
+    settings['system.notificationEnabled'] = false;
+    renderHook(() => useDesktopTurnNotification());
+    emitStream({ type: 'acp_permission', conversation_id: 'tm1', msg_id: 'm-conf' });
+    expect(showInvoke).not.toHaveBeenCalled();
+  });
+
   it('notifies when the team row has no role (missing data must not silence)', () => {
     teams = [{ assistants: [{ conversation_id: 'unknown1' }] }];
     renderHook(() => useDesktopTurnNotification());

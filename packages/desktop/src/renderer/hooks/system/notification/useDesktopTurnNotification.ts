@@ -66,12 +66,17 @@ export const useDesktopTurnNotification = (): void => {
     const controller = createBrowserNotificationController({
       // Cheap renderer-side gate; the main process still re-checks the setting
       // and the window-focus condition before showing anything.
-      shouldShow: (conversationId) => {
+      shouldShow: (kind, conversationId) => {
         if (configService.get('system.notificationEnabled') === false) return false;
-        // A teammate's turn finishing is a report to the Lead, not a reply to
-        // the user: notification is off unless explicitly enabled. The Lead's
-        // own conversation and standalone chats keep the global behaviour.
-        if (conversationId && teammateConversationIds.has(conversationId)) {
+        // A teammate's finished turn is a report to the Lead, not a reply to
+        // the user: it is off unless explicitly enabled. A teammate asking for
+        // permission or an answer is NOT a report — suppressing it would leave
+        // the task stuck with no signal, so confirmations keep the global rule.
+        if (
+          kind === 'turnCompleted' &&
+          conversationId &&
+          teammateConversationIds.has(conversationId)
+        ) {
           return configService.get('system.teamReportNotificationEnabled') === true;
         }
         return true;
