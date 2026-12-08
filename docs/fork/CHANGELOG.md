@@ -4,6 +4,17 @@
 
 ## 2026-12-08
 
+### 09:27 BUG-025 / BUG-026 修正构建
+- 基线：`d1fdbc3`（AionUi）+ AionCore `940a6343`（未变）
+- 内容：
+  - `a874144` BUG-025：把 `scrollIntoView(inline:'start')` 全部替换为 `scrollColumnIntoView`（delta + scrollBy），点击、挂载、activeSlotId 变化三条路径共用；Playwright 实测左切 scrollLeft 1467→489
+  - `a874144` BUG-026：Arco 默认 `.arco-dropdown-menu` max-height:200px 是截断主因，改为 `calc(100vh - 48px)` + `autoFitPosition` 底部翻转；500px 视口底部行菜单 6 项全可见
+- 安装包：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,843,734 B
+- sha256：`c023f174244baaf310c68456555bea4e17042b73ad7359a97983c327b66b9b38`
+- 迁移复检：046=0，045=6 → 数据库保持 45
+- asar：`autoFitPosition` 12、`deletePermanently` 28；`scrollColumnIntoView` 为内部函数压缩改名，grep 0 属正常
+- 人工验收：MT-021 重测（左切）、MT-022 重测（菜单完整可见）
+
 ### 04:13 批次 D 构建
 - 基线：`f073aa1`（AionUi）+ AionCore `940a6343`
 - 内容：
