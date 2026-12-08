@@ -36,5 +36,6 @@
 | 版本 | 日期 | AionUi HEAD | AionCore HEAD | 安装包 sha256 |
 |---|---|---|---|---|
 | 2.2.2-fork.1 | 2026-12-09 | `ac0fb2bba` | `8b3b23f5` | `5196bb90a011363115dd71f4b8af67a16bbd6bfdeff8ee316460c6780c6a90a4`（正式包） |
+| 2.2.2-fork.2 | 2026-12-09 | `4af386ff7` | `d72ef77c` | `6f109da43ac1c48b39e4c1ffdf654afada5547da186870f64f87dd651b58f83d`（正式包） |
 
 > 该表由出包任务维护，`CHANGELOG.md` 的构建记录作为详细依据。

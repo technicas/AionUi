@@ -9,8 +9,28 @@
 | 版本 | 日期 | AionUi HEAD | AionCore HEAD | 提交范围 | 安装包 sha256 |
 |---|---|---|---|---|---|
 | 2.2.2-fork.1 | 2026-12-09 | `ac0fb2bba` | `8b3b23f5` | `f45832cd..8b3b23f5`（9 个提交）+ AionUi 版本号提交 | `5196bb90a011363115dd71f4b8af67a16bbd6bfdeff8ee316460c6780c6a90a4`（正式包） |
+| 2.2.2-fork.2 | 2026-12-09 | `4af386ff7` | `d72ef77c` | `8b3b23f5..d72ef77c`（3 个提交）+ AionUi `9f91e2f47..4af386ff7` | `6f109da43ac1c48b39e4c1ffdf654afada5547da186870f64f87dd651b58f83d`（正式包） |
 
 ## 2026-12-09
+
+### 03:38 正式包 2.2.2-fork.2（压缩窗口 + ACP 成员 + 飞书国际版 + 团队超时）
+- 基线：`4af386ff7`（AionUi）+ AionCore `d72ef77c`
+- 内容（AionCore `8b3b23f5..d72ef77c`）：
+  - `e9adaaa7`：按 provider 实际上下文窗口计算压缩阈值（`sized compaction thresholds`），小窗口模型不再先溢出
+  - `1fd12d1f`：团队工具通道按成员自身 agent 解析，自定义 ACP 成员可用团队工具（上游 #1042）；provisioning 端口新增可选 `conversation_agent_id`
+  - `d72ef77c`：飞书/Lark 按地区选择国际版域名（`open.larksuite.com`）
+- 内容（AionUi `9f91e2f47..4af386ff7`）：
+  - `9461ddf27`：渠道设置新增飞书/Lark 地区选择
+  - `4af386ff7`：团队发送增加可选客户端超时（60s），超时抛 `HttpTimeoutError`，不再无限等待（上游 #3418）
+- 版本：根 `package.json` → `2.2.2-fork.2`
+- 安装包：`D:\AionUi\.build\pack-out-p590\AionUi-2.2.2-fork.2-win-x64.exe` 192,858,184 B
+- sha256：`6f109da43ac1c48b39e4c1ffdf654afada5547da186870f64f87dd651b58f83d`
+- 打包内 aioncore：`6357be4919cb91f1f1862d756eb9d0222b8fdf2e53a464852d4a0fd1303964a8`（与 `cargo build --release` 产物一致；重编，未复用旧二进制）
+- 迁移：046 `channel_processed_content`=0、045 `channel_processed_messages`=6（字符串计数；数据库保持 45）
+- 静态抽查：`sized compaction thresholds`=1、`it is outside the workspace`=1、`open.larksuite.com`=2、`failed to read the conversation agent id; resolving by backend`=4（`conversation_agent_id` 为符号名，release 已剥离）；asar 内 `HttpTimeoutError`=4、版本 `2.2.2-fork.2`
+- 未触碰 `D:\AionUi\App`：构建前后 87 项快照 diff 为空
+- 人工验收：MT-038～MT-041
+- 备注：`pack-out-p590` 内版本文件（`latest.yml`）为 `2.2.2-fork.2`，文件名与 asar 版本一致
 
 ### 02:53 正式包（首个 fork 版本号 2.2.2-fork.1）
 - 变更：根 `package.json` version `2.2.2` → `2.2.2-fork.1`（`packages/desktop/package.json` 保持占位 `0.0.0`，不参与打包）
