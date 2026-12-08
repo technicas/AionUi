@@ -2,6 +2,28 @@
 
 记录每次构建/发布的改动清单与产物指纹。上游上游更新不在此列。
 
+## 2026-12-09
+
+### 02:41 上游清单 6 项 + aionrs v0.2.16 安全修复
+- 基线：`dadcba1a1`（AionUi，仅 ISSUES 文档更新，代码与上包一致）+ AionCore `8b3b23f5`
+- 内容（自上一包 `f45832cd` 起共 9 个提交）：
+  - `66863ff1`（AionCore）：aionrs 依赖升至 v0.2.12——SSE `data:` 无空格兼容（aionrs #273 / AionCore #1020）
+  - `f066405a`（AionCore）：飞书消息 mention 字段 null 容错（AionCore #907）
+  - `52a01701`（AionCore）：渠道解析失败日志不再输出消息正文
+  - `299b5b1b`（AionCore）：aionrs 升至 v0.2.13——microcompact 默认关闭（aionrs #271）
+  - `10ddb0b5`（AionCore）：aionrs 升至 v0.2.14
+  - `a798c2e5`（AionCore）：aionrs 升至 v0.2.15
+  - `ed939026`（AionCore）：aionrs 升至 v0.2.16——hooks 命令注入、凭据明文落盘、Write 路径边界、skill hooks 安全修复（aionrs #4）；新增 `trust_project_hooks` 开关（默认不信任项目 hooks）
+  - `063e532e`（AionCore）：授权前收到的消息在平台重投时丢弃（AionCore #603）
+  - `8b3b23f5`（AionCore）：压缩提示补充窗口总量与已用 token（日志/提示含 `tokens used`）
+- 安装包：`D:\AionUi\.build\pack-out-p575\AionUi-2.2.2-win-x64.exe` 192,838,840 B
+- sha256：`db52e9e14542822f71037f3500d9a458dea99e2f2bdbf05a309682196f158cc2`
+- 打包内 aioncore：`3b576f9a692e75ba326c024120cffad5b72e30acf2cdbad7538cb6895df5e847`（与 `cargo build --release` 产物一致；依赖升级后重编，未复用旧二进制）
+- 迁移：046 `channel_processed_content`=0、045 `channel_processed_messages`=6（`grep -a -o -F` 字符串计数；数据库保持 45）
+- 静态抽查：打包内 aioncore 含 `Lark ACK frame headers`、`Snapshot cleanup finished`、`trust_project_hooks`（3 处）、`ignoring message sent before authorization`、`tokens used`；asar 中 `identity-mode`=0、`aionpro`=0
+- 未触碰 `D:\AionUi\App`：构建前后 87 项快照 diff 为空
+- 人工验收：MT-033～MT-037（均 pending，待用户实测）
+
 ## 2026-12-08
 
 ### 22:30 正式包：飞书卡片 ACK 修复
