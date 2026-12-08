@@ -10,7 +10,8 @@ This repository is a self-maintained fork. Before starting any fork work:
 2. Record every new requirement or bug there **before** implementing; cite evidence level (code fact / measured / inferred).
 3. Update [docs/fork/CHANGELOG.md](docs/fork/CHANGELOG.md) after every build or release (baseline, commits, artifact sha256).
 4. Any change that needs human confirmation must be added to [docs/fork/MANUAL-TESTS.md](docs/fork/MANUAL-TESTS.md) before the build.
-5. **Network**: GitHub requires the user's Clash Verge proxy. If a GitHub operation (clone/fetch/Release/API) fails with timeout or TLS errors, ask the user to confirm the proxy is running before treating it as a repo or command problem.
+5. **One writer per repository**: only one agent may modify a given repository's working tree at a time. Parallel edits to the same crate caused duplicate function definitions, duplicate test names and a twice-injected CLI flag (2026-12-08, REQ-009). Assign a file-owning task to exactly one teammate; others wait.
+6. **Network**: GitHub requires the user's Clash Verge proxy. If a GitHub operation (clone/fetch/Release/API) fails with timeout or TLS errors, ask the user to confirm the proxy is running before treating it as a repo or command problem.
 
 ## Code Conventions
 
