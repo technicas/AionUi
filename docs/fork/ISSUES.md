@@ -56,6 +56,7 @@
 | REQ-021 | 需求 | 上下文占用达 60% 时提示模型择机压缩、75% 强制兜底 | 高 | fixed（核心路径已验证，MT-027 待验） | 用户需求：长会话上下文过长时自动压缩。实现：AionCore `abc0d573`/`0109819a` 新增 60% 提示与 75% 强制；`a7fb2120` 修「保底 latch 永不复位 / 标记词任意位置误触发 / 重启首回合无提示」；`4dbc8257` 让 mid-turn 投递也 seed。前端负责标记剥离与压缩后派发，不展示空气泡 | **出包 683a2c8a 实测**：会话 a0dded96 触发 `reason="force_threshold" percent=Some(79)` 并派发 `/compact`，占用 755108 → 77833（75.5% → 7.8%）；日志出现 `seeded context usage from persisted runtime state`。MT-025 / MT-026 / MT-028 passed；MT-027（重启首回合提示）待 ≥60% 会话验证 |
 | REQ-022 | 需求 | 团队 Agent 向 Lead 汇报时可选是否发送 Windows 系统通知，默认关闭 | 中 | fixed（AionUi 731292f6+80ae9e2，待出包目验） | **用户实测（2026-12-08）**：团队里每个 teammate 回合结束都会弹 Windows 通知；团队场景下用户主要跟 Lead 交流，teammate 向 Lead 汇报没有必要让用户看到。**代码事实**：现有 `system.notificationEnabled`（设置 → 系统，默认 true）是全局开关，`useDesktopTurnNotification` 监听所有会话 responseStream，团队 teammate 会话同样触发；没有按会话类型区分的控制 | 方案：新增团队汇报通知开关（默认 false），或在 `shouldShow` 中识别团队 teammate 会话并默认抑制。待确认：①如何稳定判定「teammate 会话」（conversations 字段/团队 slot 映射）；②Lead 自己的回合结束通知必须保留（用户明确要求）——新开关只抑制 teammate 汇报通知，不得连带吞掉 Lead 通知；③节流，避免并发 teammate 同时弹多窗。出包后调研实现 |
 | BUG-030 | 缺陷 | `aionui-file` 两条目录树用例在 Windows 必失败（相对路径分隔符断言） | 低 | open | 实测（AionCore d56b7d33 之前的 HEAD）：`cargo test -p aionui-file --lib` → `134 passed; 2 failed`，失败为 `service::tests::build_dir_tree_sync_relative_paths`（panic 在 service.rs:1101，`left: "folder\\file.txt"` vs `right: "folder/file.txt"`）与 `service::tests::list_workspace_files_sync_relative_paths`。代码事实：`crates/aionui-file/src/service.rs` 不在 P5-67 的 diff 内，失败原因是断言写死 `/` 分隔符而 Windows `Path` 拼接产出 `\`。定性：既有平台问题，与快照清理无关 | 建议二选一：① 若对外契约是 `/` 分隔的相对路径，在实现里统一 `replace('\', "/")`；② 若允许原生分隔符，用例按平台归一化后再比较。由 lead 定，本任务未改 |
+| BUG-031 | 缺陷 | `aionui-team` 集成测试 3 条在 Windows 必失败（临时工作区路径断言写死 `/`） | 低 | open | 实测（AionCore f5d6c0a3）：`cargo test -p aionui-team` → `128 passed; 3 failed`（`--lib` 501 全过）。失败：`create_team_without_workspace_uses_leader_auto_workspace_for_all_initial_agents`（断言 `workspace.contains("/conversations/acp-temp-")`，实际 `C:\...\Temp\...\conversations\acp-temp-...`）、`add_agent_uses_team_temp_workspace_when_team_and_leader_workspaces_are_unusable`、`add_agent_continues_when_team_temp_leader_patch_fails`。代码事实：`tests/session_service_integration.rs` 不在 P5-68 diff 内，失败原因是断言写死 `/`。定性：既有平台问题 | 建议断言改用 `Path::new(&got.workspace).components()` 或按平台归一化后再 `contains`；由 lead 定 |
 
 ## 二、已完成（fixed / verified / wontfix）
 
@@ -100,6 +101,12 @@
 | REQ-011 | 当前只有「排队」一种行为（生成中发送的消息等本轮结束插入，不打断）。需求是让用户可选「立即发送/插话」与「排队」，默认排队                                                                                                                                                                                                          |
 | BUG-014 | 生成中发「图片+文字」被拦，提示放草稿箱；纯文本可排队。两件事分开跟踪：一个是发送模式设置，一个是图片消息被拦截                                                                                                                                                                                                                    |
 | REQ-012 | 指 AI 回复中出现的文件/目录路径（截图红框：报告路径、`docs/fork/`、安装包路径等）。要求两个动作：左键在右侧预览打开可预览文档；右键在资源管理器中打开。现状完全不可点击                                                                                                                                                            |
+
+### 2026-12-08 MCP / REST 任务字段形状
+
+| 条目 | 澄清内容 |
+| --- | --- |
+| P5-68 | MCP 的 `team_task_list`/`task_json`/`agent_json` 已改为 serde 序列化，`None` 字段省略（无 `null`）；REST/WS 的 `TeamTaskResponse`（`aionui-api-types/src/team.rs:762`）没有 `skip_serializing_if`，仍输出 `null`。两边暂时不一致，lead 决定先不动 REST，后续统一。 |
 
 ## 排期与批次
 
