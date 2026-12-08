@@ -4,6 +4,18 @@
 
 ## 2026-12-08
 
+### 13:00 REQ-009 阶段2（AI 推荐建议）构建
+- 基线：`4799a3e`（AionUi）+ AionCore `754e35e3`
+- 内容：
+  - `648293ec`+`00f8a729`+`754e35e3`（AionCore）：接入 CLI `--prompt-suggestions`——`--help` 能力探测、帧解析、`SessionEvent::ReplySuggestion`、`AgentStreamEvent` 映射、`background_stream` 出轮转发；IM 渠道忽略该帧；修复并发合并导致的参数重复注入
+  - `69aaab0`（AionUi）：`reply_suggestion` 消息类型；ACP handler 只 merge 不置 running；SendBox 事件优先、`[REPLY_SUGGEST]` 标记兜底
+- 安装包：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,875,947 B
+- sha256：`856543f6602b30a327223aba6192c696163cdac47bed2b93a54db70c4b72d584`
+- 打包内 aioncore：`ff98f0d4e43ce9dc1cccb3a292ff52b5a6a634c709e6a90a7cde1a013813fe0c`
+- 迁移：046=0、045=6 → 数据库保持 45
+- 人工验收：MT-024（推荐建议）
+- **已知限制**：第 2 轮起才有建议（需暖缓存），偶发某一轮无建议属正常；自定义中转模型出帧率依赖 CLI 内部过滤
+
 ### 流程验证
 
 - 本机安装 `just`（v1.59.0，`D:\AionUi\.toolsin\just.exe`），用于执行标准 `just push` 门禁（lint → 格式 → 类型 → i18n → 测试）。
