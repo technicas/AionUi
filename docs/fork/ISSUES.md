@@ -83,6 +83,48 @@
 
 ---
 
+
+## 三、上游问题对照（2026-12-08）
+
+来源：`doc-center` 报告 `2026-12-08-upstream-scan-unreleased-and-issues.md`（P5-65 侦察）。
+本节的用途是回答一句：**上游反馈的问题里，我们中了哪些、做了哪些、还剩哪些、哪些不该做。** 所有「是否中招」只写已核实的结论，未核实的明确标注。
+
+### A. 已修复并出包
+
+| 上游项 | 问题 | 我们的处理 | 证据 |
+|---|---|---|---|
+| AionCore #796 | 飞书事件 ACK 超时 → 平台重试 → 重复执行 | ACK 帧头全量保留原帧 headers + card 回调 data 返回 `{}` | 出包 226be705 实测：卡片不再提示超时，事件只执行一次 |
+| AionCore #737 | `cleanup_stale_snapshots` 从未被调用 | 启动 + 每小时清理，mtime + 活跃列表 + 跨进程锁三重保护 | 启动日志 `Snapshot cleanup finished` |
+| AionCore #390 | `team_task_list` 输出 null 导致调用方挂起 | MCP 的 task_list/task_json/agent_json 全部改为 None 省略 | `d56b7d33` + `f5d6c0a3`，`aionui-team` 501 测试 |
+
+### B. 明确中招、建议处理（按优先级）
+
+| 上游项 | 问题 | 影响面 | 建议动作 | 状态 |
+|---|---|---|---|---|
+| aionrs #271 | microcompact 每约 11 次工具调用清空早期工具结果 | aionrs 后端长任务重复执行、上下文烧尽 | 先核对 v0.2.11 源码确认行为，再决定升级 aionrs 或打补丁 | open，未开始 |
+| aionrs #273 / AionCore #1020 | SSE `data:{}`（无空格）被解析为 0 帧 | OpenAI 兼容网关报 stream ended | 同上，需核对 framer 实现 | open，未开始 |
+| aionrs #4 | hook 命令注入、凭据明文落盘、write 路径穿越 | 安全，取决于本地是否启用相关能力 | 按 v0.2.11 源码逐条核对可利用性，不盲目照搬 | open，未验证 |
+| AionCore #907 | MentionId 为 null | 可能影响消息解析 | 小改动，核实后可直接做 | open，未开始 |
+
+### C. 需要设计或用户拍板
+
+| 上游项 | 问题 | 冲突点 | 建议 |
+|---|---|---|---|
+| AionCore #603 | 授权前消息不重放 | 与本地 24h event dedup + 消息 ID 持久化重叠，不能 cherry-pick | 先做逻辑比对，可能只需补一个分支 |
+| #1038 / AionUi #4354 | context window 处理与 `/compact` 引导 | 与本地 60% 提示 + 75% 强制压缩策略冲突 | 只借鉴思路，先出差异分析再定 |
+| AionUi #2790 | 升级后 C 盘被占约 80G | 可能与 #737 同源，未复现 | 等 snapshot 清理上线后观察，不再单独修 |
+
+### D. 未验证是否中招
+
+AionUi #1090、#1507、#2775、#1209、#4388；AionCore #602、#1042、#3559；AionUi #3418。
+处理方式：逐条读 issue 正文与本地代码，确认后再决定；确认不中招的移入 E 节。
+
+### E. 已确认不中招 / 已修
+
+AionUi #2929、AionCore #687、#469；BUG-021 对应的 #4186 本地已含。
+
+---
+
 ## 明确不做
 
 - 不复刻 AionPro 登录、云同步、CSRF/provisioning 等闭源能力。
