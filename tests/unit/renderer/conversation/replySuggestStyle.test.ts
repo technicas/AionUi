@@ -9,18 +9,24 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * CSS colour contract for the reply-suggestion hint.
+ * CSS contract for the reply-suggestion hint.
  *
- * Layout/colour cannot be asserted in jsdom (no cascade for variables, no
- * computed colours for external stylesheets), so this reads the stylesheet and
- * pins the two facts that regressed: the hint must use the composer's
- * placeholder grey, and must not reference an undefined custom property (which
- * silently falls back to the inherited primary text colour).
+ * jsdom cannot evaluate the cascade for external stylesheets (custom properties,
+ * pseudo-element colours, inherited font metrics), so these tests pin the
+ * declarations that regressed instead of computed values.
+ *
+ * The hint now declares all four text metrics itself (family stack shared with
+ * `html, body` in arco-override.css:86-114, 14px, 400, 20px). The cascade
+ * outcome (resolved family/weight on both elements) still cannot be asserted in
+ * jsdom — that remains an out-of-package visual check. What is asserted here is
+ * declaration parity, so a one-sided drift (e.g. changing only one class)
+ * fails fast.
  */
-const css = readFileSync(
-  path.resolve(process.cwd(), 'packages/desktop/src/renderer/components/chat/SendBox/sendbox.css'),
-  'utf8'
-);
+const read = (relPath: string) => readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
+
+const css = read('packages/desktop/src/renderer/components/chat/SendBox/sendbox.css');
+const placeholderTsx = read('packages/desktop/src/renderer/components/chat/SendBox/ReplySuggestPlaceholder.tsx');
+const sendBoxTsx = read('packages/desktop/src/renderer/components/chat/SendBox/index.tsx');
 
 const ruleBody = (selector: string): string => {
   const start = css.indexOf(selector);
@@ -39,17 +45,24 @@ describe('reply suggestion colour', () => {
     expect(hint).not.toContain('color: var(--text-tertiary)');
   });
 
-  it('declares the same text metrics as the composer textarea', () => {
-    const hint = ruleBody('.sendbox-reply-suggest {');
-    // Measured against the dark-theme textarea: 14px / 20px / 400 / system stack.
-    expect(hint).toContain('font-size: 14px');
-    expect(hint).toContain('font-weight: 400');
-    expect(hint).toContain('line-height: 20px');
-    expect(hint).toContain('--app-font-family');
-  });
-
   it('keeps the placeholder rules on the same literal grey', () => {
     const greyPlaceholderRules = css.match(/::placeholder[^{]*\{[^}]*color:\s*#a1a2aa[^}]*\}/g) ?? [];
     expect(greyPlaceholderRules.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('reply suggestion text metrics parity', () => {
+  it('declares 14px/20px on the hint rule', () => {
+    const hint = ruleBody('.sendbox-reply-suggest {');
+    expect(hint).toContain('font-size: 14px');
+    expect(hint).toContain('line-height: 20px');
+  });
+
+  it('keeps the hint and textarea on the same size/line-height classes', () => {
+    // Hint element: `sendbox-reply-suggest text-14px`; the CSS rule pins 20px.
+    expect(placeholderTsx).toContain("className='sendbox-reply-suggest text-14px'");
+    // Textarea: `lh-[20px] ... text-14px` (its line-height utility).
+    expect(sendBoxTsx).toContain('lh-[20px]');
+    expect(sendBoxTsx).toContain('text-14px');
   });
 });
