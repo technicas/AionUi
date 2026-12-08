@@ -2,7 +2,25 @@
 
 记录每次构建/发布的改动清单与产物指纹。上游上游更新不在此列。
 
+## 版本映射
+
+格式见 [VERSIONING.md](VERSIONING.md)：`<上游基线>-fork.<N>`，每次出包递增，N 永不复用。
+
+| 版本 | 日期 | AionUi HEAD | AionCore HEAD | 提交范围 | 安装包 sha256 |
+|---|---|---|---|---|---|
+| 2.2.2-fork.1 | 2026-12-09 | `ac0fb2bba` | `8b3b23f5` | `f45832cd..8b3b23f5`（9 个提交）+ AionUi 版本号提交 | `5196bb90a011363115dd71f4b8af67a16bbd6bfdeff8ee316460c6780c6a90a4`（验证构建 `pack-ver-p586`，非正式包） |
+
 ## 2026-12-09
+
+### 02:53 版本号验证构建（2.2.2-fork.1）
+- 变更：根 `package.json` version `2.2.2` → `2.2.2-fork.1`（`packages/desktop/package.json` 保持占位 `0.0.0`，不参与打包）
+- 产物：`D:\AionUi\.build\pack-ver-p586\AionUi-2.2.2-fork.1-win-x64.exe` 192,830,827 B，sha256 `5196bb90a011363115dd71f4b8af67a16bbd6bfdeff8ee316460c6780c6a90a4`
+- 验证：
+  - 文件名为 `AionUi-2.2.2-fork.1-win-x64.exe`；`latest.yml` 的 `version` 与 `path` 一致
+  - asar 内 `package.json` 的 `version` = `2.2.2-fork.1`（electron-builder 打包根 `package.json`）
+  - 隔离启动实测：aioncore 命令行 `--app-version 2.2.2-fork.1`（取自 `app.getVersion()`），即「关于」页显示同值
+  - Windows 资源：`FileVersion=2.2.2-fork.1`，`ProductVersion=2.2.2.0`（VERSIONINFO 仅接受四段数字，预发布后缀不进 ProductVersion，属系统行为）
+- 说明：本次为版本策略验证构建，输出到临时目录，未安装、未覆盖 `D:\AionUi\App`
 
 ### 02:41 上游清单 6 项 + aionrs v0.2.16 安全修复
 - 基线：`dadcba1a1`（AionUi，仅 ISSUES 文档更新，代码与上包一致）+ AionCore `8b3b23f5`
