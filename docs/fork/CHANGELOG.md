@@ -4,6 +4,24 @@
 
 ## 2026-12-08
 
+### 21:36 飞书 ACK/卡片路由 + 快照清理 + 团队任务 null + 团队通知开关构建
+- 基线：`7a432c2c2`（AionUi）+ AionCore `3d16bca4`
+- 内容：
+  - `395c5452`（AionCore）：飞书 ACK 与卡片路由按官方 SDK 语义重写——DATA 帧回 ACK（`biz_rt_ms`/`acked`），卡片 action 走官方路由（BUG-001/BUG-023 根因）
+  - `856d2d66`（AionCore）：ACK payload 的 headers/data 允许为 null，避免空字段序列化失败
+  - `d56b7d33`+`f5d6c0a3`（AionCore）：`team_task_list` 的 `task_json`/`agent_json` 省略 None 字段，不再输出 `owner: null`/`description: null`（#390）
+  - `90c6dd4d`+`3d16bca4`（AionCore）：`aionui-snapshot-*` 过期快照清理接通启动与每小时调度（#737）；并发删除时 `NotFound` 视为清理成功
+  - `977f4080e`（AionUi）：REQ-022 团队汇报通知开关（`system.teamReportNotificationEnabled`，默认关）；teammate 的权限/提问确认通知始终显示，Lead 会话按全局开关
+  - `7b4ee3eb4`、`7a432c2c2`（AionUi）：ISSUES 记录两条 Windows 既有测试失败、团队集成测试失败与 MCP/REST 形状差异
+- 安装包：`D:\AionUi\.build\pack-out-p569\AionUi-2.2.2-win-x64.exe` 192,836,658 B
+- sha256：`d6b9b988b510236418e66c0794e2e65572bab7eb1ba3e4b533ae17d5eacbc283`
+- 打包内 aioncore：`eef75afffa3edd2dffceb7ce6282dcf5dcd7859fab2c8da2f75781616fdbebc9`（与 `cargo build --release` 产物一致）
+- 迁移：046 `channel_processed_content`=0、045 `channel_processed_messages`=6（`grep -a -o -F` 字符串计数；数据库保持 45）
+- 静态抽查：打包内 aioncore 含 `Lark DATA frame acked`、`Snapshot cleanup finished`；asar 中 `system.teamReportNotificationEnabled`=5、`identity-mode`=0、`aionpro`=0
+- 未触碰 `D:\AionUi\App`：构建前后 87 项快照 diff 为空
+- 构建说明：准备阶段发现 AionCore 工作区存在未提交的 `NotFound` 竞态修复，等其提交为 `3d16bca4` 后按干净工作区构建（产物与提交号一一对应）
+- 人工验收：MT-029～MT-032
+
 ### 17:10 REQ-021 压缩修复 + REQ-009 建议文字样式构建
 - 基线：`3792c8a`（AionUi，代码）+ AionCore `4dbc8257`
 - 内容：
