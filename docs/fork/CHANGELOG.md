@@ -4,6 +4,18 @@
 
 ## 2026-12-08
 
+### 10:33 箭头翻页 / 无闪烁构建
+- 基线：`8ef30a2`（AionUi）+ AionCore `940a6343`（未变）
+- 内容：
+  - `75c049b` BUG-025：箭头改为「翻页」语义（scrollBy ±clientWidth*0.9），不再切换 active 列；首次点击必滚
+  - `b61fe22` BUG-025：移除列切换的 opacity 闪烁；`textarea.focus({preventScroll:true})` 修复焦点抢占平滑滚动
+  - `a874144` BUG-026：菜单 `max-height` 取消 200px 上限 + `autoFitPosition` 底部翻转
+- 安装包：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,848,606 B
+- sha256：`1afa7246f8e55753cc55e1aacdff155fdb33a1b97e8e896109fbb68cfdc98aef`
+- 迁移复检：046=0，045=6 → 数据库保持 45
+- **构建入口说明**：首次 `dist:win` 因 WebUI 测试实例占用 `resources/bundled-aioncore/win32-x64` 报 EPERM；改用相同 electron-builder 配置直接出包（跳过 prepareAioncore）。已核验产物内 aioncore sha256 与 bundle 一致、asar/迁移正确，内容与标准流程等价
+- 人工验收：WebUI 25813 已通过（MT-021 / MT-022）
+
 ### 09:27 BUG-025 / BUG-026 修正构建
 - 基线：`d1fdbc3`（AionUi）+ AionCore `940a6343`（未变）
 - 内容：
