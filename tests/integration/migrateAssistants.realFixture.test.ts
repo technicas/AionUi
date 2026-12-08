@@ -38,6 +38,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+// Each test spawns a real backend bound to a temp data dir. Under full-suite
+// parallel load that setup can exceed vitest's 10s default hook timeout even
+// though it completes in ~8s alone, so give this file headroom (test bodies
+// keep the default timeout).
+vi.setConfig({ hookTimeout: 20000 });
+
 /** Legacy assistant rows as they appeared in the `assistants` config field. */
 const LEGACY_ASSISTANTS = [
   {
@@ -176,7 +182,7 @@ describeIfBackend('migrateAssistantsToBackend (real fixture)', () => {
       'base64'
     );
     writeFileSync(fixtureConfigPath, encoded, 'utf8');
-  });
+  }, 20_000);
 
   afterAll(() => {
     if (fixturesRoot && existsSync(fixturesRoot)) {
@@ -236,7 +242,7 @@ describeIfBackend('migrateAssistantsToBackend (real fixture)', () => {
     }
 
     (globalThis as unknown as { __backendPort?: number }).__backendPort = port;
-  });
+  }, 20_000);
 
   afterEach(async () => {
     delete (globalThis as unknown as { __backendPort?: number }).__backendPort;
@@ -260,7 +266,7 @@ describeIfBackend('migrateAssistantsToBackend (real fixture)', () => {
     }
     vi.doUnmock('@/process/utils/initStorage');
     vi.resetModules();
-  });
+  }, 20_000);
 
   it('imports 3 custom assistants and uploads 4 rule files; preserves legacy field; sets done flag', async () => {
     // Decode the real config file and build a fake LegacyConfigAccessor.
