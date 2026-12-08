@@ -101,10 +101,10 @@
 
 | 上游项 | 问题 | 影响面 | 建议动作 | 状态 |
 |---|---|---|---|---|
-| aionrs #271 | microcompact 每约 11 次工具调用清空早期工具结果 | aionrs 后端长任务重复执行、上下文烧尽 | 先核对 v0.2.11 源码确认行为，再决定升级 aionrs 或打补丁 | open，未开始 |
-| aionrs #273 / AionCore #1020 | SSE `data:{}`（无空格）被解析为 0 帧 | OpenAI 兼容网关报 stream ended | 同上，需核对 framer 实现 | open，未开始 |
-| aionrs #4 | hook 命令注入、凭据明文落盘、write 路径穿越 | 安全，取决于本地是否启用相关能力 | 按 v0.2.11 源码逐条核对可利用性，不盲目照搬 | open，未验证 |
-| AionCore #907 | MentionId 为 null | 可能影响消息解析 | 小改动，核实后可直接做 | open，未开始 |
+| aionrs #271 | microcompact 每约 11 次工具调用清空早期工具结果 | aionrs 后端长任务重复执行、上下文烧尽 | 先核对 v0.2.11 源码确认行为，再决定升级 aionrs 或打补丁 | fixed（aionrs v0.2.13，microcompact 默认关闭） |
+| aionrs #273 / AionCore #1020 | SSE `data:{}`（无空格）被解析为 0 帧 | OpenAI 兼容网关报 stream ended | 同上，需核对 framer 实现 | fixed（aionrs v0.2.12，data: 无空格兼容） |
+| aionrs #4 | hook 命令注入、凭据明文落盘、write 路径穿越 | 安全，取决于本地是否启用相关能力 | 按 v0.2.11 源码逐条核对可利用性，不盲目照搬 | fixed（aionrs v0.2.16，hooks/审批/路径/凭据/skill hooks） |
+| AionCore #907 | MentionId 为 null | 可能影响消息解析 | 小改动，核实后可直接做 | fixed（mention id null 容错） |
 
 ### C. 需要设计或用户拍板
 
