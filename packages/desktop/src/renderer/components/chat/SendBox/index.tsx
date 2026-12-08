@@ -2204,11 +2204,16 @@ const SendBox: React.FC<{
               spellCheck={false}
               value={input}
               placeholder={
-                isMobileCompact
-                  ? (placeholder ?? (bottomHint as string | undefined) ?? sendboxHint)
-                  : placeholder
-                    ? `${placeholder}  ${bottomHint ?? sendboxHint}`
-                    : ((bottomHint as string | undefined) ?? sendboxHint)
+                // The suggestion placeholder renders its own text over the
+                // composer; keeping the native placeholder would stack the two
+                // lines on top of each other.
+                showReplySuggest
+                  ? undefined
+                  : isMobileCompact
+                    ? (placeholder ?? (bottomHint as string | undefined) ?? sendboxHint)
+                    : placeholder
+                      ? `${placeholder}  ${bottomHint ?? sendboxHint}`
+                      : ((bottomHint as string | undefined) ?? sendboxHint)
               }
               className={`${shouldUseHighlightOverlay ? 'sendbox-highlight-textarea ' : ''}ps-0 pe-0 !b-none focus:shadow-none m-0 !bg-transparent !focus:bg-transparent !hover:bg-transparent lh-[20px] !resize-none text-14px ${isMobile ? 'sendbox-input--mobile' : ''}`}
               data-testid='sendbox-input'
