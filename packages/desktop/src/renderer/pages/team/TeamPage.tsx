@@ -745,17 +745,18 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     [switchTab, isSingleView, scrollColumnIntoView]
   );
 
-  const scrollToPrev = useCallback(() => {
-    const idx = assistants.findIndex((assistant) => assistant.slot_id === activeSlotId);
-    const target = idx > 0 ? idx - 1 : 0;
-    if (assistants[target]) handleTabClick(assistants[target].slot_id);
-  }, [assistants, activeSlotId, handleTabClick]);
+  // Arrow buttons pan the strip; they do not switch the active member. The old
+  // "advance active by one column" semantics produced a dead first click when
+  // that column was already visible (delta 0). A viewport-sized pan always moves.
+  const scrollByPage = useCallback((direction: -1 | 1) => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const step = Math.max(240, Math.round(container.clientWidth * 0.9));
+    container.scrollBy({ left: direction * step, behavior: 'smooth' });
+  }, []);
 
-  const scrollToNext = useCallback(() => {
-    const idx = assistants.findIndex((assistant) => assistant.slot_id === activeSlotId);
-    const target = idx >= 0 && idx < assistants.length - 1 ? idx + 1 : 0;
-    if (assistants[target]) handleTabClick(assistants[target].slot_id);
-  }, [assistants, activeSlotId, handleTabClick]);
+  const scrollToPrev = useCallback(() => scrollByPage(-1), [scrollByPage]);
+  const scrollToNext = useCallback(() => scrollByPage(1), [scrollByPage]);
 
   // Every time the page mounts, position the active column silently (no flash).
   useEffect(() => {
