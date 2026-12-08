@@ -130,7 +130,7 @@ rebuild-native:
     Write-Host "=========================================="
     Write-Host ""
     Write-Host "[Step 1] electron-rebuild..."
-    bunx electron-rebuild -f -w better-sqlite3
+    bun x electron-rebuild -f -w better-sqlite3
     Write-Host "  OK  electron-rebuild completed"
     Write-Host ""
     Write-Host "[Verify] Checking native modules..."
@@ -315,7 +315,7 @@ fmt-check:
 
 # Type check
 typecheck:
-    bunx tsc --noEmit
+    bun x tsc --noEmit
 
 # Run i18n type generation and validation
 i18n-check:
@@ -366,21 +366,21 @@ test-packaged-i18n:
 # Builds main+preload+renderer into out/ first to ensure fresh artifacts.
 e2e-test:
     bun run package
-    bunx playwright test --config playwright.config.ts
+    bun x playwright test --config playwright.config.ts
 
 # Run only extension-related E2E tests (faster iteration)
 e2e-test-ext:
     bun run package
-    bunx playwright test --config playwright.config.ts tests/e2e/specs/ext-*.e2e.ts
+    bun x playwright test --config playwright.config.ts tests/e2e/specs/ext-*.e2e.ts
 
 # Run E2E tests with headed browser (for debugging)
 e2e-test-headed:
     bun run package
-    bunx playwright test --config playwright.config.ts --headed
+    bun x playwright test --config playwright.config.ts --headed
 
 # Open Playwright HTML report after test run
 e2e-report:
-    bunx playwright show-report tests/e2e/report
+    bun x playwright show-report tests/e2e/report
 
 # ============================================================
 # Extension System (RFC-001)
@@ -414,15 +414,15 @@ packaged-ext-build: build-package
 
 # Validate extension system types compile correctly
 ext-typecheck:
-    bunx tsc --noEmit --project tsconfig.json
+    bun x tsc --noEmit --project tsconfig.json
 
 # Run extension system tests
 ext-test:
-    bunx vitest run tests/extensions/ --passWithNoTests
+    bun x vitest run tests/extensions/ --passWithNoTests
 
 # Run extension system tests in watch mode
 ext-test-watch:
-    bunx vitest tests/extensions/
+    bun x vitest tests/extensions/
 
 # ============================================================
 # Utilities
