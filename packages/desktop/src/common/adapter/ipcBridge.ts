@@ -2161,6 +2161,7 @@ function toPluginStatus(raw: RawPluginStatus): IChannelPluginStatus {
     activeUsers: (raw.active_users ?? 0) as number,
     botUsername: raw.bot_username as string | undefined,
     hasToken: (raw.has_token ?? false) as boolean,
+    domain: raw.domain === 'lark' ? 'lark' : raw.domain === 'feishu' ? 'feishu' : undefined,
     isExtension: raw.is_extension as boolean | undefined,
     extensionMeta: raw.extension_meta as IChannelPluginStatus['extensionMeta'],
   };
@@ -2210,7 +2211,11 @@ export const channel = {
   disablePlugin: httpPost<void, { plugin_id: string }>('/api/channel/plugins/disable'),
   testPlugin: httpPost<
     { success: boolean; bot_username?: string; error?: string },
-    { plugin_id: string; token: string; extra_config?: { app_id?: string; app_secret?: string } }
+    {
+      plugin_id: string;
+      token: string;
+      extra_config?: { app_id?: string; app_secret?: string; domain?: import('@/common/types/channel/channel').LarkDomain };
+    }
   >('/api/channel/plugins/test'),
   getPendingPairings: withResponseMap(httpGet<RawPairing[], void>('/api/channel/pairings'), (raw) =>
     raw.map(toPairing)

@@ -1035,6 +1035,10 @@
     "discordStep4": "承認後、Discord でアシスタントとチャットを開始できます！"
   },
   "lark": {
+    "domain": "リージョン",
+    "domainFeishu": "Feishu（中国）",
+    "domainLark": "Lark（国際）",
+    "domainHint": "国際版を使う場合は Lark を選択してください。選択しないと接続できません。",
     "appId": "App ID",
     "devConsoleLink": "Feishu Developer Console",
     "appIdDescSuffix": "to get your App ID",

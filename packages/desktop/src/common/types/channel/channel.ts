@@ -1,3 +1,6 @@
+/** Feishu (China) or Lark (international) endpoint for the lark plugin. */
+export type LarkDomain = 'feishu' | 'lark';
+
 export interface IChannelPluginStatus {
   id: string;
   type: string;
@@ -10,6 +13,8 @@ export interface IChannelPluginStatus {
   activeUsers: number;
   botUsername?: string;
   hasToken?: boolean;
+  /** Lark only: region echoed back so the form can restore the selection. */
+  domain?: LarkDomain;
   isExtension?: boolean;
   extensionMeta?: {
     credentialFields?: Array<{

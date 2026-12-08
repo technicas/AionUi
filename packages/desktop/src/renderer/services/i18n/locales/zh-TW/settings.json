@@ -1047,6 +1047,10 @@
     "discordStep4": "核准後，你就可以在 Discord 中與助手聊天了！"
   },
   "lark": {
+    "domain": "區域",
+    "domainFeishu": "飛書（中國）",
+    "domainLark": "Lark（國際）",
+    "domainHint": "使用國際版 Lark 時請選擇 Lark，否則無法連線。",
     "appId": "App ID",
     "devConsoleLink": "Feishu Developer Console",
     "appIdDescSuffix": "to get your App ID",

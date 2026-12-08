@@ -1033,6 +1033,10 @@
     "discordStep4": "Onaylandıktan sonra Discord'da asistanla sohbet etmeye başlayabilirsiniz!"
   },
   "lark": {
+    "domain": "Bölge",
+    "domainFeishu": "Feishu (Çin)",
+    "domainLark": "Lark (Uluslararası)",
+    "domainHint": "Uluslararası sürümü kullanıyorsanız Lark'ı seçin; aksi halde bot bağlanamaz.",
     "appId": "App ID",
     "devConsoleLink": "Feishu Developer Console",
     "appIdDescSuffix": "to get your App ID",

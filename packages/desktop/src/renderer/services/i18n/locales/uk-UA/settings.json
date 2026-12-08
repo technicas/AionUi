@@ -996,6 +996,10 @@
     "discordStep4": "Після схвалення ви зможете почати спілкування з асистентом у Discord!"
   },
   "lark": {
+    "domain": "Регіон",
+    "domainFeishu": "Feishu (Китай)",
+    "domainLark": "Lark (міжнародний)",
+    "domainHint": "Для міжнародної версії виберіть Lark, інакше бот не підключиться.",
     "appId": "App ID",
     "devConsoleLink": "Консоль розробника Feishu",
     "appIdDescSuffix": "для отримання App ID",

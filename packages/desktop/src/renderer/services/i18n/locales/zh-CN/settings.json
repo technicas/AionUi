@@ -1045,6 +1045,10 @@
     "discordStep4": "批准后，你就可以在 Discord 中与助手聊天了！"
   },
   "lark": {
+    "domain": "区域",
+    "domainFeishu": "飞书（中国）",
+    "domainLark": "Lark（国际）",
+    "domainHint": "使用国际版 Lark 时请选择 Lark，否则无法连接。",
     "appId": "App ID",
     "devConsoleLink": "飞书开放平台开发者后台",
     "appIdDescSuffix": "获取 App ID",

@@ -13,7 +13,7 @@ import { resolveAssistantName } from '@/renderer/utils/model/assistantDisplay';
 import { formatDateTime } from '@/renderer/services/i18n/format';
 import GoogleModelSelector from '@/renderer/pages/conversation/platforms/gemini/GoogleModelSelector';
 import type { GoogleModelSelection } from '@/renderer/pages/conversation/platforms/gemini/useGoogleModelSelection';
-import { Button, Dropdown, Empty, Input, Menu, Message, Spin, Tooltip } from '@arco-design/web-react';
+import { Button, Dropdown, Empty, Input, Menu, Message, Select, Spin, Tooltip } from '@arco-design/web-react';
 import { CheckOne, CloseOne, Copy, Delete, Down, Refresh } from '@icon-park/react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -71,6 +71,9 @@ const LarkConfigForm: React.FC<LarkConfigFormProps> = ({ pluginStatus, modelSele
   const localeKey = resolveLocaleKey(i18n?.language ?? 'en-US');
 
   // Lark credentials
+  // Region: Feishu (China, default) or Lark (international). The backend
+  // defaults to feishu when omitted; the status echo restores the saved choice.
+  const [domain, setDomain] = useState<'feishu' | 'lark'>('feishu');
   const [appId, setAppId] = useState('');
   const [appSecret, setAppSecret] = useState('');
   const [encryptKey, setEncryptKey] = useState('');
@@ -126,6 +129,14 @@ const LarkConfigForm: React.FC<LarkConfigFormProps> = ({ pluginStatus, modelSele
     void loadPendingPairings();
     void loadAuthorizedUsers();
   }, [loadPendingPairings, loadAuthorizedUsers]);
+
+  // Restore the region from the plugin status (lark echoes `domain`); other
+  // channels never set it, and a missing value keeps the Feishu default.
+  useEffect(() => {
+    if (pluginStatus?.domain === 'lark' || pluginStatus?.domain === 'feishu') {
+      setDomain(pluginStatus.domain);
+    }
+  }, [pluginStatus?.domain]);
 
   // Load available assistants + saved selection
   useEffect(() => {
@@ -214,6 +225,7 @@ const LarkConfigForm: React.FC<LarkConfigFormProps> = ({ pluginStatus, modelSele
         extra_config: {
           app_id: appId.trim(),
           app_secret: appSecret.trim(),
+          domain,
         },
       });
 
@@ -246,6 +258,7 @@ const LarkConfigForm: React.FC<LarkConfigFormProps> = ({ pluginStatus, modelSele
             app_secret: appSecret.trim(),
             encrypt_key: encryptKey.trim() || undefined,
             verification_token: verificationToken.trim() || undefined,
+            domain,
           },
         },
       });
@@ -329,6 +342,25 @@ const LarkConfigForm: React.FC<LarkConfigFormProps> = ({ pluginStatus, modelSele
 
   return (
     <div className='flex flex-col gap-24px'>
+      {/* Region */}
+      <PreferenceRow
+        label={t('settings.lark.domain', 'Region')}
+        description={t('settings.lark.domainHint', 'International Lark users must select Lark; otherwise the bot cannot connect.')}
+      >
+        <Select
+          value={domain}
+          onChange={(value) => {
+            setDomain(value as 'feishu' | 'lark');
+            handleCredentialsChange();
+          }}
+          style={{ width: 240 }}
+          disabled={hasExistingUsers}
+        >
+          <Select.Option value='feishu'>{t('settings.lark.domainFeishu', 'Feishu (China)')}</Select.Option>
+          <Select.Option value='lark'>{t('settings.lark.domainLark', 'Lark (International)')}</Select.Option>
+        </Select>
+      </PreferenceRow>
+
       {/* App ID */}
       <PreferenceRow
         label={t('settings.lark.appId', 'App ID')}

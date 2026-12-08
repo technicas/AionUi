@@ -1045,6 +1045,10 @@
     "discordStep4": "پس از تأیید، می‌توانید در Discord با دستیار گفتگو را شروع کنید!"
   },
   "lark": {
+    "domain": "منطقه",
+    "domainFeishu": "Feishu (چین)",
+    "domainLark": "Lark (بین‌المللی)",
+    "domainHint": "در نسخه بین‌المللی Lark را انتخاب کنید، در غیر این صورت ربات متصل نمی‌شود.",
     "appId": "شناسه برنامه",
     "devConsoleLink": "کنسول توسعه‌دهنده Feishu",
     "appIdDescSuffix": "برای دریافت شناسه برنامه",

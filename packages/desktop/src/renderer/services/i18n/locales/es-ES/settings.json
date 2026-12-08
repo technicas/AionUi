@@ -1033,6 +1033,10 @@
     "discordStep4": "Una vez aprobado, ¡puedes empezar a chatear con el asistente en Discord!"
   },
   "lark": {
+    "domain": "Región",
+    "domainFeishu": "Feishu (China)",
+    "domainLark": "Lark (internacional)",
+    "domainHint": "Selecciona Lark si usas la versión internacional; de lo contrario, el bot no podrá conectarse.",
     "appId": "ID de aplicación",
     "devConsoleLink": "Consola de desarrolladores de Feishu",
     "appIdDescSuffix": "para obtener tu ID de aplicación",
