@@ -485,6 +485,10 @@
       "genericError": "Spracheingabe fehlgeschlagen. Bitte erneut versuchen"
     }
   },
+  "refreshContext": {
+    "description": "Kontext aktualisieren, um normale Ausgabe wiederherzustellen (verbraucht etwas zusätzliches Kontingent)",
+    "pending": "Kontextaktualisierung wird entwickelt"
+  },
   "sideQuestion": {
     "title": "Nebenfrage",
     "description": "Eine kurze Frage zum aktuellen Gespräch stellen",

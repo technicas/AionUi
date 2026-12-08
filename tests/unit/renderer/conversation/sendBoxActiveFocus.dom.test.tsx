@@ -8,16 +8,23 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import React, { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { layoutState, uploadingRef, messageWarningMock, pasteOptionsRef, dragOptionsRef, messageListRef } = vi.hoisted(
-  () => ({
-    layoutState: { isMobile: false },
-    uploadingRef: { current: false },
-    messageWarningMock: vi.fn(),
+const {
+  layoutState,
+  uploadingRef,
+  messageWarningMock,
+  messageInfoMock,
+  pasteOptionsRef,
+  dragOptionsRef,
+  messageListRef,
+} = vi.hoisted(() => ({
+  layoutState: { isMobile: false },
+  uploadingRef: { current: false },
+  messageWarningMock: vi.fn(),
+  messageInfoMock: vi.fn(),
     pasteOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
     dragOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
     messageListRef: { current: [] as unknown[] },
-  })
-);
+}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -70,7 +77,8 @@ vi.mock('@/renderer/hooks/file/useConversationExport', () => ({
   useConversationExport: () => ({
     isOpen: false,
     showMenu: false,
-    step: 'menu',
+    // 'idle' keeps the slash-command menu visible; the export flow is not under test here.
+    step: 'idle',
     filename: '',
     pathPreview: '',
     menuItems: [],
@@ -119,7 +127,12 @@ vi.mock('@arco-design/web-react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@arco-design/web-react')>();
   return Object.assign({}, actual, {
     Message: Object.assign({}, actual.Message, {
-      useMessage: () => [{ warning: messageWarningMock, error: vi.fn(), success: vi.fn(), info: vi.fn() }, null],
+      // Static Message.info is what SendBox uses for /refresh's acknowledgement.
+      info: messageInfoMock,
+      useMessage: () => [
+        { warning: messageWarningMock, error: vi.fn(), success: vi.fn(), info: messageInfoMock },
+        null,
+      ],
     }),
   });
 });
@@ -481,6 +494,41 @@ describe('SendBox selection→focus downward effect', () => {
     fireEvent.change(screen.getByTestId('sendbox-input'), { target: { value: 'x' } });
 
     expect(screen.queryByTestId('sendbox-reply-suggest')).toBeNull();
+  });
+
+  it('registers /refresh in the slash menu', () => {
+    render(<SendBoxHarness initialValue='' />);
+
+    fireEvent.change(screen.getByTestId('sendbox-input'), { target: { value: '/ref' } });
+
+    expect(document.body.textContent).toContain('/refresh');
+  });
+
+  it('runs /refresh as a local command without sending a message', async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    messageInfoMock.mockClear();
+
+    render(<SendBoxHarness initialValue='' onSend={onSend} />);
+    const textarea = screen.getByTestId('sendbox-input') as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: '/refresh' } });
+    fireEvent.keyDown(textarea, { key: 'Enter', code: 'Enter' });
+
+    await waitFor(() => expect(messageInfoMock).toHaveBeenCalledWith('conversation.refreshContext.pending'));
+    expect(onSend).not.toHaveBeenCalled();
+    expect(textarea.value).toBe('');
+  });
+
+  it('intercepts /refresh on the send button as well', async () => {
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    messageInfoMock.mockClear();
+
+    render(<SendBoxHarness initialValue='' onSend={onSend} />);
+    const textarea = screen.getByTestId('sendbox-input') as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: '/refresh' } });
+    fireEvent.click(screen.getByTestId('sendbox-send-btn'));
+
+    await waitFor(() => expect(messageInfoMock).toHaveBeenCalledWith('conversation.refreshContext.pending'));
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it('shows no placeholder when the latest reply has no marker', () => {

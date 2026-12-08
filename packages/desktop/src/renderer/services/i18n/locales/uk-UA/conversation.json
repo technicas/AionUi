@@ -490,6 +490,10 @@
       "emptyTranscript": "No speech was detected"
     }
   },
+  "refreshContext": {
+    "description": "Оновити контекст для відновлення нормального виводу (витрачає трохи додаткової квоти)",
+    "pending": "Оновлення контексту в розробці"
+  },
   "sideQuestion": {
     "title": "Бічне запитання",
     "description": "Швидко запитати про поточний діалог",

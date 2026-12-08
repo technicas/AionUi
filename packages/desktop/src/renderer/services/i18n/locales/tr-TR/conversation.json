@@ -469,6 +469,10 @@
       "genericError": "Sesli giriş başarısız oldu. Lütfen tekrar deneyin"
     }
   },
+  "refreshContext": {
+    "description": "Normal çıktıya dönmek için bağlamı yenileyin (az miktarda ek kota kullanır)",
+    "pending": "Bağlam yenileme geliştiriliyor"
+  },
   "sideQuestion": {
     "title": "Kısa Soru",
     "description": "Mevcut konuşma hakkında hızlı bir yan soru sor",

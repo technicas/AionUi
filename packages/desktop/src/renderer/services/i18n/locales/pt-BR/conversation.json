@@ -490,6 +490,10 @@
       "genericError": "Falha na entrada de voz. Por favor, tente novamente"
     }
   },
+  "refreshContext": {
+    "description": "Atualizar o contexto para recuperar a saída normal (consome um pouco de cota extra)",
+    "pending": "A atualização do contexto está em desenvolvimento"
+  },
   "sideQuestion": {
     "title": "Pergunta Paralela",
     "description": "Faça uma pergunta rápida sobre a conversa atual",

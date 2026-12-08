@@ -484,6 +484,10 @@
       "genericError": "Échec de la saisie vocale. Veuillez réessayer"
     }
   },
+  "refreshContext": {
+    "description": "Actualiser le contexte pour retrouver une sortie normale (consomme un peu de quota supplémentaire)",
+    "pending": "L'actualisation du contexte est en cours de développement"
+  },
   "sideQuestion": {
     "title": "Question secondaire",
     "description": "Poser une question rapide sur la conversation actuelle",

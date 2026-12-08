@@ -484,6 +484,10 @@
       "genericError": "語音輸入失敗，請再試一次"
     }
   },
+  "refreshContext": {
+    "description": "重新整理上下文以恢復正常輸出（會額外消耗少量額度）",
+    "pending": "重新整理上下文功能開發中"
+  },
   "sideQuestion": {
     "title": "順便問一下",
     "description": "針對目前對話快速提出一個小問題",

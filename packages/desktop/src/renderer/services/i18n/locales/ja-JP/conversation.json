@@ -484,6 +484,10 @@
       "genericError": "音声入力に失敗しました。もう一度お試しください"
     }
   },
+  "refreshContext": {
+    "description": "コンテキストを更新して通常の出力に戻します（少量の追加クォータを消費）",
+    "pending": "コンテキスト更新は開発中です"
+  },
   "sideQuestion": {
     "title": "ちょっと質問",
     "description": "現在の会話について短い補足質問をする",

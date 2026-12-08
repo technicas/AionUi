@@ -632,6 +632,12 @@ const SendBox: React.FC<{
         kind: 'builtin',
         source: 'builtin',
       });
+      commands.push({
+        name: 'refresh',
+        description: t('conversation.refreshContext.description'),
+        kind: 'builtin',
+        source: 'builtin',
+      });
       // The `/export` slash command is intentionally not registered (kanban #14)
       // so it never appears in the command list and cannot open the export flow.
       // The `name === 'export'` branch below and the conversationExport hook are
@@ -682,6 +688,8 @@ const SendBox: React.FC<{
         }
       } else if (name === 'export') {
         void conversationExport.openExportFlow();
+      } else if (name === 'refresh') {
+        void runContextRefresh();
       } else {
         onSlashBuiltinCommand?.(name);
       }
@@ -1565,7 +1573,29 @@ const SendBox: React.FC<{
     [activeAtFileTokenKey, atFileMenuActiveIndex, insertSelectedAtFile, isAtFileMenuOpen, visibleAtFileMenuItems]
   );
 
+  // REQ-020 `/refresh`: local command that resets the model context so a
+  // degenerated long conversation can produce normal output again. The final
+  // action is pending the backend investigation (likely restart_runtime +
+  // resume); until it lands this only acknowledges the command.
+  const refreshContextInFlightRef = useRef(false);
+  const runContextRefresh = useCallback(async () => {
+    if (refreshContextInFlightRef.current) return;
+    refreshContextInFlightRef.current = true;
+    try {
+      // TODO(REQ-020): replace with the confirmed runtime refresh action.
+      Message.info(t('conversation.refreshContext.pending'));
+    } finally {
+      refreshContextInFlightRef.current = false;
+    }
+  }, [t]);
+
   const sendMessageHandler = () => {
+    if (/^\/refresh\s*$/i.test(input.trim())) {
+      // Local command: never becomes a user message or enters history.
+      setInput('');
+      void runContextRefresh();
+      return;
+    }
     if (isUploading) {
       // The send buttons are disabled during upload, but Enter still reaches
       // this handler. Returning silently made the message look ignored; say

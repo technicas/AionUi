@@ -788,6 +788,8 @@ export type I18nKey =
   | 'conversation.planBar.expand'
   | 'conversation.planBar.progress'
   | 'conversation.planBar.title'
+  | 'conversation.refreshContext.description'
+  | 'conversation.refreshContext.pending'
   | 'conversation.runtimePreparing.sendboxHint'
   | 'conversation.sendbox.attachmentsUploading'
   | 'conversation.sendbox.hint'

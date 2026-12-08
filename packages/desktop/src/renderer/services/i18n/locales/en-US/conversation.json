@@ -484,6 +484,10 @@
       "genericError": "Voice input failed. Please try again"
     }
   },
+  "refreshContext": {
+    "description": "Refresh the context to recover normal output (uses a small amount of extra quota)",
+    "pending": "Context refresh is under development"
+  },
   "sideQuestion": {
     "title": "Side Question",
     "description": "Ask a quick question about the current conversation",
