@@ -271,6 +271,7 @@ const ConversationRow: React.FC<ConversationRowProps> = (props) => {
             <Dropdown
               droplist={
                 <Menu
+                  style={{ maxHeight: 'calc(100vh - 48px)' }}
                   onClickMenuItem={(key) => {
                     if (key === 'pin') {
                       onTogglePin(conversation);
@@ -351,6 +352,7 @@ const ConversationRow: React.FC<ConversationRowProps> = (props) => {
               }
               trigger='click'
               position='br'
+              triggerProps={{ autoFitPosition: true, boundaryDistance: { bottom: 8 } }}
               popupVisible={menuVisible}
               onVisibleChange={(visible) => onMenuVisibleChange(conversation.id, visible)}
               getPopupContainer={() => document.body}

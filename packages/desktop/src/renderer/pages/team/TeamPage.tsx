@@ -715,27 +715,33 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     };
   }, [updateScrollArrows, parallelColumns, assistants.length, viewMode, isMobile, scrollViewportWidth]);
 
+  // Single direction-aware scroll used by every entry point: click, mount and
+  // programmatic active-slot changes. Using scrollIntoView(inline:'start') on
+  // the active-slot effect overwrote the click handler and animated right on a
+  // left switch, so all paths share this minimal-delta helper instead.
+  const scrollColumnIntoView = useCallback((slot_id: string) => {
+    const el = assistantRefs.current[slot_id];
+    const container = scrollContainerRef.current;
+    if (!el || !container) return;
+    const elRect = el.getBoundingClientRect();
+    const viewRect = container.getBoundingClientRect();
+    const delta = computeColumnScrollDelta({
+      elementLeft: elRect.left,
+      elementRight: elRect.right,
+      viewLeft: viewRect.left,
+      viewRight: viewRect.right,
+    });
+    if (delta !== 0) container.scrollBy({ left: delta, behavior: 'smooth' });
+  }, []);
+
   const handleTabClick = useCallback(
     (slot_id: string) => {
       switchTab(slot_id);
       // 单聊视图只显示选中成员，无需滚动定位/闪动；并行视图滚动到对应列并闪一下。
       if (isSingleView) return;
       requestAnimationFrame(() => {
+        scrollColumnIntoView(slot_id);
         const el = assistantRefs.current[slot_id];
-        const container = scrollContainerRef.current;
-        if (el && container) {
-          const elRect = el.getBoundingClientRect();
-          const viewRect = container.getBoundingClientRect();
-          const delta = computeColumnScrollDelta({
-            elementLeft: elRect.left,
-            elementRight: elRect.right,
-            viewLeft: viewRect.left,
-            viewRight: viewRect.right,
-          });
-          // Minimal direction-aware scroll: negative delta animates left, positive
-          // right, zero leaves an already-visible column untouched.
-          if (delta !== 0) container.scrollBy({ left: delta, behavior: 'smooth' });
-        }
         if (el) {
           // Flash: opacity 1→0→1
           setTimeout(() => {
@@ -752,7 +758,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
         }
       });
     },
-    [switchTab, isSingleView]
+    [switchTab, isSingleView, scrollColumnIntoView]
   );
 
   const scrollToPrev = useCallback(() => {
@@ -773,7 +779,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
       const timer = setTimeout(() => {
         const el = assistantRefs.current[activeSlotId];
         if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
+          scrollColumnIntoView(activeSlotId);
           setTimeout(() => {
             el.style.transition = 'opacity 150ms ease-out';
             el.style.opacity = '0';
@@ -795,9 +801,9 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   // 把对应列滚动到可视区，避免选中的成员列不在画面中。
   useEffect(() => {
     if (isSingleView || !activeSlotId) return;
-    const el = assistantRefs.current[activeSlotId];
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
-  }, [activeSlotId, isSingleView]);
+    const raf = requestAnimationFrame(() => scrollColumnIntoView(activeSlotId));
+    return () => cancelAnimationFrame(raf);
+  }, [activeSlotId, isSingleView, scrollColumnIntoView]);
 
   // Track pending permission confirmation counts per assistant (requirements 5, 6, 7, 8)
   const { pendingCounts } = useTeamPendingPermissions(team.id, allConversationIds);

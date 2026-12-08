@@ -109,6 +109,10 @@ describe('conversation permanent-delete menu item', () => {
     render(<ConversationRow {...makeProps({ onDelete })} />);
 
     const deleteItem = await screen.findByText('conversation.history.deletePermanently');
+    // Arco's default 200px menu cap hid the last item behind an internal
+    // scrollbar; the menu must size to the viewport instead.
+    const menu = document.querySelector('.arco-dropdown-menu') as HTMLElement | null;
+    expect(menu?.style.maxHeight).toContain('100vh');
 
     fireEvent.click(deleteItem);
     await waitFor(() => expect(onDelete).toHaveBeenCalledWith(conversation));
