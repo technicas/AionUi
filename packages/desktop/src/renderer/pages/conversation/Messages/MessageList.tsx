@@ -307,6 +307,7 @@ const MessageItem: React.FC<{
         // exhaustiveness check (`getUnhandledMessageType`) satisfied — a plan
         // renders in ConversationPlanBar, not as a stream row.
         case 'available_commands':
+        case 'reply_suggestion':
         case 'plan':
           return null;
         default:
@@ -407,6 +408,8 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
       // Skip hidden and available_commands messages
       if (message.hidden) continue;
       if (message.type === 'available_commands') continue;
+      // REQ-009: the composer's grey suggestion, never a stream row.
+      if (message.type === 'reply_suggestion') continue;
       // A plan renders in ConversationPlanBar, never in the stream. Filtered
       // here rather than rendered as null: a null row still occupies a slot.
       if (message.type === 'plan') continue;

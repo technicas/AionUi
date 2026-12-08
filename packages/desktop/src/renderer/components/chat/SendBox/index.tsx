@@ -36,7 +36,7 @@ import { buildAttachedMentionRanges } from '@/renderer/utils/chat/mentionHighlig
 import { applyMentionInsertion, insertMentionAtCaret } from '@/renderer/utils/chat/mentionInsertion';
 import { reconcileSessionRefs } from './sessionMentionReconcile';
 import { getLastAssistantText } from '@/renderer/utils/chat/getLastAssistantText';
-import { getLatestReplySuggest } from '@/renderer/utils/chat/replySuggestParser';
+import { getLatestEventReplySuggest, getLatestReplySuggest } from '@/renderer/utils/chat/replySuggestParser';
 import { formatRelativeTime } from '@/renderer/utils/chat/relativeTime';
 import { emitter, type ReplyQuote, useAddEventListener } from '@/renderer/utils/emitter';
 import { mergeFileSelectionItems, type FileSelectionItem } from '@/renderer/utils/file/fileSelection';
@@ -366,9 +366,16 @@ const SendBox: React.FC<{
   const latestInputRef = useLatestRef(input);
   const setInputRef = useLatestRef(setInput);
   const messageList = useMessageList();
-  // In-band suggestion from the latest assistant reply. Null for every message
-  // without the marker, so phase 1 is a no-op for existing conversations.
-  const replySuggest = useMemo(() => getLatestReplySuggest(messageList, Boolean(loading)), [messageList, loading]);
+  // REQ-009: prefer the out-of-turn `reply_suggestion` event (claude
+  // `--prompt-suggestions`); fall back to the in-band `[REPLY_SUGGEST]` marker
+  // when no event arrived. Both are null for ordinary replies, so conversations
+  // without suggestions are unchanged.
+  const eventReplySuggest = useMemo(
+    () => getLatestEventReplySuggest(messageList, Boolean(loading), conversationContext?.conversation_id),
+    [messageList, loading, conversationContext?.conversation_id]
+  );
+  const markerReplySuggest = useMemo(() => getLatestReplySuggest(messageList, Boolean(loading)), [messageList, loading]);
+  const replySuggest = eventReplySuggest ?? markerReplySuggest;
   const [historyNavigationIndex, setHistoryNavigationIndex] = useState<number | null>(null);
   const historyDraftRef = useRef<string | null>(null);
   const [replyQuote, setReplyQuote] = useState<ReplyQuote | null>(null);

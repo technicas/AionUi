@@ -464,4 +464,59 @@ describe('SendBox selection→focus downward effect', () => {
 
     expect(screen.queryByTestId('sendbox-reply-suggest')).toBeNull();
   });
+
+  it('prefers the out-of-turn reply_suggestion event over the in-band marker', () => {
+    messageListRef.current = [
+      assistantText('[REPLY_SUGGEST]标记里的建议[/REPLY_SUGGEST]'),
+      {
+        id: 'event-1',
+        msg_id: '',
+        type: 'reply_suggestion',
+        position: 'left',
+        conversation_id: 'sendbox-active-focus-conversation',
+        created_at: 2,
+        content: { suggestion: '事件里的建议' },
+      },
+    ];
+
+    render(<SendBoxHarness initialValue='' />);
+
+    expect(screen.getByTestId('sendbox-reply-suggest').textContent).toBe('事件里的建议');
+  });
+
+  it('ignores a suggestion that belongs to another conversation', () => {
+    messageListRef.current = [
+      {
+        id: 'event-other',
+        msg_id: '',
+        type: 'reply_suggestion',
+        position: 'left',
+        conversation_id: 'another-conversation',
+        created_at: 2,
+        content: { suggestion: '别的会话的建议' },
+      },
+    ];
+
+    render(<SendBoxHarness initialValue='' />);
+
+    expect(screen.queryByTestId('sendbox-reply-suggest')).toBeNull();
+  });
+
+  it('shows nothing when the event carries no usable suggestion', () => {
+    messageListRef.current = [
+      {
+        id: 'event-1',
+        msg_id: '',
+        type: 'reply_suggestion',
+        position: 'left',
+        conversation_id: 'sendbox-active-focus-conversation',
+        created_at: 2,
+        content: { suggestion: '   ' },
+      },
+    ];
+
+    render(<SendBoxHarness initialValue='' />);
+
+    expect(screen.queryByTestId('sendbox-reply-suggest')).toBeNull();
+  });
 });

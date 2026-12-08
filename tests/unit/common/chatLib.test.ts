@@ -564,4 +564,31 @@ describe('transformMessage', () => {
       },
     });
   });
+
+  it('turns an out-of-turn reply_suggestion frame into a message the composer can read', () => {
+    const message: IResponseMessage = {
+      type: 'reply_suggestion',
+      data: { suggestion: '  Reply with exactly: beta  ', session_id: 's-1', written_at: '2026-12-07T19:15:06.468Z' },
+      msg_id: '',
+      turn_id: '',
+      conversation_id: CONVERSATION_ID,
+    };
+
+    const transformed = transformMessage(message);
+
+    expect(transformed?.type).toBe('reply_suggestion');
+    expect(transformed?.msg_id).toBe('');
+    expect(transformed).toMatchObject({
+      conversation_id: CONVERSATION_ID,
+      content: { suggestion: 'Reply with exactly: beta', session_id: 's-1', written_at: '2026-12-07T19:15:06.468Z' },
+    });
+  });
+
+  it('ignores a reply_suggestion frame with no usable text', () => {
+    for (const data of [{}, { suggestion: '' }, { suggestion: '   ' }, { suggestion: 42 }]) {
+      expect(
+        transformMessage({ type: 'reply_suggestion', data, msg_id: '', conversation_id: CONVERSATION_ID })
+      ).toBeUndefined();
+    }
+  });
 });

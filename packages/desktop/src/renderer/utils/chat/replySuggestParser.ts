@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { IMessageText, TMessage } from '@/common/chat/chatLib';
+import type { IMessageReplySuggestion, IMessageText, TMessage } from '@/common/chat/chatLib';
 import { stripThinkTags } from './thinkTagFilter';
 
 /**
@@ -85,6 +85,22 @@ export const stripReplySuggest = (text: string): string => {
 
 export const hasReplySuggest = (text: string): boolean => /\[REPLY_SUGGEST\]/i.test(text);
 
+/** Event suggestions come from the CLI, whose own cap is 100 chars / 12 words. */
+const EVENT_REPLY_SUGGEST_MAX_LENGTH = 100;
+
+const validateEventSuggestion = (value: string): string | null => {
+  const normalized = normalizeSuggestion(value);
+  if (!normalized || charLength(normalized) > EVENT_REPLY_SUGGEST_MAX_LENGTH) return null;
+  if (hasControlChars(normalized)) return null;
+  // Materialising a leading `/` or `:` would open the command menu instead of
+  // inserting a draft; drop those so the placeholder never promises a dead click.
+  if (normalized.startsWith('/') || normalized.startsWith(':')) return null;
+  return normalized;
+};
+
+const isEventReplySuggestion = (message: TMessage): message is IMessageReplySuggestion =>
+  message.type === 'reply_suggestion';
+
 const isAssistantText = (message: TMessage): message is IMessageText =>
   message.type === 'text' && message.position === 'left' && !message.hidden;
 
@@ -109,6 +125,43 @@ export const getLatestReplySuggest = (messageList: TMessage[], loading: boolean)
 
     // Latest readable assistant text wins; if it has no marker, show nothing.
     return parseReplySuggest(content);
+  }
+
+  return null;
+};
+
+/**
+ * REQ-009 phase 2: suggestion delivered as its own out-of-turn event (claude
+ * `--prompt-suggestions`). Preferred over the in-band marker.
+ *
+ * Returns null when the turn is still streaming, when no suggestion arrived
+ * (a normal outcome on the second turn), or when the user has already started
+ * a newer turn — an old suggestion must not linger over a fresh draft.
+ * Frames from another conversation are ignored even though the list should
+ * never mix them.
+ */
+export const getLatestEventReplySuggest = (
+  messageList: TMessage[],
+  loading: boolean,
+  conversationId?: string
+): string | null => {
+  if (loading) return null;
+
+  let sawUserMessageAfter = false;
+  for (let index = messageList.length - 1; index >= 0; index -= 1) {
+    const message = messageList[index];
+    if (conversationId && message.conversation_id !== conversationId) continue;
+
+    if (isEventReplySuggestion(message)) {
+      // A user message sent after the suggestion means it belongs to an older
+      // turn; showing it now would offer a reply to something already answered.
+      if (sawUserMessageAfter) return null;
+      return validateEventSuggestion(message.content.suggestion);
+    }
+
+    if (message.type === 'text' && message.position === 'right') {
+      sawUserMessageAfter = true;
+    }
   }
 
   return null;

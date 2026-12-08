@@ -439,6 +439,40 @@ describe('useAcpMessage', () => {
     expect(result.current.running).toBe(false);
   });
 
+  it('merges an out-of-turn reply_suggestion without lighting the running timer', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+
+    const { result } = renderHook(() => useAcpMessage('conv-1'));
+
+    await waitFor(() => {
+      expect(result.current.hasHydratedRunningState).toBe(true);
+    });
+    expect(result.current.running).toBe(false);
+
+    // The CLI emits this after the turn's terminal; the watcher forwards it
+    // out-of-turn with empty msg_id/turn_id. It is presentation only and must
+    // never reopen the turn (a running timer would have no finish to clear it).
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        type: 'reply_suggestion',
+        data: { suggestion: 'Reply with exactly: beta', session_id: 's-1' },
+        msg_id: '',
+        turn_id: '',
+        conversation_id: 'conv-1',
+      } as unknown as IResponseMessage);
+    });
+
+    expect(addOrUpdateMessageMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'reply_suggestion',
+        msg_id: '',
+        conversation_id: 'conv-1',
+        content: expect.objectContaining({ suggestion: 'Reply with exactly: beta', session_id: 's-1' }),
+      })
+    );
+    expect(result.current.running).toBe(false);
+  });
+
   it('hydrates the context-usage indicator from the backend snapshot after runtime ensure', async () => {
     vi.mocked(getConversationOrNull).mockResolvedValue(null);
     getUsageInvokeMock.mockResolvedValue({ used: 52_000, size: 1_048_576 });

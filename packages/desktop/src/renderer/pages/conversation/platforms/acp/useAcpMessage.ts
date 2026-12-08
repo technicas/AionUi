@@ -302,6 +302,7 @@ export const useAcpMessage = (
           'acp_config_option',
           'codex_model_info',
           'available_commands',
+          'reply_suggestion',
           'slash_commands_updated',
           'agent_status',
           'user_content',
@@ -493,6 +494,12 @@ export const useAcpMessage = (
           // Live client-hosted terminal snapshot. Merge the card only — the
           // frame can trail the turn's Finish (final exit snapshot), so it
           // must not re-light turn state like the default arm does.
+          mergeLiveMessage(transformedMessage);
+          break;
+        case 'reply_suggestion':
+          // REQ-009: delivered out-of-turn after the terminal. Presentation
+          // only — merge it for the composer and never touch turn state (the
+          // default arm would setRunning(true) and leave a timer with no finish).
           mergeLiveMessage(transformedMessage);
           break;
         case 'acp_context_usage': {

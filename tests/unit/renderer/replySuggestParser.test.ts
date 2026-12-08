@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  getLatestEventReplySuggest,
   getLatestReplySuggest,
   hasReplySuggest,
   parseReplySuggest,
@@ -106,5 +107,53 @@ describe('getLatestReplySuggest', () => {
     expect(getLatestReplySuggest([assistantText(marker, { position: 'right' })], false)).toBeNull();
     expect(getLatestReplySuggest([assistantText(marker, { hidden: true })], false)).toBeNull();
     expect(getLatestReplySuggest([assistantText(marker)], true)).toBeNull();
+  });
+});
+
+const replySuggestionEvent = (suggestion: string, overrides: Record<string, unknown> = {}) =>
+  ({
+    id: `event-${suggestion.length}-${Object.keys(overrides).length}`,
+    msg_id: '',
+    type: 'reply_suggestion',
+    position: 'left',
+    conversation_id: 'conversation',
+    created_at: 1,
+    content: { suggestion },
+    ...overrides,
+  }) as never;
+
+describe('getLatestEventReplySuggest', () => {
+  it('returns the latest event suggestion', () => {
+    const list = [assistantText('回答一'), replySuggestionEvent('是的'), replySuggestionEvent('继续')];
+    expect(getLatestEventReplySuggest(list, false, 'conversation')).toBe('继续');
+  });
+
+  it('is silent when no suggestion arrived or the turn is streaming', () => {
+    expect(getLatestEventReplySuggest([assistantText('回答')], false, 'conversation')).toBeNull();
+    expect(getLatestEventReplySuggest([replySuggestionEvent('是的')], true, 'conversation')).toBeNull();
+  });
+
+  it('drops frames from another conversation', () => {
+    const list = [replySuggestionEvent('别的会话的建议', { conversation_id: 'other' })];
+    expect(getLatestEventReplySuggest(list, false, 'conversation')).toBeNull();
+    // Without an expected id the envelope filtering is skipped (defensive only).
+    expect(getLatestEventReplySuggest(list, false)).toBe('别的会话的建议');
+  });
+
+  it('hides a suggestion that predates a newer user message', () => {
+    const list = [replySuggestionEvent('是的'), assistantText('已发送', { position: 'right' })];
+    expect(getLatestEventReplySuggest(list, false, 'conversation')).toBeNull();
+  });
+
+  it('rejects empty, oversized, control-character and command-like suggestions', () => {
+    expect(getLatestEventReplySuggest([replySuggestionEvent('   ')], false, 'conversation')).toBeNull();
+    expect(getLatestEventReplySuggest([replySuggestionEvent('x'.repeat(101))], false, 'conversation')).toBeNull();
+    expect(getLatestEventReplySuggest([replySuggestionEvent(['line1', 'line2'].join('\n'))], false, 'conversation')).toBeNull();
+    expect(getLatestEventReplySuggest([replySuggestionEvent('/clear')], false, 'conversation')).toBeNull();
+    expect(getLatestEventReplySuggest([replySuggestionEvent(':command')], false, 'conversation')).toBeNull();
+    // The CLI's own 100-char cap is the event limit (not the marker's 40).
+    expect(getLatestEventReplySuggest([replySuggestionEvent('x'.repeat(100))], false, 'conversation')).toBe(
+      'x'.repeat(100)
+    );
   });
 });

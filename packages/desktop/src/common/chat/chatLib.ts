@@ -69,6 +69,7 @@ type TMessageType =
   | 'plan'
   | 'thinking'
   | 'available_commands'
+  | 'reply_suggestion'
   | 'acp_terminal_output';
 
 interface IMessage<T extends TMessageType, Content extends Record<string, any>> {
@@ -416,6 +417,24 @@ export type IMessageAvailableCommands = IMessage<
   }
 >;
 
+/**
+ * REQ-009: the CLI's prediction of the user's next prompt (claude
+ * `--prompt-suggestions`). Delivered out-of-turn after the terminal: `msg_id`
+ * and `turn_id` are empty, it is never persisted, and it must not render as a
+ * chat row — the composer reads it as a grey placeholder. `session_id` is the
+ * CLI session the suggestion came from; kept for diagnostics. Cross-conversation
+ * isolation comes from the envelope's `conversation_id`, which the composer also
+ * checks when reading.
+ */
+export type IMessageReplySuggestion = IMessage<
+  'reply_suggestion',
+  {
+    suggestion: string;
+    session_id?: string;
+    written_at?: string;
+  }
+>;
+
 // eslint-disable-next-line max-len
 export type TMessage =
   | IMessageText
@@ -430,6 +449,7 @@ export type TMessage =
   | IMessagePlan
   | IMessageThinking
   | IMessageAvailableCommands
+  | IMessageReplySuggestion
   | IMessageAcpTerminalOutput;
 
 // 统一所有需要用户交互的用户类型
@@ -913,6 +933,27 @@ const transformMessageInner = (message: IResponseMessage): TMessage | undefined 
     // Disabled: available_commands messages are too noisy and distracting in the chat UI
     case 'available_commands':
       return undefined;
+    // REQ-009: out-of-turn, ephemeral (never persisted) and not a chat row. It
+    // still becomes a TMessage so the composer can read it from the message
+    // list the same way it reads the in-band marker fallback.
+    case 'reply_suggestion': {
+      const data = message.data as { suggestion?: unknown; session_id?: unknown; written_at?: unknown } | null;
+      const suggestion = typeof data?.suggestion === 'string' ? data.suggestion.trim() : '';
+      if (!suggestion) return undefined;
+      return {
+        id: uuid(),
+        type: 'reply_suggestion',
+        msg_id: message.msg_id,
+        conversation_id: message.conversation_id,
+        position: 'left',
+        created_at,
+        content: {
+          suggestion,
+          ...(typeof data?.session_id === 'string' ? { session_id: data.session_id } : {}),
+          ...(typeof data?.written_at === 'string' ? { written_at: data.written_at } : {}),
+        },
+      };
+    }
     case 'start':
     case 'finish':
     case 'thought':
