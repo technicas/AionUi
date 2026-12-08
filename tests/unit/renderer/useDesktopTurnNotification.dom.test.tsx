@@ -10,7 +10,7 @@ const streamHandlers: Array<(e: unknown) => void> = [];
 const showInvoke = vi.fn();
 let isDesktop = true;
 let settings: Record<string, boolean | undefined> = {};
-let teams: Array<{ assistants: Array<{ role: string; conversation_id: string }> }> = [];
+let teams: Array<{ assistants: Array<{ role?: string; conversation_id: string }> }> = [];
 let snapshotName: string | undefined;
 
 vi.mock('@/common', () => ({
@@ -138,6 +138,21 @@ describe('useDesktopTurnNotification', () => {
     renderHook(() => useDesktopTurnNotification());
     emitStream({ type: 'finish', conversation_id: 'lead1', turn_id: 't1' });
     expect(showInvoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('notifies when the team row has no role (missing data must not silence)', () => {
+    teams = [{ assistants: [{ conversation_id: 'unknown1' }] }];
+    renderHook(() => useDesktopTurnNotification());
+    emitStream({ type: 'finish', conversation_id: 'unknown1', turn_id: 't1' });
+    expect(showInvoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('honours the global switch for a Lead conversation', () => {
+    teams = [{ assistants: [{ role: 'leader', conversation_id: 'lead1' }] }];
+    settings['system.notificationEnabled'] = false;
+    renderHook(() => useDesktopTurnNotification());
+    emitStream({ type: 'finish', conversation_id: 'lead1', turn_id: 't1' });
+    expect(showInvoke).not.toHaveBeenCalled();
   });
 
   it('keeps a standalone conversation on the global switch', () => {

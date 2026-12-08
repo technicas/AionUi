@@ -46,6 +46,9 @@ export const useDesktopTurnNotification = (): void => {
     const ids = new Set<string>();
     for (const team of teams ?? []) {
       for (const assistant of team.assistants ?? []) {
+        // Only an explicit `teammate` role suppresses: a missing/unknown role
+        // is treated as non-teammate so a notification is never swallowed by
+        // bad data. The Lead (`leader` after teamMapper) keeps the global switch.
         if (assistant.role === 'teammate' && assistant.conversation_id) {
           ids.add(assistant.conversation_id);
         }
