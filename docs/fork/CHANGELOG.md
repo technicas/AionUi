@@ -4,6 +4,24 @@
 
 ## 2026-12-08
 
+### 17:10 REQ-021 压缩修复 + REQ-009 建议文字样式构建
+- 基线：`3792c8a`（AionUi，代码）+ AionCore `4dbc8257`
+- 内容：
+  - `a7fb2120`（AionCore）：压缩闩锁复位——读数低于 75% 时清除 `has_compacted`，真实压缩后可再次触发，仍高于阈值则保持闩锁避免每回合压缩；标记词 `[COMPACT_NOW]` 仅在独占一行时生效，正文引用不再误解发；重启后首回合用持久化 runtime 快照 seed `last_usage`，首回合不再漏提示
+  - `4dbc8257`（AionCore）：mid-turn delivery 成为重启后首回合时同样 seed usage（对齐 `send_message`），新增 DB 级单测断言 Steer 携带 `[AionCore]` 与 80%
+  - `f4b612d`（AionUi）：建议 ghost 文字改用输入框 placeholder 灰 `#a1a2aa`（原 `var(--text-tertiary)` 未定义，导致继承正文黑色）
+  - `6b79c18`（AionUi）：建议文字字体度量对齐 textarea（14px / 20px / 400）
+  - `06e4912`（AionUi）：新增并加强样式一致性单测，锁定 14px / 20px / 400 与 `#a1a2aa`
+  - `4fc3129`、`3792c8a`（AionUi）：ISSUES 记录两条 Windows 既有测试失败、BUG-029 并发竞态描述
+- 安装包：`D:\AionUi\.build\pack-out-p563\AionUi-2.2.2-win-x64.exe` 192,840,683 B
+- sha256：`683a2c8ab6519e2c43e46c43c87b6f93e69ec2d88b126dee48e9d5c701f62f3f`
+- 打包内 aioncore：`10292385e37ad3a116a822ba9086efedd68a826fc3561abca6ef97decc83b7ab`（与 `cargo build --release` 产物一致）
+- 迁移：046 `channel_processed_content`=0、045 `channel_processed_messages`=6（`grep -a -o -F` 字符串计数；045 迁移文件在库中，数据库保持 45）
+- 静态抽查：asar 中 `#a1a2aa`=4、`sendbox-reply-suggest`=3、`reply_suggestion`=7、`identity-mode`=0、`aionpro`=0
+- 未触碰 `D:\AionUi\App`：构建前后 87 项快照 diff 为空
+- 构建说明：首次出包沿用 `pack-out`，为避免覆盖 15:32 旧包在中途停止（未进入 electron-builder 写产物），改用独立输出目录 `pack-out-p563` 重跑；构建期间 AionUi 新增 docs-only 提交（`6948f93`→`85ef4af`，仅 `docs/fork/ISSUES.md`），产物代码基线仍为 `3792c8a`
+- 人工验收：MT-025～MT-028；MT-024 需在新包重测
+
 ### 13:00 REQ-009 阶段2（AI 推荐建议）构建
 - 基线：`4799a3e`（AionUi）+ AionCore `754e35e3`
 - 内容：
