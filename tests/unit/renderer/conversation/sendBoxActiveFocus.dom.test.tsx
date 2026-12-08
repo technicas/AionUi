@@ -426,24 +426,40 @@ describe('SendBox selection→focus downward effect', () => {
     }
   });
 
-  it('shows a reply suggestion as a read-only placeholder and materialises it on demand', async () => {
-    messageListRef.current = [assistantText('是否确认？\n\n[REPLY_SUGGEST]是的[/REPLY_SUGGEST]')];
+  it('adopts the suggestion with ArrowRight, fills the draft and never sends', async () => {
+    messageListRef.current = [assistantText(['是否确认？', '', '[REPLY_SUGGEST]是的[/REPLY_SUGGEST]'].join(String.fromCharCode(10)))];
     const onSend = vi.fn().mockResolvedValue(undefined);
 
     render(<SendBoxHarness initialValue='' onSend={onSend} />);
-
     const placeholder = screen.getByTestId('sendbox-reply-suggest');
     expect(placeholder.textContent).toBe('是的');
-    expect(onSend).not.toHaveBeenCalled();
-
-    fireEvent.contextMenu(placeholder);
-    fireEvent.click(await screen.findByText('conversation.sendbox.replySuggestMaterialize'));
 
     const textarea = screen.getByTestId('sendbox-input') as HTMLTextAreaElement;
+    fireEvent.keyDown(textarea, { key: 'ArrowRight', code: 'ArrowRight' });
+
     await waitFor(() => expect(textarea.value).toBe('是的'));
-    // Materialising only fills the draft; it must never send by itself.
+    // Adopting only fills the draft; it must never send by itself.
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.queryByTestId('sendbox-reply-suggest')).toBeNull();
+  });
+
+  it('does not intercept ArrowRight when the composer already has text', () => {
+    messageListRef.current = [assistantText('[REPLY_SUGGEST]好的[/REPLY_SUGGEST]')];
+
+    render(<SendBoxHarness initialValue='已输入' />);
+    const textarea = screen.getByTestId('sendbox-input') as HTMLTextAreaElement;
+    fireEvent.keyDown(textarea, { key: 'ArrowRight', code: 'ArrowRight' });
+
+    expect(textarea.value).toBe('已输入');
+  });
+
+  it('has no context menu: right click does not open a suggestion menu', async () => {
+    messageListRef.current = [assistantText('[REPLY_SUGGEST]好的[/REPLY_SUGGEST]')];
+
+    render(<SendBoxHarness initialValue='' />);
+    fireEvent.contextMenu(screen.getByTestId('sendbox-reply-suggest'));
+
+    await waitFor(() => expect(document.querySelector('.arco-dropdown-menu')).toBeNull());
   });
 
   it('focuses the textarea when the suggestion placeholder is clicked', () => {

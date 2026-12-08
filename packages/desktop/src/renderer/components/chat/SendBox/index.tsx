@@ -1697,6 +1697,26 @@ const SendBox: React.FC<{
   const canSubmitMessage = hasDraftToSend || hasPendingAttachments;
   const showReplySuggest = Boolean(replySuggest) && !input.trim() && !disabled;
 
+  // Claude-Desktop-style adoption: in an empty composer with a suggestion,
+  // ArrowRight turns the grey hint into a real draft (caret at the end). It
+  // never sends; Enter afterwards does. With text present the key is left
+  // alone so normal caret movement still works.
+  const handleReplySuggestAdopt = (event: React.KeyboardEvent): boolean => {
+    if (event.key !== 'ArrowRight') return false;
+    if (!replySuggest || input.trim() || disabled) return false;
+    event.preventDefault();
+    setInput(replySuggest);
+    // The controlled value commits on the next render; place the caret after it.
+    const end = replySuggest.length;
+    requestAnimationFrame(() => {
+      const textarea = getTextareaElement();
+      if (!textarea) return;
+      textarea.setSelectionRange(end, end);
+      setCaretPosition(end);
+    });
+    return true;
+  };
+
   const addToDraftLabel = t('conversation.commandQueue.addToQueue', { defaultValue: 'Save to Draft box' });
   const sendNowLabel = t('conversation.commandQueue.sendNow', { defaultValue: 'Send now' });
   const enterShortcutLabel = t('conversation.commandQueue.enterShortcut', { defaultValue: 'Enter' });
@@ -2181,22 +2201,7 @@ const SendBox: React.FC<{
               {renderHighlightedInputValue()}
             </div>
             {showReplySuggest && replySuggest && (
-              <ReplySuggestPlaceholder
-                suggestion={replySuggest}
-                onFocusInput={() => getTextareaElement()?.focus()}
-                onMaterialize={() => {
-                  setInput(replySuggest);
-                  // The controlled value commits on the next render; focus and
-                  // caret placement follow it. Materialising never sends.
-                  requestAnimationFrame(() => {
-                    const textarea = getTextareaElement();
-                    if (!textarea) return;
-                    textarea.focus();
-                    const end = textarea.value.length;
-                    textarea.setSelectionRange(end, end);
-                  });
-                }}
-              />
+              <ReplySuggestPlaceholder suggestion={replySuggest} onFocusInput={() => getTextareaElement()?.focus()} />
             )}
             <Input.TextArea
               autoFocus={active && !isMobile}
@@ -2254,6 +2259,7 @@ const SendBox: React.FC<{
               autoSize={isSingleLine ? false : { minRows: 1, maxRows: 10 }}
               onKeyDown={createKeyDownHandler(handlePrimaryAction, (event) => {
                 return (
+                  handleReplySuggestAdopt(event) ||
                   handleAddToDraftShortcut(event) ||
                   handleAtSessionMenuKeyDown(event) ||
                   handleAtFileMenuKeyDown(event) ||
