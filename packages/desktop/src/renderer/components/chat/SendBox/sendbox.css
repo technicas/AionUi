@@ -709,17 +709,15 @@ span:has(.send-button-custom) {
 }
 
 /* Read-only AI reply suggestion shown over an empty composer.
- * Covers only the first text line: adoption is keyboard-first (ArrowRight in
- * the textarea), so the strip does not need to own the whole input area and
- * must not intercept clicks meant for the textarea below it. Drag/drop on the
- * strip is forwarded by the placeholder's onDragOver. */
+ * Covers the whole highlight container (the textarea's visible box) so a click
+ * anywhere in the empty input focuses the composer — adoption itself is
+ * keyboard-only (ArrowRight). Drag/drop is forwarded by the placeholder's
+ * onDragOver; toolbar buttons live outside this container. */
 .sendbox-reply-suggest {
   position: absolute;
-  top: 4px;
-  left: 0;
-  right: 0;
-  height: 20px;
+  inset: 0;
   z-index: 2;
+  padding-top: 4px;
   line-height: 20px;
   color: var(--text-tertiary);
   white-space: nowrap;

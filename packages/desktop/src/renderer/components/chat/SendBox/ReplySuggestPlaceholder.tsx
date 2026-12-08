@@ -15,9 +15,9 @@ type ReplySuggestPlaceholderProps = {
 /**
  * Grey, read-only reply suggestion rendered over an empty composer.
  *
- * It mirrors a native placeholder visually. Adoption is keyboard-first (press
- * ArrowRight in the empty textarea, matching Claude Desktop); this element only
- * displays the text and focuses the composer when clicked. No context menu.
+ * Adoption is keyboard-only (ArrowRight in the empty textarea), matching
+ * Claude Code Desktop. This element only displays the text, focuses the
+ * composer when clicked, and forwards drag/drop. No context menu.
  */
 const ReplySuggestPlaceholder: React.FC<ReplySuggestPlaceholderProps> = ({ suggestion, onFocusInput }) => {
   return (
@@ -26,9 +26,9 @@ const ReplySuggestPlaceholder: React.FC<ReplySuggestPlaceholderProps> = ({ sugge
       className='sendbox-reply-suggest text-14px'
       title={suggestion}
       onClick={onFocusInput}
-      // Drag/drop lands on this strip while it covers the input area. Accept the
-      // drag and let the event bubble to the send box's existing drop handler;
-      // never stop propagation.
+      // Drag/drop lands on this strip while it covers the input area. Accept
+      // the drag and let the event bubble to the send box's existing drop
+      // handler; never stop propagation.
       onDragOver={(event) => event.preventDefault()}
     >
       {suggestion}
