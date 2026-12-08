@@ -843,9 +843,7 @@ try {
   // Fork: allow an isolated packaging directory (AIONUI_PACK_OUT_DIR) so a
   // running AionUi launched from out/win-unpacked is neither deleted nor killed.
   // 本 fork 支持独立打包目录，避免删除/杀掉正在运行的 AionUi。
-  const packOutDir = process.env.AIONUI_PACK_OUT_DIR
-    ? path.resolve(process.env.AIONUI_PACK_OUT_DIR)
-    : outDir;
+  const packOutDir = process.env.AIONUI_PACK_OUT_DIR ? path.resolve(process.env.AIONUI_PACK_OUT_DIR) : outDir;
 
   if (process.platform === 'win32' && builderArgs.includes('--win')) {
     const winUnpackedDir = path.join(packOutDir, 'win-unpacked');

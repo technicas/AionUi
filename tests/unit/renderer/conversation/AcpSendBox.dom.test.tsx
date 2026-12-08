@@ -886,9 +886,7 @@ describe('AcpSendBox', () => {
 
       expect(sendMessageInvokeMock).not.toHaveBeenCalled();
       expect(enqueueMock).toHaveBeenCalledWith({ input: 'Hello', files: [] });
-      expect(messageWarningMock).toHaveBeenCalledWith(
-        'This agent cannot accept an immediate insert; queued instead.'
-      );
+      expect(messageWarningMock).toHaveBeenCalledWith('This agent cannot accept an immediate insert; queued instead.');
     });
 
     it('queues the draft for a non-supporting agent while replying instead of rejecting it', async () => {

@@ -33,8 +33,7 @@ import { useConversationDelete } from '@/renderer/pages/conversation/GroupedHist
 
 const conversation = { id: 'conv-a', name: 'Old report' } as TChatConversation;
 const other = { id: 'conv-b', name: 'Other' } as TChatConversation;
-const t = (key: string, options?: Record<string, unknown>) =>
-  options ? `${key}:${JSON.stringify(options)}` : key;
+const t = (key: string, options?: Record<string, unknown>) => (options ? `${key}:${JSON.stringify(options)}` : key);
 
 const setup = (overrides: { conversations?: TChatConversation[]; activeId?: string } = {}) => {
   const navigate = vi.fn();

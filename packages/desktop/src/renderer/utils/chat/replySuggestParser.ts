@@ -38,7 +38,11 @@ const hasControlChars = (value: string): boolean => {
 /** Character count, not UTF-16 code units, so CJK text is measured sanely. */
 const charLength = (value: string): number => Array.from(value).length;
 
-const normalizeSuggestion = (value: string): string => value.normalize('NFC').trim().replace(/[ 　]+/g, ' ');
+const normalizeSuggestion = (value: string): string =>
+  value
+    .normalize('NFC')
+    .trim()
+    .replace(/[ 　]+/g, ' ');
 
 const validateSuggestion = (value: string): string | null => {
   if (!value || charLength(value) > REPLY_SUGGEST_MAX_LENGTH) return null;
@@ -73,7 +77,10 @@ export const stripReplySuggest = (text: string): string => {
   // No marker → return the original string untouched: phase 1 must not change
   // rendering or copying for any existing conversation.
   if (!text || typeof text !== 'string' || !hasReplySuggest(text)) return text;
-  return text.replace(REPLY_SUGGEST_ALL, '').replace(/\n{3,}/g, '\n\n').trim();
+  return text
+    .replace(REPLY_SUGGEST_ALL, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 };
 
 export const hasReplySuggest = (text: string): boolean => /\[REPLY_SUGGEST\]/i.test(text);

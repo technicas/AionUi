@@ -101,7 +101,11 @@ describe('MarkdownView inline path wiring', () => {
   });
 
   it('leaves ordinary inline code untouched', () => {
-    render(<MarkdownView workspace='/ws' onLocalFileLink={vi.fn()}>{'run `npm run build` now'}</MarkdownView>);
+    render(
+      <MarkdownView workspace='/ws' onLocalFileLink={vi.fn()}>
+        {'run `npm run build` now'}
+      </MarkdownView>
+    );
 
     expect(screen.queryByTitle('preview.openInPanelTooltip')).toBeNull();
     expect(screen.getByTestId('plain-code').textContent).toBe('npm run build');
@@ -109,7 +113,11 @@ describe('MarkdownView inline path wiring', () => {
 
   it('turns a bare file name into a preview target when it can be located', async () => {
     const onOpen = vi.fn();
-    render(<MarkdownView workspace='/ws' onLocalFileLink={onOpen}>{'open `package.json`'}</MarkdownView>);
+    render(
+      <MarkdownView workspace='/ws' onLocalFileLink={onOpen}>
+        {'open `package.json`'}
+      </MarkdownView>
+    );
 
     fireEvent.click(screen.getByTitle('preview.openInPanelTooltip'));
 

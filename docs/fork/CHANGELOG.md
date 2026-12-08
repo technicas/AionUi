@@ -5,9 +5,10 @@
 ## 2026-12-08
 
 ### 10:33 箭头翻页 / 无闪烁构建
+
 - 基线：`8ef30a2`（AionUi）+ AionCore `940a6343`（未变）
 - 内容：
-  - `75c049b` BUG-025：箭头改为「翻页」语义（scrollBy ±clientWidth*0.9），不再切换 active 列；首次点击必滚
+  - `75c049b` BUG-025：箭头改为「翻页」语义（scrollBy ±clientWidth\*0.9），不再切换 active 列；首次点击必滚
   - `b61fe22` BUG-025：移除列切换的 opacity 闪烁；`textarea.focus({preventScroll:true})` 修复焦点抢占平滑滚动
   - `a874144` BUG-026：菜单 `max-height` 取消 200px 上限 + `autoFitPosition` 底部翻转
 - 安装包：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,848,606 B
@@ -17,6 +18,7 @@
 - 人工验收：WebUI 25813 已通过（MT-021 / MT-022）
 
 ### 09:27 BUG-025 / BUG-026 修正构建
+
 - 基线：`d1fdbc3`（AionUi）+ AionCore `940a6343`（未变）
 - 内容：
   - `a874144` BUG-025：把 `scrollIntoView(inline:'start')` 全部替换为 `scrollColumnIntoView`（delta + scrollBy），点击、挂载、activeSlotId 变化三条路径共用；Playwright 实测左切 scrollLeft 1467→489
@@ -28,6 +30,7 @@
 - 人工验收：MT-021 重测（左切）、MT-022 重测（菜单完整可见）
 
 ### 04:13 批次 D 构建
+
 - 基线：`f073aa1`（AionUi）+ AionCore `940a6343`
 - 内容：
   - `314b6f7`+`433ee05` BUG-021：空 200 保持 loading 并 2s 重试（上限 10 次）；会话切换时清空旧命令数组、重新进入加载
@@ -44,6 +47,7 @@
 - 未完成：REQ-010（e2e 阻塞，常量已回退）；REQ-009 阶段 2（验证后判定暂不实现）
 
 ### 00:52 BUG-024 / BUG-021 补齐构建
+
 - 基线：`a580ccd`（AionUi）+ AionCore `0de2d058`（未变）
 - 内容：
   - `5635a47` BUG-024：并行视图改用实测像素宽度，成员多于列数时可横向溢出；滚动箭头在列数/成员/宽度变化后经 rAF 重算
@@ -54,6 +58,7 @@
 - 人工验收：MT-015 重测、MT-017/019 重测
 
 ### 00:32 BUG-023 持久化去重构建
+
 - 基线：`95bc62a`（AionUi）+ AionCore `0de2d058`
 - 内容：
   - `c8e1817a`：迁移 045 `channel_processed_messages`，转发前按 (platform, message_id) 原子去重，7 天清理，DB 失败 fail-open
@@ -67,6 +72,7 @@
 - 人工验收：MT-018（飞书静置不主动推送）
 
 ### 23:48 批次 C 构建
+
 - 基线：`670d20c`（AionUi，`maintain/v2.2.x`）+ AionCore `de747f02`
 - 内容：
   - `1c39745b` BUG-023：飞书 mid-turn 双 relay 修复 + Lark 事件去重 TTL 5 分钟→24 小时
@@ -82,6 +88,7 @@
 - 人工验收：MT-018（BUG-023）、MT-019（BUG-021 加载态）
 
 ### 23:15 批次 B 构建
+
 - 基线：`3aad850`（AionUi，`maintain/v2.2.x`）+ AionCore `dedafbd9`
 - 内容：
   - `7a82962` BUG-022：Electron 前台进程 `shell.showItemInFolder`，统一封装 + WebUI 回退
@@ -98,6 +105,7 @@
 - 人工验收：MT-013 重测、MT-015（REQ-014）、MT-016（REQ-011）、MT-017（BUG-021）
 
 ### 22:38 BUG-018 / BUG-019 构建
+
 - 基线：`e627717`（AionUi，`maintain/v2.2.x`）+ AionCore `c00eb8ed`
 - 内容：
   - `44ad4b8` + `4b89fce` BUG-019：纯图片（无文字）可发送，补粘贴/拖拽两条单测
@@ -111,6 +119,7 @@
 - 人工验收：MT-013（BUG-018）、MT-014（BUG-019）
 
 ### 22:13 REQ-017 / BUG-014 收尾构建
+
 - 基线：`f41dce0`（AionUi，`maintain/v2.2.x`）+ AionCore `13b4d2a7`（未变）
 - 内容：
   - `5a0f627` REQ-017：不支持预览的路径也显示下划线与手形光标
@@ -124,6 +133,7 @@
 - 人工验收：MT-010（REQ-017）、MT-011/012（BUG-014 收尾）
 
 ### 19:09 BUG-015/016 修复构建
+
 - 基线：`ece36f1`（AionUi）+ `13b4d2a7`（AionCore）
 - 内容：Windows 右键定位选中文件（`explorer /select`）；文案统一「在资源管理器中打开」
 - 打包内 aioncore：`c93de568c3a79f9a3b5a58448d807632`（与编译产物一致）
@@ -132,6 +142,7 @@
 - 人工验收：MT-009（文案+用真实 doc）、BUG-015（右键选中）
 
 ### 18:42 P5-5 URL / 裸文件名 / 预览能力构建
+
 - 基线：`7d3b6f5`（含 `a5ac39e` P5-5）
 - 内容：URL 右键默认浏览器、裸文件名定位、按预览能力放行
 - 产物：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,727,057 B
@@ -139,6 +150,7 @@
 - 人工验收：MT-004/005/007/008/009
 
 ### 18:24 P5-4 相对路径基准修复
+
 - 基线：`1e60e1f`（maintain/v2.2.x）
 - 包含：`105874a` fix(chat): 相对路径按真实仓库根解析；新增只读 IPC `fs.pathExists`
 - 产物：`D:\AionUi\.build\pack-out\AionUi-2.2.2-win-x64.exe` 192,715,639 B
@@ -146,6 +158,7 @@
 - 人工验收：MT-004 / MT-005 重测
 
 ### 18:00 前端三项修复构建
+
 - 基线：`a1f4c32`（maintain/v2.2.x）
 - 包含提交：
   - `c3e8807` fix(chat): BUG-014 生成中「图片+文字」改为入队
@@ -157,6 +170,7 @@
 - 人工验收：见 [MANUAL-TESTS.md](./MANUAL-TESTS.md) MT-001~006
 
 ### aioncore 修复版（飞书卡片回调）
+
 - 分支：`fix/lark-maintain`（`maintain/v2.2.x` + cherry-pick PR #604）
 - 依据：BUG-001 / BUG-010
 - 产物：`aioncore.exe` 99,172,352 B
@@ -164,6 +178,7 @@
 - 说明：同时满足迁移 44 与卡片事件处理；ACK 仍超时，待 P4-2
 
 ### 应用构建（P3-1 / P3-5 系列）
+
 - 基线：`e108b6b`（AionUi HEAD）+ `503a871`（AionCore）
 - 包含提交：
   - `a93e08d` fix(security): Markdown sanitize 收紧

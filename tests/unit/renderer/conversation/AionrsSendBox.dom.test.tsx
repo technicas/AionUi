@@ -480,9 +480,7 @@ describe('AionrsSendBox', () => {
 
       expect(sendMessageInvokeMock).not.toHaveBeenCalled();
       expect(enqueueMock).toHaveBeenCalledWith({ input: 'Hello', files: [] });
-      expect(Message.warning).toHaveBeenCalledWith(
-        'This agent cannot accept an immediate insert; queued instead.'
-      );
+      expect(Message.warning).toHaveBeenCalledWith('This agent cannot accept an immediate insert; queued instead.');
     });
 
     it('delivers mid-turn when immediate mode is selected and the runtime supports it', async () => {

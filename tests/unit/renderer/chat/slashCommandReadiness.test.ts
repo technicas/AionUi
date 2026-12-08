@@ -17,12 +17,8 @@ describe('isAgentNotReadyError', () => {
   });
 
   it('recognizes a 404 marked retryable even with a different code', () => {
-    expect(
-      isAgentNotReadyError(errorWith(404, { code: 'SOMETHING_ELSE', details: { retryable: true } }))
-    ).toBe(true);
-    expect(isAgentNotReadyError(errorWith(404, { code: 'SOMETHING_ELSE', details: { retryable: false } }))).toBe(
-      false
-    );
+    expect(isAgentNotReadyError(errorWith(404, { code: 'SOMETHING_ELSE', details: { retryable: true } }))).toBe(true);
+    expect(isAgentNotReadyError(errorWith(404, { code: 'SOMETHING_ELSE', details: { retryable: false } }))).toBe(false);
   });
 
   it('does not treat other failures or non-HTTP errors as retryable', () => {

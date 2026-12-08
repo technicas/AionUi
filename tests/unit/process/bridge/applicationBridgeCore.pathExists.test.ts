@@ -65,9 +65,9 @@ describe('fs.pathExists IPC', () => {
   });
 
   it('rejects a missing absolute path', () => {
-    expect(
-      pathExistsHandlerRef.current?.({ path: path.resolve(process.cwd(), 'definitely-missing-file.xyz') })
-    ).toBe(false);
+    expect(pathExistsHandlerRef.current?.({ path: path.resolve(process.cwd(), 'definitely-missing-file.xyz') })).toBe(
+      false
+    );
   });
 
   it('rejects relative input instead of resolving it against the main process CWD', () => {

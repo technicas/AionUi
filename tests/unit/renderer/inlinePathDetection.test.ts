@@ -72,22 +72,24 @@ describe('detectInlinePath', () => {
 
 describe('resolveInlinePath', () => {
   it('passes absolute paths through unchanged', () => {
-    expect(
-      resolveInlinePath({ raw: 'D:\\doc-center\\a.md', kind: 'absolute', isDirectory: false }, '/whatever')
-    ).toBe('D:\\doc-center\\a.md');
+    expect(resolveInlinePath({ raw: 'D:\\doc-center\\a.md', kind: 'absolute', isDirectory: false }, '/whatever')).toBe(
+      'D:\\doc-center\\a.md'
+    );
   });
 
   it('joins a repository-relative path onto the workspace', () => {
     expect(
       resolveInlinePath({ raw: 'docs/fork/ISSUES.md', kind: 'relative', isDirectory: false }, 'D:\\AionUi\\AionUi')
     ).toBe('D:\\AionUi\\AionUi/docs/fork/ISSUES.md');
-    expect(
-      resolveInlinePath({ raw: 'docs/fork/', kind: 'relative', isDirectory: true }, '/workspace/project/')
-    ).toBe('/workspace/project/docs/fork/');
+    expect(resolveInlinePath({ raw: 'docs/fork/', kind: 'relative', isDirectory: true }, '/workspace/project/')).toBe(
+      '/workspace/project/docs/fork/'
+    );
   });
 
   it('cannot resolve a relative path without a workspace', () => {
-    expect(resolveInlinePath({ raw: 'docs/fork/ISSUES.md', kind: 'relative', isDirectory: false }, undefined)).toBeNull();
+    expect(
+      resolveInlinePath({ raw: 'docs/fork/ISSUES.md', kind: 'relative', isDirectory: false }, undefined)
+    ).toBeNull();
     expect(resolveInlinePath({ raw: 'docs/fork/ISSUES.md', kind: 'relative', isDirectory: false }, '')).toBeNull();
   });
 });
@@ -129,10 +131,7 @@ describe('resolveInlinePathAsync', () => {
   });
 
   it('falls through to the AionUi sub-repository when the workspace candidate is missing', async () => {
-    const probe = vi
-      .fn<() => Promise<boolean>>()
-      .mockResolvedValueOnce(false)
-      .mockResolvedValueOnce(true);
+    const probe = vi.fn<() => Promise<boolean>>().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
 
     await expect(resolveInlinePathAsync(match, 'D:\\AionUi', probe)).resolves.toEqual({
       path: 'D:\\AionUi/AionUi/docs/fork/ISSUES.md',
@@ -254,7 +253,13 @@ describe('bare filename resolution', () => {
   });
 
   it('stays unresolvable without a workspace or without a probe (WebUI)', async () => {
-    await expect(resolveBareFilenameAsync('package.json', undefined, vi.fn(async () => true))).resolves.toEqual({
+    await expect(
+      resolveBareFilenameAsync(
+        'package.json',
+        undefined,
+        vi.fn(async () => true)
+      )
+    ).resolves.toEqual({
       path: null,
       attempted: [],
     });

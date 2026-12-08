@@ -96,9 +96,9 @@ describe('getLatestReplySuggest', () => {
     const latest = assistantText('这是新的回答，没有建议');
 
     expect(getLatestReplySuggest([older, latest], false)).toBeNull();
-    expect(
-      getLatestReplySuggest([latest, assistantText('思考\n[REPLY_SUGGEST]新的建议[/REPLY_SUGGEST]')], false)
-    ).toBe('新的建议');
+    expect(getLatestReplySuggest([latest, assistantText('思考\n[REPLY_SUGGEST]新的建议[/REPLY_SUGGEST]')], false)).toBe(
+      '新的建议'
+    );
   });
 
   it('ignores user messages, hidden messages and streaming turns', () => {

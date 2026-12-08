@@ -168,9 +168,7 @@ describe('useSlashCommandController — Enter never sends while a command query 
 
 describe('useSlashCommandController — loading catalogue', () => {
   it('keeps the menu open with no commands while the catalogue is loading', () => {
-    const { result } = renderHook(() =>
-      useSlashCommandController({ input: '/', commands: [], loading: true })
-    );
+    const { result } = renderHook(() => useSlashCommandController({ input: '/', commands: [], loading: true }));
 
     expect(result.current.isOpen).toBe(true);
     expect(result.current.filteredCommands).toEqual([]);

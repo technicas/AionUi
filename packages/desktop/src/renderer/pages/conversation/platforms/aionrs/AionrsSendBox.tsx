@@ -206,10 +206,7 @@ const AionrsSendBox: React.FC<{
       });
   }, [conversation_id, prepareRuntimeSync, t]);
 
-  const {
-    commands: slash_commands,
-    loading: slashCommandsLoading,
-  } = useSlashCommandCatalog(conversation_id, {
+  const { commands: slash_commands, loading: slashCommandsLoading } = useSlashCommandCatalog(conversation_id, {
     conversation_type: 'aionrs',
     agentStatus: agentWarmed ? 'active' : null,
     prepareRuntime: teamPermission ? prepareRuntimeSync : undefined,

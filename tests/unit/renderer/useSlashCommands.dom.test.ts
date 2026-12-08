@@ -193,10 +193,9 @@ describe('useSlashCommandCatalog loading', () => {
     );
 
     expect(result.current.loading).toBe(true);
-    await waitFor(
-      () => expect(result.current.commands.map((command) => command.name)).toEqual(['compact']),
-      { timeout: 5000 }
-    );
+    await waitFor(() => expect(result.current.commands.map((command) => command.name)).toEqual(['compact']), {
+      timeout: 5000,
+    });
     expect(result.current.loading).toBe(false);
     expect(
       getSlashCommandsInvokeMock.mock.calls.filter(([args]) => args?.conversation_id === 'conv-catalog-retry')
@@ -228,10 +227,9 @@ describe('useSlashCommandCatalog empty-then-ready', () => {
     );
 
     expect(result.current.loading).toBe(true);
-    await waitFor(
-      () => expect(result.current.commands.map((command) => command.name)).toEqual(['compact']),
-      { timeout: 5000 }
-    );
+    await waitFor(() => expect(result.current.commands.map((command) => command.name)).toEqual(['compact']), {
+      timeout: 5000,
+    });
     expect(result.current.loading).toBe(false);
   });
 });

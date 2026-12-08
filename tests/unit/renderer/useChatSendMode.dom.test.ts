@@ -21,11 +21,7 @@ vi.mock('@/common/config/configService', () => ({
   configService: { setLocal: setLocalMock },
 }));
 
-import {
-  DEFAULT_CHAT_SEND_MODE,
-  normalizeChatSendMode,
-  useChatSendMode,
-} from '@/renderer/hooks/chat/useChatSendMode';
+import { DEFAULT_CHAT_SEND_MODE, normalizeChatSendMode, useChatSendMode } from '@/renderer/hooks/chat/useChatSendMode';
 
 beforeEach(() => {
   storedRef.current = undefined;
