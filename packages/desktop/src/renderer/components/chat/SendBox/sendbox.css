@@ -719,7 +719,11 @@ span:has(.send-button-custom) {
   z-index: 2;
   padding-top: 4px;
   line-height: 20px;
-  color: var(--text-tertiary);
+  /* Match the composer placeholder exactly (see the two #a1a2aa rules above).
+   * `var(--text-tertiary)` was never defined, so the hint inherited the primary
+   * text colour and read as normal black text. Keep the literal value rather
+   * than inventing a token: light and dark both show this placeholder grey. */
+  color: #a1a2aa;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
