@@ -446,6 +446,16 @@ describe('SendBox selection→focus downward effect', () => {
     expect(screen.queryByTestId('sendbox-reply-suggest')).toBeNull();
   });
 
+  it('focuses the textarea when the suggestion placeholder is clicked', () => {
+    messageListRef.current = [assistantText('[REPLY_SUGGEST]好的[/REPLY_SUGGEST]')];
+
+    render(<SendBoxHarness initialValue='' />);
+
+    fireEvent.click(screen.getByTestId('sendbox-reply-suggest'));
+
+    expect(document.activeElement).toBe(screen.getByTestId('sendbox-input'));
+  });
+
   it('hides the suggestion once the user starts typing', () => {
     messageListRef.current = [assistantText('[REPLY_SUGGEST]好的[/REPLY_SUGGEST]')];
 

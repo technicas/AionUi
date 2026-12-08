@@ -709,16 +709,17 @@ span:has(.send-button-custom) {
 }
 
 /* Read-only AI reply suggestion shown over an empty composer.
- * Only the text line is covered: covering the whole input container would sit
- * over the drag/drop target and (if the container ever grows) neighbouring
- * controls. The height matches one textarea line (20px) plus its 4px top inset. */
+ * The strip covers the whole highlight container (the textarea's visible box)
+ * so right-clicking anywhere in the empty input reaches the suggestion menu.
+ * It used to cover only the first 20px line, but a right click a few pixels
+ * below the grey text hit the textarea instead; Electron shows no native menu
+ * there, so the action looked broken. Buttons live outside this container and
+ * stay clickable; drag/drop is forwarded by the placeholder's onDragOver. */
 .sendbox-reply-suggest {
   position: absolute;
-  top: 4px;
-  left: 0;
-  right: 0;
-  height: 20px;
+  inset: 0;
   z-index: 2;
+  padding-top: 4px;
   line-height: 20px;
   color: var(--text-tertiary);
   white-space: nowrap;
