@@ -2600,6 +2600,8 @@ export type I18nKey =
   | 'settings.talkToButler.solveWithButler'
   | 'settings.teamParallelColumns'
   | 'settings.teamParallelColumnsDesc'
+  | 'settings.teamReportNotificationEnabled'
+  | 'settings.teamReportNotificationEnabledDescription'
   | 'settings.testAllKeys'
   | 'settings.testConnectionBtn'
   | 'settings.testConnectionFailAcp'

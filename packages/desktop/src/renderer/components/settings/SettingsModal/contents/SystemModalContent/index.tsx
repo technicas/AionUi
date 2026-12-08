@@ -66,6 +66,7 @@ const SystemModalContent: React.FC = () => {
   const [gpuStatus, setGpuStatus] = useState<IGpuStatus | null>(null);
   const [notificationEnabled, setNotificationEnabled] = useState(true);
   const [cronNotificationEnabled, setCronNotificationEnabled] = useState(false);
+  const [teamReportNotificationEnabled, setTeamReportNotificationEnabled] = useState(false);
   const [promptTimeout, setPromptTimeout] = useState<number>(300);
   const [agentIdleTimeout, setAgentIdleTimeout] = useState<number>(5);
   /**
@@ -121,6 +122,7 @@ const SystemModalContent: React.FC = () => {
     }
     setNotificationEnabled(configService.get('system.notificationEnabled') ?? true);
     setCronNotificationEnabled(configService.get('system.cronNotificationEnabled') ?? false);
+    setTeamReportNotificationEnabled(configService.get('system.teamReportNotificationEnabled') ?? false);
     setSaveUploadToWorkspace(configService.get('upload.saveToWorkspace') ?? false);
   }, [isDesktop]);
 
@@ -265,6 +267,14 @@ const SystemModalContent: React.FC = () => {
     configService.set('system.cronNotificationEnabled', checked).catch(() => {
       setCronNotificationEnabled(!checked);
       configService.setLocal('system.cronNotificationEnabled', !checked);
+    });
+  }, []);
+
+  const handleTeamReportNotificationEnabledChange = useCallback((checked: boolean) => {
+    setTeamReportNotificationEnabled(checked);
+    configService.set('system.teamReportNotificationEnabled', checked).catch(() => {
+      setTeamReportNotificationEnabled(!checked);
+      configService.setLocal('system.teamReportNotificationEnabled', !checked);
     });
   }, []);
 
@@ -580,6 +590,16 @@ const SystemModalContent: React.FC = () => {
                         checked={cronNotificationEnabled}
                         disabled={!notificationEnabled}
                         onChange={handleCronNotificationEnabledChange}
+                      />
+                    </PreferenceRow>
+                    <PreferenceRow
+                      label={t('settings.teamReportNotificationEnabled')}
+                      description={t('settings.teamReportNotificationEnabledDescription')}
+                    >
+                      <Switch
+                        checked={teamReportNotificationEnabled}
+                        disabled={!notificationEnabled}
+                        onChange={handleTeamReportNotificationEnabledChange}
                       />
                     </PreferenceRow>
                   </div>

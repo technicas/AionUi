@@ -356,6 +356,8 @@
   },
   "notification": "Сповіщення",
   "cronNotificationEnabled": "Завершення запланованих завдань",
+  "teamReportNotificationEnabled": "Сповіщення про звіти агентів команди",
+  "teamReportNotificationEnabledDescription": "Показувати системне сповіщення, коли агент команди звітує перед Lead (типово вимкнено)",
   "promptTimeout": "Таймаут промпту ШІ (с)",
   "groupAiCore": "Ядро ШІ",
   "groupApp": "Програма",

@@ -348,6 +348,8 @@
   },
   "notification": "알림",
   "cronNotificationEnabled": "예약 작업 완료 알림",
+  "teamReportNotificationEnabled": "팀 에이전트 보고 알림",
+  "teamReportNotificationEnabledDescription": "팀 에이전트가 Lead에게 보고할 때 시스템 알림 표시(기본값 꺼짐)",
   "promptTimeout": "LLM 요청 시간 초과 (초)",
   "groupAiCore": "AI 코어",
   "groupApp": "애플리케이션",

@@ -57,13 +57,14 @@ export type NotificationPayload = {
 
 export type BrowserNotificationDeps = {
   /**
-   * Whether a notification may be shown right now. The WebUI path derives this
-   * from the browser gate (`shouldShowNotification`); the desktop path uses its
-   * own condition (window focus is checked in the main process). Injecting the
-   * predicate keeps this controller — and its turn-finish detection / dedup —
-   * shared across both paths.
+   * Whether a notification may be shown right now for this conversation. The
+   * WebUI path derives this from the browser gate (`shouldShowNotification`);
+   * the desktop path uses its own condition (window focus is checked in the
+   * main process) plus per-conversation team rules (REQ-022: teammate reports
+   * are opt-in). Injecting the predicate keeps this controller — and its
+   * turn-finish detection / dedup — shared across both paths.
    */
-  shouldShow: () => boolean;
+  shouldShow: (conversationId?: string) => boolean;
   show: (payload: NotificationPayload) => void;
   /**
    * Build the notification body for a given kind. `conversationId` is provided
@@ -110,7 +111,7 @@ export const createBrowserNotificationController = (deps: BrowserNotificationDep
     if (CONFIRMATION_TYPES.has(message.type)) {
       const dedupKey = message.msg_id ? `${message.conversation_id ?? ''}:${message.msg_id}` : null;
       if (dedupKey && notifiedConfirmationKeys.has(dedupKey)) return;
-      if (!deps.shouldShow()) return;
+      if (!deps.shouldShow(message.conversation_id)) return;
       if (dedupKey) notifiedConfirmationKeys.add(dedupKey);
       deps.show({
         body: deps.bodyFor('confirmation', message.conversation_id),
@@ -122,7 +123,7 @@ export const createBrowserNotificationController = (deps: BrowserNotificationDep
 
     if (message.type === 'finish') {
       if (message.turn_id && message.turn_id === lastNotifiedTurnId) return;
-      if (!deps.shouldShow()) return;
+      if (!deps.shouldShow(message.conversation_id)) return;
       lastNotifiedTurnId = message.turn_id ?? null;
       deps.show({
         body: deps.bodyFor('turnCompleted', message.conversation_id),

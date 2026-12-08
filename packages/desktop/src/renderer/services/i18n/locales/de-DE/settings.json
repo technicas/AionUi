@@ -338,6 +338,8 @@
   "hardwareAccelerationUpdateFailed": "Hardware-Beschleunigung konnte nicht aktualisiert werden",
   "notification": "Benachrichtigungen",
   "cronNotificationEnabled": "Geplante Aufgabe abgeschlossen",
+  "teamReportNotificationEnabled": "Benachrichtigungen zu Team-Agent-Berichten",
+  "teamReportNotificationEnabledDescription": "Systembenachrichtigung anzeigen, wenn ein Team-Agent dem Lead berichtet (standardmäßig aus)",
   "promptTimeout": "LLM-Prompt-Zeitüberschreitung (s)",
   "groupAiCore": "KI-Kern",
   "groupApp": "Anwendung",

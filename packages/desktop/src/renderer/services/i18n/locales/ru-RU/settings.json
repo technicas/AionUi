@@ -356,6 +356,8 @@
   },
   "notification": "Уведомления",
   "cronNotificationEnabled": "Уведомление о завершении запланированных задач",
+  "teamReportNotificationEnabled": "Уведомления об отчётах агентов команды",
+  "teamReportNotificationEnabledDescription": "Показывать системное уведомление, когда агент команды отчитывается перед Lead (по умолчанию выключено)",
   "promptTimeout": "Таймаут запроса LLM (сек)",
   "agentIdleTimeout": "Таймаут простоя Agent (мин)",
   "agentIdleTimeoutDesc": "Завершить простаивающие процессы Agent после этого времени для освобождения памяти",

@@ -53,6 +53,8 @@ export interface IConfigStorageRefer {
   'system.closeToTray'?: boolean;
   // 任务完成时显示系统通知 / Show system notification when task completes
   'system.notificationEnabled'?: boolean;
+  // 团队 Agent 向 Lead 汇报时显示系统通知（默认关闭）
+  'system.teamReportNotificationEnabled'?: boolean;
   // 定时任务完成时显示系统通知 / Show system notification when scheduled task completes
   'system.cronNotificationEnabled'?: boolean;
   // 阻止系统休眠以保证定时任务执行 / Prevent system sleep to ensure scheduled tasks run

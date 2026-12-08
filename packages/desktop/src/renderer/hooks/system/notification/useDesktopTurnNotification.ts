@@ -4,10 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import useSWR from 'swr';
 import { ipcBridge } from '@/common';
+import type { TTeam } from '@/common/types/team/teamTypes';
 import { configService } from '@/common/config/configService';
+import { useAuth } from '@/renderer/hooks/context/AuthContext';
 import { isElectronDesktop } from '@/renderer/utils/platform';
 import { getSnapshotConversationName } from '@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync';
 import { createBrowserNotificationController, truncateConversationName } from './browserNotificationCore';
@@ -27,6 +30,29 @@ import { createBrowserNotificationController, truncateConversationName } from '.
  */
 export const useDesktopTurnNotification = (): void => {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const user_id = user?.id ?? 'system_default_user';
+
+  // REQ-022: teammate reports are opt-in. The backend team list is the source
+  // of truth for which conversations are teammates (role + conversation_id);
+  // this shares the `teams/<user>` SWR key with the team hooks, so opening a
+  // team page populates the same cache instead of fetching twice.
+  const { data: teams } = useSWR<TTeam[]>(
+    isElectronDesktop() ? `teams/${user_id}` : null,
+    () => ipcBridge.team.list.invoke({ user_id }),
+    { revalidateOnFocus: false }
+  );
+  const teammateConversationIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const team of teams ?? []) {
+      for (const assistant of team.assistants ?? []) {
+        if (assistant.role === 'teammate' && assistant.conversation_id) {
+          ids.add(assistant.conversation_id);
+        }
+      }
+    }
+    return ids;
+  }, [teams]);
 
   useEffect(() => {
     if (!isElectronDesktop()) return;
@@ -37,7 +63,16 @@ export const useDesktopTurnNotification = (): void => {
     const controller = createBrowserNotificationController({
       // Cheap renderer-side gate; the main process still re-checks the setting
       // and the window-focus condition before showing anything.
-      shouldShow: () => configService.get('system.notificationEnabled') !== false,
+      shouldShow: (conversationId) => {
+        if (configService.get('system.notificationEnabled') === false) return false;
+        // A teammate's turn finishing is a report to the Lead, not a reply to
+        // the user: notification is off unless explicitly enabled. The Lead's
+        // own conversation and standalone chats keep the global behaviour.
+        if (conversationId && teammateConversationIds.has(conversationId)) {
+          return configService.get('system.teamReportNotificationEnabled') === true;
+        }
+        return true;
+      },
       bodyFor: (kind, conversationId) => {
         const name = conversationId ? getSnapshotConversationName(conversationId) : undefined;
         if (kind === 'confirmation') {
@@ -61,5 +96,5 @@ export const useDesktopTurnNotification = (): void => {
     return () => {
       disposeStream();
     };
-  }, [t]);
+  }, [t, teammateConversationIds]);
 };

@@ -348,6 +348,8 @@
   },
   "notification": "اعلان‌ها",
   "cronNotificationEnabled": "اتمام کار زمان‌بندی‌شده",
+  "teamReportNotificationEnabled": "اعلان گزارش عامل تیم",
+  "teamReportNotificationEnabledDescription": "هنگام گزارش عامل تیم به Lead اعلان سیستمی نمایش داده شود (به‌طور پیش‌فرض خاموش)",
   "promptTimeout": "مهلت پرامپت LLM (ثانیه)",
   "groupAiCore": "هسته هوش مصنوعی",
   "groupApp": "برنامه",

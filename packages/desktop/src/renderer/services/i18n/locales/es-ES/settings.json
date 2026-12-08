@@ -336,6 +336,8 @@
   "hardwareAccelerationUpdateFailed": "Error al actualizar la configuración de aceleración de hardware",
   "notification": "Notificaciones",
   "cronNotificationEnabled": "Finalización de tarea programada",
+  "teamReportNotificationEnabled": "Notificaciones de informes de agentes del equipo",
+  "teamReportNotificationEnabledDescription": "Mostrar una notificación del sistema cuando un agente del equipo informe al Lead (desactivado por defecto)",
   "promptTimeout": "Tiempo de espera del prompt LLM (s)",
   "groupAiCore": "Núcleo de IA",
   "groupApp": "Aplicación",

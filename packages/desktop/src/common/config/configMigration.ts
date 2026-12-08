@@ -77,6 +77,7 @@ const ALL_LEGACY_KEYS: LegacyConfigKey[] = [
   'pet.confirmEnabled',
   'system.closeToTray',
   'system.notificationEnabled',
+  'system.teamReportNotificationEnabled',
   'system.cronNotificationEnabled',
   'system.keepAwake',
 ];

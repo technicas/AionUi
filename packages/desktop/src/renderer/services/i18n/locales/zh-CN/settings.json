@@ -348,6 +348,8 @@
   },
   "notification": "通知",
   "cronNotificationEnabled": "定时任务完成通知",
+  "teamReportNotificationEnabled": "团队 Agent 汇报通知",
+  "teamReportNotificationEnabledDescription": "团队 Agent 向 Lead 汇报时显示系统通知（默认关闭）",
   "promptTimeout": "LLM 请求超时时间（秒）",
   "groupAiCore": "AI 核心",
   "groupApp": "应用",

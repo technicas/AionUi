@@ -9,7 +9,8 @@ import { renderHook } from '@testing-library/react';
 const streamHandlers: Array<(e: unknown) => void> = [];
 const showInvoke = vi.fn();
 let isDesktop = true;
-let settingEnabled = true;
+let settings: Record<string, boolean | undefined> = {};
+let teams: Array<{ assistants: Array<{ role: string; conversation_id: string }> }> = [];
 let snapshotName: string | undefined;
 
 vi.mock('@/common', () => ({
@@ -28,7 +29,12 @@ vi.mock('@/common', () => ({
   },
 }));
 vi.mock('@/renderer/utils/platform', () => ({ isElectronDesktop: () => isDesktop }));
-vi.mock('@/common/config/configService', () => ({ configService: { get: () => settingEnabled } }));
+vi.mock('@/common/config/configService', () => ({ configService: { get: (key: string) => settings[key] } }));
+vi.mock('@/renderer/hooks/context/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'system_default_user' } }),
+}));
+// The hook shares the team-list SWR cache; the mock exposes a mutable list.
+vi.mock('swr', () => ({ default: () => ({ data: teams }) }));
 vi.mock('@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync', () => ({
   getSnapshotConversationName: () => snapshotName,
 }));
@@ -45,7 +51,8 @@ beforeEach(() => {
   streamHandlers.length = 0;
   showInvoke.mockClear();
   isDesktop = true;
-  settingEnabled = true;
+  settings = { 'system.notificationEnabled': true, 'system.teamReportNotificationEnabled': false };
+  teams = [];
   snapshotName = undefined;
 });
 
@@ -93,7 +100,7 @@ describe('useDesktopTurnNotification', () => {
   });
 
   it('does not notify when the notification setting is disabled', () => {
-    settingEnabled = false;
+    settings['system.notificationEnabled'] = false;
     renderHook(() => useDesktopTurnNotification());
     emitStream({ type: 'finish', conversation_id: 's1', turn_id: 't1' });
     expect(showInvoke).not.toHaveBeenCalled();
@@ -105,5 +112,38 @@ describe('useDesktopTurnNotification', () => {
     expect(streamHandlers).toHaveLength(0);
     emitStream({ type: 'finish', conversation_id: 's1', turn_id: 't1' });
     expect(showInvoke).not.toHaveBeenCalled();
+  });
+
+  it('stays silent for a teammate report while the team switch is off (default)', () => {
+    teams = [{ assistants: [{ role: 'teammate', conversation_id: 'tm1' }] }];
+    renderHook(() => useDesktopTurnNotification());
+    emitStream({ type: 'finish', conversation_id: 'tm1', turn_id: 't1' });
+    expect(showInvoke).not.toHaveBeenCalled();
+  });
+
+  it('notifies for a teammate report when the team switch is on', () => {
+    teams = [{ assistants: [{ role: 'teammate', conversation_id: 'tm1' }] }];
+    settings['system.teamReportNotificationEnabled'] = true;
+    renderHook(() => useDesktopTurnNotification());
+    emitStream({ type: 'finish', conversation_id: 'tm1', turn_id: 't1' });
+    expect(showInvoke).toHaveBeenCalledWith({
+      title: 'AionUi',
+      body: 'settings.browserNotification.bodyTurnCompleted',
+      conversation_id: 'tm1',
+    });
+  });
+
+  it('keeps the Lead conversation on the global switch regardless of the team switch', () => {
+    teams = [{ assistants: [{ role: 'leader', conversation_id: 'lead1' }] }];
+    renderHook(() => useDesktopTurnNotification());
+    emitStream({ type: 'finish', conversation_id: 'lead1', turn_id: 't1' });
+    expect(showInvoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a standalone conversation on the global switch', () => {
+    teams = [{ assistants: [{ role: 'teammate', conversation_id: 'tm1' }] }];
+    renderHook(() => useDesktopTurnNotification());
+    emitStream({ type: 'finish', conversation_id: 'solo1', turn_id: 't1' });
+    expect(showInvoke).toHaveBeenCalledTimes(1);
   });
 });

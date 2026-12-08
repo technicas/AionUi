@@ -348,6 +348,8 @@
   },
   "notification": "Bildirimler",
   "cronNotificationEnabled": "Zamanlanmış Görev Tamamlanma",
+  "teamReportNotificationEnabled": "Ekip ajanı rapor bildirimleri",
+  "teamReportNotificationEnabledDescription": "Bir ekip ajanı Lead'e rapor verdiğinde sistem bildirimi göster (varsayılan olarak kapalı)",
   "promptTimeout": "LLM İstek Zaman Aşımı (sn)",
   "groupAiCore": "AI Çekirdek",
   "groupApp": "Uygulama",

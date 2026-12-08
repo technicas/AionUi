@@ -348,6 +348,8 @@
   },
   "notification": "Notificações",
   "cronNotificationEnabled": "Conclusão de Tarefa Agendada",
+  "teamReportNotificationEnabled": "Notificações de relatórios de agentes da equipe",
+  "teamReportNotificationEnabledDescription": "Mostrar uma notificação do sistema quando um agente da equipe relatar ao Lead (desativado por padrão)",
   "promptTimeout": "Tempo Limite de Prompt LLM (s)",
   "groupAiCore": "Core da IA",
   "groupApp": "Aplicativo",

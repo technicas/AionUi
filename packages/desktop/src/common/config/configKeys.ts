@@ -28,6 +28,8 @@ export type ConfigKeyMap = {
   'upload.saveToWorkspace': boolean | undefined;
   'system.closeToTray': boolean | undefined;
   'system.notificationEnabled': boolean | undefined;
+  /** REQ-022: notify when a teammate reports to the Lead (default off). */
+  'system.teamReportNotificationEnabled': boolean | undefined;
   'system.cronNotificationEnabled': boolean | undefined;
   'system.keepAwake': boolean | undefined;
   /** Team parallel view: how many member columns share the viewport (2–5). */

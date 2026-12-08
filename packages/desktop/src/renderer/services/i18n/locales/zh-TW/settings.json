@@ -348,6 +348,8 @@
   },
   "notification": "通知",
   "cronNotificationEnabled": "定時任務完成通知",
+  "teamReportNotificationEnabled": "團隊 Agent 彙報通知",
+  "teamReportNotificationEnabledDescription": "團隊 Agent 向 Lead 彙報時顯示系統通知（預設關閉）",
   "promptTimeout": "LLM 請求逾時時間（秒）",
   "groupAiCore": "AI 核心",
   "groupApp": "應用",

@@ -348,6 +348,8 @@
   },
   "notification": "Notifications",
   "cronNotificationEnabled": "Scheduled Task Completion",
+  "teamReportNotificationEnabled": "Team agent report notifications",
+  "teamReportNotificationEnabledDescription": "Show a system notification when a team agent reports to the Lead (off by default)",
   "promptTimeout": "LLM Prompt Timeout (s)",
   "groupAiCore": "AI Core",
   "groupApp": "Application",

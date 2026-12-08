@@ -348,6 +348,8 @@
   },
   "notification": "通知",
   "cronNotificationEnabled": "定期タスク完了通知",
+  "teamReportNotificationEnabled": "チームエージェントの報告通知",
+  "teamReportNotificationEnabledDescription": "チームエージェントが Lead に報告したときにシステム通知を表示します（既定はオフ）",
   "promptTimeout": "LLM リクエストタイムアウト（秒）",
   "groupAiCore": "AI コア",
   "groupApp": "アプリケーション",

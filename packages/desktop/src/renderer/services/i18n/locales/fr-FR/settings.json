@@ -348,6 +348,8 @@
   },
   "notification": "Notifications",
   "cronNotificationEnabled": "Fin de tâche planifiée",
+  "teamReportNotificationEnabled": "Notifications des rapports d'agents d'équipe",
+  "teamReportNotificationEnabledDescription": "Afficher une notification système lorsqu'un agent d'équipe fait un rapport au Lead (désactivé par défaut)",
   "promptTimeout": "Délai d'expiration LLM (s)",
   "groupAiCore": "Noyau IA",
   "groupApp": "Application",
