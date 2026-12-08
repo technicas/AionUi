@@ -39,6 +39,15 @@ describe('reply suggestion colour', () => {
     expect(hint).not.toContain('color: var(--text-tertiary)');
   });
 
+  it('declares the same text metrics as the composer textarea', () => {
+    const hint = ruleBody('.sendbox-reply-suggest {');
+    // Measured against the dark-theme textarea: 14px / 20px / 400 / system stack.
+    expect(hint).toContain('font-size: 14px');
+    expect(hint).toContain('font-weight: 400');
+    expect(hint).toContain('line-height: 20px');
+    expect(hint).toContain('--app-font-family');
+  });
+
   it('keeps the placeholder rules on the same literal grey', () => {
     const greyPlaceholderRules = css.match(/::placeholder[^{]*\{[^}]*color:\s*#a1a2aa[^}]*\}/g) ?? [];
     expect(greyPlaceholderRules.length).toBeGreaterThanOrEqual(2);
