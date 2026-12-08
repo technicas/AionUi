@@ -13,11 +13,11 @@
 
 ## 待验证
 
-构建版本：`d6b9b988`（2026-12-08 21:36，安装包 sha256 前 8 位）
+构建版本：`226be705`（2026-12-08 22:30，安装包 sha256 前 8 位）
 
 | ID | 关联 | 测试步骤 | 预期结果 | 状态 | 验证版本 |
 |---|---|---|---|---|---|
-| MT-029 | BUG-001 | 出包后在飞书点一次卡片按钮 | 不再出现「目标回调服务超时未响应」；日志出现 `Lark DATA frame acked`，`biz_rt_ms` 为实际值（非 0）；同一事件不重复执行 | pending | — |
+| MT-029 | BUG-001 | 出包后在飞书点一次卡片按钮 | 不再出现「目标回调服务超时未响应」；日志出现 `Lark DATA frame acked`，`biz_rt_ms` 为实际值（非 0）；同一事件不重复执行 | **passed** | 226be705：用户实测点卡片按钮，超时提示消失、事件只执行一次；日志 `Lark ACK frame headers` 显示原帧 message_id/trace_id/timestamp/sum/seq/x_frontier_arriverate/instance_id/type 全量保留（aioncore 02e7900d） |
 | MT-030 | #737 | 启动应用，检查 `%TEMP%` 下超过 1 小时的 `aionui-snapshot-*` 目录 | 过期快照被清理；日志出现 `Snapshot cleanup finished`，`removed`/`freed_bytes` 合理；活跃会话的快照不被删除 | pending | — |
 | MT-031 | #390 | 团队模式下由 Lead 调用 `team_task_list`，检查返回的任务项 | 输出中没有 null 的 `owner`/`description`；无 owner 的任务该字段直接省略 | pending | — |
 | MT-032 | REQ-022 | 桌面失焦时让 teammate 完成一个回合；再在设置中开启团队汇报通知后重试；另验证 teammate 的权限/提问通知与 Lead 会话通知 | teammate 回合完成默认不弹，开启后弹；teammate 的权限/提问通知始终弹；Lead 会话按全局开关 | pending | — |

@@ -4,6 +4,21 @@
 
 ## 2026-12-08
 
+### 22:30 正式包：飞书卡片 ACK 修复
+- 基线：`7a432c2c2`（AionUi 代码；当前 HEAD `06076582f` 为 P5-69 的 docs 提交）+ AionCore `f45832cd`
+- 内容：
+  - `395c5452`+`856d2d66`（AionCore）：飞书 ACK/卡片路由按官方 SDK 语义重写，DATA 帧回 ACK（`Lark DATA frame acked`，`biz_rt_ms` 为实际值）
+  - `f9e4711c`（AionCore）：卡片回调以 `{}` body 应答
+  - `f45832cd`（AionCore）：ACK 帧保留原帧全部 header（message_id/trace_id/timestamp/sum/seq/x_frontier_arriverate/instance_id/type），不再出现「目标回调服务超时未响应」
+  - 实测：用户手动替换 aioncore `02e7900d…` 后点卡片按钮，超时提示消失，事件只执行一次；日志 `Lark ACK frame headers` 可见上述 header 全量保留
+- 安装包：`D:\AionUi\.build\pack-out-p570\AionUi-2.2.2-win-x64.exe` 192,827,909 B
+- sha256：`226be705a7b834d0bb55a82a9d1ac9378b7fac6ecc1c4342c7022ef8c02d6ec8`
+- 打包内 aioncore：`02e7900d09d444cc08f2155110c3a7fdc89fd39034a509cd015c206b0607abd6`（与 release 产物一致）
+- 迁移：046 `channel_processed_content`=0、045 `channel_processed_messages`=6（`grep -a -o -F` 字符串计数；数据库保持 45）
+- 静态抽查：打包内 aioncore 含 `Lark ACK frame headers`、`Lark DATA frame acked`；asar 中 `system.teamReportNotificationEnabled`=5、`identity-mode`=0、`aionpro`=0
+- 未触碰 `D:\AionUi\App`：构建前后 87 项快照 diff 为空
+- 人工验收：MT-029 已由用户实测通过；MT-030～MT-032 本批未复验，保持 pending
+
 ### 21:36 飞书 ACK/卡片路由 + 快照清理 + 团队任务 null + 团队通知开关构建
 - 基线：`7a432c2c2`（AionUi）+ AionCore `3d16bca4`
 - 内容：
