@@ -737,26 +737,10 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   const handleTabClick = useCallback(
     (slot_id: string) => {
       switchTab(slot_id);
-      // 单聊视图只显示选中成员，无需滚动定位/闪动；并行视图滚动到对应列并闪一下。
+      // 单聊视图只显示选中成员，无需滚动定位；并行视图平滑滚动到对应列。
+      // No opacity flash here: switching tabs/arrows must read as pure scrolling.
       if (isSingleView) return;
-      requestAnimationFrame(() => {
-        scrollColumnIntoView(slot_id);
-        const el = assistantRefs.current[slot_id];
-        if (el) {
-          // Flash: opacity 1→0→1
-          setTimeout(() => {
-            el.style.transition = 'opacity 150ms ease-out';
-            el.style.opacity = '0';
-            setTimeout(() => {
-              el.style.transition = 'opacity 150ms ease-in';
-              el.style.opacity = '1';
-              setTimeout(() => {
-                el.style.transition = '';
-              }, 200);
-            }, 150);
-          }, 200);
-        }
-      });
+      requestAnimationFrame(() => scrollColumnIntoView(slot_id));
     },
     [switchTab, isSingleView, scrollColumnIntoView]
   );
@@ -773,25 +757,11 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     if (assistants[target]) handleTabClick(assistants[target].slot_id);
   }, [assistants, activeSlotId, handleTabClick]);
 
-  // Every time the page mounts, scroll + flash the active tab
+  // Every time the page mounts, position the active column silently (no flash).
   useEffect(() => {
     if (activeSlotId && assistants.length > 0) {
       const timer = setTimeout(() => {
-        const el = assistantRefs.current[activeSlotId];
-        if (el) {
-          scrollColumnIntoView(activeSlotId);
-          setTimeout(() => {
-            el.style.transition = 'opacity 150ms ease-out';
-            el.style.opacity = '0';
-            setTimeout(() => {
-              el.style.transition = 'opacity 150ms ease-in';
-              el.style.opacity = '1';
-              setTimeout(() => {
-                el.style.transition = '';
-              }, 200);
-            }, 150);
-          }, 200);
-        }
+        scrollColumnIntoView(activeSlotId);
       }, 100);
       return () => clearTimeout(timer);
     }

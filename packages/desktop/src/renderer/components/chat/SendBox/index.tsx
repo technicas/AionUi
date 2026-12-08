@@ -787,7 +787,11 @@ const SendBox: React.FC<{
     // Already focused (e.g. user clicked into this box, which drove selection
     // here via onFocused): latch it but leave the caret where the user put it.
     if (document.activeElement === textarea) return;
-    textarea.focus();
+    // preventScroll: in the team parallel view this focus runs while switching
+    // the active column. A plain focus() makes the browser scroll the off-screen
+    // textarea into view instantly, which cancels the smooth column scroll and
+    // reads as a flash/jump.
+    textarea.focus({ preventScroll: true });
     const end = textarea.value.length;
     textarea.setSelectionRange(end, end);
     setCaretPosition(end);
