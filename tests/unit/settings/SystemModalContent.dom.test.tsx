@@ -22,6 +22,8 @@ const { systemInfoMock, updateSystemInfoMock, restartMock, showOpenMock, message
       get: vi.fn(() => undefined),
       set: vi.fn(() => Promise.resolve()),
       setLocal: vi.fn(),
+      // useConfig (used by useChatSendMode) subscribes via useSyncExternalStore.
+      subscribe: vi.fn(() => () => {}),
     },
   }));
 const clientBusinessSettingsMocks = vi.hoisted(() => ({
