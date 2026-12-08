@@ -2313,7 +2313,11 @@ export const team = {
     (p) => `/api/teams/${p.team_id}/agents/${p.slot_id}`
   ),
   stop: httpDelete<void, { team_id: string }>((p) => `/api/teams/${p.team_id}/session`),
-  ensureSession: httpPost<void, { team_id: string }>((p) => `/api/teams/${p.team_id}/session`),
+  ensureSession: httpPost<void, { team_id: string }>((p) => `/api/teams/${p.team_id}/session`, undefined, {
+    // Warmup waits for the team session to become ready; a wedged backend must
+    // surface an error instead of leaving the warmup overlay spinning (#3418).
+    timeoutMs: 60_000,
+  }),
   getConfigOptions: httpGet<GetConfigOptionsResponse, { team_id: string; conversation_id: string }>(
     (p) => `/api/teams/${p.team_id}/conversations/${encodeURIComponent(p.conversation_id)}/config-options`
   ),
@@ -2376,14 +2380,18 @@ export const team = {
     (p) => ({
       content: p.input,
       files: p.files,
-    })
+    }),
+    // #3418: bound the wait so a wedged backend surfaces an error instead of
+    // leaving the send button spinning forever.
+    { timeoutMs: 60_000 }
   ),
   sendMessageToAgent: httpPost<ITeamRunAck, ISendTeamAgentMessageParams>(
     (p) => `/api/teams/${p.team_id}/agents/${p.slot_id}/messages`,
     (p) => ({
       content: p.input,
       files: p.files,
-    })
+    }),
+    { timeoutMs: 60_000 }
   ),
   interruptAgent: httpPost<ITeamInterruptAgentResponse, IInterruptTeamAgentParams>(
     (p) => `/api/teams/${p.team_id}/agents/${p.slot_id}/interrupt`,

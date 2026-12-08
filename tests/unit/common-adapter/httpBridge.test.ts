@@ -21,6 +21,7 @@ import {
   withResponseMap,
   BackendHttpError,
   isBackendHttpError,
+  HttpTimeoutError,
   wsEmitter,
   wsMappedEmitter,
   stubEmitter,
@@ -535,5 +536,42 @@ describe('httpBridge', () => {
       expect(fetchSpy.mock.calls[0][1]?.method).toBe('DELETE');
       expect(fetchSpy.mock.calls[0][1]?.body).toBeUndefined();
     });
+  });
+});
+
+describe('httpRequest timeout (#3418)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('aborts the request and throws HttpTimeoutError once timeoutMs elapses', async () => {
+    const fetchSpy = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+        })
+    );
+    vi.stubGlobal('fetch', fetchSpy);
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+
+    await expect(httpRequest('POST', '/api/teams/t/messages', { content: 'hi' }, { timeoutMs: 10 })).rejects.toBeInstanceOf(
+      HttpTimeoutError
+    );
+    expect(fetchSpy.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('keeps the historical no-timeout behaviour when timeoutMs is omitted', async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { ok: true } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchSpy);
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+
+    await expect(httpRequest('POST', '/api/x', { a: 1 })).resolves.toEqual({ ok: true });
+    expect(fetchSpy.mock.calls[0][1]?.signal).toBeUndefined();
   });
 });

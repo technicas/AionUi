@@ -154,7 +154,40 @@ export type HttpRequestOptions = {
   silentStatuses?: number[];
   /** Extra request headers merged on top of the default `Content-Type`. */
   headers?: Record<string, string>;
+  /**
+   * Abort the request after this many milliseconds. Omitted = no client-side
+   * timeout, preserving the historical behaviour for callers that do not opt in.
+   */
+  timeoutMs?: number;
 };
+
+/**
+ * Thrown when a request exceeds `HttpRequestOptions.timeoutMs`. Callers can
+ * distinguish a timeout from a backend error by `name`/`code` so the UI can
+ * show "request timed out" instead of spinning forever (#3418).
+ */
+export class HttpTimeoutError extends Error {
+  readonly code = 'HTTP_TIMEOUT';
+
+  constructor(
+    readonly path: string,
+    readonly timeoutMs: number
+  ) {
+    super(`Request to ${path} timed out after ${timeoutMs}ms`);
+    this.name = 'HttpTimeoutError';
+  }
+}
+
+/** Stable detection across bundled/HMR module splits (instanceof may fail). */
+export function isHttpTimeoutError(error: unknown): error is HttpTimeoutError {
+  if (error instanceof HttpTimeoutError) return true;
+  return (
+    error !== null &&
+    typeof error === 'object' &&
+    (error as { name?: unknown }).name === 'HttpTimeoutError' &&
+    (error as { code?: unknown }).code === 'HTTP_TIMEOUT'
+  );
+}
 
 const SENSITIVE_LOG_KEY_PATTERN = /api[_-]?key|authorization|auth[_-]?token|access[_-]?token|refresh[_-]?token|secret/i;
 
@@ -207,13 +240,15 @@ function sendHttpRequest(
   method: string,
   path: string,
   headers: Record<string, string>,
-  body?: unknown
+  body?: unknown,
+  signal?: AbortSignal
 ): Promise<Response> {
   const url = `${getBaseUrl()}${path}`;
   return fetch(url, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal,
   });
 }
 
@@ -238,51 +273,64 @@ export async function httpRequest<T>(
     body !== undefined ? JSON.stringify(redactForLog(body)).slice(0, 500) : '(no body)'
   );
 
-  let response = await sendHttpRequest(method, path, headers, body);
+  const timeoutMs = options?.timeoutMs;
+  const controller = timeoutMs && timeoutMs > 0 ? new AbortController() : undefined;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
 
-  // Expired access cookie → 401. Attempt one silent session refresh, then replay
-  // the original request — the WebUI half of the #4124 fix. refreshSession() is a
-  // no-op outside browser mode and single-flights concurrent 401s into one POST.
-  // The auth endpoints themselves are skipped to avoid recursion.
-  if (response.status === 401 && !isAuthEndpoint(path)) {
-    console.debug(`[httpBridge] ${method} ${path} → 401, attempting session refresh`);
-    const refreshed = await refreshSession();
-    if (refreshed) {
-      console.debug(`[httpBridge] session refreshed, replaying ${method} ${path}`);
-      response = await sendHttpRequest(method, path, headers, body);
+  try {
+    let response = await sendHttpRequest(method, path, headers, body, controller?.signal);
+
+    // Expired access cookie → 401. Attempt one silent session refresh, then replay
+    // the original request — the WebUI half of the #4124 fix. refreshSession() is a
+    // no-op outside browser mode and single-flights concurrent 401s into one POST.
+    // The auth endpoints themselves are skipped to avoid recursion.
+    if (response.status === 401 && !isAuthEndpoint(path)) {
+      console.debug(`[httpBridge] ${method} ${path} → 401, attempting session refresh`);
+      const refreshed = await refreshSession();
+      if (refreshed) {
+        console.debug(`[httpBridge] session refreshed, replaying ${method} ${path}`);
+        response = await sendHttpRequest(method, path, headers, body, controller?.signal);
+      }
     }
-  }
 
-  if (!response.ok) {
-    // Response body can only be consumed once — read as text, then try JSON
-    const rawText = await response.text().catch(() => '');
-    let errorBody: unknown;
-    try {
-      errorBody = JSON.parse(rawText);
-    } catch {
-      errorBody = rawText;
+    if (!response.ok) {
+      // Response body can only be consumed once — read as text, then try JSON
+      const rawText = await response.text().catch(() => '');
+      let errorBody: unknown;
+      try {
+        errorBody = JSON.parse(rawText);
+      } catch {
+        errorBody = rawText;
+      }
+      if (options?.silentStatuses?.includes(response.status)) {
+        console.debug(`[httpBridge] ${method} ${path} → ${response.status} (silenced)`, errorBody);
+      } else {
+        console.error(`[httpBridge] ${method} ${path} → ${response.status}`, errorBody);
+      }
+      throw new BackendHttpError({ method, path, status: response.status, body: errorBody });
     }
-    if (options?.silentStatuses?.includes(response.status)) {
-      console.debug(`[httpBridge] ${method} ${path} → ${response.status} (silenced)`, errorBody);
-    } else {
-      console.error(`[httpBridge] ${method} ${path} → ${response.status}`, errorBody);
+
+    console.debug(`[httpBridge] ${method} ${path} → ${response.status} OK`);
+
+    const contentType = response.headers.get('Content-Type');
+    if (!contentType?.includes('application/json')) {
+      return undefined as T;
     }
-    throw new BackendHttpError({ method, path, status: response.status, body: errorBody });
-  }
 
-  console.debug(`[httpBridge] ${method} ${path} → ${response.status} OK`);
-
-  const contentType = response.headers.get('Content-Type');
-  if (!contentType?.includes('application/json')) {
-    return undefined as T;
+    const json = await response.json();
+    // Backend wraps in { success, data, ... } — unwrap when present
+    if (json && typeof json === 'object' && 'data' in json) {
+      return json.data as T;
+    }
+    return json as T;
+  } catch (error) {
+    if (controller?.signal.aborted) {
+      throw new HttpTimeoutError(path, timeoutMs!);
+    }
+    throw error;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-
-  const json = await response.json();
-  // Backend wraps in { success, data, ... } — unwrap when present
-  if (json && typeof json === 'object' && 'data' in json) {
-    return json.data as T;
-  }
-  return json as T;
 }
 
 // ---------------------------------------------------------------------------
@@ -322,14 +370,15 @@ export function httpGet<Data, Params = undefined>(
 
 export function httpPost<Data, Params = undefined>(
   path: string | ((params: Params) => string),
-  mapBody?: (params: Params) => unknown
+  mapBody?: (params: Params) => unknown,
+  options?: HttpRequestOptions
 ): ProviderLike<Data, Params> {
   return {
     provider: () => {},
     invoke: (async (params?: Params) => {
       const resolvedPath = typeof path === 'function' ? path(params!) : path;
       const body = mapBody ? mapBody(params!) : params;
-      return httpRequest<Data>('POST', resolvedPath, body);
+      return httpRequest<Data>('POST', resolvedPath, body, options);
     }) as ProviderLike<Data, Params>['invoke'],
   };
 }
