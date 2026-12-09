@@ -26,10 +26,11 @@ afterEach(() => {
 });
 
 // PreviewPanel pulls in a large dependency graph; under the full concurrent
-// suite the first cold import's transform/resolve can exceed the default 10s
-// timeout (flaky), even though it resolves in a few seconds in isolation. Give
-// these import-bound assertions extra headroom so they don't flake.
-const IMPORT_TIMEOUT_MS = 30000;
+// suite the first cold import's transform/resolve can exceed 30s on a loaded
+// machine (observed twice), even though it resolves in ~8s in isolation. Give
+// these import-bound assertions enough headroom that they don't flake; the
+// assertions themselves are unchanged.
+const IMPORT_TIMEOUT_MS = 90000;
 
 describe('PreviewPanel', () => {
   it(
