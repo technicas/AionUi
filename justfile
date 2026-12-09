@@ -330,6 +330,45 @@ check: lint fmt-check typecheck i18n-check
 push *ARGS: lint-strict fmt-check typecheck i18n-check test
     git push {{ ARGS }}
 
+# Push documentation-only changes: format-check the changed Markdown, then push.
+# Refuses when any changed file is not Markdown — use `just push` for code.
+docs-push *ARGS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    files=()
+    if upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null); then
+        while IFS= read -r f; do [ -n "$f" ] && files+=("$f"); done < <(git diff --name-only "$upstream"...HEAD)
+    fi
+    while IFS= read -r f; do [ -n "$f" ] && files+=("$f"); done < <(git diff --name-only HEAD)
+    while IFS= read -r f; do [ -n "$f" ] && files+=("$f"); done < <(git ls-files --others --exclude-standard)
+    if [ "${#files[@]}" -eq 0 ]; then
+        echo "docs-push: nothing to push"
+        exit 0
+    fi
+    mapfile -t files < <(printf '%s\n' "${files[@]}" | sort -u)
+    non_docs=()
+    for f in "${files[@]}"; do
+        case "$f" in
+            *.md|*.mdx|*.markdown) ;;
+            *) non_docs+=("$f") ;;
+        esac
+    done
+    if [ "${#non_docs[@]}" -gt 0 ]; then
+        echo "docs-push refused: changed files are not documentation:" >&2
+        printf '  %s\n' "${non_docs[@]}" >&2
+        echo "Run 'just push' instead." >&2
+        exit 1
+    fi
+    fmt_files=()
+    for f in "${files[@]}"; do
+        [ -f "$f" ] && fmt_files+=("$f")
+    done
+    if [ "${#fmt_files[@]}" -gt 0 ]; then
+        echo "Format-checking ${#fmt_files[@]} documentation file(s)..."
+        bun x oxfmt --check "${fmt_files[@]}"
+    fi
+    git push "$@"
+
 # Lint with only errors reported (for CI/push gates)
 lint-strict:
     bun run lint -- --quiet

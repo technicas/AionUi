@@ -127,6 +127,13 @@ just push -u origin feat/branch    # same checks, with extra git push args
 
 Any step that fails aborts the push. Fix the issue, commit, then retry.
 
+For **documentation-only** changes (every changed file is `*.md` / `*.mdx`), use `just docs-push` — it format-checks the changed Markdown files and pushes without running the code gates. It refuses when any changed file is not documentation, so it cannot be used to bypass the gate for code.
+
+```bash
+just docs-push                     # docs-only: format-check changed Markdown → git push
+just docs-push -u origin branch    # same checks, with extra git push args
+```
+
 > **Note for AI agents**: `just push` uses `--quiet` for lint — only errors cause failure. The project has many pre-existing lint _warnings_ which do NOT indicate failure. Judge success by exit code, not by output volume.
 
 ### Before PR (optional stricter check)

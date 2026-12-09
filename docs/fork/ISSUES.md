@@ -21,45 +21,46 @@
 
 ## 一、待处理（open / fixing）
 
-| ID | 类型 | 标题 | 优先级 | 状态 | 摘要 |
-| --- | --- | --- | --- | --- | --- |
-| BUG-001 | 缺陷 | 飞书卡片按钮提示「目标回调服务超时未响应」 | 高 | verified | 长连接下 card.action.trigger 未处理、ACK 错（代码事实）。实测（LARK_DATA_FRAME_DIAG）：卡片事件未分帧（sum=1,… [详情](#bug-001) |
-| REQ-005 | 需求 | 飞书长连接下支持卡片按钮（New Session 等） | P1 | fixing | 见 BUG-001 [详情](#req-005) |
-| BUG-022 | 缺陷 | 资源管理器复用窗口后只闪任务栏，不弹到前台 | 中 | fixed | 用户实测（4f2e4194）：MT-013 确认不再重复开窗，但资源管理器只在后台获得焦点，任务栏图标闪烁，窗口没有前置。根因（推断）：SHOpenFolder… [详情](#bug-022) |
-| BUG-021 | 缺陷 | 会话运行中斜杠命令补全延迟数十秒 | 中 | fixed（打包态待 MT-020） | 用户实测（760a87be）：执行 /compact 前两次输入 /com 均无补全，等待十几秒到半分钟后 /compact 才出现。已排除 Agent 初始化… [详情](#bug-021) |
-| BUG-023 | 缺陷 | 飞书渠道重复投递：用户未发消息却收到重复内容 | 高 | open | 用户实测（4f2e4194）：飞书时不时收到重复消息。前序会话「新会话创建测试」（id 01f785f2，source=lark，绑定群 oc_0e1cfcad… [详情](#bug-023) |
-| BUG-024 | 缺陷 | 团队并行视图设成 2/3/4/5 列后，超出部分没有横向滚动条 | 中 | fixed | 用户实测（90032914）：列数设置生效、列宽正确，但成员数多于所选列数时看不到后面的列，无法横向滚动。推断（未验证）：外层滚动容器 overflow-x 未… [详情](#bug-024) |
-| BUG-025 | 缺陷 | 并行视图左切箭头动画方向错误 | 低 | verified | 用户实测（6451fa4d）：横向滚动可用、右切正常；左切时动画仍向右。相关：TeamPage.tsx 的 scrollToPrev/scrollIntoNex… [详情](#bug-025) |
-| BUG-026 | 缺陷 | 会话菜单「永久删除」被截断，需滚动才能看到 | 低 | fixed | 用户实测（75abb1d9，截图）：会话行右键菜单展开后「永久删除」在底部被截断，出现滚动条。根因：ConversationRow.tsx:353 Dropdo… [详情](#bug-026) |
-| BUG-027 | 缺陷 | 建议占位上右键无反应，菜单不出现 | 中 | fixed（已随交互改版移除右键） | 用户实测（打包 App，占位可见）：右键灰色建议没有任何反应。实测复现（App asar + 隔离 userData + CDP）：右键文字本身命中 sendb… [详情](#bug-027) |
-| BUG-020 | 缺陷 | cargo test -p aionui-shell 在 Windows 上必有一条失败 | 低 | fixed | 实测：linux_show_item_percent_encodes_spaces_in_uri 失败，实际输出未编码的 file:///home/user/M… [详情](#bug-020) |
-| BUG-018 | 缺陷 | 右键「在资源管理器中打开」重复触发会打开多个资源管理器窗口 | 中 | fixed | 根因（代码事实）：AionCore shell.rs:35-37 Windows 分支执行 explorer /select,<path>，每次都是新进程，不复… [详情](#bug-018) |
-| REQ-018 | 需求 | 产品改名为 AIDock（暂缓执行，先调研） | 中 | open | 已定名 AIDock（副标题 "All your AI agents, one dock"）。名称查重已完成：GitHub/npm/PyPI/crates 包名… [详情](#req-018) |
-| REQ-019 | 需求 | 会话支持删除（不只是归档） | 中 | fixed | 现状：无用会话只能归档，归档列表会越积越多。用户要求提供删除能力 [详情](#req-019) |
-| REQ-020 | 需求 | 长会话中模型输出退化为单字（DeepSeek，压缩后仍复现） | 高 | open | 用户实测：与 DeepSeek 长时间对话后，回复与思考过程退化为「好」「改」等单字；执行压缩后仍不恢复。在其他软件中的惯例是重开新会话，但团队模式不希望频繁新… [详情](#req-020) |
-| BUG-013 | 缺陷 | 飞书渠道重启后不自动连接 | 中 | open P5-39 结论：当前代码 + Local + 含 38fe5e6 的构建下，重启能自动恢复（今日 7 次真实 boot 均 restore→Lark started）；「每次都失败」是旧构建（缺 38fe5e6）。Local 绕过 AionPro 的 None 分支（state.rs:745-747）。剩余两缺口：①恢复只重试 3 次约 7s，耗尽后无周期 reconcile、无网络恢复补触发；②Lark ws_loop 连续 10 次失败永久退出但不回写状态，manager 的 connected 只看内存实例 → 界面显示已连接实际收不到。修复 P5-41：60s 周期 reconcile（幂等、不覆盖用户手动关闭）+ ws 终态回写 error + 可选扩大重试 | — [详情](#bug-013) |
-| REQ-009 | 需求 | AI 推荐建议以灰色占位显示在输入框，右键实体化后可直接回车发送 | 中 | verified（683a2c8a 用户验收：出现/灰色/右箭头采纳/输入后消失） | 现状：用户需手动复制或打字「同意/同意A」，操作成本高 [详情](#req-009) |
-| REQ-010 | 需求 | 消除「已安装 claude 高于验证版本」的每次新会话提示 | 中 | blocked | 现状：本地 2.1.337，代码 VERIFIED_CLAUDE_VERSION = "2.1.287"（cli_version.rs:39），每次新会话提示。… [详情](#req-010) |
-| REQ-011 | 需求 | 新增设置：消息立即发送（插话）还是排队 | 中 | fixed | 当前行为：AI 生成中可输入并发送，消息自动排队，等本轮结束再插入会话，不打断。现状只有排队，无选择 [详情](#req-011) |
-| BUG-014 | 缺陷 | AI 生成中发送「图片+文字」被拒，提示放到草稿箱 | 中 | fixed | 根因（代码事实）：ACP busy 分支 !supportsMidturnDelivery && isBusy 直接 toast+拒绝，不读附件（AcpSend… [详情](#bug-014) |
-| BUG-015 | 缺陷 | 右键「在资源管理器中打开」只打开目录，未选中目标文件 | 中 | verified | 根因（代码事实）：AionCore shell.rs Windows 分支只传父目录给 explorer [详情](#bug-015) |
-| BUG-016 | 缺陷 | 不支持预览的格式，右键菜单文案与其他路径不一致 | 低 | verified | 用户实测（9dd5fd2d）：.doc 等 unsupported 文件右键显示「打开文件所在目录」 [详情](#bug-016) |
-| REQ-014 | 需求 | 团队并行视图的列宽/列数控制 | 中 | fixed | 现状：各角色列宽固定，长内容被压缩，无法按需调整 [详情](#req-014) |
-| REQ-017 | 需求 | 不支持预览的路径也应有可交互视觉提示 | 中 | verified | 用户建议：.xls 等 unsupported 路径左键无动作，但右键有菜单；当前没有下划线/手形光标，用户不知道可以右键 [详情](#req-017) |
-| BUG-019 | 缺陷 | 粘贴图片后不发文字就无法发送 | 中 | verified | 用户实测（760a87be）：复制图片粘贴到输入框，发送按钮不可用/回车无反应；补一个字符「1」后才能发出。根因（代码事实）：SendBox/index.tsx… [详情](#bug-019) |
-| REQ-015 | 需求 | URL 链接支持右键「在默认浏览器中打开」 | 中 | fixed | 现状：点击 URL 可能在右侧预览或内置浏览器打开；无法直接交给系统默认浏览器 [详情](#req-015) |
-| REQ-016 | 缺陷 | 团队消息投递缺少「已受理」确认，Lead 被迫轮询 | 中 | fixed | 现状：team_send_message 只返回投递瞬间状态（queued/running、active_turn_id），不保证对方真的开始处理；任务板不会因… [详情](#req-016) |
-| REQ-012 | 需求 | 消息中的文件/目录路径可交互：左键预览、右键在资源管理器打开 | 中 | fixed | 注入点：MarkdownView 的 code 分支（Markdown/index.tsx:91-97、CodeBlock.tsx:100-107）。仅行内单行… [详情](#req-012) |
-| REQ-013 | 需求 | 编辑 MD 文档后，已打开的预览面板自动刷新 | 中 | fixed | 根因：预览打开时一次性读取无重读；既有 fileStream 只覆盖后端写入，目录监听只标记 stale（PreviewContext.tsx:584-614、… [详情](#req-013) |
-| BUG-028 | 缺陷 | terminal::tests::default_cwd_applies_when_agent_sends_none 在 Windows 必失败 | 低 | open | 实测（AionCore a7fb2120）：cargo test -p aionui-ai-agent --lib terminal::tests::defau… [详情](#bug-028) |
-| BUG-029 | 缺陷 | capability::cli_process 两条 cwd 用例并发运行高概率失败（taskkill 竞态） | 低 | open | 实测（AionCore a7fb2120，lead 独立复核）：只过滤这两条连跑 3 次均 2 passed；改成 cargo test -p aionui-a… [详情](#bug-029) |
-| REQ-021 | 需求 | 上下文占用达 60% 时提示模型择机压缩、75% 强制兜底 | 高 | fixed（核心路径已验证，MT-027 待验） | 用户需求：长会话上下文过长时自动压缩。实现：AionCore abc0d573/0109819a 新增 60% 提示与 75% 强制；a7fb2120 修「保底… [详情](#req-021) |
-| REQ-022 | 需求 | 团队 Agent 向 Lead 汇报时可选是否发送 Windows 系统通知，默认关闭 | 中 | fixed（AionUi 731292f6+80ae9e2，待出包目验） | 用户实测（2026-12-08）：团队里每个 teammate 回合结束都会弹 Windows 通知；团队场景下用户主要跟 Lead 交流，teammate 向… [详情](#req-022) |
-| REQ-023 | 需求 | 主动压缩咨询：≥60% 时每回合停顿后由软件询问模型是否压缩（占用每涨 1% 问一次） | 高 | open | 用户观察（代码事实）：现有 60% 提示附在出站 user 消息末尾，模型看到时正在开始干活，几乎不会主动标记压缩；实际保障只有 75% 强制。方案：回合 te… [详情](#req-023) |
-| BUG-030 | 缺陷 | aionui-file 两条目录树用例在 Windows 必失败（相对路径分隔符断言） | 低 | open | 实测（AionCore d56b7d33 之前的 HEAD）：cargo test -p aionui-file --lib → 134 passed; 2 f… [详情](#bug-030) |
-| BUG-031 | 缺陷 | aionui-team 集成测试 3 条在 Windows 必失败（临时工作区路径断言写死 /） | 低 | open | 实测（AionCore f5d6c0a3）：cargo test -p aionui-team → 128 passed; 3 failed（--lib 501… [详情](#bug-031) |
+| ID      | 类型 | 标题                                                                          | 优先级 | 状态                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 摘要                                                                                                                                                                     |
+| ------- | ---- | ----------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| BUG-001 | 缺陷 | 飞书卡片按钮提示「目标回调服务超时未响应」                                    | 高     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 长连接下 card.action.trigger 未处理、ACK 错（代码事实）。实测（LARK_DATA_FRAME_DIAG）：卡片事件未分帧（sum=1,… [详情](#bug-001)                                          |
+| REQ-005 | 需求 | 飞书长连接下支持卡片按钮（New Session 等）                                    | P1     | fixing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 见 BUG-001 [详情](#req-005)                                                                                                                                              |
+| BUG-022 | 缺陷 | 资源管理器复用窗口后只闪任务栏，不弹到前台                                    | 中     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 用户实测（4f2e4194）：MT-013 确认不再重复开窗，但资源管理器只在后台获得焦点，任务栏图标闪烁，窗口没有前置。根因（推断）：SHOpenFolder… [详情](#bug-022)                  |
+| BUG-021 | 缺陷 | 会话运行中斜杠命令补全延迟数十秒                                              | 中     | fixed（打包态待 MT-020）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 用户实测（760a87be）：执行 /compact 前两次输入 /com 均无补全，等待十几秒到半分钟后 /compact 才出现。已排除 Agent 初始化… [详情](#bug-021)                                |
+| BUG-023 | 缺陷 | 飞书渠道重复投递：用户未发消息却收到重复内容                                  | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 用户实测（4f2e4194）：飞书时不时收到重复消息。前序会话「新会话创建测试」（id 01f785f2，source=lark，绑定群 oc_0e1cfcad… [详情](#bug-023)                                 |
+| BUG-024 | 缺陷 | 团队并行视图设成 2/3/4/5 列后，超出部分没有横向滚动条                         | 中     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 用户实测（90032914）：列数设置生效、列宽正确，但成员数多于所选列数时看不到后面的列，无法横向滚动。推断（未验证）：外层滚动容器 overflow-x 未… [详情](#bug-024)           |
+| BUG-025 | 缺陷 | 并行视图左切箭头动画方向错误                                                  | 低     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 用户实测（6451fa4d）：横向滚动可用、右切正常；左切时动画仍向右。相关：TeamPage.tsx 的 scrollToPrev/scrollIntoNex… [详情](#bug-025)                                       |
+| BUG-026 | 缺陷 | 会话菜单「永久删除」被截断，需滚动才能看到                                    | 低     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 用户实测（75abb1d9，截图）：会话行右键菜单展开后「永久删除」在底部被截断，出现滚动条。根因：ConversationRow.tsx:353 Dropdo… [详情](#bug-026)                             |
+| BUG-027 | 缺陷 | 建议占位上右键无反应，菜单不出现                                              | 中     | fixed（已随交互改版移除右键）                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 用户实测（打包 App，占位可见）：右键灰色建议没有任何反应。实测复现（App asar + 隔离 userData + CDP）：右键文字本身命中 sendb… [详情](#bug-027)                           |
+| BUG-020 | 缺陷 | cargo test -p aionui-shell 在 Windows 上必有一条失败                          | 低     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 实测：linux_show_item_percent_encodes_spaces_in_uri 失败，实际输出未编码的 file:///home/user/M… [详情](#bug-020)                                                         |
+| BUG-018 | 缺陷 | 右键「在资源管理器中打开」重复触发会打开多个资源管理器窗口                    | 中     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 根因（代码事实）：AionCore shell.rs:35-37 Windows 分支执行 explorer /select,<path>，每次都是新进程，不复… [详情](#bug-018)                                               |
+| REQ-018 | 需求 | 产品改名为 AIDock（暂缓执行，先调研）                                         | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 已定名 AIDock（副标题 "All your AI agents, one dock"）。名称查重已完成：GitHub/npm/PyPI/crates 包名… [详情](#req-018)                                                    |
+| REQ-019 | 需求 | 会话支持删除（不只是归档）                                                    | 中     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 现状：无用会话只能归档，归档列表会越积越多。用户要求提供删除能力 [详情](#req-019)                                                                                        |
+| REQ-020 | 需求 | 长会话中模型输出退化为单字（DeepSeek，压缩后仍复现）                          | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 用户实测：与 DeepSeek 长时间对话后，回复与思考过程退化为「好」「改」等单字；执行压缩后仍不恢复。在其他软件中的惯例是重开新会话，但团队模式不希望频繁新… [详情](#req-020) |
+| BUG-013 | 缺陷 | 飞书渠道重启后不自动连接                                                      | 中     | open P5-39 结论：当前代码 + Local + 含 38fe5e6 的构建下，重启能自动恢复（今日 7 次真实 boot 均 restore→Lark started）；「每次都失败」是旧构建（缺 38fe5e6）。Local 绕过 AionPro 的 None 分支（state.rs:745-747）。剩余两缺口：①恢复只重试 3 次约 7s，耗尽后无周期 reconcile、无网络恢复补触发；②Lark ws_loop 连续 10 次失败永久退出但不回写状态，manager 的 connected 只看内存实例 → 界面显示已连接实际收不到。修复 P5-41：60s 周期 reconcile（幂等、不覆盖用户手动关闭）+ ws 终态回写 error + 可选扩大重试 | — [详情](#bug-013)                                                                                                                                                       |
+| REQ-009 | 需求 | AI 推荐建议以灰色占位显示在输入框，右键实体化后可直接回车发送                 | 中     | verified（683a2c8a 用户验收：出现/灰色/右箭头采纳/输入后消失）                                                                                                                                                                                                                                                                                                                                                                                                                                              | 现状：用户需手动复制或打字「同意/同意A」，操作成本高 [详情](#req-009)                                                                                                    |
+| REQ-010 | 需求 | 消除「已安装 claude 高于验证版本」的每次新会话提示                            | 中     | blocked                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 现状：本地 2.1.337，代码 VERIFIED_CLAUDE_VERSION = "2.1.287"（cli_version.rs:39），每次新会话提示。… [详情](#req-010)                                                    |
+| REQ-011 | 需求 | 新增设置：消息立即发送（插话）还是排队                                        | 中     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 当前行为：AI 生成中可输入并发送，消息自动排队，等本轮结束再插入会话，不打断。现状只有排队，无选择 [详情](#req-011)                                                       |
+| BUG-014 | 缺陷 | AI 生成中发送「图片+文字」被拒，提示放到草稿箱                                | 中     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 根因（代码事实）：ACP busy 分支 !supportsMidturnDelivery && isBusy 直接 toast+拒绝，不读附件（AcpSend… [详情](#bug-014)                                                  |
+| BUG-015 | 缺陷 | 右键「在资源管理器中打开」只打开目录，未选中目标文件                          | 中     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 根因（代码事实）：AionCore shell.rs Windows 分支只传父目录给 explorer [详情](#bug-015)                                                                                   |
+| BUG-016 | 缺陷 | 不支持预览的格式，右键菜单文案与其他路径不一致                                | 低     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 用户实测（9dd5fd2d）：.doc 等 unsupported 文件右键显示「打开文件所在目录」 [详情](#bug-016)                                                                              |
+| REQ-014 | 需求 | 团队并行视图的列宽/列数控制                                                   | 中     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 现状：各角色列宽固定，长内容被压缩，无法按需调整 [详情](#req-014)                                                                                                        |
+| REQ-017 | 需求 | 不支持预览的路径也应有可交互视觉提示                                          | 中     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 用户建议：.xls 等 unsupported 路径左键无动作，但右键有菜单；当前没有下划线/手形光标，用户不知道可以右键 [详情](#req-017)                                                 |
+| BUG-019 | 缺陷 | 粘贴图片后不发文字就无法发送                                                  | 中     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 用户实测（760a87be）：复制图片粘贴到输入框，发送按钮不可用/回车无反应；补一个字符「1」后才能发出。根因（代码事实）：SendBox/index.tsx… [详情](#bug-019)                  |
+| REQ-015 | 需求 | URL 链接支持右键「在默认浏览器中打开」                                        | 中     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 现状：点击 URL 可能在右侧预览或内置浏览器打开；无法直接交给系统默认浏览器 [详情](#req-015)                                                                               |
+| REQ-016 | 缺陷 | 团队消息投递缺少「已受理」确认，Lead 被迫轮询                                 | 中     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 现状：team_send_message 只返回投递瞬间状态（queued/running、active_turn_id），不保证对方真的开始处理；任务板不会因… [详情](#req-016)                                     |
+| REQ-012 | 需求 | 消息中的文件/目录路径可交互：左键预览、右键在资源管理器打开                   | 中     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 注入点：MarkdownView 的 code 分支（Markdown/index.tsx:91-97、CodeBlock.tsx:100-107）。仅行内单行… [详情](#req-012)                                                       |
+| REQ-013 | 需求 | 编辑 MD 文档后，已打开的预览面板自动刷新                                      | 中     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 根因：预览打开时一次性读取无重读；既有 fileStream 只覆盖后端写入，目录监听只标记 stale（PreviewContext.tsx:584-614、… [详情](#req-013)                                   |
+| BUG-028 | 缺陷 | terminal::tests::default_cwd_applies_when_agent_sends_none 在 Windows 必失败  | 低     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 实测（AionCore a7fb2120）：cargo test -p aionui-ai-agent --lib terminal::tests::defau… [详情](#bug-028)                                                                  |
+| BUG-029 | 缺陷 | capability::cli_process 两条 cwd 用例并发运行高概率失败（taskkill 竞态）      | 低     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 实测（AionCore a7fb2120，lead 独立复核）：只过滤这两条连跑 3 次均 2 passed；改成 cargo test -p aionui-a… [详情](#bug-029)                                                |
+| REQ-021 | 需求 | 上下文占用达 60% 时提示模型择机压缩、75% 强制兜底                             | 高     | fixed（核心路径已验证，MT-027 待验）                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 用户需求：长会话上下文过长时自动压缩。实现：AionCore abc0d573/0109819a 新增 60% 提示与 75% 强制；a7fb2120 修「保底… [详情](#req-021)                                     |
+| REQ-022 | 需求 | 团队 Agent 向 Lead 汇报时可选是否发送 Windows 系统通知，默认关闭              | 中     | fixed（AionUi 731292f6+80ae9e2，待出包目验）                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 用户实测（2026-12-08）：团队里每个 teammate 回合结束都会弹 Windows 通知；团队场景下用户主要跟 Lead 交流，teammate 向… [详情](#req-022)                                   |
+| REQ-023 | 需求 | 主动压缩咨询：≥60% 时每回合停顿后由软件询问模型是否压缩（占用每涨 1% 问一次） | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 用户观察（代码事实）：现有 60% 提示附在出站 user 消息末尾，模型看到时正在开始干活，几乎不会主动标记压缩；实际保障只有 75% 强制。方案：回合 te… [详情](#req-023)          |
+| BUG-030 | 缺陷 | aionui-file 两条目录树用例在 Windows 必失败（相对路径分隔符断言）             | 低     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 实测（AionCore d56b7d33 之前的 HEAD）：cargo test -p aionui-file --lib → 134 passed; 2 f… [详情](#bug-030)                                                               |
+| BUG-031 | 缺陷 | aionui-team 集成测试 3 条在 Windows 必失败（临时工作区路径断言写死 /）        | 低     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 实测（AionCore f5d6c0a3）：cargo test -p aionui-team → 128 passed; 3 failed（--lib 501… [详情](#bug-031)                                                                 |
 
 <a id="bug-001"></a>
+
 ### BUG-001 飞书卡片按钮提示「目标回调服务超时未响应」
 
 **证据 / 根因**
@@ -71,6 +72,7 @@
 PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":"info","content":"…"}}` **2026-12-08 上游对照（一手 SDK 核实）**：飞书官方 Go SDK master `ws/client_message.go:79` 与 Python SDK master `lark_oapi/ws/client.py:357` 一致——只对 `type=event` 的 DATA 帧回 ACK，payload 为 `{"code":200,"headers":{"biz_rt":<实际耗时>},"data":<base64 JSON>}`；`type=card` 帧直接返回、不回复。上游 AionCore #816（全部改 code=0）与 #604（card.action.trigger 回 `{}`）均与此矛盾，**不可直接 cherry-pick**。本地现状：`frame.rs:85` 统一 `{"code":200}`、无 data/真实 biz_rt；`plugin.rs:416` 对所有 DATA 帧都回 ACK、不区分 type；event 分支无 card.action.trigger。下一步应按官方 SDK 语义重写 ACK 与分派后再实测，而不是移植 PR。 **2026-12-08 实测修复**：ACK 帧头改为全量复制原帧 headers + biz_rt 后，用户点卡片不再弹超时；日志 `Lark ACK frame headers` 确认原帧含 timestamp/sum/seq/x_frontier_arriverate/instance_id，此前仅保留 type/message_id/trace_id 导致匹配失败。出包 226be705（AionCore f45832cd）。卡片回调 data 回 `{}`（base64 e30=），普通事件 data=null。事件只执行一次。
 
 <a id="req-005"></a>
+
 ### REQ-005 飞书长连接下支持卡片按钮（New Session 等）
 
 **证据 / 根因**
@@ -82,6 +84,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 随 BUG-001 一起收
 
 <a id="bug-022"></a>
+
 ### BUG-022 资源管理器复用窗口后只闪任务栏，不弹到前台
 
 **证据 / 根因**
@@ -93,6 +96,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 置前方案：① 调用前 `AllowSetForegroundWindow(ASFW_ANY)`；② 调后枚举 `IShellWindows` 取目标窗口 HWND，`ShowWindow(SW_RESTORE)` + `SetForegroundWindow`；③ 若仍被前台锁拦截，`AttachThreadInput` 附加到目标窗口线程后再 `SetForegroundWindow`。三条需实测哪条在当前环境有效。**AionCore 16f8fe40** 已实现：`IShellWindows::FindWindowSW` 取 HWND（最多重试 3 次）→ `ShowWindow(SW_RESTORE)` + `SetForegroundWindow` → 失败 `AttachThreadInput` 重试；全部失败只 warn。产物 sha256 `72c99e09…`。**但 Rust 侧不保证成功**（Win10/11 前台锁），确定性方案在 Electron：AionUi 窗口是前台进程，调用 `shell.showItemInFolder` 不受前台锁限制；前端解析后已是绝对路径，可走本地 IPC，后端保留 WebUI 回退。**方案已批准**：新增本地 provider `shell.reveal-in-folder-local`，主进程校验 `isAbsolute`+`existsSync` 后调 Electron `shell.showItemInFolder`；统一封装，Electron 走本地、WebUI 回退 HTTP。改动点：InlinePathCode、PreviewPanel(filePath 分支)、useUpdateNotificationController 两处。**残余**：PreviewPanel 的 `projectRef` 分支走后端 `fs.reveal`，需后端把绝对路径交给前端，单列后续。**已实现 `7a82962`**：新增本地 provider `shell.reveal-in-folder-local`（主进程 `isAbsolute`+`existsSync` 校验后调 Electron `shell.showItemInFolder`），renderer 统一封装 `revealPathInFolder`（Electron 本地 / WebUI HTTP，本地 false 不回退、异常才回退），切换 InlinePathCode、PreviewPanel(filePath)、更新通知两处；32+5 passed。**待出包实测**前台弹出与选中
 
 <a id="bug-021"></a>
+
 ### BUG-021 会话运行中斜杠命令补全延迟数十秒
 
 **证据 / 根因**
@@ -104,6 +108,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 **侦察结论（代码事实）**：命令来自 Agent 目录（ACP `available_commands_update` / claude `control_response{initialize}.commands`），本地 DB 已有 109 条含 compact；非懒加载、无周期刷新、非渲染阻塞。真实根因：**长会话 ≠ 进程存活**——空闲回收会重新 spawn，命令目录从空开始直到 initialize 推送（今日日志 Idle kill 29 次、runtime recovered 74 次）。空窗期菜单不渲染且 `SendBox:2040` 把 `loading` 硬编码 false。另两处缺陷：task 未建时 GET 404 被静默吞掉；`CatalogPreload` 不含 commands。修复：C 实时为空回退 DB 持久目录 + 预载 commands（Rust，治本）；B 空推送不覆盖 + 空 GET 重试（Rust，防御）；A 菜单加载态（前端）。**后端已实现 `dedafbd9`**：C1 `get_slash_commands` 实时空时返回 `catalog_preload.available_commands`；C2 `CatalogPreload` 解析持久 handshake 的 commands；C3 无活跃 task 返回 404 + `AGENT_NOT_READY` + `retryable:true`；B4 `translate.rs` 空更新不产事件，`acp_conn.rs`/`claude_conn.rs` 补 `!is_empty` 守卫。B5（空 GET 后强制重发）未做，理由：C1 已消除空窗且无重试入口。新增 4 条测试通过；产物 `71b1ae31…`。既有失败（terminal、cli_process flaky、conversation 2 条）与本次无关。**前端 A 已实现 `274e1b5`**：`useAcpMessage` 新增 `slashCommandsLoading`，首次拉取/`AGENT_NOT_READY` 保持加载并 2s 重试，推送或成功后切换；`SendBox` 传 `slash_commands_loading`，controller 加载时仍开菜单，菜单显示「命令加载中…」（13 语言）；36+51 passed。残余：Aionrs 的 `useSlashCommands` 未纳入。**补充修复 `314b6f7`+`433ee05`**：①空 200 不是最终结果——aioncore 在 runtime 就绪后会先返回 `200 + []` 约 2–4 秒才返回 109 条命令，现空 200 保持 loading 并 2s 重试（上限 10 次）；②会话复用同一组件实例时旧命令数组残留，现 conversation_id 变化先清空再进入加载。隔离 WebUI 实测：冷会话 0.3s 显示加载中+9 项，6s 后 117 项含 compact；切换路径恢复正确
 
 <a id="bug-023"></a>
+
 ### BUG-023 飞书渠道重复投递：用户未发消息却收到重复内容
 
 **证据 / 根因**
@@ -115,6 +120,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 先查 `aionui_channel::stream_relay` 的去重键（turn_id/msg_id/terminal 标记）与 `deferred duplicate terminal` 的消费路径，定位为什么同 turn 的两条 relay 都发出；再查约 1 小时周期的重放来源（定时重试/恢复逻辑）。**根因已确认（代码事实）**：mid-turn 消息使同一 turn 被两个 relay 订阅——`message_service` 无论 `delivered_midturn` 都返回 `stream_rx`，orchestrator 再起一个 relay；两个 relay 都收到同一个 Finish。另：每小时重放源于 `LARK_EVENT_DEDUP_TTL` 仅 5 分钟，平台长延迟重试会重新分发。`AionCore 1c39745b` 修复：新增 `relay_subscription()`，mid-turn 不返回订阅；orchestrator 区分 mid-turn 与 task-missing 日志；TTL 改为 24 小时。新增 2 条单测，`aionui-channel` 242 passed。产物 `610457a5…`。**P5-29 重新定位并修复（`c8e1817a`+`9fe3d95e`+`0de2d058`）**：证据链显示同一条旧消息（text_len 90/6/99）跨数小时反复 dispatch，进程重启后仍重投——去重仅为内存 HashMap+TTL，重启即丢。① 迁移 045 `channel_processed_messages(platform,message_id)`，转发前 `INSERT OR IGNORE` 原子去重，7 天清理，DB 失败 fail-open；② 回滚 1c39745b 的 mid-turn 简化修复（会丢消息），改为 per-chat `RelayRegistry`，relay 存活则复用、结束则释放；③ dispatch 日志带 message_id。db 371 passed。产物 `47565db1…`。**不可逆**：库升至 45，部署后不能回退到上限 44 的旧版。**后续实测发现 ID 去重被绕过**：飞书重发旧消息时会生成新 message_id（01:08 收到「我没跟你说话…」内容与旧消息相同但 ID 全新，同 sender）。**P5-34**：补内容级去重 `(platform, sender_id, content_hash)` + 5 分钟窗口，仅纯文本，ID 先判内容后判，日志可区分。**用户决定：先观察，暂缓实现（P5-34 已中断）**，后续再处理。观察期只要有重复消息就记录时间点，日志已带 message_id 可回溯。**最终处置（用户选 B）**：内容去重实现已提交于 `167d2acc`，随后 `git revert` 为 `7fe1ea14`；迁移 046 已移除，AionCore HEAD 停在 revert 提交，数据库保持 45。aioncore bundle 重新编译为 `fed087866f782323dd8f1d7e2e668fbeadde9131e636dd431c79149d6efb6f7d`，产物验证 046=0、045=5。代码保留在历史提交中，后续可恢复。stash 已 drop **2026-12-08 关联修复**：飞书 ACK 匹配失败已修（见 BUG-001，226be705），官方 #796 指出 ACK 超时会导致平台重试并把重投消息当新任务执行 3-4 次，该重试来源应已消除；本次卡片点击只执行一次。内容级去重仍保持暂缓，继续观察；若再出现重复，按日志 message_id 区分「同 ID 重试」（应已消失）与「新 ID 重发」（仍需内容去重）。
 
 <a id="bug-024"></a>
+
 ### BUG-024 团队并行视图设成 2/3/4/5 列后，超出部分没有横向滚动条
 
 **证据 / 根因**
@@ -126,6 +132,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 查 `TeamPage.tsx` 并行视图滚动容器的 overflow 设置与父级样式；确认 `flex: 0 0 N%` 子项不会收缩；补「成员数 > 列数时容器可横向滚动」的测试或说明只能出包目验
 
 <a id="bug-025"></a>
+
 ### BUG-025 并行视图左切箭头动画方向错误
 
 **证据 / 根因**
@@ -137,6 +144,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 查目标已在视口内时 scrollIntoView 的行为、active 切换是否触发其他滚动、CSS direction/transform；左切应向左平滑移动。**P5-44 `a874144`**：抽出 scrollColumnIntoView 供点击/挂载/active effect 共用，移除 scrollIntoView；Playwright 实测 1467→489 左降。**新现象（c023f174）**：左右切都变成"闪一下/刷新"。**P5-46 `b61fe22`**：移除 handleTabClick/挂载 effect 的 opacity 闪烁；并定位到第二来源——激活列 SendBox `textarea.focus()` 原生把离屏输入框瞬间滚入，抢占 scrollBy smooth（实测无 scrollBy 调用、单帧跳变），改为 `focus({preventScroll:true})`。Playwright 复测右 978→1467 / 左 1467→978 各 49 个中间帧、opacity 恒 1、8/8 列未重挂载。**用户验收新问题**：每次方向切换后第一次点箭头无反应，第二次才滚——根因是箭头语义为「切换 active 列」而非「滚动一屏」，目标列已在视口内时 delta=0；改为滚动一屏语义。**修复 `75c049b`**：箭头改为 `scrollByPage`（±clientWidth\*0.9，最小 240px），不再切换 active 列；标签点击仍走 handleTabClick 定位。实测首次右箭头 0→978（61 个中间值）、首次左箭头 978→0（69 个中间值）。**`75c049b`**：箭头按 clientWidth 90%（最小 240px）翻页且不再切 active；25813 实测首次右箭头 0→978（61 帧）、首次左箭头 978→0（69 帧），opacity 恒 1
 
 <a id="bug-026"></a>
+
 ### BUG-026 会话菜单「永久删除」被截断，需滚动才能看到
 
 **证据 / 根因**
@@ -148,6 +156,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 改为自适应翻转（autoFitPosition 或按需切换 position），保证所有菜单项可见可点，不改变顺序。**P5-44 `a874144`**：除方向外，实测根因还有 Arco `.arco-dropdown-menu` 默认 `max-height:200px;overflow:auto`；已改为 `calc(100vh-48px)` + autoFitPosition。Playwright 500px 视口底部行菜单 226px 全可见、无内部滚动
 
 <a id="bug-027"></a>
+
 ### BUG-027 建议占位上右键无反应，菜单不出现
 
 **证据 / 根因**
@@ -159,6 +168,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 `1f2089f`：占位改为覆盖整个 highlight container（inset:0 + padding-top:4px），空输入时输入区任意位置右键都出「转为输入」；按钮在容器外不受影响（elementFromPoint 命中 BUTTON）。CDP 注入同款 CSS 复测通过；WebUI 1400x800/1200x520 通过。补点击占位聚焦单测。**最终交互 `f884522`**：按队长决定移除右键菜单，改为空输入时 textarea 按 ArrowRight 采纳建议（光标末尾、不发送）；有内容不拦截。占位命中区回退首行 20px，右键不再有任何菜单，点击占位仅聚焦输入框。Playwright 实测：ArrowRight 后 value=建议、caret=5、占位消失；右键菜单数 0；有输入时 ArrowRight 不改写。
 
 <a id="bug-020"></a>
+
 ### BUG-020 `cargo test -p aionui-shell` 在 Windows 上必有一条失败
 
 **证据 / 根因**
@@ -170,6 +180,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 在测试里按 `cfg(unix)` 门控，或改用平台无关的临时绝对路径；不阻塞 Windows 交付
 
 <a id="bug-018"></a>
+
 ### BUG-018 右键「在资源管理器中打开」重复触发会打开多个资源管理器窗口
 
 **证据 / 根因**
@@ -181,6 +192,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 `AionCore c00eb8ed`：Windows 分支改走 `SHParseDisplayName` + `SHOpenFolderAndSelectItems`（windows-sys 0.61，4 个 feature）；COM 初始化配对、`\\?\` 前缀剥离、失败回退 `explorer /select` 并记 warn。cargo clippy/fmt 通过，Windows 相关 7 条单测通过。**待出包实测**：同目录重复触发是否复用窗口；若用户开了「在单独的进程中打开文件夹窗口」仍多开，再补 `IShellWindows` 枚举+置前
 
 <a id="req-018"></a>
+
 ### REQ-018 产品改名为 AIDock（暂缓执行，先调研）
 
 **证据 / 根因**
@@ -192,6 +204,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 —
 
 <a id="req-019"></a>
+
 ### REQ-019 会话支持删除（不只是归档）
 
 **证据 / 根因**
@@ -203,6 +216,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 **已澄清**：① 物理彻底删除，不做软删除/回收站；② 删除前必须二次确认；③ 不支持批量；④ 连带清理 messages/artifacts/runtime 记录与该会话工作区临时目录；⑤ 渠道绑定需解除但不删渠道本身。**后端已存在**：`DELETE /api/conversations/{id}`（routes.rs:120/209-215 → service.rs:2577-2690），含归属校验、工作区自动清理与共享保护、`mark_deleting`、kill agent、级联删除（messages/artifacts/snapshots 均 CASCADE）、`assistant_sessions` SET NULL 解绑、广播。`944504b3` 补审计计数与测试（db 372 passed）。cron 绑定会话删除后会新建替代会话（不复活原 id），是否停 cron 另议。**前端 P5-42 已实现**：`e9221d0` 会话行菜单「永久删除」+ 二次确认（danger），调用既有 `ipcBridge.conversation.remove`；成功刷新列表，删除当前会话则跳上一会话/`/guid`；失败展示后端原因。13 语言文案已补。待出包目验
 
 <a id="req-020"></a>
+
 ### REQ-020 长会话中模型输出退化为单字（DeepSeek，压缩后仍复现）
 
 **证据 / 根因**
@@ -214,6 +228,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 先查根因：①压缩是否真正减少了发送给模型的上下文；②长会话消息历史是否异常膨胀/重复；③是否为 DeepSeek reasoning 通道在长上下文下的退化；④是否存在输出截断配置。**P5-48 根因（代码事实+公开证据）**：①模型侧退化有公开记录（DeepSeek-V3 #1420 等）；②客户端放大器——aionrs 压缩把整段历史交给同一模型做摘要且**只校验非空**（auto.rs:152-155），坏摘要成为唯一上下文→永久固化，解释「压缩后不恢复」；claude 直连路径由 CLI 压缩，AionCore 每回合只传当前 prompt。③放大器：模型名带 `[1m]` 时 CLI 按 1M 窗口算，压缩触发更晚、退化区间更长。**方案顺序**：先试去掉 `[1m]`（零代码）→ c 退化检测+摘要校验 → a 摘要+最近 N 轮原文 → b 会话轮换+交接摘要（复用 team_clear_agent_context）。报告：doc-center 2026-12-08-aionui-req020-long-context-degeneration.md。**set_model 分析（P5-50 侦察）**：`set_model` 不重建进程/不重启 HTTP/不清空对话，只改内存状态；但本地模式会往对话插入 3 条 meta 消息（模拟 /model），切走+切回共约 6 条。实测切模型后 model 字段与消息序列同时变化 → 上游 prompt cache 键失配 → 强制重算，这是**绕过旧状态而非修复退化**。代价：meta 消息永久占用 token、两次全量冷缓存重算、可能触发额度探测。**方案**：检测到退化时给用户一个手动「恢复」按钮（切走再切回），不自动触发。**五条路径全部实测（2026-12-08）**：①切到另一个**实际**模型 ✅有效（qwen↔deepseek）；②切到假名/别名 ❌（网关归一化，cacheRead 仍 13568）；③重启运行时+resume ❌（prefixHash 完全不变）；④改 system prompt ❌（resume 忽略新 append；set_model 的 system_prompt 是替换会挂进程）；⑤末尾追加内部消息 ❌（前缀缓存照常命中）；⑥压缩 ❌（用户实测无效）。**根因**：上游缓存键 = 实际模型 + 前缀，单模型下客户端无法在不丢上下文的前提下改变二者。**唯一剩余路径**：Fresh 新会话 + 重放完整历史（改动大），**用户决定搁置**，待降质后再评估。**P5-51 改为 `/refresh` 斜杠命令**：用户要求命令而非按钮；但「切模型」在单模型场景不可用，最终动作改为侦察中的「重启 CLI runtime + resume 恢复历史」。前端骨架 `9224fc9` 已落：`/refresh` 注册（13 语言描述）、菜单/发送两条路径拦截、清空输入不发送不入历史、防抖 ref + TODO 钩子（当前提示「功能开发中」）；刷新动作待后端结论接入，本提交不含切模型。**2026-12-08 正式搁置**：切假名、重启 resume、改 system prompt、追加消息、压缩五条路径均实测失败，单模型下没有「保上下文 + 强制重算」的办法；唯一剩余「Fresh 新会话 + 重放历史」改动大，用户决定暂缓。`/refresh` 框架保留（9224fc9），执行动作留空，后续启用
 
 <a id="bug-013"></a>
+
 ### BUG-013 飞书渠道重启后不自动连接
 
 **证据 / 根因**
@@ -225,6 +240,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 —
 
 <a id="req-009"></a>
+
 ### REQ-009 AI 推荐建议以灰色占位显示在输入框，右键实体化后可直接回车发送
 
 **证据 / 根因**
@@ -236,6 +252,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 触发条件：AI 给出**明确的倾向性推荐**即显示——候选可以有多条（A/B/C），只要明确推荐其中一条就显示该条内容；**仅当无倾向、需用户自主判断时不显示**。右键实体化为可编辑文本，回车发送。**方案已定（结构化标记）**：约定隐藏块 `[REPLY_SUGGEST]短文本[/REPLY_SUGGEST]`；`[SKILL_SUGGEST]` 在本仓库已有成熟先例（`skillSuggestParser.ts` + `MessageText` 剥离）。阶段 1 前端解析/剥离/灰色占位/右键实体化（无标记时零行为变化）；阶段 2 AionCore 在 preset 组装处（`service.rs:1228-1245`）追加注入指令，逐 backend 验证。启发式解析判定为不可靠，不采用。**Claude Desktop 实现调研（ion-dist.asar）**：聊天中的建议回复由服务端推送 `server_notice` 消息，body 为 `{kind:"suggested_replies",root:<消息id>,answers:[...]}`，前端只认该结构；点击走 `prefillOnly:true` 仅预填输入框。清洗规则（`CUe`）：trim 非空、排除 `/` 与 `:` 开头、≤40 字符、NFC 去重、最多 5 条。我们无服务端生成层，故用模型标记产生同等结构，过滤规则照搬上述五条。**阶段 1 已提交 `7b11b0e`（23 files）**：`replySuggestParser` 解析/剥离（无标记原样返回）、`MessageText`/`getLastAssistantText`/`turnCopy` 统一剥离、SendBox 灰色只读占位 + 右键「转为输入」不自动发送、13 语言 i18n、58 passed。已知风险：占位层 `inset:0 + pointer-events:auto` 可能拦截拖拽上传或遮挡按钮，已让前端修正。**阶段 2 方案已定（P5-18 调研）**：Claude Code CLI 自带 `--prompt-suggestions`，回合结束后本地用当前会话模型生成 `prompt_suggestion` 消息（复用暖缓存、单轮、无工具；窗口失焦或缓存冷则跳过），不依赖 Anthropic 账号。AionCore 在 claude 启动参数加上该开关、流解析增加 `prompt_suggestion` 分支，前端直接复用已完成占位。`[REPLY_SUGGEST]` 标记仅作 aionrs/codex 的后续兜底。**P5-49 重做（推翻 P5-40）**：P5-40 的「6/13」是测试方法失真（只跑 1–3 轮、暂停实验干扰时序）。重测 11 轮：第 2 轮后 10 次请求 9 次出帧，**第 3 轮起 9/9 = 100%**；代理日志证明 10/10 请求都有有效模型返回，唯一丢失是第 2 轮 warm-up 时序。桌面端链路（asar 实证）：设置默认 true → 主进程 initialize 传 promptSuggestions → CLI 每轮结束用当前模型生成（maxTurns=1、禁工具、复用暖缓存）→ 主进程透传 `type==="prompt_suggestion"` → renderer 渲染灰色 ghost。生成门槛：assistant 消息≥2、暖缓存、未缓存 token≤1e4。**决定实现（方案 A 复用 CLI）**：AionCore 6 处（版本探测、extra_args、帧解析、新事件、映射、转发）+ 前端 2 处（消息类型、SendBox 取事件，复用已有占位 UI）。P5-40 抓帧验证结论（claude 2.1.337 实测）**：支持，输出独立 NDJSON 帧 `{"type":"prompt_suggestion",...}`；但门槛高——单轮不出，需 assistant 消息≥2 且有暖缓存，第二轮起才生成；result 后 0.6–1.6s 出帧；无窗口/失焦照常生成；**deepseek 中转下 13 次请求仅 6 帧**，被丢弃的请求照样计费；单次成本约 cacheRead 14.8k + input 340–440 + output 30–140 tokens。接入需后端加参数（claude.rs:1068，须版本门控）+ 解析（claude.rs:297）+ 新 SessionEvent，且前端 parser 只认 `[REPLY_SUGGEST]` 标记、**必须同步改**。**推翻「暂不实现」**：用户要求接。AionCore `648293ec` 完成 6 处（--help 探测 --prompt-suggestions、extra_args、prompt_suggestion 帧解析、SessionEvent::ReplySuggestion、AgentStreamEvent 映射、background watcher out-of-turn 转发，ephemeral 不落库、不重开回合）。前端 `69aaab0`：chatLib 新增 reply_suggestion 消息类型与 transformMessage；MessageList 过滤不渲染；ACP handler 仅 merge 不置 running；SendBox 优先事件建议、无事件回退 [REPLY_SUGGEST]，loading/跨会话/旧回合已出现用户消息时隐藏，无建议不报错。测试 383 passed。**未联调真实 CLI\*\*：需新 aioncore 二进制 + 第 2+ 轮暖缓存会话出包目验
 
 <a id="req-010"></a>
+
 ### REQ-010 消除「已安装 claude 高于验证版本」的每次新会话提示
 
 **证据 / 根因**
@@ -247,6 +264,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 方案：改常量→跑 `cargo test -p aionui-app --test live_ws_http_parity_e2e -- --ignored`→通过则提交并编译部署；不通过则回退并记录失败点。**2026-12-08 尝试结果**：实际 CLI 2.1.337；常量改 2.1.337 后跑 `live_ws_http_parity_e2e`，两次均无法得出结论——全量 14 用例后台跑满 30 分钟被系统终止且 stdout 管道缓冲为空；单跑门禁用例 11 分钟仍阻塞在 initialize/HTTP send 阶段（CPU 仅 3s）。按规则已回退常量到 2.1.287，未提交。**暂缓**：属测试可观测性/环境问题，非代码问题；建议先给 agent initialize 加超时再重试，不盲跑消耗额度
 
 <a id="req-011"></a>
+
 ### REQ-011 新增设置：消息立即发送（插话）还是排队
 
 **证据 / 根因**
@@ -258,6 +276,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 增加设置项：「立即发送（插话/打断）」或「排队」。默认保持排队，避免误打断。**侦察（代码事实）**：`supports_midturn_delivery` 静态判定 `matches!(backend,"claude"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 \| "codex")`（`capability.rs:270-272`）；true = claude/codex，false = aionrs/antigravity/通用 ACP/未知。现状 claude/codex busy 时**已直接投递**，本需求默认排队会把它们改为先入队；选立即发送才恢复直接投递，不支持的 backend 提示并回退 enqueue。语义是「插入当前回合」，不是打断（真正打断只有团队模式 interrupt）。`fc538ab`：Settings → 系统新增「生成中发送消息」（键 `chat.sendMode`，默认 queue）；AcpSendBox/AionrsSendBox busy 分支按设置处理，立即+支持才直投，否则提示 `immediateUnsupported` 并 enqueue；13 语言；47 passed。**未出包，待人工验收**
 
 <a id="bug-014"></a>
+
 ### BUG-014 AI 生成中发送「图片+文字」被拒，提示放到草稿箱
 
 **证据 / 根因**
@@ -269,6 +288,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 `c3e8807`：busy 且不支持 midturn 时改为 `enqueue({input, files, sessions})`，附件随队列入库；补测试。`2713902` 收尾残留：上传中按 Enter 改为 i18n 提示（不再静默 return）、`AionrsSendBox` busy 改为 `enqueue` 并与 AcpSendBox 对齐；13 语言同步。**未出包，待人工验收**
 
 <a id="bug-015"></a>
+
 ### BUG-015 右键「在资源管理器中打开」只打开目录，未选中目标文件
 
 **证据 / 根因**
@@ -280,6 +300,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 `AionCore 13b4d2a7` 改用 `explorer /select,<绝对文件路径>`；用户实测（构建 2b85e6d7）：**资源管理器中已选中文件**
 
 <a id="bug-016"></a>
+
 ### BUG-016 不支持预览的格式，右键菜单文案与其他路径不一致
 
 **证据 / 根因**
@@ -291,6 +312,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 `AionUi ece36f1`：zh-CN 统一为「在资源管理器中打开」；用户实测（2b85e6d7）右键行为正常
 
 <a id="req-014"></a>
+
 ### REQ-014 团队并行视图的列宽/列数控制
 
 **证据 / 根因**
@@ -302,6 +324,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 `64380bf`（方案 B）：设置 → 系统新增「一屏显示的角色数」2/3/4/5（默认 3，键 `team.parallelColumns`）；桌面并行视图按 `100/min(列数,成员数)%` 均分，成员多于列数时横向滚动；移动端/单聊/看板不变。13 语言同步，6 条新单测 + 团队 182 passed。**未出包，待人工验收**
 
 <a id="req-017"></a>
+
 ### REQ-017 不支持预览的路径也应有可交互视觉提示
 
 **证据 / 根因**
@@ -313,6 +336,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 `5a0f627`：样式条件改为 `canOpen \|\| canReveal`，unsupported 路径显示下划线与手形光标；`role`/`onClick` 仍只在 `canOpen` 时设置，左键行为不变。用户实测（760a87be）：下划线与手形正常，左键无动作、右键可用
 
 <a id="bug-019"></a>
+
 ### BUG-019 粘贴图片后不发文字就无法发送
 
 **证据 / 根因**
@@ -324,6 +348,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 `44ad4b8`：复用已有 `hasPendingAttachments`，新增 `canSubmitMessage = hasDraftToSend \|\| hasPendingAttachments`，发送按钮与空内容早退改用它；草稿按钮仍保持文本-only（队列要求非空文本）。单测新增 3 条，16+39 passed。用户实测（4f2e4194）：纯图片无文字发送成功，后端接受「空 input + files」。忙碌时纯图片入队仍受队列 emptyInput 规则限制（未处理）
 
 <a id="req-015"></a>
+
 ### REQ-015 URL 链接支持右键「在默认浏览器中打开」
 
 **证据 / 根因**
@@ -335,6 +360,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 `a5ac39e`：新增 URL 识别与 `InlineUrlCode`，Markdown 链接同行右键「系统浏览器打开」；裸文件名定位、按预览能力放行一并完成。测试 112 + 64 passed。**运行时待人工验收（MT-007/008）**
 
 <a id="req-016"></a>
+
 ### REQ-016 团队消息投递缺少「已受理」确认，Lead 被迫轮询
 
 **证据 / 根因**
@@ -346,6 +372,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 机制层修复：① 任务投递时任务板自动 `pending → in_progress` 并记录 `started_at`；② 固定时限内对方回合未启动，向 Lead 推明确信号（未开始/被阻塞）；③ 对方回合结束自动回传结果并流转任务状态；④ Lead 不再需要轮询或在 prompt 中索要回执。**调研结论（代码事实）**：信号已存在（`event_loop.rs:193-195` 置 Working → `mark_started` `coordinator.rs:684-730` → 广播 `team.slotWorkChanged(running)`），前端已订阅消费（`ipcBridge.ts:2440-2449`、`useTeamRunView.ts:286-295`）；缺的是 Agent 面向通道——Lead 是 LLM，收不到 WS 事件，`send_message` 只返回投递瞬间快照；任务板 `create` 固定 pending 且消息不带 task_id，故无法自动 in_progress。**采纳 A+B**：A `send_message` 增加可选 `await_started_ms`（≤5s）返回 `started/active_turn_id/started_at_ms`；B 消息可带 `task_id`，`mark_started` 时自动置 in_progress 并复用 `team.taskChanged`。C（Lead 邮箱写受理通知）暂不加，避免空转。**已实现 `AionCore de747f02`**：`team_send_message` 新增 `await_started_ms`（0–5000，50ms 轮询至 Running，超时返回 `started=false` 不失败；广播不等待）与 `task_id`（经 lease/intent 进入批次，`start_task_if_pending` 幂等置 in_progress 并写 `started_at_ms`，复用 `team.taskChanged`；未知/跨团队忽略并 warn）。未传参时 JSON 与旧版一致。新增 7 条测试，`aionui-team` 496 passed。产物 `2123b235…`
 
 <a id="req-012"></a>
+
 ### REQ-012 消息中的文件/目录路径可交互：左键预览、右键在资源管理器打开
 
 **证据 / 根因**
@@ -357,6 +384,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 `05d42ac`：`inlinePathDetection` 保守识别（绝对路径带扩展名/斜杠，相对路径限 docs/packages/scripts/resources/tests/src）；左键复用 `onLocalFileLink`，右键 `shell.showItemInFolder`；拒绝 URL/glob/traversal。测试 37 + 回归 78 passed。**正文裸露路径未覆盖（后续单列）**
 
 <a id="req-013"></a>
+
 ### REQ-013 编辑 MD 文档后，已打开的预览面板自动刷新
 
 **证据 / 根因**
@@ -368,6 +396,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 `6c5d38d`：project 文件复用目录信号 350ms 防抖重载；local/upload 新增主进程单文件监听（`fileWatchService`，refcount + 绝对路径校验，切换/关闭取消）。单测 280 passed。**Electron 运行时未实测，待出包人工验收**
 
 <a id="bug-028"></a>
+
 ### BUG-028 `terminal::tests::default_cwd_applies_when_agent_sends_none` 在 Windows 必失败
 
 **证据 / 根因**
@@ -379,6 +408,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 建议按平台归一化比较：Windows 去掉 `\\?\` 前缀，并只比较 canonicalize 结果的末段（断言输出以 `.tmpXXXX` 结尾或包含该末段）；或按平台选命令（Windows `cd`、Unix `pwd`）。是否修由 lead 决定，本任务未改
 
 <a id="bug-029"></a>
+
 ### BUG-029 `capability::cli_process` 两条 cwd 用例并发运行高概率失败（taskkill 竞态）
 
 **证据 / 根因**
@@ -390,6 +420,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 建议 `kill` 把「进程已不存在」视为成功（Windows 认 taskkill 退出码 128/255 且 stderr 含 not found），或测试先判退出；本任务未修
 
 <a id="req-021"></a>
+
 ### REQ-021 上下文占用达 60% 时提示模型择机压缩、75% 强制兜底
 
 **证据 / 根因**
@@ -401,6 +432,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 **出包 683a2c8a 实测**：会话 a0dded96 触发 `reason="force_threshold" percent=Some(79)` 并派发 `/compact`，占用 755108 → 77833（75.5% → 7.8%）；日志出现 `seeded context usage from persisted runtime state`。MT-025 / MT-026 / MT-028 passed；MT-027（重启首回合提示）待 ≥60% 会话验证
 
 <a id="req-022"></a>
+
 ### REQ-022 团队 Agent 向 Lead 汇报时可选是否发送 Windows 系统通知，默认关闭
 
 **证据 / 根因**
@@ -412,6 +444,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 方案：新增团队汇报通知开关（默认 false），或在 `shouldShow` 中识别团队 teammate 会话并默认抑制。待确认：①如何稳定判定「teammate 会话」（conversations 字段/团队 slot 映射）；②Lead 自己的回合结束通知必须保留（用户明确要求）——新开关只抑制 teammate 汇报通知，不得连带吞掉 Lead 通知；③节流，避免并发 teammate 同时弹多窗。出包后调研实现
 
 <a id="req-023"></a>
+
 ### REQ-023 主动压缩咨询：≥60% 时每回合停顿后由软件询问模型是否压缩（占用每涨 1% 问一次）
 
 **证据 / 根因**
@@ -423,6 +456,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 待 P5-94 完成后派 Rust 后端实现（AionCore 单写者）。同一批必须**删除旧的每回合提示注入**（出站消息末尾的 `[AionCore]` 文本），保留 marker 过滤、75% 强制兜底与 `/compact` 派发链路——新机制依赖它们。先实现新机制再删旧提示，禁止中间出现「只剩 75% 兜底」的空窗。
 
 <a id="bug-030"></a>
+
 ### BUG-030 `aionui-file` 两条目录树用例在 Windows 必失败（相对路径分隔符断言）
 
 **证据 / 根因**
@@ -434,6 +468,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 建议二选一：① 若对外契约是 `/` 分隔的相对路径，在实现里统一 `replace('\', "/")`；② 若允许原生分隔符，用例按平台归一化后再比较。由 lead 定，本任务未改
 
 <a id="bug-031"></a>
+
 ### BUG-031 `aionui-team` 集成测试 3 条在 Windows 必失败（临时工作区路径断言写死 `/`）
 
 **证据 / 根因**
@@ -443,7 +478,6 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 **下一步**
 
 建议断言改用 `Path::new(&got.workspace).components()` 或按平台归一化后再 `contains`；由 lead 定
-
 
 ## 二、已完成（fixed / verified / wontfix）
 
