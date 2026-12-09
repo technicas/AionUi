@@ -14,8 +14,27 @@
 | 2.2.2-fork.4 | 2026-12-09 | `2fc1c54cb` | `d1c8b6c7`    | `36c4d02f..d1c8b6c7`（1 个提交）+ AionUi `b2650d3a2..2fc1c54cb`（ISSUES 文档）              | `1ea1ad3633e83ec7a2af38729a1e44b55fd624a234e061114d8f9a159e40fbf6`（正式包） |
 | 2.2.2-fork.5 | 2026-12-09 | `61cd50e21` | `32327c5c`    | `d1c8b6c7..32327c5c`（5 个提交）+ AionUi `3cf2ad031..61cd50e21`（含 REQ-024/025、/refresh） | `d38ca7f543ee1671f0d0e73c074968a8304723e632b5c05c72dc3ec288bceb4a`（正式包） |
 | 2.2.2-fork.6 | 2026-12-10 | `eeacd7701` | `91d2b0c6`    | `32327c5c..91d2b0c6`（1 个提交）+ AionUi `61cd50e21..eeacd7701`（ISSUES 文档）              | `5e3f0e4665754c007eeab67d5a3150b4ee245d0305db25f7ae667ec1ba3f2731`（正式包） |
+| 2.2.2-fork.7 | 2026-12-10 | `65e14e956` | `aecca8cd`    | `91d2b0c6..aecca8cd`（6 个提交：BUG-040/037/036、P5-125/131）+ AionUi 版本号提交          | `25074925efce0d4147c1127e0bebb069718db050cd77118a00911f05c812bc90`（正式包） |
 
 ## 2026-12-10
+
+### 01:43 正式包 2.2.2-fork.7（BUG-040 + usage + 端口超时 + P5-131）
+- 基线：`65e14e956`（AionUi，版本号提交）+ AionCore `aecca8cd`
+- 内容（AionCore `91d2b0c6..aecca8cd`，6 个提交）：
+  - `a9068865`：BUG-040 外部触发的回合输出经统一出站路径投递到渠道（日志 `external turn delivered to channel`）
+  - `0bd52c72`：BUG-037 aionrs 回合产生 usage，界面可显示 token 数（无 context_window 时压缩咨询仍不激活）
+  - `db08b159`：BUG-036 端口探测加 250ms connect 超时 + 15s 墙钟 deadline，超时测试不再拖尾
+  - `08a071be`：P5-125/P5-131 只对已持久化消息 arm background start
+  - `f17dbc9d`、`aecca8cd`：相关测试顺序对齐、替换不稳定的 1ns 超时用例
+- 版本：根 `package.json` → `2.2.2-fork.7`（提交 `65e14e956`）
+- 安装包：`D:\AionUi\.build\pack-out-p910\AionUi-2.2.2-fork.7-win-x64.exe` 192,929,765 B
+- sha256：`25074925efce0d4147c1127e0bebb069718db050cd77118a00911f05c812bc90`
+- 打包内 aioncore：`1e0fc5f9a856b2625a06888a68eaf69e675e3b02e1cc4e44b77829d9c69e3e7a`（aecca8cd 构建，与 release 产物一致）
+- 迁移：046=0、045=6（字符串计数；数据库保持 45）
+- 静态抽查：打包内 aioncore 含 `external turn delivered to channel`=1、`AcpContextUsage`=7、`connect_timeout`=13；行为验证 `cargo test -p aionui-office port_timeout_on_no_listener` 由 307s 降至 **0.01s**；asar 版本 `2.2.2-fork.7`
+- 构建说明：首次打包用 `AIONUI_BACKEND_LOCAL_BINARY` 触发 `prepare-managed-resources`，因 nodejs.org 不可达失败（`download archive connect failed ... node-v24.11.0-win-x64.zip`）；改用既有 `managed-resources`（仅 Node 24.11.0 + manifest，`clis:[]`）与新二进制组装 `aioncore-bundle-p138`，从 `AIONUI_BACKEND_LOCAL_BUNDLE_DIR` 打包，exit 0 / 301s
+- 未触碰 `D:\AionUi\App`：构建前后 87 项快照 diff 为空
+- 人工验收：MT-051
 
 ### 00:12 正式包 2.2.2-fork.6（BUG-042 咨询回合答案丢失修复）
 
