@@ -345,7 +345,10 @@ const LarkConfigForm: React.FC<LarkConfigFormProps> = ({ pluginStatus, modelSele
       {/* Region */}
       <PreferenceRow
         label={t('settings.lark.domain', 'Region')}
-        description={t('settings.lark.domainHint', 'International Lark users must select Lark; otherwise the bot cannot connect.')}
+        description={t(
+          'settings.lark.domainHint',
+          'International Lark users must select Lark; otherwise the bot cannot connect.'
+        )}
       >
         <Select
           value={domain}

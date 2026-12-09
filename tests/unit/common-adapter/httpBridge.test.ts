@@ -555,9 +555,9 @@ describe('httpRequest timeout (#3418)', () => {
     vi.stubGlobal('fetch', fetchSpy);
     vi.spyOn(console, 'debug').mockImplementation(() => {});
 
-    await expect(httpRequest('POST', '/api/teams/t/messages', { content: 'hi' }, { timeoutMs: 10 })).rejects.toBeInstanceOf(
-      HttpTimeoutError
-    );
+    await expect(
+      httpRequest('POST', '/api/teams/t/messages', { content: 'hi' }, { timeoutMs: 10 })
+    ).rejects.toBeInstanceOf(HttpTimeoutError);
     expect(fetchSpy.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
   });
 

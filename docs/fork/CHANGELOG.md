@@ -6,14 +6,15 @@
 
 格式见 [VERSIONING.md](VERSIONING.md)：`<上游基线>-fork.<N>`，每次出包递增，N 永不复用。
 
-| 版本 | 日期 | AionUi HEAD | AionCore HEAD | 提交范围 | 安装包 sha256 |
-|---|---|---|---|---|---|
-| 2.2.2-fork.1 | 2026-12-09 | `ac0fb2bba` | `8b3b23f5` | `f45832cd..8b3b23f5`（9 个提交）+ AionUi 版本号提交 | `5196bb90a011363115dd71f4b8af67a16bbd6bfdeff8ee316460c6780c6a90a4`（正式包） |
-| 2.2.2-fork.2 | 2026-12-09 | `4af386ff7` | `d72ef77c` | `8b3b23f5..d72ef77c`（3 个提交）+ AionUi `9f91e2f47..4af386ff7` | `6f109da43ac1c48b39e4c1ffdf654afada5547da186870f64f87dd651b58f83d`（正式包） |
+| 版本         | 日期       | AionUi HEAD | AionCore HEAD | 提交范围                                                        | 安装包 sha256                                                                |
+| ------------ | ---------- | ----------- | ------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 2.2.2-fork.1 | 2026-12-09 | `ac0fb2bba` | `8b3b23f5`    | `f45832cd..8b3b23f5`（9 个提交）+ AionUi 版本号提交             | `5196bb90a011363115dd71f4b8af67a16bbd6bfdeff8ee316460c6780c6a90a4`（正式包） |
+| 2.2.2-fork.2 | 2026-12-09 | `4af386ff7` | `d72ef77c`    | `8b3b23f5..d72ef77c`（3 个提交）+ AionUi `9f91e2f47..4af386ff7` | `6f109da43ac1c48b39e4c1ffdf654afada5547da186870f64f87dd651b58f83d`（正式包） |
 
 ## 2026-12-09
 
 ### 03:38 正式包 2.2.2-fork.2（压缩窗口 + ACP 成员 + 飞书国际版 + 团队超时）
+
 - 基线：`4af386ff7`（AionUi）+ AionCore `d72ef77c`
 - 内容（AionCore `8b3b23f5..d72ef77c`）：
   - `e9adaaa7`：按 provider 实际上下文窗口计算压缩阈值（`sized compaction thresholds`），小窗口模型不再先溢出
@@ -33,6 +34,7 @@
 - 备注：`pack-out-p590` 内版本文件（`latest.yml`）为 `2.2.2-fork.2`，文件名与 asar 版本一致
 
 ### 02:53 正式包（首个 fork 版本号 2.2.2-fork.1）
+
 - 变更：根 `package.json` version `2.2.2` → `2.2.2-fork.1`（`packages/desktop/package.json` 保持占位 `0.0.0`，不参与打包）
 - 产物：`D:\AionUi\.build\pack-ver-p586\AionUi-2.2.2-fork.1-win-x64.exe` 192,830,827 B，sha256 `5196bb90a011363115dd71f4b8af67a16bbd6bfdeff8ee316460c6780c6a90a4`
 - 验证：
@@ -43,6 +45,7 @@
 - 说明：该产物已定为 `2.2.2-fork.1` **正式包**（沿用验证构建，不重新构建，避免同号不同哈希）；位于 `pack-ver-p586`，未安装、未覆盖 `D:\AionUi\App`
 
 ### 02:41 上游清单 6 项 + aionrs v0.2.16 安全修复
+
 - 基线：`dadcba1a1`（AionUi，仅 ISSUES 文档更新，代码与上包一致）+ AionCore `8b3b23f5`
 - 内容（自上一包 `f45832cd` 起共 9 个提交）：
   - `66863ff1`（AionCore）：aionrs 依赖升至 v0.2.12——SSE `data:` 无空格兼容（aionrs #273 / AionCore #1020）
@@ -65,6 +68,7 @@
 ## 2026-12-08
 
 ### 22:30 正式包：飞书卡片 ACK 修复
+
 - 基线：`7a432c2c2`（AionUi 代码；当前 HEAD `06076582f` 为 P5-69 的 docs 提交）+ AionCore `f45832cd`
 - 内容：
   - `395c5452`+`856d2d66`（AionCore）：飞书 ACK/卡片路由按官方 SDK 语义重写，DATA 帧回 ACK（`Lark DATA frame acked`，`biz_rt_ms` 为实际值）
@@ -80,6 +84,7 @@
 - 人工验收：MT-029 已由用户实测通过；MT-030～MT-032 本批未复验，保持 pending
 
 ### 21:36 飞书 ACK/卡片路由 + 快照清理 + 团队任务 null + 团队通知开关构建
+
 - 基线：`7a432c2c2`（AionUi）+ AionCore `3d16bca4`
 - 内容：
   - `395c5452`（AionCore）：飞书 ACK 与卡片路由按官方 SDK 语义重写——DATA 帧回 ACK（`biz_rt_ms`/`acked`），卡片 action 走官方路由（BUG-001/BUG-023 根因）
@@ -98,6 +103,7 @@
 - 人工验收：MT-029～MT-032
 
 ### 17:10 REQ-021 压缩修复 + REQ-009 建议文字样式构建
+
 - 基线：`3792c8a`（AionUi，代码）+ AionCore `4dbc8257`
 - 内容：
   - `a7fb2120`（AionCore）：压缩闩锁复位——读数低于 75% 时清除 `has_compacted`，真实压缩后可再次触发，仍高于阈值则保持闩锁避免每回合压缩；标记词 `[COMPACT_NOW]` 仅在独占一行时生效，正文引用不再误解发；重启后首回合用持久化 runtime 快照 seed `last_usage`，首回合不再漏提示
@@ -116,6 +122,7 @@
 - 人工验收：MT-025～MT-028；MT-024 需在新包重测
 
 ### 13:00 REQ-009 阶段2（AI 推荐建议）构建
+
 - 基线：`4799a3e`（AionUi）+ AionCore `754e35e3`
 - 内容：
   - `648293ec`+`00f8a729`+`754e35e3`（AionCore）：接入 CLI `--prompt-suggestions`——`--help` 能力探测、帧解析、`SessionEvent::ReplySuggestion`、`AgentStreamEvent` 映射、`background_stream` 出轮转发；IM 渠道忽略该帧；修复并发合并导致的参数重复注入

@@ -374,7 +374,10 @@ const SendBox: React.FC<{
     () => getLatestEventReplySuggest(messageList, Boolean(loading), conversationContext?.conversation_id),
     [messageList, loading, conversationContext?.conversation_id]
   );
-  const markerReplySuggest = useMemo(() => getLatestReplySuggest(messageList, Boolean(loading)), [messageList, loading]);
+  const markerReplySuggest = useMemo(
+    () => getLatestReplySuggest(messageList, Boolean(loading)),
+    [messageList, loading]
+  );
   const replySuggest = eventReplySuggest ?? markerReplySuggest;
   const [historyNavigationIndex, setHistoryNavigationIndex] = useState<number | null>(null);
   const historyDraftRef = useRef<string | null>(null);

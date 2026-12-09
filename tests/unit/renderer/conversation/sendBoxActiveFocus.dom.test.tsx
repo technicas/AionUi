@@ -21,9 +21,9 @@ const {
   uploadingRef: { current: false },
   messageWarningMock: vi.fn(),
   messageInfoMock: vi.fn(),
-    pasteOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
-    dragOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
-    messageListRef: { current: [] as unknown[] },
+  pasteOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
+  dragOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
+  messageListRef: { current: [] as unknown[] },
 }));
 
 vi.mock('react-i18next', () => ({
@@ -440,7 +440,9 @@ describe('SendBox selection→focus downward effect', () => {
   });
 
   it('adopts the suggestion with ArrowRight, fills the draft and never sends', async () => {
-    messageListRef.current = [assistantText(['是否确认？', '', '[REPLY_SUGGEST]是的[/REPLY_SUGGEST]'].join(String.fromCharCode(10)))];
+    messageListRef.current = [
+      assistantText(['是否确认？', '', '[REPLY_SUGGEST]是的[/REPLY_SUGGEST]'].join(String.fromCharCode(10))),
+    ];
     const onSend = vi.fn().mockResolvedValue(undefined);
 
     render(<SendBoxHarness initialValue='' onSend={onSend} />);

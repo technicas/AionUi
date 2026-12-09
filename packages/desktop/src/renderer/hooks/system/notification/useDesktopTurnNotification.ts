@@ -72,11 +72,7 @@ export const useDesktopTurnNotification = (): void => {
         // the user: it is off unless explicitly enabled. A teammate asking for
         // permission or an answer is NOT a report — suppressing it would leave
         // the task stuck with no signal, so confirmations keep the global rule.
-        if (
-          kind === 'turnCompleted' &&
-          conversationId &&
-          teammateConversationIds.has(conversationId)
-        ) {
+        if (kind === 'turnCompleted' && conversationId && teammateConversationIds.has(conversationId)) {
           return configService.get('system.teamReportNotificationEnabled') === true;
         }
         return true;

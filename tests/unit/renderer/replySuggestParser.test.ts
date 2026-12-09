@@ -148,7 +148,9 @@ describe('getLatestEventReplySuggest', () => {
   it('rejects empty, oversized, control-character and command-like suggestions', () => {
     expect(getLatestEventReplySuggest([replySuggestionEvent('   ')], false, 'conversation')).toBeNull();
     expect(getLatestEventReplySuggest([replySuggestionEvent('x'.repeat(101))], false, 'conversation')).toBeNull();
-    expect(getLatestEventReplySuggest([replySuggestionEvent(['line1', 'line2'].join('\n'))], false, 'conversation')).toBeNull();
+    expect(
+      getLatestEventReplySuggest([replySuggestionEvent(['line1', 'line2'].join('\n'))], false, 'conversation')
+    ).toBeNull();
     expect(getLatestEventReplySuggest([replySuggestionEvent('/clear')], false, 'conversation')).toBeNull();
     expect(getLatestEventReplySuggest([replySuggestionEvent(':command')], false, 'conversation')).toBeNull();
     // The CLI's own 100-char cap is the event limit (not the marker's 40).

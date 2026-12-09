@@ -2214,7 +2214,11 @@ export const channel = {
     {
       plugin_id: string;
       token: string;
-      extra_config?: { app_id?: string; app_secret?: string; domain?: import('@/common/types/channel/channel').LarkDomain };
+      extra_config?: {
+        app_id?: string;
+        app_secret?: string;
+        domain?: import('@/common/types/channel/channel').LarkDomain;
+      };
     }
   >('/api/channel/plugins/test'),
   getPendingPairings: withResponseMap(httpGet<RawPairing[], void>('/api/channel/pairings'), (raw) =>
