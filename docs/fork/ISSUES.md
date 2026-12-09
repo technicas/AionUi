@@ -59,6 +59,7 @@
 | BUG-030 | 缺陷 | aionui-file 两条目录树用例在 Windows 必失败（相对路径分隔符断言）             | 低     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 实测（AionCore d56b7d33 之前的 HEAD）：cargo test -p aionui-file --lib → 134 passed; 2 f… [详情](#bug-030)                                                               |
 | BUG-031 | 缺陷 | aionui-team 集成测试 3 条在 Windows 必失败（临时工作区路径断言写死 /）        | 低     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 实测（AionCore f5d6c0a3）：cargo test -p aionui-team → 128 passed; 3 failed（--lib 501… [详情](#bug-031)                                                                 |
 | BUG-033 | 缺陷 | Markdown 表格列宽不自适应，长文本列被压得过窄                                 | 中     | fixed（待打包实测）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 预览面板中每列硬设 120px 下限，6 列时长文本的摘要列被压窄、靠换行撑高；同文件在其他 MD 编辑器列宽更合理。 [详情](#bug-033)                                               |
+| BUG-034 | 缺陷 | MCP 检测命令超时后残留子进程，测试进程无法退出（AionCore）                    | 中     | fixing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 实测 `aionui-app --test mcp_e2e get_agent_configs` 测试体执行完但进程不退出（--exact >10 分钟），残留 mcp_e2e-\*.exe 锁住产物致 LNK1104。 [详情](#bug-034)               |
 
 <a id="bug-001"></a>
 
@@ -495,6 +496,20 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 按内容自适应分配列宽，窄窗口改为整表横向滚动。候选（需打包态实测对比后再定，禁止只凭推断选型）：① 去掉 td 的 120px 下限或大幅降低；② table 改 `width:max-content` + 容器 maxWidth 100%，或保留 auto 布局但只给短列（ID/类型/优先级/状态）设 `whiteSpace:nowrap`；③ td 加 `wordBreak:break-word`。`MarkdownTable`/`MarkdownTd` 被聊天与预览共用，两个场景都要验证并补测试。
 
 **已实现（2026-12-09）**：`MarkdownTd` 去掉 `minWidth:120px`，短列按内容宽度收缩、剩余空间给长列；新增 `wordBreak:break-word` 让长 token 换行而不撑宽整表。`markdownTableAlignment.dom.test.tsx` 增加断言（5 passed）。待打包态验证预览与聊天两个场景。
+
+<a id="bug-034"></a>
+
+### BUG-034 MCP 检测命令超时后残留子进程，测试进程无法退出（AionCore）
+
+**证据 / 根因**
+
+实测（AionCore，P5-94）：`cargo test --workspace` 跑 40 分钟被杀；定位 `aionui-app --test mcp_e2e get_agent_configs`，测试函数体已执行完（DIAG 打印 test done）但进程不退出，`--exact` 单跑 >10 分钟；期间残留 `mcp_e2e-*.exe` 锁住可执行文件，后续链接报 LNK1104。
+
+根因（代码事实）：`aionui-mcp/src/adapters/cli_helpers.rs` 的 `run_cli`/`run_cli_strict` 用 `tokio::time::timeout(..., builder.output())`。超时只 **drop 掉 future**，已 spawn 的子进程及其管道不回收；tokio 阻塞线程一直等管道 EOF，测试进程因此无法退出。本机装有 `qwen` 时 MCP sync 会触发 CLI 扫描，从而命中。
+
+**下一步**
+
+修复（处理中）：新增 `run_captured` —— 显式 spawn → 独立任务读 stdout/stderr → timeout 竞速 `child.wait()` → 超时 `kill_process_tree` 后回收并 abort 读取任务；`run_cli`/`run_cli_strict` 复用之。验证：单点用例能自然退出；`cargo test --workspace` 无 FAILED；clippy/fmt 绿。
 
 ## 二、已完成（fixed / verified / wontfix）
 
