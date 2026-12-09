@@ -17,9 +17,12 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    // CI runners (especially windows-2022) can be slow enough that dom tests
-    // rendering heavy components occasionally exceed the local 10s budget.
-    testTimeout: process.env.CI ? 30000 : 10000,
+    // Heavy dom tests (large dynamic imports, release-asset scripts) routinely
+    // exceed 10s when the whole suite runs in parallel — two of them measured
+    // 10.3s and 19.1s locally while passing in isolation. Use the CI budget
+    // (30s) everywhere so a slow machine is not reported as a failure; a real
+    // regression still fails on its assertion, not on the clock.
+    testTimeout: 30000,
     // Use projects to run different environments (Vitest 4+)
     projects: [
       // Node environment tests (existing tests)
