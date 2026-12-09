@@ -471,7 +471,11 @@
   },
   "refreshContext": {
     "description": "Normal çıktıya dönmek için bağlamı yenileyin (az miktarda ek kota kullanır)",
-    "pending": "Bağlam yenileme geliştiriliyor"
+    "pending": "Bağlam yenileme geliştiriliyor",
+    "success": "Bağlam yenilendi",
+    "failed": "Bağlam yenilenemedi",
+    "singleModel": "Yalnızca bir model var; yenilenemiyor",
+    "unavailable": "Bu sohbet bağlam yenilemeyi desteklemiyor"
   },
   "sideQuestion": {
     "title": "Kısa Soru",

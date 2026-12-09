@@ -486,7 +486,11 @@
   },
   "refreshContext": {
     "description": "Actualiser le contexte pour retrouver une sortie normale (consomme un peu de quota supplémentaire)",
-    "pending": "L'actualisation du contexte est en cours de développement"
+    "pending": "L'actualisation du contexte est en cours de développement",
+    "success": "Contexte actualisé",
+    "failed": "Échec de l’actualisation du contexte",
+    "singleModel": "Un seul modèle est disponible ; impossible d’actualiser",
+    "unavailable": "Cette conversation ne prend pas en charge l’actualisation du contexte"
   },
   "sideQuestion": {
     "title": "Question secondaire",

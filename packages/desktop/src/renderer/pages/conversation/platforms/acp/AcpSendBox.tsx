@@ -19,6 +19,7 @@ import FilePreview from '@/renderer/components/media/FilePreview';
 import HorizontalFileList from '@/renderer/components/media/HorizontalFileList';
 import { classifyConfigSetError, useAcpConfigOptions } from '@/renderer/hooks/agent/useAcpConfigOptions';
 import { useAcpModelInfo } from '@/renderer/hooks/agent/useAcpModelInfo';
+import { useRefreshContext } from '@/renderer/hooks/chat/useRefreshContext';
 import { useAutoTitle } from '@/renderer/hooks/chat/useAutoTitle';
 import { getSendBoxDraftHook, type FileOrFolderItem } from '@/renderer/hooks/chat/useSendBoxDraft';
 import { createSetUploadFile, useSendBoxFiles } from '@/renderer/hooks/chat/useSendBoxFiles';
@@ -186,16 +187,21 @@ const AcpSendBox: React.FC<{
     model_info,
     canSwitch: canSwitchModel,
     selectModel,
+    modelOptionId,
+    setConfigOption,
   } = useAcpModelInfo({
     conversation_id,
     backend,
     prepareRuntime: prepareRuntimeConfig,
     prepareSetRuntime: teamPermission?.warmupSession,
     configOptionsPort: teamPermission?.configOptionsPort,
-    enabled: isMobile,
+    // Always enabled: `/refresh` needs the model list on desktop too, not only
+    // for the mobile model sheet.
+    enabled: true,
     onSelectModelSuccess: () => Message.success(t('agent.model.switchSuccess')),
     onSelectModelFailed: (_modelId, error) => Message.error(t(configErrorMessageKey(error))),
   });
+  const refreshContext = useRefreshContext({ model_info, modelOptionId, setConfigOption });
   useEffect(() => {
     if (!runtimeMode?.currentValue) return;
     setCurrentMode(runtimeMode.currentValue);
@@ -819,6 +825,7 @@ Please check your local CLI tool authentication status`,
       />
       <CrossSessionDisabledBanner />
       <SendBox
+        onRefreshContext={refreshContext.run}
         onMobilePlusClick={isMobile ? () => setIsMobileSheetOpen(true) : undefined}
         value={content}
         onChange={handleContentChange}

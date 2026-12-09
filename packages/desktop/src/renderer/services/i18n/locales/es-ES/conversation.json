@@ -487,7 +487,11 @@
   },
   "refreshContext": {
     "description": "Actualizar el contexto para recuperar una salida normal (consume una pequeña cantidad extra de cuota)",
-    "pending": "La actualización del contexto está en desarrollo"
+    "pending": "La actualización del contexto está en desarrollo",
+    "success": "Contexto actualizado",
+    "failed": "No se pudo actualizar el contexto",
+    "singleModel": "Solo hay un modelo disponible; no se puede actualizar",
+    "unavailable": "Esta conversación no admite actualizar el contexto"
   },
   "sideQuestion": {
     "title": "Pregunta lateral",

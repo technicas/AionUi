@@ -52,6 +52,7 @@ import { Button, Input, Message, Tag, Tooltip } from '@arco-design/web-react';
 import { CloseSmall, Plus, Quote } from '@icon-park/react';
 import { chatFileRefKey } from '@/common/types/chatFile';
 import type { SlashCommandItem } from '@/common/chat/slash/types';
+import type { RefreshContextResult } from '@/renderer/hooks/chat/useRefreshContext';
 import { buildSkillSlashCommands, mergeSlashCommands } from '@/common/chat/slash/mergeSlashCommands';
 import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -265,6 +266,12 @@ const SendBox: React.FC<{
   /** The agent's command catalogue is still being fetched (AGENT_NOT_READY retries). */
   slash_commands_loading?: boolean;
   onSlashBuiltinCommand?: (name: string) => void;
+  /**
+   * REQ-020: perform the local `/refresh` action (switch model out and back).
+   * Provided by ACP send boxes; omitted elsewhere, where the command reports
+   * itself as unavailable.
+   */
+  onRefreshContext?: () => Promise<RefreshContextResult>;
   hasPendingAttachments?: boolean;
   enableBtw?: boolean;
   allowSendWhileLoading?: boolean;
@@ -326,6 +333,7 @@ const SendBox: React.FC<{
   slash_commands = [],
   slash_commands_loading = false,
   onSlashBuiltinCommand,
+  onRefreshContext,
   hasPendingAttachments = false,
   enableBtw = false,
   allowSendWhileLoading = false,
@@ -1577,20 +1585,30 @@ const SendBox: React.FC<{
   );
 
   // REQ-020 `/refresh`: local command that resets the model context so a
-  // degenerated long conversation can produce normal output again. The final
-  // action is pending the backend investigation (likely restart_runtime +
-  // resume); until it lands this only acknowledges the command.
+  // degenerated long conversation can produce normal output again. The ACP send
+  // box supplies the model-switch action; nothing is sent to the conversation.
   const refreshContextInFlightRef = useRef(false);
   const runContextRefresh = useCallback(async () => {
     if (refreshContextInFlightRef.current) return;
     refreshContextInFlightRef.current = true;
     try {
-      // TODO(REQ-020): replace with the confirmed runtime refresh action.
-      Message.info(t('conversation.refreshContext.pending'));
+      const result = onRefreshContext ? await onRefreshContext() : 'unavailable';
+      if (result === 'success') {
+        Message.success(t('conversation.refreshContext.success'));
+      } else if (result === 'single') {
+        Message.warning(t('conversation.refreshContext.singleModel'));
+      } else if (result === 'unavailable') {
+        Message.warning(t('conversation.refreshContext.unavailable'));
+      } else if (result === 'failed') {
+        Message.error(t('conversation.refreshContext.failed'));
+      }
+      // 'busy' — a refresh is already running; ignore the duplicate silently.
+    } catch {
+      Message.error(t('conversation.refreshContext.failed'));
     } finally {
       refreshContextInFlightRef.current = false;
     }
-  }, [t]);
+  }, [onRefreshContext, t]);
 
   const sendMessageHandler = () => {
     if (/^\/refresh\s*$/i.test(input.trim())) {

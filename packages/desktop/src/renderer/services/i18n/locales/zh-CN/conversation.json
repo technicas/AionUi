@@ -486,7 +486,11 @@
   },
   "refreshContext": {
     "description": "刷新上下文以恢复正常输出（会额外消耗少量额度）",
-    "pending": "刷新上下文功能开发中"
+    "pending": "刷新上下文功能开发中",
+    "success": "上下文已刷新",
+    "failed": "刷新上下文失败",
+    "singleModel": "当前只有一种模型，无法刷新",
+    "unavailable": "当前会话不支持刷新上下文"
   },
   "sideQuestion": {
     "title": "顺便问一下",

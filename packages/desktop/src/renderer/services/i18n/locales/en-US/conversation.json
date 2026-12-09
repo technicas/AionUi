@@ -486,7 +486,11 @@
   },
   "refreshContext": {
     "description": "Refresh the context to recover normal output (uses a small amount of extra quota)",
-    "pending": "Context refresh is under development"
+    "pending": "Context refresh is under development",
+    "success": "Context refreshed",
+    "failed": "Failed to refresh the context",
+    "singleModel": "Only one model is available; cannot refresh",
+    "unavailable": "This conversation does not support refreshing the context"
   },
   "sideQuestion": {
     "title": "Side Question",

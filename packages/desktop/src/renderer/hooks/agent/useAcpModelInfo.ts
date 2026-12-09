@@ -34,6 +34,8 @@ export type UseAcpModelInfoResult = {
   isLoading: boolean;
   isSetting: boolean;
   selectModel: (model_id: string) => void;
+  /** Config-option id backing the model selector (needed to switch directly). */
+  modelOptionId: string | null;
   thoughtLevel: AcpDerivedOption | null;
   setStatus: AcpConfigSetStatus;
   setConfigOption: (optionId: string, value: string) => Promise<AcpConfigOptionDto[]>;
@@ -168,6 +170,7 @@ export const useAcpModelInfo = ({
     isLoading: !model_info && isLoading,
     isSetting: setStatus.state === 'setting' && setStatus.optionId === model?.id,
     selectModel,
+    modelOptionId: model?.id ?? null,
     thoughtLevel,
     setStatus,
     setConfigOption,

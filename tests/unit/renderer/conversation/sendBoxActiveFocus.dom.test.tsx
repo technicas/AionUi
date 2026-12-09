@@ -13,6 +13,8 @@ const {
   uploadingRef,
   messageWarningMock,
   messageInfoMock,
+  messageSuccessMock,
+  messageErrorMock,
   pasteOptionsRef,
   dragOptionsRef,
   messageListRef,
@@ -21,6 +23,8 @@ const {
   uploadingRef: { current: false },
   messageWarningMock: vi.fn(),
   messageInfoMock: vi.fn(),
+  messageSuccessMock: vi.fn(),
+  messageErrorMock: vi.fn(),
   pasteOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
   dragOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
   messageListRef: { current: [] as unknown[] },
@@ -127,8 +131,11 @@ vi.mock('@arco-design/web-react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@arco-design/web-react')>();
   return Object.assign({}, actual, {
     Message: Object.assign({}, actual.Message, {
-      // Static Message.info is what SendBox uses for /refresh's acknowledgement.
+      // Static toast methods used by /refresh result handling.
       info: messageInfoMock,
+      success: messageSuccessMock,
+      error: messageErrorMock,
+      warning: messageWarningMock,
       useMessage: () => [
         { warning: messageWarningMock, error: vi.fn(), success: vi.fn(), info: messageInfoMock },
         null,
@@ -183,6 +190,7 @@ const SendBoxHarness = ({
   initialValue = '',
   onSend = vi.fn().mockResolvedValue(undefined),
   onAddToDraft,
+  onRefreshContext,
   hasPendingAttachments = false,
 }: {
   active?: boolean;
@@ -191,6 +199,7 @@ const SendBoxHarness = ({
   initialValue?: string;
   onSend?: (message: string) => Promise<void | false>;
   onAddToDraft?: () => void;
+  onRefreshContext?: () => Promise<'success' | 'single' | 'unavailable' | 'failed' | 'busy'>;
   hasPendingAttachments?: boolean;
 }) => {
   const [value, setValue] = useState(initialValue);
@@ -206,6 +215,7 @@ const SendBoxHarness = ({
       onFocused={onFocused}
       disabled={disabled}
       onAddToDraft={onAddToDraft}
+      onRefreshContext={onRefreshContext}
       hasPendingAttachments={hasPendingAttachments || attachedFiles.length > 0}
       onFilesAdded={(files) => setAttachedFiles((prev) => [...prev, ...files.map((file) => file.path)])}
     />
@@ -508,29 +518,44 @@ describe('SendBox selection→focus downward effect', () => {
 
   it('runs /refresh as a local command without sending a message', async () => {
     const onSend = vi.fn().mockResolvedValue(undefined);
-    messageInfoMock.mockClear();
+    const onRefreshContext = vi.fn().mockResolvedValue('success');
+    messageSuccessMock.mockClear();
 
-    render(<SendBoxHarness initialValue='' onSend={onSend} />);
+    render(<SendBoxHarness initialValue='' onSend={onSend} onRefreshContext={onRefreshContext} />);
     const textarea = screen.getByTestId('sendbox-input') as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: '/refresh' } });
     fireEvent.keyDown(textarea, { key: 'Enter', code: 'Enter' });
 
-    await waitFor(() => expect(messageInfoMock).toHaveBeenCalledWith('conversation.refreshContext.pending'));
+    await waitFor(() => expect(onRefreshContext).toHaveBeenCalledTimes(1));
+    expect(messageSuccessMock).toHaveBeenCalledWith('conversation.refreshContext.success');
     expect(onSend).not.toHaveBeenCalled();
     expect(textarea.value).toBe('');
   });
 
   it('intercepts /refresh on the send button as well', async () => {
     const onSend = vi.fn().mockResolvedValue(undefined);
-    messageInfoMock.mockClear();
+    const onRefreshContext = vi.fn().mockResolvedValue('success');
+    messageSuccessMock.mockClear();
 
-    render(<SendBoxHarness initialValue='' onSend={onSend} />);
+    render(<SendBoxHarness initialValue='' onSend={onSend} onRefreshContext={onRefreshContext} />);
     const textarea = screen.getByTestId('sendbox-input') as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: '/refresh' } });
     fireEvent.click(screen.getByTestId('sendbox-send-btn'));
 
-    await waitFor(() => expect(messageInfoMock).toHaveBeenCalledWith('conversation.refreshContext.pending'));
+    await waitFor(() => expect(onRefreshContext).toHaveBeenCalledTimes(1));
     expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('explains a single-model conversation when /refresh cannot switch', async () => {
+    const onRefreshContext = vi.fn().mockResolvedValue('single');
+    messageWarningMock.mockClear();
+
+    render(<SendBoxHarness initialValue='' onRefreshContext={onRefreshContext} />);
+    const textarea = screen.getByTestId('sendbox-input') as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: '/refresh' } });
+    fireEvent.keyDown(textarea, { key: 'Enter', code: 'Enter' });
+
+    await waitFor(() => expect(messageWarningMock).toHaveBeenCalledWith('conversation.refreshContext.singleModel'));
   });
 
   it('shows no placeholder when the latest reply has no marker', () => {

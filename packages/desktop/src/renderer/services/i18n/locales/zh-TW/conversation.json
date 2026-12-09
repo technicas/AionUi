@@ -486,7 +486,11 @@
   },
   "refreshContext": {
     "description": "重新整理上下文以恢復正常輸出（會額外消耗少量額度）",
-    "pending": "重新整理上下文功能開發中"
+    "pending": "重新整理上下文功能開發中",
+    "success": "已重新整理上下文",
+    "failed": "重新整理上下文失敗",
+    "singleModel": "目前只有一種模型，無法重新整理",
+    "unavailable": "目前對話不支援重新整理上下文"
   },
   "sideQuestion": {
     "title": "順便問一下",

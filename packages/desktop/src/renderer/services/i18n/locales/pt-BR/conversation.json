@@ -492,7 +492,11 @@
   },
   "refreshContext": {
     "description": "Atualizar o contexto para recuperar a saída normal (consome um pouco de cota extra)",
-    "pending": "A atualização do contexto está em desenvolvimento"
+    "pending": "A atualização do contexto está em desenvolvimento",
+    "success": "Contexto atualizado",
+    "failed": "Falha ao atualizar o contexto",
+    "singleModel": "Apenas um modelo disponível; não é possível atualizar",
+    "unavailable": "Esta conversa não suporta atualizar o contexto"
   },
   "sideQuestion": {
     "title": "Pergunta Paralela",
