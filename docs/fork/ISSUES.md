@@ -60,6 +60,7 @@
 | BUG-031 | 缺陷 | aionui-team 集成测试 3 条在 Windows 必失败（临时工作区路径断言写死 /）        | 低     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 实测（AionCore f5d6c0a3）：cargo test -p aionui-team → 128 passed; 3 failed（--lib 501… [详情](#bug-031)                                                                 |
 | BUG-033 | 缺陷 | Markdown 表格列宽不自适应，长文本列被压得过窄                                 | 中     | fixed（待打包实测）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 预览面板中每列硬设 120px 下限，6 列时长文本的摘要列被压窄、靠换行撑高；同文件在其他 MD 编辑器列宽更合理。 [详情](#bug-033)                                               |
 | BUG-034 | 缺陷 | MCP 检测命令超时后残留子进程，测试进程无法退出（AionCore）                    | 中     | fixing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 实测 `aionui-app --test mcp_e2e get_agent_configs` 测试体执行完但进程不退出（--exact >10 分钟），残留 mcp_e2e-\*.exe 锁住产物致 LNK1104。 [详情](#bug-034)               |
+| REQ-024 | 需求 | 长程稳定性：空闲回收与重建导致「时不时断」，需保障会话连续性                  | 高     | open（计划 fork.4）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 会话空闲 10 分钟（团队 30 分钟）后回收 CLI 进程，下次消息重建且前端无「恢复中」提示，长任务体验像被中断；日志无崩溃。 [详情](#req-024)                                   |
 
 <a id="bug-001"></a>
 
@@ -510,6 +511,28 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 **下一步**
 
 修复（处理中）：新增 `run_captured` —— 显式 spawn → 独立任务读 stdout/stderr → timeout 竞速 `child.wait()` → 超时 `kill_process_tree` 后回收并 abort 读取任务；`run_cli`/`run_cli_strict` 复用之。验证：单点用例能自然退出；`cargo test --workspace` 无 FAILED；clippy/fmt 绿。
+
+<a id="req-024"></a>
+
+### REQ-024 长程稳定性：空闲回收与重建导致「时不时断」，需保障会话连续性
+
+**证据 / 根因**
+
+用户反馈（2026-12-09）：AI 工具的长程能力很重要，现在「时不时断」，不可接受。
+
+事实（代码）：`aionui-ai-agent/src/idle_scanner.rs` 默认单独会话空闲 600s、团队会话 1800s 后回收；`collect_idle` 只回收 `None | Finished` 且超过阈值的 ACP 任务，运行中的回合不会被杀（活跃租约、后台任务另有保护）。重建走 `Conversation runtime recovered`（warmup）。
+
+事实（日志）：12/07 Idle kill 31 / recovered 78；12/08 42 / 96；12/09（至 16:18）13 / 18；12/07–09 无 panic、无 ERROR、无进程重启。次数偏高与这两天大量测试会话的使用强度相关。
+
+推断：用户感知的「断」= 空闲回收后的重建窗口 + 前端无明确恢复状态；不是崩溃，也不是最近改动引入。
+
+**下一步**
+
+1. 空闲阈值可配置并延长默认值（10 分钟对长任务偏短）；
+2. 页面打开或近期有交互的会话不参与回收；
+3. 重建期间前端显示「正在恢复会话」，避免静默等待被当成断线；
+4. 恢复后校验上下文锚点与消息历史无缝续接。
+   计划 fork.4 实现，先于其他非紧急需求。
 
 ## 二、已完成（fixed / verified / wontfix）
 
