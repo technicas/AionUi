@@ -13,8 +13,23 @@
 | 2.2.2-fork.3 | 2026-12-09 | `b2650d3a2` | `36c4d02f`    | `d72ef77c..36c4d02f`（3 个提交）+ AionUi `4af386ff7..b2650d3a2`                | `a88cba2bb2694a47892877cbfc5efee21822d10cf1a676b621bd824e54336b7b`（正式包） |
 | 2.2.2-fork.4 | 2026-12-09 | `2fc1c54cb` | `d1c8b6c7`    | `36c4d02f..d1c8b6c7`（1 个提交）+ AionUi `b2650d3a2..2fc1c54cb`（ISSUES 文档） | `1ea1ad3633e83ec7a2af38729a1e44b55fd624a234e061114d8f9a159e40fbf6`（正式包） |
 | 2.2.2-fork.5 | 2026-12-09 | `61cd50e21` | `32327c5c`    | `d1c8b6c7..32327c5c`（5 个提交）+ AionUi `3cf2ad031..61cd50e21`（含 REQ-024/025、/refresh） | `d38ca7f543ee1671f0d0e73c074968a8304723e632b5c05c72dc3ec288bceb4a`（正式包） |
+| 2.2.2-fork.6 | 2026-12-10 | `eeacd7701` | `91d2b0c6`    | `32327c5c..91d2b0c6`（1 个提交）+ AionUi `61cd50e21..eeacd7701`（ISSUES 文档） | `5e3f0e4665754c007eeab67d5a3150b4ee245d0305db25f7ae667ec1ba3f2731`（正式包） |
 
-## 2026-12-09
+## 2026-12-10
+
+### 00:12 正式包 2.2.2-fork.6（BUG-042 咨询回合答案丢失修复）
+- 基线：`eeacd7701`（AionUi）+ AionCore `91d2b0c6`
+- 内容：
+  - `91d2b0c6`（AionCore）：咨询回合在 `finish()` 之后读取 `requested`（单独一行的 `[COMPACT_NOW]` 不再被当成正文）；累计咨询流式文本并把 `result_text`/delta 交给 resolver；接受延迟 result 帧作为答案载体（仍不展示）；当 terminal 已结算一次未完成的压缩时跳过本次咨询；日志只记答案载体与长度，不记内容
+- 版本：根 `package.json` → `2.2.2-fork.6`
+- 安装包：`D:\AionUi\.build\pack-out-p900\AionUi-2.2.2-fork.6-win-x64.exe` 192,885,008 B
+- sha256：`5e3f0e4665754c007eeab67d5a3150b4ee245d0305db25f7ae667ec1ba3f2731`
+- 打包内 aioncore：`cb954eab380fe12f2798df05f91e74d4c0cfe5ba375ee0a470bfd0e4747f612c`（99,932,672 B；AionCore 91d2b0c6 构建，与源二进制一致）
+- 迁移：046=0、045=6（字符串计数；数据库保持 45）
+- 静态抽查：打包内 aioncore 含 `compact consult: resolving on the deferred result frame`=1；asar 版本 `2.2.2-fork.6`
+- 构建入口：`AIONUI_BACKEND_LOCAL_BINARY=D:\AionUi\.build\aioncore-target\release\aioncore.exe` + `AIONUI_PACK_OUT_DIR=D:\AionUi\.build\pack-out-p900` + `node scripts/build-with-builder.js x64 --win --x64`，exit 0 / 441s
+- 未触碰 `D:\AionUi\App`：构建前后 87 项快照 diff 为空
+- 人工验收：MT-050
 
 ### 23:23 正式包 2.2.2-fork.5（BUG-041 + REQ-024 + REQ-025）
 - 基线：`61cd50e21`（AionUi）+ AionCore `32327c5c`（本地 ahead 7，未推送；按要求用本地代码构建）
