@@ -65,6 +65,7 @@
 | BUG-036 | 缺陷 | 端口探测测试在 Windows 上超过 120 秒，拖慢全量测试                            | 低     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `port_timeout_on_no_listener` 用 `start_paused`，但 `is_port_listening` 的真实 `TcpStream::connect` 不受虚拟时钟控制；Windows 上部分端口等待系统超时。 [详情](#bug-036)  |
 | BUG-037 | 缺陷 | aionrs 会话不产生 usage，REQ-023 压缩咨询对 aionrs 不可达                     | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | QA 冒烟：aionrs 会话 75 回合上报 6.2 万 usage，0 次咨询；UsageDelta 仅 claude/acp/antigravity 产生，manager/aionrs 无 usage 处理。 [详情](#bug-037)                      |
 | BUG-038 | 缺陷 | `.cmd/.bat` 扩展钩子缺 `/C`，status=0 但脚本未执行                            | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | lifecycle.rs 对 cmd 只传脚本路径；对照实验 `cmd.exe /C script.cmd` 才真正执行。 [详情](#bug-038)                                                                         |
+| BUG-039 | 缺陷 | 扩展路径含空格时 `.ps1` 钩子失败（路径被空格截断）                            | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | QA p5104：含空格扩展根下 .ps1 onInstall exit_code=1，日志「无法将 …\p5104 项识别为 cmdlet」；无空格路径通过。 [详情](#bug-039)                                           |
 | BUG-035 | 缺陷 | 点击文档内锚点链接会弹出登录窗口，应页内滚动                                  | 中     | fixed（待打包实测）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 预览与聊天都把 `#bug-022` 这类 hash 链接当外链：预览渲染 `target=_blank`、聊天调 openExternal，结果弹出登录页。 [详情](#bug-035)                                         |
 
 <a id="bug-001"></a>
@@ -644,6 +645,22 @@ QA 独立冒烟（P5-101）：`.ps1`/`.sh` 钩子执行成功；`.cmd` 日志报
 **下一步**
 
 最小修复：cmd/bat 分发返回 `vec!["/C", script]`；显式 interpreter 为 cmd 时同样处理。补单测断言 argv 包含 `/C`，并加一个真实执行的集成用例（Windows）。
+
+<a id="bug-039"></a>
+
+### BUG-039 扩展路径含空格时 `.ps1` 钩子失败（路径被空格截断）
+
+**证据 / 根因**
+
+QA 小冒烟（fork.4，P5-104）：扩展根目录含空格时，`.ps1` onInstall 钩子 `exit_code=1`，日志原文：
+`无法将"C:\Users\pyzn\AppData\Local\Temp\p5104"项识别为 cmdlet…`——脚本路径在空格处被截断。
+对照：同一脚本在无空格路径下通过（`ps1-ok`）；node 参数数组直接调用 powershell 成功；`cmd /c` 包裹同样失败，错误一致。
+
+推断（未定位到代码行）：`powershell -File <script>` 的命令行拼装对含空格路径未加引号/转义，PowerShell 把空格前部分当作脚本路径。`.cmd/.bat/.sh` 的含空格路径在本次冒烟中通过。
+
+**下一步**
+
+定位 `lifecycle.rs` 的 ps1 分发参数构造，确保脚本路径作为单个带引号参数传给 `-File`（或用 `-File "…"` 显式引号语义）；补含空格路径的单测/真机用例。
 
 ## 二、已完成（fixed / verified / wontfix）
 
