@@ -18,6 +18,7 @@ This repository is a self-maintained fork. Before starting any fork work:
 10. **Versioning**: every build follows `docs/fork/VERSIONING.md` — occupy a new `2.2.2-fork.N` in the CHANGELOG map before building; versions are never reused.
 11. **Test cost discipline**: during development, verify only the affected scope (the changed crate/package plus format and lint). The full suite is the push gate's job and runs once there. Do not run the full suite after every intermediate change — it duplicates the gate, and in a large Rust workspace it blocks the single writer for 30–45 minutes. Batch local commits and push at a milestone; run the full gate once before pushing and before building a release.
 12. **Gate progress visible**: when running `just push` / `just docs-push` or any long gate, open a live tracking window as well (PowerShell `Get-Content <log> -Wait -Tail 30`) and put the log path in the first line of the report. Report once whenever the stage changes (lint / fmt / typecheck / i18n / test / push).
+13. **One full gate per machine**: never run a full suite in two repositories at the same time. Concurrent full gates saturate the CPU (observed: 100% and 26 build processes), slow the other gate's tests and cause timeout-type flakes. Serialize gates; wait for the other repository's gate to finish before starting yours.
 
 ## Code Conventions
 
