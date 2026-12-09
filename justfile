@@ -327,7 +327,19 @@ check: lint fmt-check typecheck i18n-check
 
 # Pre-push gate: lint + format check + typecheck + i18n + test, then push
 # Uses --quiet to suppress warnings (exit code is still non-zero on errors)
-push *ARGS: lint-strict fmt-check typecheck i18n-check test
+# Stage markers are echoed so a tail window shows progress; behavior/exit codes unchanged.
+push *ARGS:
+    @echo "==> [1/6] lint-strict"
+    @just lint-strict
+    @echo "==> [2/6] fmt-check"
+    @just fmt-check
+    @echo "==> [3/6] typecheck"
+    @just typecheck
+    @echo "==> [4/6] i18n-check"
+    @just i18n-check
+    @echo "==> [5/6] test"
+    @just test
+    @echo "==> [6/6] push"
     git push {{ ARGS }}
 
 # Push documentation-only changes: format-check the changed Markdown, then push.
