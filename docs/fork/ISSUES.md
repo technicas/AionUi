@@ -62,6 +62,7 @@
 | BUG-034 | 缺陷 | MCP 检测命令超时后残留子进程，测试进程无法退出（AionCore）                    | 中     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 实测 `aionui-app --test mcp_e2e get_agent_configs` 测试体执行完但进程不退出（--exact >10 分钟），残留 mcp_e2e-\*.exe 锁住产物致 LNK1104。 [详情](#bug-034)               |
 | REQ-024 | 需求 | 长程稳定性：空闲回收与重建导致「时不时断」，需保障会话连续性                  | 高     | open（计划 fork.4）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 会话空闲 10 分钟（团队 30 分钟）后回收 CLI 进程，下次消息重建且前端无「恢复中」提示，长任务体验像被中断；日志无崩溃。 [详情](#req-024)                                   |
 | REQ-025 | 需求 | 团队活动期间编辑助手规则后需即时生效，无需新建团队                            | 高     | open（计划 fork.4）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 设置→助手→规则已有编辑入口（RulesSection.tsx），但会话创建时把规则快照写入 DB，运行中的团队会话不重读；重启软件也无效。 [详情](#req-025)                                 |
+| BUG-036 | 缺陷 | 端口探测测试在 Windows 上超过 120 秒，拖慢全量测试                            | 低     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `port_timeout_on_no_listener` 用 `start_paused`，但 `is_port_listening` 的真实 `TcpStream::connect` 不受虚拟时钟控制；Windows 上部分端口等待系统超时。 [详情](#bug-036)  |
 | BUG-035 | 缺陷 | 点击文档内锚点链接会弹出登录窗口，应页内滚动                                  | 中     | fixed（待打包实测）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 预览与聊天都把 `#bug-022` 这类 hash 链接当外链：预览渲染 `target=_blank`、聊天调 openExternal，结果弹出登录页。 [详情](#bug-035)                                         |
 
 <a id="bug-001"></a>
@@ -583,6 +584,29 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 4. 一致性：成员逐个生效期间可能出现规则版本不一致，需可观测（日志记录会话、版本、结果）；
 5. 回滚：保存失败或重建失败保留旧快照，不静默降级。
    计划 fork.4 实现，与 REQ-024 同批评估。
+
+<a id="bug-036"></a>
+
+### BUG-036 端口探测测试在 Windows 上超过 120 秒，拖慢全量测试
+
+**证据 / 根因**
+
+实测（2026-12-09，AionCore `just push`）：nextest 并行跑到 `aionui-office watch_manager::tests::port_timeout_on_no_listener` 时标记 `SLOW [>120.000s]`，其余 9415 个测试已完成。
+
+代码事实：
+
+- 轮询超时为 15 秒：`POLL_INTERVAL_MS = 100ms` × `POLL_MAX_ATTEMPTS = 150`（`watch_manager.rs:16-17`）；
+- 测试使用 `#[tokio::test(start_paused = true)]`，`tokio::time::sleep` 走虚拟时间；
+- 但 `is_port_listening`（`port.rs:11`）调用真实 `TcpStream::connect(("127.0.0.1", port))`，真实网络 IO 不受虚拟时钟控制；Windows 对部分端口的 connect 会等待系统 TCP 超时。
+- 结果：15 秒逻辑超时失效，测试实际耗时远超预期，成为全量测试的尾部长尾。
+
+**下一步**
+
+修复方向（后续排期，不阻塞当前门禁）：
+
+1. 给 `is_port_listening` 的 connect 加显式超时（`tokio::time::timeout` 或 socket2 `connect_timeout`），未监听端口快速返回 false；
+2. 或为测试注入可替换的探测函数（mock），保留原断言与 15 秒语义；
+3. 不改生产行为（生产轮询仍是 15 秒上限），只让探测路径有界。
 
 ## 二、已完成（fixed / verified / wontfix）
 
