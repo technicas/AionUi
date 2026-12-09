@@ -32,7 +32,7 @@ import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import { describe, expect, it } from 'vitest';
 
-import { MARKDOWN_REMARK_PLUGINS } from '@renderer/components/Markdown/markdownComponents';
+import { MARKDOWN_REMARK_PLUGINS, MarkdownTd } from '@renderer/components/Markdown/markdownComponents';
 import { createInitStyle } from '@renderer/components/Markdown/ShadowView';
 
 const PREVIEW_CSS_PATH = path.resolve(__dirname, '../../../packages/desktop/src/renderer/styles/markdown.css');
@@ -86,6 +86,26 @@ describe('preview surface (markdown.css) table header alignment', () => {
 
     expect(th, 'markdown.css must still carry a `.aionui-markdown :where(th)` rule').toBeDefined();
     expect(th?.style.getPropertyValue('text-align')).toBe('start');
+  });
+});
+
+describe('table cells size to their content', () => {
+  it('imposes no minimum width on td, so short columns stay narrow', () => {
+    const { container } = render(
+      <table>
+        <tbody>
+          <tr>
+            <MarkdownTd node={{}}>ID</MarkdownTd>
+          </tr>
+        </tbody>
+      </table>
+    );
+
+    const td = container.querySelector('td');
+    expect(td).not.toBeNull();
+    expect(td?.style.minWidth).toBe('');
+    // Long unbroken tokens (paths, URLs) must wrap instead of widening the table.
+    expect(td?.style.wordBreak).toBe('break-word');
   });
 });
 

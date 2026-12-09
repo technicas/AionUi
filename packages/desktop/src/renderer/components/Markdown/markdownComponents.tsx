@@ -89,7 +89,9 @@ export const MarkdownTable = ({ node: _node, ...rest }: Record<string, unknown>)
   </div>
 );
 
-/** Table-cell override shared by the chat and preview renderers: consistent padding + borders. */
+/** Table-cell override shared by the chat and preview renderers: consistent padding + borders.
+ *  No minimum width — narrow columns (ID, type) size to their content and the
+ *  remaining space goes to long columns, which wrap instead of being squeezed. */
 export const MarkdownTd = ({ node: _node, ...rest }: Record<string, unknown>) => (
   <td
     {...(rest as React.TdHTMLAttributes<HTMLTableCellElement>)}
@@ -97,7 +99,7 @@ export const MarkdownTd = ({ node: _node, ...rest }: Record<string, unknown>) =>
       ...(rest as { style?: React.CSSProperties }).style,
       padding: '8px',
       border: '1px solid var(--bg-3)',
-      minWidth: '120px',
+      wordBreak: 'break-word',
     }}
   />
 );
