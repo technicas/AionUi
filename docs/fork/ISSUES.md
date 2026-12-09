@@ -58,6 +58,7 @@
 | REQ-023 | 需求 | 主动压缩咨询：≥60% 时每回合停顿后由软件询问模型是否压缩（占用每涨 1% 问一次） | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 用户观察（代码事实）：现有 60% 提示附在出站 user 消息末尾，模型看到时正在开始干活，几乎不会主动标记压缩；实际保障只有 75% 强制。方案：回合 te… [详情](#req-023)          |
 | BUG-030 | 缺陷 | aionui-file 两条目录树用例在 Windows 必失败（相对路径分隔符断言）             | 低     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 实测（AionCore d56b7d33 之前的 HEAD）：cargo test -p aionui-file --lib → 134 passed; 2 f… [详情](#bug-030)                                                               |
 | BUG-031 | 缺陷 | aionui-team 集成测试 3 条在 Windows 必失败（临时工作区路径断言写死 /）        | 低     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 实测（AionCore f5d6c0a3）：cargo test -p aionui-team → 128 passed; 3 failed（--lib 501… [详情](#bug-031)                                                                 |
+| BUG-033 | 缺陷 | Markdown 表格列宽不自适应，长文本列被压得过窄                                 | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 预览面板中每列硬设 120px 下限，6 列时长文本的摘要列被压窄、靠换行撑高；同文件在其他 MD 编辑器列宽更合理。 [详情](#bug-033)                                               |
 
 <a id="bug-001"></a>
 
@@ -93,7 +94,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 
 **下一步**
 
-置前方案：① 调用前 `AllowSetForegroundWindow(ASFW_ANY)`；② 调后枚举 `IShellWindows` 取目标窗口 HWND，`ShowWindow(SW_RESTORE)` + `SetForegroundWindow`；③ 若仍被前台锁拦截，`AttachThreadInput` 附加到目标窗口线程后再 `SetForegroundWindow`。三条需实测哪条在当前环境有效。**AionCore 16f8fe40** 已实现：`IShellWindows::FindWindowSW` 取 HWND（最多重试 3 次）→ `ShowWindow(SW_RESTORE)` + `SetForegroundWindow` → 失败 `AttachThreadInput` 重试；全部失败只 warn。产物 sha256 `72c99e09…`。**但 Rust 侧不保证成功**（Win10/11 前台锁），确定性方案在 Electron：AionUi 窗口是前台进程，调用 `shell.showItemInFolder` 不受前台锁限制；前端解析后已是绝对路径，可走本地 IPC，后端保留 WebUI 回退。**方案已批准**：新增本地 provider `shell.reveal-in-folder-local`，主进程校验 `isAbsolute`+`existsSync` 后调 Electron `shell.showItemInFolder`；统一封装，Electron 走本地、WebUI 回退 HTTP。改动点：InlinePathCode、PreviewPanel(filePath 分支)、useUpdateNotificationController 两处。**残余**：PreviewPanel 的 `projectRef` 分支走后端 `fs.reveal`，需后端把绝对路径交给前端，单列后续。**已实现 `7a82962`**：新增本地 provider `shell.reveal-in-folder-local`（主进程 `isAbsolute`+`existsSync` 校验后调 Electron `shell.showItemInFolder`），renderer 统一封装 `revealPathInFolder`（Electron 本地 / WebUI HTTP，本地 false 不回退、异常才回退），切换 InlinePathCode、PreviewPanel(filePath)、更新通知两处；32+5 passed。**待出包实测**前台弹出与选中
+置前方案：① 调用前 `AllowSetForegroundWindow(ASFW_ANY)`；② 调后枚举 `IShellWindows` 取目标窗口 HWND，`ShowWindow(SW_RESTORE)` + `SetForegroundWindow`；③ 若仍被前台锁拦截，`AttachThreadInput` 附加到目标窗口线程后再 `SetForegroundWindow`。三条需实测哪条在当前环境有效。**AionCore 16f8fe40** 已实现：`IShellWindows::FindWindowSW` 取 HWND（最多重试 3 次）→ `ShowWindow(SW_RESTORE)` + `SetForegroundWindow` → 失败 `AttachThreadInput` 重试；全部失败只 warn。产物 sha256 `72c99e09…`。**但 Rust 侧不保证成功**（Win10/11 前台锁），确定性方案在 Electron：AionUi 窗口是前台进程，调用 `shell.showItemInFolder` 不受前台锁限制；前端解析后已是绝对路径，可走本地 IPC，后端保留 WebUI 回退。**方案已批准**：新增本地 provider `shell.reveal-in-folder-local`，主进程校验 `isAbsolute`+`existsSync` 后调 Electron `shell.showItemInFolder`；统一封装，Electron 走本地、WebUI 回退 HTTP。改动点：InlinePathCode、PreviewPanel(filePath 分支)、useUpdateNotificationController 两处。**残余**：PreviewPanel 的 `projectRef` 分支走后端 `fs.reveal`，需后端把绝对路径交给前端，单列后续。**已实现 `7a82962`**：新增本地 provider `shell.reveal-in-folder-local`（主进程 `isAbsolute`+`existsSync` 校验后调 Electron `shell.showItemInFolder`），renderer 统一封装 `revealPathInFolder`（Electron 本地 / WebUI HTTP，本地 false 不回退、异常才回退），切换 InlinePathCode、PreviewPanel(filePath)、更新通知两处；32+5 passed。**待出包实测**前台弹出与选中。**2026-12-09 用户实测（fork.2）**：仍只闪任务栏、不前置；git 核实 `7a82962` 不在 fork.2 构建基线（6f109da4）内，属旧包复现而非回归，待 fork.3 出包后按 MT 验证窗口前置与目标文件选中
 
 <a id="bug-021"></a>
 
@@ -478,6 +479,20 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 **下一步**
 
 建议断言改用 `Path::new(&got.workspace).components()` 或按平台归一化后再 `contains`；由 lead 定
+
+<a id="bug-033"></a>
+
+### BUG-033 Markdown 表格列宽不自适应，长文本列被压得过窄
+
+**证据 / 根因**
+
+用户实测（2026-12-09，fork.2）：预览面板打开 `docs/fork/ISSUES.md`，6 列表格中「摘要」列被压到接近最小宽度，每行靠大量换行撑高；同一文件在其他 MD 编辑器里列宽分配明显更合理。
+
+代码事实（`packages/desktop/src/renderer/components/Markdown/markdownComponents.tsx`）：`MarkdownTable` 容器 `overflowX:auto`、table `minWidth:100%`；`MarkdownTd` 对**每个** td 硬设 `minWidth:120px`。6 列即 720px 硬下限，长文本列分不到与内容相称的宽度。
+
+**下一步**
+
+按内容自适应分配列宽，窄窗口改为整表横向滚动。候选（需打包态实测对比后再定，禁止只凭推断选型）：① 去掉 td 的 120px 下限或大幅降低；② table 改 `width:max-content` + 容器 maxWidth 100%，或保留 auto 布局但只给短列（ID/类型/优先级/状态）设 `whiteSpace:nowrap`；③ td 加 `wordBreak:break-word`。`MarkdownTable`/`MarkdownTd` 被聊天与预览共用，两个场景都要验证并补测试。
 
 ## 二、已完成（fixed / verified / wontfix）
 
