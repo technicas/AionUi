@@ -18,6 +18,7 @@ vi.mock('@/renderer/pages/team/components/memberPicker/TeamAddMemberPopover', ()
 }));
 
 import TeamTabs from '@/renderer/pages/team/components/TeamTabs';
+import type { AssistantRulesStatus } from '@/renderer/pages/team/hooks/useTeamAssistantRulesStatus';
 import { TeamTabsProvider } from '@/renderer/pages/team/hooks/TeamTabsContext';
 
 const renameAssistantMock = vi.fn();
@@ -41,7 +42,7 @@ const assistants: TeamAssistant[] = [
   },
 ];
 
-const renderTabs = (warmingUp: boolean) =>
+const renderTabs = (warmingUp: boolean, rulesStatusBySlot?: Map<string, AssistantRulesStatus>) =>
   render(
     <TeamTabsProvider
       assistants={assistants}
@@ -50,7 +51,7 @@ const renderTabs = (warmingUp: boolean) =>
       team_id='team-1'
       renameAssistant={renameAssistantMock}
     >
-      <TeamTabs warmingUp={warmingUp} />
+      <TeamTabs warmingUp={warmingUp} rulesStatusBySlot={rulesStatusBySlot} />
     </TeamTabsProvider>
   );
 
@@ -88,6 +89,23 @@ describe('TeamTabs', () => {
 
     fireEvent.mouseEnter(screen.getByTestId('team-tab-lead-slot'));
     expect(screen.queryByTestId('team-tab-drag-lead-slot')).not.toBeInTheDocument();
+  });
+
+  it('shows a rules badge per member state and highlights failures', () => {
+    renderTabs(
+      false,
+      new Map<string, AssistantRulesStatus>([
+        ['worker-slot', { status: 'failed', error: 'EACCES' }],
+        ['lead-slot', { status: 'pending' }],
+      ])
+    );
+
+    const failed = screen.getByTestId('team-tab-rules-worker-slot');
+    expect(failed.getAttribute('style')).toContain('--danger');
+    expect(failed.getAttribute('title')).toContain('EACCES');
+
+    const pending = screen.getByTestId('team-tab-rules-lead-slot');
+    expect(pending.getAttribute('style')).toContain('--text-tertiary');
   });
 
   it('does not switch tabs when the drag handle is clicked', () => {

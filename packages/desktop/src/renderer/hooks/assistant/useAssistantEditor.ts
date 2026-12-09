@@ -82,6 +82,9 @@ export const useAssistantEditor = ({
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editContext, setEditContext] = useState('');
+  // Last rules value loaded from the backend: lets save tell "rules changed"
+  // apart from saving other fields (REQ-025 pending-next-turn notice).
+  const loadedRulesRef = useRef('');
   const [editAvatar, setEditAvatar] = useState('');
   const [editAvatarPreview, setEditAvatarPreview] = useState<string | undefined>(undefined);
   const [editAgent, setEditAgentState] = useState<string>('');
@@ -169,6 +172,7 @@ export const useAssistantEditor = ({
             activeAssistant.description_i18n?.[localeKey] || activeAssistant.description || ''
           )
         );
+        loadedRulesRef.current = detail.rules.content || '';
         setEditContext(detail.rules.content || '');
         setEditRecommendedPromptsText(resolveLocalizedRecommendedPrompts(detail, localeKey).join('\n'));
       })
@@ -253,6 +257,7 @@ export const useAssistantEditor = ({
       setEditAvatar(detail.profile.avatar || '');
       setEditAvatarPreview(undefined);
       setEditAgent(detail.engine.agent_id || assistant.agent_id || '');
+      loadedRulesRef.current = detail.rules.content || '';
       setEditContext(detail.rules.content || '');
       setEditRecommendedPromptsText(resolveLocalizedRecommendedPrompts(detail, localeKey).join('\n'));
       setDefaultModelMode(detail.defaults.model.mode === 'fixed' ? 'fixed' : 'auto');
@@ -272,6 +277,7 @@ export const useAssistantEditor = ({
       setDisabledBuiltinSkills(detail.capabilities.default_disabled_builtin_skill_ids ?? []);
     } catch (error) {
       console.error('Failed to load assistant detail:', error);
+      loadedRulesRef.current = '';
       setEditContext('');
       resetDefaultConfigState();
       setAvailableSkills([]);
@@ -326,6 +332,7 @@ export const useAssistantEditor = ({
 
     try {
       const { detail, skillsList, autoSkills, mcpServers } = await loadEditorResources(assistant.id);
+      loadedRulesRef.current = detail.rules.content || '';
       setEditContext(detail.rules.content || '');
       setEditRecommendedPromptsText(resolveLocalizedRecommendedPrompts(detail, localeKey).join('\n'));
       setDefaultModelMode(detail.defaults.model.mode === 'fixed' ? 'fixed' : 'auto');
@@ -463,6 +470,7 @@ export const useAssistantEditor = ({
         };
         const created = await ipcBridge.assistants.create.invoke(createRequest);
         await persistAssistantRules(created.id, editContext);
+        loadedRulesRef.current = editContext;
 
         setActiveAssistantId(created.id);
         await refreshAssistantCatalog();
@@ -523,7 +531,13 @@ export const useAssistantEditor = ({
         await refreshAssistantCatalog();
         await refreshAssistantDetailCaches(activeAssistant.id);
         emitter.emit('chat.history.refresh');
-        message.success(t('common.saveSuccess', { defaultValue: 'Saved successfully' }));
+        const rulesChanged = editContext.trim() !== loadedRulesRef.current.trim();
+        loadedRulesRef.current = editContext;
+        message.success(
+          rulesChanged
+            ? t('settings.assistantRulesSavedPending')
+            : t('common.saveSuccess', { defaultValue: 'Saved successfully' })
+        );
       }
 
       setEditVisible(false);

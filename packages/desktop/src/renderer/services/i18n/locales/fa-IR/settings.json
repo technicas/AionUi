@@ -201,6 +201,7 @@
   "assistantNameRequired": "نام الزامی است",
   "assistantPromptRequired": "پرامپت الزامی است",
   "assistantPromptHint": "قوانین این دستیار را وارد کنید. توجه: جمینای فعلاً فقط از قوانین پشتیبانی می‌کند.",
+  "assistantRulesSavedPending": "ذخیره شد؛ در نوبت بعدی این تیم اعمال می‌شود",
   "assistantRules": "قوانین",
   "assistantRulesHint": "قوانین اضافی برای رفتار دستیار تعریف کنید.",
   "assistantRulesPlaceholder": "قوانین را به‌صورت Markdown وارد کنید...",

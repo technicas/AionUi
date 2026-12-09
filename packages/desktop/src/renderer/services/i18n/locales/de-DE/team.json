@@ -107,6 +107,11 @@
     "single": "Single",
     "board": "Board"
   },
+  "rulesStatus": {
+    "pending": "Gilt ab dem nächsten Zug",
+    "applied": "Angewendet",
+    "failed": "Anwenden fehlgeschlagen; vorherige Regeln gelten weiter"
+  },
   "warmup": {
     "title": "Waking up the team…",
     "subtitle": "Mitglieder werden vorbereitet",

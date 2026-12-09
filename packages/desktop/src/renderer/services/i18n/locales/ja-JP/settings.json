@@ -201,6 +201,7 @@
   "assistantNameRequired": "名前は必須です",
   "assistantPromptRequired": "プロンプトは必須です",
   "assistantPromptHint": "このアシスタントのルールを入力してください。注意：Gemini は現在ルールのみサポートしています。",
+  "assistantRulesSavedPending": "保存しました。このチームの次のターンから適用されます",
   "assistantRules": "ルール",
   "assistantRulesHint": "Define additional rules for assistant behavior.",
   "assistantRulesPlaceholder": "Markdown 形式でルールを入力...",

@@ -107,6 +107,11 @@
     "single": "Single",
     "board": "Quadro"
   },
+  "rulesStatus": {
+    "pending": "Pendente para o próximo turno",
+    "applied": "Aplicado",
+    "failed": "Falha ao aplicar; as regras anteriores foram mantidas"
+  },
   "warmup": {
     "title": "Waking up the team…",
     "subtitle": "Preparando os membros",

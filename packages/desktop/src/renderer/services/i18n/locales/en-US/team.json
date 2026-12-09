@@ -107,6 +107,11 @@
     "single": "Single",
     "board": "Board"
   },
+  "rulesStatus": {
+    "pending": "Pending next turn",
+    "applied": "Applied",
+    "failed": "Failed to apply; previous rules kept"
+  },
   "warmup": {
     "title": "Waking up the team…",
     "subtitle": "Getting members ready",

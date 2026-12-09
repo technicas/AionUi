@@ -457,6 +457,21 @@ export const conversation = {
     status: 'finish' | 'pending' | 'error';
   }>('message.statusChanged'),
   artifactStream: wsEmitter<IConversationArtifact>('conversation.artifact'),
+  /** REQ-025: the member rebuilt its instruction file and the new rules are live. */
+  assistantRulesApplied: wsEmitter<{
+    conversation_id: string;
+    assistant_id: string;
+    revision: number;
+    applied_at: number;
+  }>('conversation.assistantRulesApplied'),
+  /** REQ-025: rebuilding failed; the member keeps the previous rules. */
+  assistantRulesRebuildFailed: wsEmitter<{
+    conversation_id: string;
+    assistant_id: string;
+    revision: number;
+    error: string;
+    kept: 'previous_rules';
+  }>('conversation.assistantRulesRebuildFailed'),
   /**
    * REQ-024: the conversation's agent runtime is being restored (for example
    * after an app restart). Show a lightweight hint; `runtimeReady` clears it.
@@ -2456,6 +2471,13 @@ export const team = {
   agentRemoved: wsEmitter<ITeamAgentRemovedEvent>('team.agentRemoved'),
   agentRenamed: wsEmitter<ITeamAgentRenamedEvent>('team.agentRenamed'),
   agentRuntimeStatusChanged: wsEmitter<ITeamAgentRuntimeStatusEvent>('team.agentRuntimeStatusChanged'),
+  /** REQ-025: assistant rules were saved; each member applies them on its next turn. */
+  assistantRulesUpdated: wsEmitter<{
+    team_id: string;
+    assistant_id: string;
+    updated_at: number;
+    members: Array<{ slot_id: string; conversation_id: string; status: 'pending_next_turn' }>;
+  }>('team.assistantRulesUpdated'),
   listChanged: wsEmitter<ITeamListChangedEvent>('team.listChanged'),
   created: wsEmitter<ITeamCreatedEvent>('team.created'),
   removed: wsEmitter<ITeamRemovedEvent>('team.removed'),

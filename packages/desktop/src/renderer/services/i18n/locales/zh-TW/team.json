@@ -107,6 +107,11 @@
     "single": "單聊",
     "board": "看板"
   },
+  "rulesStatus": {
+    "pending": "待下一回合生效",
+    "applied": "已生效",
+    "failed": "規則套用失敗，沿用舊規則"
+  },
   "warmup": {
     "title": "正在喚醒團隊…",
     "subtitle": "正在準備成員",

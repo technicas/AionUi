@@ -107,6 +107,11 @@
     "single": "Single",
     "board": "Pano"
   },
+  "rulesStatus": {
+    "pending": "Sonraki turu bekliyor",
+    "applied": "Uygulandı",
+    "failed": "Uygulanamadı; önceki kurallar geçerli"
+  },
   "warmup": {
     "title": "Waking up the team…",
     "subtitle": "Üyeler hazırlanıyor",

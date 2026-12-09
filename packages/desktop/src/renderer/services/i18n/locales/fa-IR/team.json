@@ -107,6 +107,11 @@
     "single": "Single",
     "board": "تابلو"
   },
+  "rulesStatus": {
+    "pending": "در انتظار نوبت بعدی",
+    "applied": "اعمال شد",
+    "failed": "اعمال ناموفق بود؛ قواعد قبلی حفظ شد"
+  },
   "warmup": {
     "title": "Waking up the team…",
     "subtitle": "در حال آماده‌سازی اعضا",

@@ -201,6 +201,7 @@
   "assistantNameRequired": "Le nom est requis",
   "assistantPromptRequired": "Le prompt est requis",
   "assistantPromptHint": "Entrez les règles pour cet assistant. Note : Gemini ne supporte actuellement que les règles.",
+  "assistantRulesSavedPending": "Enregistré ; s’appliquera au prochain tour de cette équipe",
   "assistantRules": "Règles",
   "assistantRulesHint": "Définir des règles supplémentaires pour le comportement de l'assistant.",
   "assistantRulesPlaceholder": "Entrer les règles au format Markdown...",

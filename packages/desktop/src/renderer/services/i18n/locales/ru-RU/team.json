@@ -107,6 +107,11 @@
     "single": "Single",
     "board": "Доска"
   },
+  "rulesStatus": {
+    "pending": "Ожидает следующего хода",
+    "applied": "Применено",
+    "failed": "Не удалось применить; действуют прежние правила"
+  },
   "warmup": {
     "title": "Waking up the team…",
     "subtitle": "Подготовка участников",

@@ -209,6 +209,7 @@
   "assistantNameRequired": "Ім'я обов'язкове",
   "assistantPromptRequired": "Промпт обов'язковий",
   "assistantPromptHint": "Введіть правила для цього асистента. Примітка: Gemini наразі підтримує лише правила.",
+  "assistantRulesSavedPending": "Збережено; застосується з наступного ходу команди",
   "assistantRules": "Правила",
   "assistantRulesHint": "Визначте додаткові правила поведінки асистента.",
   "assistantRulesPlaceholder": "Введіть правила у форматі Markdown...",

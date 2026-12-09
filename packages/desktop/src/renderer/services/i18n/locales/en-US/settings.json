@@ -201,6 +201,7 @@
   "assistantNameRequired": "Name is required",
   "assistantPromptRequired": "Prompt is required",
   "assistantPromptHint": "Enter rules for this assistant. Note: Gemini currently only supports rules.",
+  "assistantRulesSavedPending": "Saved; it will apply on this team's next turn",
   "assistantRules": "Rules",
   "assistantRulesHint": "Define additional rules for assistant behavior.",
   "assistantRulesPlaceholder": "Enter rules in Markdown format...",

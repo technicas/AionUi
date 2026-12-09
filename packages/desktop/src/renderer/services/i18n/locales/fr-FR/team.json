@@ -140,6 +140,11 @@
     "single": "Simple",
     "board": "Tableau"
   },
+  "rulesStatus": {
+    "pending": "En attente du prochain tour",
+    "applied": "Appliqué",
+    "failed": "Échec de l’application ; les règles précédentes sont conservées"
+  },
   "warmup": {
     "title": "Réveil de l'équipe…",
     "subtitle": "Préparation des membres",

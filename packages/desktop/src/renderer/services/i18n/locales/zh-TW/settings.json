@@ -201,6 +201,7 @@
   "assistantNameRequired": "名稱不能為空",
   "assistantPromptRequired": "提示詞不能為空",
   "assistantPromptHint": "輸入此助理的規則。注意：Gemini 目前僅支援規則。",
+  "assistantRulesSavedPending": "已儲存，將對本團隊下一回合生效",
   "assistantRules": "規則",
   "assistantRulesHint": "Define additional rules for assistant behavior.",
   "assistantRulesPlaceholder": "請輸入 Markdown 格式的規則...",

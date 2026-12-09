@@ -201,6 +201,7 @@
   "assistantNameRequired": "İsim zorunludur",
   "assistantPromptRequired": "İstem zorunludur",
   "assistantPromptHint": "Bu asistan için kuralları girin. Not: Gemini şu anda sadece kuralları desteklemektedir.",
+  "assistantRulesSavedPending": "Kaydedildi; bu ekibin sonraki turunda uygulanacak",
   "assistantRules": "Kurallar",
   "assistantRulesHint": "Define additional rules for assistant behavior.",
   "assistantRulesPlaceholder": "Kuralları Markdown formatında girin...",

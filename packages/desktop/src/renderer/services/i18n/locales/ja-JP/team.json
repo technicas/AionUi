@@ -107,6 +107,11 @@
     "single": "Single",
     "board": "ボード"
   },
+  "rulesStatus": {
+    "pending": "次のターンで適用待ち",
+    "applied": "適用済み",
+    "failed": "適用に失敗しました。以前のルールを継続します"
+  },
   "warmup": {
     "title": "Waking up the team…",
     "subtitle": "メンバーを準備しています",

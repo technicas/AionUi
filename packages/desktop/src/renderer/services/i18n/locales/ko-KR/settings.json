@@ -201,6 +201,7 @@
   "assistantNameRequired": "이름은 필수입니다",
   "assistantPromptRequired": "프롬프트는 필수입니다",
   "assistantPromptHint": "이 어시스턴트에 대한 규칙을 입력하세요. 참고: Gemini는 현재 규칙만 지원합니다.",
+  "assistantRulesSavedPending": "저장되었습니다. 이 팀의 다음 턴부터 적용됩니다",
   "assistantRules": "규칙",
   "assistantRulesHint": "Define additional rules for assistant behavior.",
   "assistantRulesPlaceholder": "Markdown 형식으로 규칙 입력...",

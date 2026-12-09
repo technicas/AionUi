@@ -4,6 +4,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { CloseSmall, Drag, Edit, Plus } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { AssistantRulesStatus } from '../hooks/useTeamAssistantRulesStatus';
 import type { TeammateStatus } from '@/common/types/team/teamTypes';
 import { restrictToHorizontalAxis } from '@/renderer/utils/ui/dndModifiers';
 import AgentStatusBadge from './AgentStatusBadge';
@@ -28,6 +29,8 @@ type TeamTabViewProps = {
   color: string;
   /** Number of pending permission confirmations for this agent */
   pendingCount?: number;
+  /** REQ-025: state of the last assistant-rules update for this member. */
+  rulesStatus?: AssistantRulesStatus;
   /** A drag is in progress somewhere in the bar: freeze hover affordances so pills don't reflow mid-drag. */
   dragActive: boolean;
   onSwitch: (slot_id: string) => void;
@@ -47,6 +50,7 @@ const TeamTabView: React.FC<TeamTabViewProps> = ({
   warmupFailed = false,
   color,
   pendingCount = 0,
+  rulesStatus,
   dragActive,
   onSwitch,
   onRename,
@@ -159,6 +163,25 @@ const TeamTabView: React.FC<TeamTabViewProps> = ({
         />
       ) : (
         <div className='min-w-0 flex-1 flex items-center gap-4px'>
+          {rulesStatus && (
+            <span
+              data-testid={`team-tab-rules-${slot_id}`}
+              className='shrink-0 w-6px h-6px rounded-full'
+              style={{
+                background:
+                  rulesStatus.status === 'failed'
+                    ? 'var(--danger)'
+                    : rulesStatus.status === 'applied'
+                      ? 'rgb(var(--success-6))'
+                      : 'var(--text-tertiary)',
+              }}
+              title={
+                rulesStatus.status === 'failed'
+                  ? `${t('team.rulesStatus.failed')}${rulesStatus.error ? `: ${rulesStatus.error}` : ''}`
+                  : t(rulesStatus.status === 'applied' ? 'team.rulesStatus.applied' : 'team.rulesStatus.pending')
+              }
+            />
+          )}
           {pendingCount > 0 && (
             <span
               className='shrink-0 text-14px leading-none animate-wiggle'
@@ -229,13 +252,21 @@ type TeamTabsProps = {
   warmingUp?: boolean;
   /** warmup 失败的成员 slot：胶囊头像标红提示，引导用户移除/换模型自救。 */
   failedSlotIds?: Set<string>;
+  /** REQ-025: assistant-rules update state per slot (pending/applied/failed). */
+  rulesStatusBySlot?: Map<string, AssistantRulesStatus>;
 };
 
 /**
  * Tab bar for team mode showing assistant tabs with status badges.
  * Supports scroll overflow with fade indicators.
  */
-const TeamTabs: React.FC<TeamTabsProps> = ({ onTabClick, pendingCounts, warmingUp = false, failedSlotIds }) => {
+const TeamTabs: React.FC<TeamTabsProps> = ({
+  onTabClick,
+  pendingCounts,
+  warmingUp = false,
+  failedSlotIds,
+  rulesStatusBySlot,
+}) => {
   const { t } = useTranslation();
   const {
     assistants,
@@ -341,6 +372,7 @@ const TeamTabs: React.FC<TeamTabsProps> = ({ onTabClick, pendingCounts, warmingU
                     warmupFailed={failedSlotIds?.has(assistant.slot_id) ?? false}
                     color={colorOf(assistant.slot_id)}
                     pendingCount={pendingCounts?.get(assistant.slot_id) ?? 0}
+                    rulesStatus={rulesStatusBySlot?.get(assistant.slot_id)}
                     dragActive={dragActive}
                     onSwitch={(slot_id) => {
                       switchTab(slot_id);
