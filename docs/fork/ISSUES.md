@@ -66,6 +66,7 @@
 | BUG-037 | 缺陷 | aionrs 会话不产生 usage，REQ-023 压缩咨询对 aionrs 不可达                     | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | QA 冒烟：aionrs 会话 75 回合上报 6.2 万 usage，0 次咨询；UsageDelta 仅 claude/acp/antigravity 产生，manager/aionrs 无 usage 处理。 [详情](#bug-037)                      |
 | BUG-038 | 缺陷 | `.cmd/.bat` 扩展钩子缺 `/C`，status=0 但脚本未执行                            | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | lifecycle.rs 对 cmd 只传脚本路径；对照实验 `cmd.exe /C script.cmd` 才真正执行。 [详情](#bug-038)                                                                         |
 | BUG-039 | 缺陷 | 扩展路径含空格时 `.ps1` 钩子失败（路径被空格截断）                            | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | QA p5104：含空格扩展根下 .ps1 onInstall exit_code=1，日志「无法将 …\p5104 项识别为 cmdlet」；无空格路径通过。 [详情](#bug-039)                                           |
+| REQ-026 | 需求 | 团队消息互通需程序保证「已受理」通知，Lead 不应靠轮询确认                     | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 指派/发消息后目标进入处理时无受理事件，Lead 只能靠 await_started_ms、agentStatus 或文件变化猜测。 [详情](#req-026)                                                       |
 | BUG-035 | 缺陷 | 点击文档内锚点链接会弹出登录窗口，应页内滚动                                  | 中     | fixed（待打包实测）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 预览与聊天都把 `#bug-022` 这类 hash 链接当外链：预览渲染 `target=_blank`、聊天调 openExternal，结果弹出登录页。 [详情](#bug-035)                                         |
 
 <a id="bug-001"></a>
@@ -661,6 +662,31 @@ QA 小冒烟（fork.4，P5-104）：扩展根目录含空格时，`.ps1` onInsta
 **下一步**
 
 定位 `lifecycle.rs` 的 ps1 分发参数构造，确保脚本路径作为单个带引号参数传给 `-File`（或用 `-File "…"` 显式引号语义）；补含空格路径的单测/真机用例。
+
+<a id="req-026"></a>
+
+### REQ-026 团队消息互通需程序保证「已受理」通知，Lead 不应靠轮询确认
+
+**证据 / 根因**
+
+用户要求（2026-12-09）：派活后目标收到任务应主动回通知，这是消息互通机制，应由程序保证，而不是 Lead 轮询。
+
+代码事实：
+
+- `team_send_message` 有 `await_started_ms`（有界等待目标进入 Running），但这是发送方的等待，不是目标主动回执。
+- 团队事件有 `team.agentStatusChanged` / `team.agentRuntimeStatusChanged`，但未与某条消息/任务绑定，Lead 无法据此判断「我派的那条活已被受理」。
+- 任务板指派与消息投递没有关联事件；此前 REQ-016 的「已受理」修的是前端展示层。
+
+**下一步**
+
+设计消息/任务受理机制：
+
+1. 任务指派或消息投递时生成关联 id（task_id / message_id），目标开始处理时发出 `accepted` 事件（含目标 slot、关联 id、时间）；
+2. Lead 的收件箱或事件流自动收到；超时未受理（建议 30–60s）由系统重试并通知 Lead；
+3. 目标完成后发 `completed`/`failed` 事件，同样带关联 id；
+4. 前端与 MCP 工具共用同一事件源，避免两套判断。
+
+在此之前，Lead 的三步确认只是临时兜底，不是长久方案。
 
 ## 二、已完成（fixed / verified / wontfix）
 
