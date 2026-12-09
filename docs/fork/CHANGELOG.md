@@ -11,8 +11,24 @@
 | 2.2.2-fork.1 | 2026-12-09 | `ac0fb2bba` | `8b3b23f5`    | `f45832cd..8b3b23f5`（9 个提交）+ AionUi 版本号提交             | `5196bb90a011363115dd71f4b8af67a16bbd6bfdeff8ee316460c6780c6a90a4`（正式包） |
 | 2.2.2-fork.2 | 2026-12-09 | `4af386ff7` | `d72ef77c`    | `8b3b23f5..d72ef77c`（3 个提交）+ AionUi `9f91e2f47..4af386ff7` | `6f109da43ac1c48b39e4c1ffdf654afada5547da186870f64f87dd651b58f83d`（正式包） |
 | 2.2.2-fork.3 | 2026-12-09 | `b2650d3a2` | `36c4d02f`    | `d72ef77c..36c4d02f`（3 个提交）+ AionUi `4af386ff7..b2650d3a2` | `a88cba2bb2694a47892877cbfc5efee21822d10cf1a676b621bd824e54336b7b`（正式包） |
+| 2.2.2-fork.4 | 2026-12-09 | `2fc1c54cb` | `d1c8b6c7`    | `36c4d02f..d1c8b6c7`（1 个提交）+ AionUi `b2650d3a2..2fc1c54cb`（ISSUES 文档） | `1ea1ad3633e83ec7a2af38729a1e44b55fd624a234e061114d8f9a159e40fbf6`（正式包） |
 
 ## 2026-12-09
+
+### 20:46 正式包 2.2.2-fork.4（BUG-038 cmd/bat 钩子修复）
+- 基线：`2fc1c54cb`（AionUi）+ AionCore `d1c8b6c7`
+- 内容：
+  - `d1c8b6c7`（AionCore）：`.cmd`/`.bat` 生命周期钩子按 `cmd /C <script>` 调用（`cmd.exe <script>` 会进入交互 shell 直接退出 0，脚本从未执行）；显式 `cmd`/`cmd.exe` 解释器同样加 `/C`；`.sh`、`.ps1` 与直接执行不变；新增 Windows 带空格路径的真实执行用例
+  - 其余内容与 fork.3 相同（REQ-023 压缩咨询、BUG-033 表格列宽、BUG-035 页内锚点、AionCore 33e2e0cb/36c4d02f）
+- 版本：根 `package.json` → `2.2.2-fork.4`
+- 安装包：`D:\AionUi\.build\pack-out-p700\AionUi-2.2.2-fork.4-win-x64.exe` 192,893,035 B
+- sha256：`1ea1ad3633e83ec7a2af38729a1e44b55fd624a234e061114d8f9a159e40fbf6`
+- 打包内 aioncore：`e23ebd15d117854adce3b3cf90b51974612501c5b7bd23fadfb4b03b445800e1`（d1c8b6c7 重编，与 release 产物一致）
+- 迁移：046=0、045=6（字符串计数；数据库保持 45）
+- 静态抽查：打包内 aioncore 含 `executing lifecycle hook`；asar 版本 `2.2.2-fork.4`
+- 说明：`/C` 修复不新增字符串字面量（纯调用参数变化），release 二进制无法用字符串区分新旧；以源码 diff（`resolve_hook_invocation` 新增 `is_command_processor` 分支）与构建 HEAD `d1c8b6c7` 取证
+- 未触碰 `D:\AionUi\App`：构建前后 87 项快照 diff 为空
+- 人工验收：MT-046（cmd/bat 钩子）
 
 ### 19:27 正式包 2.2.2-fork.3（REQ-023 压缩咨询 + BUG-033/035 + 门禁修复）
 - 基线：`b2650d3a2`（AionUi）+ AionCore `36c4d02f`（构建时 HEAD；`037e1a27` 在出包期间被 amend，旧构建已废弃）
