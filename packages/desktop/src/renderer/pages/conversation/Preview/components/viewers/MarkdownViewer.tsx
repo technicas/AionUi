@@ -284,6 +284,22 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
   const containerRef = externalContainerRef || internalContainerRef; // 使用外部 ref 或内部 ref / Use external ref or internal ref
   const handleLocalFileLink = useLocalFilePreview(workspace);
 
+  // BUG-035: in-document anchors (`#bug-022`) are navigation, not external
+  // links. Without this they rendered as target="_blank" and opened a new
+  // window/app route (the login page). Scroll in place; a missing target is
+  // silent — never fall back to opening anything.
+  const scrollToHash = useCallback((href: string) => {
+    const raw = href.startsWith('#') ? href.slice(1) : '';
+    if (!raw) return;
+    let id = raw;
+    try {
+      id = decodeURIComponent(raw);
+    } catch {
+      // Malformed escape: keep the literal id and try that.
+    }
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+
   // 使用滚动同步 Hooks / Use scroll sync hooks
   useContainerScroll(containerRef, externalOnScroll);
   useContainerScrollTarget(containerRef);
@@ -319,7 +335,23 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
         <CodeBlock {...(props as Parameters<typeof CodeBlock>[0])} diagramPanZoom />
       ),
       a({ href, children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
-        const localFileReference = resolveLocalFileLinkReference(typeof href === 'string' ? href : '');
+        const rawHref = typeof href === 'string' ? href : '';
+        if (rawHref.startsWith('#')) {
+          return (
+            <a
+              href={href}
+              {...props}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                scrollToHash(rawHref);
+              }}
+            >
+              {children}
+            </a>
+          );
+        }
+        const localFileReference = resolveLocalFileLinkReference(rawHref);
         if (localFileReference) {
           return (
             <LocalFileLink reference={localFileReference} onOpen={handleLocalFileLink}>
@@ -341,7 +373,7 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
       table: MarkdownTable,
       td: MarkdownTd,
     }),
-    [handleLocalFileLink, baseDir, workspace, fileRef]
+    [handleLocalFileLink, scrollToHash, baseDir, workspace, fileRef]
   );
 
   return (

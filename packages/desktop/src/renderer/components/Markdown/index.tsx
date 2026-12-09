@@ -77,6 +77,21 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
       return childrenProp;
     }, [childrenProp]);
 
+    // BUG-035: `#anchor` links navigate inside the document. Treating them as
+    // external opened a new window/app route (the login page). Scroll in place;
+    // a missing target stays silent.
+    const scrollToHash = useCallback((href: string) => {
+      const raw = href.startsWith('#') ? href.slice(1) : '';
+      if (!raw) return;
+      let id = raw;
+      try {
+        id = decodeURIComponent(raw);
+      } catch {
+        // Malformed escape: keep the literal id and try that.
+      }
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, []);
+
     // Shared left-click behaviour for both markdown links and inline-code URLs:
     // prefer the built-in browser tab; fall back to the system browser.
     const openUrlLeftClick = useCallback(
@@ -98,9 +113,15 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
       (e: React.MouseEvent<HTMLAnchorElement>) => {
         e.preventDefault();
         e.stopPropagation();
-        openUrlLeftClick((e.currentTarget as HTMLAnchorElement).href);
+        const anchor = e.currentTarget as HTMLAnchorElement;
+        const rawHref = anchor.getAttribute('href') ?? '';
+        if (rawHref.startsWith('#')) {
+          scrollToHash(rawHref);
+          return;
+        }
+        openUrlLeftClick(anchor.href);
       },
-      [openUrlLeftClick]
+      [openUrlLeftClick, scrollToHash]
     );
 
     // Memoize components so React preserves component identity across re-renders.
@@ -166,7 +187,9 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
               </LocalFileLink>
             );
           }
-          const anchor = (
+          const anchor = rawHref.startsWith('#') ? (
+            <a {...anchorProps} href={anchorProps.href} onClick={handleLinkClick} />
+          ) : (
             <a {...anchorProps} href={anchorProps.href} target='_blank' rel='noreferrer' onClick={handleLinkClick} />
           );
           if (!isElectronDesktop() || !isHttpUrl(rawHref)) return anchor;

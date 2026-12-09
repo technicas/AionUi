@@ -269,4 +269,29 @@ describe('MarkdownViewer', () => {
     });
     expect(previewMocks.openPreview).not.toHaveBeenCalled();
   });
+
+  it('scrolls to an in-document anchor instead of opening a window', () => {
+    const scrollIntoView = vi.fn();
+    const target = document.createElement('div');
+    target.id = 'bug-022';
+    target.scrollIntoView = scrollIntoView;
+    document.body.appendChild(target);
+
+    try {
+      render(<MarkdownViewer content='[详情](#bug-022)' />);
+      const link = screen.getByRole('link', { name: '详情' });
+
+      expect(link).not.toHaveAttribute('target');
+      fireEvent.click(link);
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    } finally {
+      target.remove();
+    }
+  });
+
+  it('keeps external links opening in a new window', () => {
+    render(<MarkdownViewer content='[site](https://example.com)' />);
+    expect(screen.getByRole('link', { name: 'site' })).toHaveAttribute('target', '_blank');
+  });
 });
