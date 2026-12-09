@@ -63,6 +63,8 @@
 | REQ-024 | 需求 | 长程稳定性：空闲回收与重建导致「时不时断」，需保障会话连续性                  | 高     | open（计划 fork.4）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 会话空闲 10 分钟（团队 30 分钟）后回收 CLI 进程，下次消息重建且前端无「恢复中」提示，长任务体验像被中断；日志无崩溃。 [详情](#req-024)                                   |
 | REQ-025 | 需求 | 团队活动期间编辑助手规则后需即时生效，无需新建团队                            | 高     | open（计划 fork.4）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 设置→助手→规则已有编辑入口（RulesSection.tsx），但会话创建时把规则快照写入 DB，运行中的团队会话不重读；重启软件也无效。 [详情](#req-025)                                 |
 | BUG-036 | 缺陷 | 端口探测测试在 Windows 上超过 120 秒，拖慢全量测试                            | 低     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `port_timeout_on_no_listener` 用 `start_paused`，但 `is_port_listening` 的真实 `TcpStream::connect` 不受虚拟时钟控制；Windows 上部分端口等待系统超时。 [详情](#bug-036)  |
+| BUG-037 | 缺陷 | aionrs 会话不产生 usage，REQ-023 压缩咨询对 aionrs 不可达                     | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | QA 冒烟：aionrs 会话 75 回合上报 6.2 万 usage，0 次咨询；UsageDelta 仅 claude/acp/antigravity 产生，manager/aionrs 无 usage 处理。 [详情](#bug-037)                      |
+| BUG-038 | 缺陷 | `.cmd/.bat` 扩展钩子缺 `/C`，status=0 但脚本未执行                            | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | lifecycle.rs 对 cmd 只传脚本路径；对照实验 `cmd.exe /C script.cmd` 才真正执行。 [详情](#bug-038)                                                                         |
 | BUG-035 | 缺陷 | 点击文档内锚点链接会弹出登录窗口，应页内滚动                                  | 中     | fixed（待打包实测）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 预览与聊天都把 `#bug-022` 这类 hash 链接当外链：预览渲染 `target=_blank`、聊天调 openExternal，结果弹出登录页。 [详情](#bug-035)                                         |
 
 <a id="bug-001"></a>
@@ -607,6 +609,41 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 1. 给 `is_port_listening` 的 connect 加显式超时（`tokio::time::timeout` 或 socket2 `connect_timeout`），未监听端口快速返回 false；
 2. 或为测试注入可替换的探测函数（mock），保留原断言与 15 秒语义；
 3. 不改生产行为（生产轮询仍是 15 秒上限），只让探测路径有界。
+
+<a id="bug-037"></a>
+
+### BUG-037 aionrs 会话不产生 usage，REQ-023 压缩咨询对 aionrs 不可达
+
+**证据 / 根因**
+
+QA 独立冒烟（fork.3 打包产物，P5-101）：aionrs 会话 mock 连续 75 回合上报约 6.2 万 usage，0 次 consult 请求、0 条 consult 日志。
+
+代码事实：
+
+- `session_agent.rs:3407` 仅在 `SessionEvent::UsageDelta` 时更新占用百分比；
+- `UsageDelta` 只由 claude / acp_conn / antigravity 路径产生；
+- `crates/aionui-ai-agent/src/manager/aionrs/` 下无任何 usage 处理。
+- 因此 aionrs 会话 percent 恒为 None，REQ-023 的 60% 咨询与 75% 强制兜底均不可达。
+
+**下一步**
+
+随 BUG 修复：定位 aionrs 引擎是否提供 token/usage 信息（引用一手来源），在 manager 层翻译为 `UsageDelta`；若引擎不提供，评估替代（如按消息估算）并说明精度。修复后重新出包并复测 MT-042。
+
+<a id="bug-038"></a>
+
+### BUG-038 `.cmd/.bat` 扩展钩子缺 `/C`，status=0 但脚本未执行
+
+**证据 / 根因**
+
+QA 独立冒烟（P5-101）：`.ps1`/`.sh` 钩子执行成功；`.cmd` 日志报 “completed successfully”，但脚本内 marker 未产生。
+
+对照实验：`cmd.exe <script>` status=0 且 marker 缺失；`cmd.exe /C <script>` 正常执行。
+
+代码事实：`crates/aionui-extension/src/lifecycle.rs:201-210` 的 `resolve_hook_invocation` 对 cmd 只返回 `vec![script_arg]`，未加 `/C`（与提交说明 “.cmd → cmd /C” 不符）。
+
+**下一步**
+
+最小修复：cmd/bat 分发返回 `vec!["/C", script]`；显式 interpreter 为 cmd 时同样处理。补单测断言 argv 包含 `/C`，并加一个真实执行的集成用例（Windows）。
 
 ## 二、已完成（fixed / verified / wontfix）
 
