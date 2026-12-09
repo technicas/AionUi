@@ -319,3 +319,12 @@ export function useAuth(): AuthContextValue {
   }
   return context;
 }
+
+/**
+ * Like `useAuth`, but returns `undefined` instead of throwing when no
+ * `AuthProvider` is mounted. Hooks that must also render outside the provider
+ * (e.g. in isolated component tests) use this and fall back to a default user.
+ */
+export function useOptionalAuth(): AuthContextValue | undefined {
+  return useContext(AuthContext);
+}

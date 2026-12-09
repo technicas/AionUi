@@ -10,7 +10,7 @@ import useSWR from 'swr';
 import { ipcBridge } from '@/common';
 import type { TTeam } from '@/common/types/team/teamTypes';
 import { configService } from '@/common/config/configService';
-import { useAuth } from '@/renderer/hooks/context/AuthContext';
+import { useOptionalAuth } from '@/renderer/hooks/context/AuthContext';
 import { isElectronDesktop } from '@/renderer/utils/platform';
 import { getSnapshotConversationName } from '@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync';
 import { createBrowserNotificationController, truncateConversationName } from './browserNotificationCore';
@@ -30,8 +30,8 @@ import { createBrowserNotificationController, truncateConversationName } from '.
  */
 export const useDesktopTurnNotification = (): void => {
   const { t } = useTranslation();
-  const { user } = useAuth();
-  const user_id = user?.id ?? 'system_default_user';
+  const auth = useOptionalAuth();
+  const user_id = auth?.user?.id ?? 'system_default_user';
 
   // REQ-022: teammate reports are opt-in. The backend team list is the source
   // of truth for which conversations are teammates (role + conversation_id);

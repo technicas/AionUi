@@ -32,6 +32,7 @@ vi.mock('@/renderer/utils/platform', () => ({ isElectronDesktop: () => isDesktop
 vi.mock('@/common/config/configService', () => ({ configService: { get: (key: string) => settings[key] } }));
 vi.mock('@/renderer/hooks/context/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'system_default_user' } }),
+  useOptionalAuth: () => ({ user: { id: 'system_default_user' } }),
 }));
 // The hook shares the team-list SWR cache; the mock exposes a mutable list.
 vi.mock('swr', () => ({ default: () => ({ data: teams }) }));
