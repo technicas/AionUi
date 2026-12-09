@@ -66,8 +66,13 @@ export const useDesktopTurnNotification = (): void => {
     const controller = createBrowserNotificationController({
       // Cheap renderer-side gate; the main process still re-checks the setting
       // and the window-focus condition before showing anything.
-      shouldShow: (kind, conversationId) => {
+      shouldShow: (kind, conversationId, origin) => {
         if (configService.get('system.notificationEnabled') === false) return false;
+        // BUG-044: a `team_mailbox` turn is the Lead being woken by a teammate
+        // report (or a user message sent from the team page while watching it),
+        // not a reply to the user — never notify. A missing origin means an
+        // older backend; treat it as unknown and keep the normal behaviour.
+        if (kind === 'turnCompleted' && origin === 'team_mailbox') return false;
         // A teammate's finished turn is a report to the Lead, not a reply to
         // the user: it is off unless explicitly enabled. A teammate asking for
         // permission or an answer is NOT a report — suppressing it would leave

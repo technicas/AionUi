@@ -122,6 +122,32 @@ describe('createBrowserNotificationController.onStreamMessage', () => {
     expect(show).not.toHaveBeenCalled();
   });
 
+  it('passes the turn origin to shouldShow for finish frames', () => {
+    const shouldShow = vi.fn(() => true);
+    const controller = createBrowserNotificationController({ shouldShow, show: vi.fn(), bodyFor: vi.fn() });
+    controller.onStreamMessage({ type: 'finish', conversation_id: 'c1', turn_id: 't1', origin: 'team_mailbox' });
+    expect(shouldShow).toHaveBeenCalledWith('turnCompleted', 'c1', 'team_mailbox');
+  });
+
+  it('passes the origin to shouldShow for confirmation frames too', () => {
+    const shouldShow = vi.fn(() => true);
+    const controller = createBrowserNotificationController({ shouldShow, show: vi.fn(), bodyFor: vi.fn() });
+    controller.onStreamMessage({ type: 'acp_permission', conversation_id: 'c1', origin: 'team_mailbox' });
+    expect(shouldShow).toHaveBeenCalledWith('confirmation', 'c1', 'team_mailbox');
+  });
+
+  it('does not show a finish when the predicate rejects by origin', () => {
+    const show = vi.fn();
+    const controller = createBrowserNotificationController({
+      shouldShow: (_kind, _conversationId, origin) => origin !== 'team_mailbox',
+      show,
+      bodyFor: vi.fn(),
+    });
+    controller.onStreamMessage({ type: 'finish', conversation_id: 'c1', turn_id: 't1', origin: 'team_mailbox' });
+    controller.onStreamMessage({ type: 'finish', conversation_id: 'c1', turn_id: 't2', origin: 'rest' });
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
   it('does not show when the gate is closed', () => {
     const { show, controller } = makeDeps({ ...openGate, documentHidden: false });
     controller.onStreamMessage({ type: 'finish', conversation_id: 'c1', turn_id: 't1' });

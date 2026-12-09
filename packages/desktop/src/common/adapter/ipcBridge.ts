@@ -529,6 +529,7 @@ export const conversation = {
       runtime,
       workspace: (r.workspace ?? '') as string,
       model,
+      origin: (r.origin as string | undefined) ?? undefined,
       last_message,
     };
   }),
@@ -1969,6 +1970,9 @@ export interface IResponseMessage {
   status?: 'finish' | 'pending' | 'error' | 'work';
   /** Replace accumulated text for the same msg_id instead of appending. */
   replace?: boolean;
+  /** Who started the turn (`rest` | `channel_inbound` | `external` | `team_mailbox`).
+   * Absent on older backends — callers must treat a missing value as unknown. */
+  origin?: string;
 }
 
 export type IConversationArtifactKind = 'cron_trigger' | 'skill_suggest';
@@ -2043,6 +2047,9 @@ export interface IConversationTurnCompletedEvent {
     name: string;
     use_model: string;
   };
+  /** Who started the turn (`rest` | `channel_inbound` | `external` | `team_mailbox`).
+   * Absent on older backends — callers must treat a missing value as unknown. */
+  origin?: string;
   last_message: {
     id?: string;
     type?: string;

@@ -69,6 +69,46 @@ describe('useDesktopTurnNotification', () => {
     });
   });
 
+  it('suppresses a team_mailbox turn-completed notification (BUG-044)', () => {
+    renderHook(() => useDesktopTurnNotification());
+    emitStream({ type: 'finish', conversation_id: 's1', turn_id: 't1', origin: 'team_mailbox' });
+    expect(showInvoke).not.toHaveBeenCalled();
+  });
+
+  it('notifies for a rest-origin turn-completed notification', () => {
+    renderHook(() => useDesktopTurnNotification());
+    emitStream({ type: 'finish', conversation_id: 's1', turn_id: 't1', origin: 'rest' });
+    expect(showInvoke).toHaveBeenCalledWith({
+      title: 'AionUi',
+      body: 'settings.browserNotification.bodyTurnCompleted',
+      conversation_id: 's1',
+    });
+  });
+
+  it('notifies when origin is missing (older backend compatibility)', () => {
+    renderHook(() => useDesktopTurnNotification());
+    emitStream({ type: 'finish', conversation_id: 's1', turn_id: 't1' });
+    expect(showInvoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('still notifies a confirmation carrying origin=team_mailbox', () => {
+    renderHook(() => useDesktopTurnNotification());
+    emitStream({ type: 'acp_permission', conversation_id: 's1', msg_id: 'm1', origin: 'team_mailbox' });
+    expect(showInvoke).toHaveBeenCalledWith({
+      title: 'AionUi',
+      body: 'settings.browserNotification.bodyConfirmation',
+      conversation_id: 's1',
+    });
+  });
+
+  it('keeps a team_mailbox turn suppressed even when team report notifications are enabled', () => {
+    teams = [{ assistants: [{ role: 'teammate', conversation_id: 'tm1' }] }];
+    settings['system.teamReportNotificationEnabled'] = true;
+    renderHook(() => useDesktopTurnNotification());
+    emitStream({ type: 'finish', conversation_id: 'tm1', turn_id: 't1', origin: 'team_mailbox' });
+    expect(showInvoke).not.toHaveBeenCalled();
+  });
+
   it('notifies on a confirmation (acp_permission) message when unfocused', () => {
     renderHook(() => useDesktopTurnNotification());
     emitStream({ type: 'acp_permission', conversation_id: 's1', msg_id: 'm1' });

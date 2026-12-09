@@ -62,10 +62,13 @@ export type BrowserNotificationDeps = {
    * the desktop path uses its own condition (window focus is checked in the
    * main process) plus per-conversation team rules: REQ-022 makes a teammate's
    * finished turn opt-in, but a teammate's permission/question still needs the
-   * user, so the kind is passed through. Injecting the predicate keeps this
-   * controller — and its turn-finish detection / dedup — shared across paths.
+   * user, so the kind is passed through. `origin` is the backend's turn source
+   * (`rest` | `channel_inbound` | `external` | `team_mailbox`); it is undefined
+   * on older backends and must not be treated as a suppression signal by itself.
+   * Injecting the predicate keeps this controller — and its turn-finish
+   * detection / dedup — shared across paths.
    */
-  shouldShow: (kind: NotificationKind, conversationId?: string) => boolean;
+  shouldShow: (kind: NotificationKind, conversationId?: string, origin?: string) => boolean;
   show: (payload: NotificationPayload) => void;
   /**
    * Build the notification body for a given kind. `conversationId` is provided
@@ -88,6 +91,9 @@ export type StreamMessage = {
   /** Stable per-message id, used to dedup repeated confirmation frames
    *  (e.g. a reconnect replay re-delivering the same permission request). */
   msg_id?: string;
+  /** Backend turn source. `team_mailbox` marks a team wake/report turn, which
+   *  is not a reply to the user; absent on older backends. */
+  origin?: string;
 };
 
 // Stream `type` values that represent the agent blocking on the user: a tool
@@ -112,7 +118,7 @@ export const createBrowserNotificationController = (deps: BrowserNotificationDep
     if (CONFIRMATION_TYPES.has(message.type)) {
       const dedupKey = message.msg_id ? `${message.conversation_id ?? ''}:${message.msg_id}` : null;
       if (dedupKey && notifiedConfirmationKeys.has(dedupKey)) return;
-      if (!deps.shouldShow('confirmation', message.conversation_id)) return;
+      if (!deps.shouldShow('confirmation', message.conversation_id, message.origin)) return;
       if (dedupKey) notifiedConfirmationKeys.add(dedupKey);
       deps.show({
         body: deps.bodyFor('confirmation', message.conversation_id),
@@ -124,7 +130,7 @@ export const createBrowserNotificationController = (deps: BrowserNotificationDep
 
     if (message.type === 'finish') {
       if (message.turn_id && message.turn_id === lastNotifiedTurnId) return;
-      if (!deps.shouldShow('turnCompleted', message.conversation_id)) return;
+      if (!deps.shouldShow('turnCompleted', message.conversation_id, message.origin)) return;
       lastNotifiedTurnId = message.turn_id ?? null;
       deps.show({
         body: deps.bodyFor('turnCompleted', message.conversation_id),
