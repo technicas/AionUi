@@ -14,11 +14,12 @@
 | 2.2.2-fork.4 | 2026-12-09 | `2fc1c54cb` | `d1c8b6c7`    | `36c4d02f..d1c8b6c7`（1 个提交）+ AionUi `b2650d3a2..2fc1c54cb`（ISSUES 文档）              | `1ea1ad3633e83ec7a2af38729a1e44b55fd624a234e061114d8f9a159e40fbf6`（正式包） |
 | 2.2.2-fork.5 | 2026-12-09 | `61cd50e21` | `32327c5c`    | `d1c8b6c7..32327c5c`（5 个提交）+ AionUi `3cf2ad031..61cd50e21`（含 REQ-024/025、/refresh） | `d38ca7f543ee1671f0d0e73c074968a8304723e632b5c05c72dc3ec288bceb4a`（正式包） |
 | 2.2.2-fork.6 | 2026-12-10 | `eeacd7701` | `91d2b0c6`    | `32327c5c..91d2b0c6`（1 个提交）+ AionUi `61cd50e21..eeacd7701`（ISSUES 文档）              | `5e3f0e4665754c007eeab67d5a3150b4ee245d0305db25f7ae667ec1ba3f2731`（正式包） |
-| 2.2.2-fork.7 | 2026-12-10 | `65e14e956` | `aecca8cd`    | `91d2b0c6..aecca8cd`（6 个提交：BUG-040/037/036、P5-125/131）+ AionUi 版本号提交          | `25074925efce0d4147c1127e0bebb069718db050cd77118a00911f05c812bc90`（正式包） |
+| 2.2.2-fork.7 | 2026-12-10 | `65e14e956` | `aecca8cd`    | `91d2b0c6..aecca8cd`（6 个提交：BUG-040/037/036、P5-125/131）+ AionUi 版本号提交            | `25074925efce0d4147c1127e0bebb069718db050cd77118a00911f05c812bc90`（正式包） |
 
 ## 2026-12-10
 
 ### 01:43 正式包 2.2.2-fork.7（BUG-040 + usage + 端口超时 + P5-131）
+
 - 基线：`65e14e956`（AionUi，版本号提交）+ AionCore `aecca8cd`
 - 内容（AionCore `91d2b0c6..aecca8cd`，6 个提交）：
   - `a9068865`：BUG-040 外部触发的回合输出经统一出站路径投递到渠道（日志 `external turn delivered to channel`）
