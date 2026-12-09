@@ -67,6 +67,7 @@
 | BUG-038 | 缺陷 | `.cmd/.bat` 扩展钩子缺 `/C`，status=0 但脚本未执行                            | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | lifecycle.rs 对 cmd 只传脚本路径；对照实验 `cmd.exe /C script.cmd` 才真正执行。 [详情](#bug-038)                                                                         |
 | BUG-039 | 缺陷 | 扩展路径含空格时 `.ps1` 钩子失败（路径被空格截断）                            | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | QA p5104：含空格扩展根下 .ps1 onInstall exit_code=1，日志「无法将 …\p5104 项识别为 cmdlet」；无空格路径通过。 [详情](#bug-039)                                           |
 | BUG-040 | 缺陷 | 汇报会话已转述消息但用户端未看到（跨会话→渠道投递丢失）                       | 高     | open（根因已定位）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 汇报会话 e6642027 已输出转述内容，用户手机未收到；Lead→汇报会话→用户链路中某段丢失，原因未查。 [详情](#bug-040)                                                          |
+| BUG-041 | 缺陷 | 压缩咨询回合秒回 no_answer，模型实际未回答（REQ-023 无效）                    | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 真机日志：percent=72 dispatched 后 0.23s 即 `no clear answer; treating as NO_COMPACT`，is_error=false；评估回合没有真正等待模型回复。 [详情](#bug-041)                   |
 | REQ-026 | 需求 | 团队消息互通需程序保证「已受理」通知，Lead 不应靠轮询确认                     | 高     | fixed（残余见详情）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 指派/发消息后目标进入处理时无受理事件，Lead 只能靠 await_started_ms、agentStatus 或文件变化猜测。 [详情](#req-026)                                                       |
 | REQ-027 | 需求 | 输入时用 `@` 艾特/引用某个会话，团队会话也应可用                              | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 现有 `@` 是文件提及、`@@` 是会话引用，但 `@@` 在团队会话被禁用（spec §9.2）；用户希望在团队里也能 @ 会话。语义待确认。 [详情](#req-027)                                  |
 | REQ-028 | 需求 | 同一次提问支持多条回复/分条推送（渠道会话）                                   | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 汇报会话只能单条回复且无主动推送，长清单/多段结论无法持续送达；与 BUG-040、团队汇报通道同批设计。 [详情](#req-028)                                                       |
@@ -777,6 +778,30 @@ QA 小冒烟（fork.4，P5-104）：扩展根目录含空格时，`.ps1` onInsta
 4. 前端/手机端按顺序展示，不合并、不丢失。
 
 **补充（与 BUG-040 现象对齐）**：必须覆盖「非用户提问触发」的助手输出（外部事件唤起、跨会话消息到达后的转达），这类回合当前整体不转发；分条推送设计要同时解决这条路径。
+
+<a id="bug-041"></a>
+
+### BUG-041 压缩咨询回合秒回 no_answer，模型实际未回答（REQ-023 无效）
+
+**证据 / 根因**
+
+真机日志（2026-12-09，fork.4，`%APPDATA%\AionUi\logs\2026\12\09\2026-12-09.aioncore.log`）：
+
+- `14:05:38.957Z` conversation `c14d6c73`（前端维护）`percent:72` → `compact consult: invisible turn dispatched`（timeout_secs 60）；
+- `14:05:39.189Z`（仅 0.23 秒后）→ `compact consult: no clear answer; treating as NO_COMPACT`，`is_error:false`，`result:"no_answer"`。
+- 另一会话 `a0dded96` 63%（last_asked 61）同样在 0.2 秒内 no_answer。
+
+说明：评估回合被 dispatch，但没有真正等待/接收到模型回复，立即按 NO_COMPACT 处理。结果 REQ-023 的 60% 咨询在真机上实际不生效（每档只问一次，秒回 no_answer 后不再问）。
+
+**待定位**
+
+1. 不可见评估回合的发送路径是否真正把 prompt 交给模型、是否等待模型输出；
+2. 回合为何 0.2 秒结束（空回复被当作 no_answer，而非超时）；
+3. 与 `Command::Send` 的返回语义/事件泵对不可见回合的抑制是否把回复也吞掉了。
+
+**影响**
+
+REQ-023 的主动咨询在真机上无效；75% 强制兜底与现有 autocompact 仍在，但「先问模型」的语义没有实现。
 
 ## 二、已完成（fixed / verified / wontfix）
 
