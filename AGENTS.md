@@ -12,6 +12,10 @@ This repository is a self-maintained fork. Before starting any fork work:
 4. Any change that needs human confirmation must be added to [docs/fork/MANUAL-TESTS.md](docs/fork/MANUAL-TESTS.md) before the build.
 5. **One writer per repository**: only one agent may modify a given repository's working tree at a time. Parallel edits to the same crate caused duplicate function definitions, duplicate test names and a twice-injected CLI flag (2026-12-08, REQ-009). Assign a file-owning task to exactly one teammate; others wait.
 6. **Network**: GitHub requires the user's Clash Verge proxy. If a GitHub operation (clone/fetch/Release/API) fails with timeout or TLS errors, ask the user to confirm the proxy is running before treating it as a repo or command problem.
+7. **Never bypass a failing gate**: when `just push` (lint / format / typecheck / i18n / test) fails, fix the root cause and rerun. Do not skip the gate, delete or weaken assertions, or push directly with `git push`. A red gate is a real defect until proven otherwise.
+8. **Evidence over confidence**: separate what a command or file actually shows from what you infer. Never report "X is caused by Y" or "X is fixed" without a code/command citation and, for user-visible behavior, a real run. If a sub-agent reports a conclusion, open the cited file before repeating it.
+9. **Temp artifacts**: write scratch output only under `%TEMP%\<topic>\`; never into the repo, user data directories, or the desktop. Clean up when done.
+10. **Versioning**: every build follows `docs/fork/VERSIONING.md` — occupy a new `2.2.2-fork.N` in the CHANGELOG map before building; versions are never reused.
 
 ## Code Conventions
 
