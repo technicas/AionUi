@@ -793,11 +793,21 @@ QA 小冒烟（fork.4，P5-104）：扩展根目录含空格时，`.ps1` onInsta
 
 说明：评估回合被 dispatch，但没有真正等待/接收到模型回复，立即按 NO_COMPACT 处理。结果 REQ-023 的 60% 咨询在真机上实际不生效（每档只问一次，秒回 no_answer 后不再问）。
 
-**待定位**
+**根因（2026-12-09，P5-111 只读定位，已复核）**：咨询回合的 terminal 被上一正常回合的「延迟 result 帧」顶替。
 
-1. 不可见评估回合的发送路径是否真正把 prompt 交给模型、是否等待模型输出；
-2. 回合为何 0.2 秒结束（空回复被当作 no_answer，而非超时）；
-3. 与 `Command::Send` 的返回语义/事件泵对不可见回合的抑制是否把回复也吞掉了。
+- claude 每回合结束两次：先 message_delta 实时 Finish（事件泵在此触发咨询），稍后才来 result；
+- 咨询 worker 立即 dispatch(Send)，turn_gen 从 N 推到 N+1；咨询回合的 system/init 把 reader 的 turn_open_epoch 抬到 N+1；
+- 旧回合的 result 随后到达，被 reader 标成 N+1（错误归属）；
+- 事件泵只看 `consult_in_flight=true`，不校验该 terminal 的 epoch 是否属于咨询 dispatch，于是把空 result（`result_text=""`、`is_error=false`）当成咨询答案 → `resolve_consult_on_terminal` 走 else → no_answer；且 resolve 第一行就把 `consult_in_flight` 置 false，60s 超时分支到时 swap 已为 false。
+
+证据：`session_agent.rs:294-320`（no_answer 分支）、`:809/:841`（咨询 dispatch）、`:3328`（事件泵读 in_flight）、`:3950-3983`（terminal 直接 resolve）、`:3343`（turn_gen 推进重置）、`claude_conn.rs:1697-1711/1855-1862`（epoch 归属）。
+
+**修复方向（待实施）**
+
+1. 推荐：咨询 worker 记录 dispatch 返回的 `receipt.turn_gen`，事件泵处理终端前要求 `env.turn_gen == consult_epoch`，不匹配忽略；
+2. 止血：resolve 前若 `reply.trim().is_empty() && !is_error`，不 resolve，保持 in_flight 直到真答案或 60s 超时；
+3. 根本：reader 按 `client_msg_id`/请求序号归属 result，而不是全局 epoch；
+4. 规避：consult dispatch 前等旧 result 落地（只挪窗口，不推荐单独使用）。
 
 **影响**
 
