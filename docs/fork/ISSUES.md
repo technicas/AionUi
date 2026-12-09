@@ -61,6 +61,7 @@
 | BUG-033 | 缺陷 | Markdown 表格列宽不自适应，长文本列被压得过窄                                 | 中     | fixed（待打包实测）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 预览面板中每列硬设 120px 下限，6 列时长文本的摘要列被压窄、靠换行撑高；同文件在其他 MD 编辑器列宽更合理。 [详情](#bug-033)                                               |
 | BUG-034 | 缺陷 | MCP 检测命令超时后残留子进程，测试进程无法退出（AionCore）                    | 中     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 实测 `aionui-app --test mcp_e2e get_agent_configs` 测试体执行完但进程不退出（--exact >10 分钟），残留 mcp_e2e-\*.exe 锁住产物致 LNK1104。 [详情](#bug-034)               |
 | REQ-024 | 需求 | 长程稳定性：空闲回收与重建导致「时不时断」，需保障会话连续性                  | 高     | open（计划 fork.4）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 会话空闲 10 分钟（团队 30 分钟）后回收 CLI 进程，下次消息重建且前端无「恢复中」提示，长任务体验像被中断；日志无崩溃。 [详情](#req-024)                                   |
+| REQ-025 | 需求 | 团队活动期间编辑助手规则后需即时生效，无需新建团队                            | 高     | open（计划 fork.4）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 设置→助手→规则已有编辑入口（RulesSection.tsx），但会话创建时把规则快照写入 DB，运行中的团队会话不重读；重启软件也无效。 [详情](#req-025)                                 |
 | BUG-035 | 缺陷 | 点击文档内锚点链接会弹出登录窗口，应页内滚动                                  | 中     | fixed（待打包实测）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 预览与聊天都把 `#bug-022` 这类 hash 链接当外链：预览渲染 `target=_blank`、聊天调 openExternal，结果弹出登录页。 [详情](#bug-035)                                         |
 
 <a id="bug-001"></a>
@@ -555,6 +556,33 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 两处统一处理 hash-only 链接：渲染不再加 `target=_blank`/不调 openExternal；onClick preventDefault 后按 id `scrollIntoView`；找不到目标静默。补预览与聊天各一条测试，非 hash 链接行为不变。已派前端维护（P5-98）。
 
 **已实现（2026-12-09，`06ec3e3d9`）**：预览 `MarkdownViewer` 与聊天 `Markdown` 统一处理 hash-only 链接，onClick preventDefault 后按 id `scrollIntoView`，不调用任何打开逻辑、不加 `target=_blank`；非 hash 链接行为不变。测试 22 passed，`just push` 全量 5253 passed 后推送。待打包实测锚点跳转。
+
+<a id="req-025"></a>
+
+### REQ-025 团队活动期间编辑助手规则后需即时生效，无需新建团队
+
+**证据 / 根因**
+
+用户反馈（2026-12-09）：希望在团队活动期间编辑助手规则并让它及时生效；若没有编辑入口，需要设计一个。
+
+代码事实：
+
+- 编辑入口已存在：设置 → 助手 → 规则（`pages/settings/AssistantSettings/editor/RulesSection.tsx`），后端有 `config assistants rule read/write`。
+- 但会话创建时把助手规则写入快照（`sqlite_conversation::upsert_assistant_snapshot`），运行中会话与团队后续恢复都读快照，不重新读取助手配置；因此编辑后对当前团队无效，重启软件也无效，只能新建团队/会话。
+- 团队在创建时绑定各成员的 `conversation_id`（`aionui-team/src/provisioning.rs`），没有替换会话的接口。
+
+**下一步**
+
+目标：编辑并保存助手规则后，当前团队（Lead + 各成员）在**下一回合边界**生效，不打断进行中的回合，无需新建团队。
+
+设计要点：
+
+1. 保存规则时，后端定位绑定该助手的运行中会话（团队遍历成员 `conversation_id`），标记规则已更新；
+2. 下一回合开始时重建 prompt/snapshot，而不是中途替换；
+3. 前端在保存后明确提示「将对本团队下一回合生效」；
+4. 一致性：成员逐个生效期间可能出现规则版本不一致，需可观测（日志记录会话、版本、结果）；
+5. 回滚：保存失败或重建失败保留旧快照，不静默降级。
+   计划 fork.4 实现，与 REQ-024 同批评估。
 
 ## 二、已完成（fixed / verified / wontfix）
 
