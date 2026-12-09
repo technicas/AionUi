@@ -10,8 +10,29 @@
 | ------------ | ---------- | ----------- | ------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | 2.2.2-fork.1 | 2026-12-09 | `ac0fb2bba` | `8b3b23f5`    | `f45832cd..8b3b23f5`（9 个提交）+ AionUi 版本号提交             | `5196bb90a011363115dd71f4b8af67a16bbd6bfdeff8ee316460c6780c6a90a4`（正式包） |
 | 2.2.2-fork.2 | 2026-12-09 | `4af386ff7` | `d72ef77c`    | `8b3b23f5..d72ef77c`（3 个提交）+ AionUi `9f91e2f47..4af386ff7` | `6f109da43ac1c48b39e4c1ffdf654afada5547da186870f64f87dd651b58f83d`（正式包） |
+| 2.2.2-fork.3 | 2026-12-09 | `b2650d3a2` | `36c4d02f`    | `d72ef77c..36c4d02f`（3 个提交）+ AionUi `4af386ff7..b2650d3a2` | `a88cba2bb2694a47892877cbfc5efee21822d10cf1a676b621bd824e54336b7b`（正式包） |
 
 ## 2026-12-09
+
+### 19:27 正式包 2.2.2-fork.3（REQ-023 压缩咨询 + BUG-033/035 + 门禁修复）
+- 基线：`b2650d3a2`（AionUi）+ AionCore `36c4d02f`（构建时 HEAD；`037e1a27` 在出包期间被 amend，旧构建已废弃）
+- 内容（AionCore `d72ef77c..36c4d02f`）：
+  - `36c4d02f`：REQ-023 主动压缩咨询——每回合 terminal 时按占用 ≥60% 且较上次询问上涨 ≥1% 发起不可见评估回合（无 Start 帧、不置状态、不落库）；模型答 `[COMPACT_NOW]` 走现有 `/compact`，答 `NO_COMPACT` 记档不重复问；评估遇权限/提问帧取消；60s 硬超时并取消；删除旧的出站 `[AionCore]` 提示注入；配置 `AIONUI_COMPACT_CONSULT_ENABLED` / `_START_PERCENT` / `_STEP_PERCENT` / `_TIMEOUT_SECS`
+  - `33e2e0cb`：恢复 Windows 全量测试门禁；extension hooks 按 `.sh/.cmd/.bat/.ps1` 跨平台执行（可用 manifest `lifecycle.interpreter` 覆盖）；skill junction 覆盖修复；MCP 超时残留进程用进程树回收
+  - `6801bde5`：AGENTS.md 补充 fork 维护纪律
+- 内容（AionUi `4af386ff7..b2650d3a2`）：
+  - `e1929c84e`：BUG-033 Markdown 表格去掉 120px 最小列宽，短列按内容收窄、长列占剩余并换行
+  - `06ec3e3d9`：BUG-035 `#anchor` 改为页内 `scrollIntoView`，不再打开登录窗/外部浏览器
+  - 其余为 ISSUES/CHANGELOG 文档提交（REQ-024/REQ-025/BUG-034/035 记录、测试成本纪律）
+- 版本：根 `package.json` → `2.2.2-fork.3`
+- 安装包：`D:\AionUi\.build\pack-out-p600\AionUi-2.2.2-fork.3-win-x64.exe` 192,903,245 B
+- sha256：`a88cba2bb2694a47892877cbfc5efee21822d10cf1a676b621bd824e54336b7b`
+- 打包内 aioncore：`45baa0f7d8816a773cda34e623a4e0ddfb574890ea2d0081e5ea59f3ce09de24`（36c4d02f 重编，与 release 产物一致）
+- 迁移：046=0、045=6（字符串计数；数据库保持 45）
+- 静态抽查：打包内 aioncore 含 `AIONUI_COMPACT_CONSULT_ENABLED`、`AIONUI_COMPACT_CONSULT_TIMEOUT_SECS`、`NO_COMPACT`；asar 版本 `2.2.2-fork.3`，`break-word` 116（fork.2 为 115）、`scrollIntoView` 501（fork.2 为 499）
+- 未触碰 `D:\AionUi\App`：构建前后 87 项快照 diff 为空
+- 人工验收：MT-042～MT-045
+- 构建记录：`cargo test -p aionui-ai-agent` 全绿（1009 + 其余目标，0 失败）；`cargo build --release` exit 0 / 135s / 0 warning；`bun run package` exit 0 / 37s；`bun run dist:win` exit 0 / 367s
 
 ### 03:38 正式包 2.2.2-fork.2（压缩窗口 + ACP 成员 + 飞书国际版 + 团队超时）
 
