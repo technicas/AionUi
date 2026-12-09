@@ -68,6 +68,7 @@
 | BUG-039 | 缺陷 | 扩展路径含空格时 `.ps1` 钩子失败（路径被空格截断）                            | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | QA p5104：含空格扩展根下 .ps1 onInstall exit_code=1，日志「无法将 …\p5104 项识别为 cmdlet」；无空格路径通过。 [详情](#bug-039)                                           |
 | BUG-040 | 缺陷 | 汇报会话已转述消息但用户端未看到（跨会话→渠道投递丢失）                       | 高     | open（根因已定位）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 汇报会话 e6642027 已输出转述内容，用户手机未收到；Lead→汇报会话→用户链路中某段丢失，原因未查。 [详情](#bug-040)                                                          |
 | BUG-041 | 缺陷 | 压缩咨询回合秒回 no_answer，模型实际未回答（REQ-023 无效）                    | 高     | fixed（测试通过，待打包真机）                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 真机日志：percent=72 dispatched 后 0.23s 即 `no clear answer; treating as NO_COMPACT`，is_error=false；评估回合没有真正等待模型回复。 [详情](#bug-041)                   |
+| BUG-042 | 缺陷 | 评估回合模型不产生有效回答，只能空等 60s 超时（fork.5 真机）                  | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | a0dded96 在 74%/76% 各 dispatch 一次，收到 empty terminal ×2，60s 超时 NO_COMPACT；旧 result 已被正确忽略，是评估回合本身没有回复。 [详情](#bug-042)                     |
 | REQ-026 | 需求 | 团队消息互通需程序保证「已受理」通知，Lead 不应靠轮询确认                     | 高     | fixed（残余见详情）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 指派/发消息后目标进入处理时无受理事件，Lead 只能靠 await_started_ms、agentStatus 或文件变化猜测。 [详情](#req-026)                                                       |
 | REQ-027 | 需求 | 输入时用 `@` 艾特/引用某个会话，团队会话也应可用                              | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 现有 `@` 是文件提及、`@@` 是会话引用，但 `@@` 在团队会话被禁用（spec §9.2）；用户希望在团队里也能 @ 会话。语义待确认。 [详情](#req-027)                                  |
 | REQ-028 | 需求 | 同一次提问支持多条回复/分条推送（渠道会话）                                   | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 汇报会话只能单条回复且无主动推送，长清单/多段结论无法持续送达；与 BUG-040、团队汇报通道同批设计。 [详情](#req-028)                                                       |
@@ -839,6 +840,28 @@ REQ-023 的主动咨询在真机上无效；75% 强制兜底与现有 autocompac
 3. 产品级团队角色模板（推荐）：建团队时提供「研发团队」模板，自动为 Lead / Dev / QA / DevOps 注入职责默认值（含工具权限、派工并行、派活确认、QA 独立验收），团队内可覆盖；不选模板时行为不变。
 
 验收：新建团队选用模板后，各角色规则自动生效且可在团队内查看/编辑；未选模板的团队不受影响。
+
+<a id="bug-042"></a>
+
+### BUG-042 评估回合模型不产生有效回答，只能空等 60s 超时（fork.5 真机）
+
+**证据 / 根因**
+
+fork.5 真机日志（2026-12-09 23:40、23:46 本地，conversation `a0dded96`，percent 74/76）：
+
+- `compact consult: invisible turn dispatched`（turn_gen 2 / 5）；
+- `compact consult: ignoring a terminal that belongs to another turn` —— BUG-041 的 epoch 修复生效，旧回合 result 被正确忽略；
+- 但随后 `compact consult: empty terminal ignored; still awaiting the model's answer` 出现（一次或两次）；
+- 最终 `compact consult: evaluation timed out; treating as NO_COMPACT and releasing the turn`（60s）。
+
+结论：BUG-041 的误判已修，但评估回合本身没有拿到模型的有效文本回复，导致每次咨询固定占用 60 秒后超时。同一时段 `/compact` 在 76% 由 force_threshold 正常派发并执行。
+
+**待定位**
+
+1. 评估回合的 prompt 是否真正送达模型（Command::Send 后是否有 message_delta/text 帧）；
+2. 模型回复是否被「不可见回合抑制」逻辑过滤（text 被丢弃，只剩空 terminal）；
+3. 评估 prompt 是否触发了 CLI 的某种拒绝/空响应（需要抓取该回合的原始帧）；
+4. 若模型确实不回答，是否应缩短超时（如 15s）或换 prompt 形式，避免每次卡 60 秒。
 
 ## 二、已完成（fixed / verified / wontfix）
 
