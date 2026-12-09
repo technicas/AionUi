@@ -457,6 +457,17 @@ export const conversation = {
     status: 'finish' | 'pending' | 'error';
   }>('message.statusChanged'),
   artifactStream: wsEmitter<IConversationArtifact>('conversation.artifact'),
+  /**
+   * REQ-024: the conversation's agent runtime is being restored (for example
+   * after an app restart). Show a lightweight hint; `runtimeReady` clears it.
+   * Both carry the conversation id and are scoped to that conversation.
+   */
+  runtimeRestoring: wsEmitter<{ conversation_id: string; phase: 'restoring'; elapsed_ms?: number }>(
+    'conversation.runtimeRestoring'
+  ),
+  runtimeReady: wsEmitter<{ conversation_id: string; phase: 'ready'; elapsed_ms?: number }>(
+    'conversation.runtimeReady'
+  ),
   turnCompleted: wsMappedEmitter<IConversationTurnCompletedEvent>('turn.completed', (raw) => {
     const r = raw as Record<string, unknown>;
     const rawLast = (r.last_message ?? r.lastMessage) as Record<string, unknown> | undefined;

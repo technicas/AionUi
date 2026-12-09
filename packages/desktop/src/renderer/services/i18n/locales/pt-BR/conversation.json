@@ -490,6 +490,7 @@
       "genericError": "Falha na entrada de voz. Por favor, tente novamente"
     }
   },
+  "runtimeRestoring": "Restaurando a conversa…",
   "refreshContext": {
     "description": "Atualizar o contexto para recuperar a saída normal (consome um pouco de cota extra)",
     "pending": "A atualização do contexto está em desenvolvimento",

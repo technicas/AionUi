@@ -53,6 +53,7 @@ import { CloseSmall, Plus, Quote } from '@icon-park/react';
 import { chatFileRefKey } from '@/common/types/chatFile';
 import type { SlashCommandItem } from '@/common/chat/slash/types';
 import type { RefreshContextResult } from '@/renderer/hooks/chat/useRefreshContext';
+import { useConversationRuntimeRestoring } from '@/renderer/hooks/chat/useConversationRuntimeRestoring';
 import { buildSkillSlashCommands, mergeSlashCommands } from '@/common/chat/slash/mergeSlashCommands';
 import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -361,6 +362,8 @@ const SendBox: React.FC<{
   const effectiveLockMultiLine = lockMultiLine && !isMobileCompact;
   const effectiveDefaultMultiLine = defaultMultiLine && !isMobileCompact;
   const conversationContext = useConversationContextSafe();
+  // REQ-024: lightweight "restoring conversation…" hint; never blocks input.
+  const runtimeRestoring = useConversationRuntimeRestoring(conversationContext?.conversation_id);
   const { t, i18n } = useTranslation();
   const [isLoading, setIsLoading] = useState(false);
   const [isSingleLine, setIsSingleLine] = useState(!effectiveDefaultMultiLine);
@@ -2047,6 +2050,15 @@ const SendBox: React.FC<{
         }}
         {...dragHandlers}
       >
+        {runtimeRestoring && (
+          <div
+            data-testid='sendbox-runtime-restoring'
+            className='flex items-center gap-6px pb-8px text-12px text-t-tertiary select-none'
+          >
+            <span className='w-6px h-6px rounded-full bg-primary animate-pulse' />
+            <span>{t('conversation.runtimeRestoring')}</span>
+          </div>
+        )}
         <BtwOverlay
           answer={btwCommand.answer}
           anchorEl={containerRef.current}

@@ -795,6 +795,7 @@ export type I18nKey =
   | 'conversation.refreshContext.success'
   | 'conversation.refreshContext.unavailable'
   | 'conversation.runtimePreparing.sendboxHint'
+  | 'conversation.runtimeRestoring'
   | 'conversation.sendbox.attachmentsUploading'
   | 'conversation.sendbox.hint'
   | 'conversation.sendbox.hintWithSessions'

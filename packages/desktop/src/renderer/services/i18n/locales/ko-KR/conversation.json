@@ -484,6 +484,7 @@
       "genericError": "음성 입력에 실패했습니다. 다시 시도해 주세요"
     }
   },
+  "runtimeRestoring": "대화를 복원하는 중…",
   "refreshContext": {
     "description": "컨텍스트를 새로 고쳐 정상 출력으로 복구합니다(소량의 추가 할당량 사용)",
     "pending": "컨텍스트 새로 고침은 개발 중입니다",

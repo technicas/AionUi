@@ -484,6 +484,7 @@
       "genericError": "語音輸入失敗，請再試一次"
     }
   },
+  "runtimeRestoring": "正在恢復對話…",
   "refreshContext": {
     "description": "重新整理上下文以恢復正常輸出（會額外消耗少量額度）",
     "pending": "重新整理上下文功能開發中",

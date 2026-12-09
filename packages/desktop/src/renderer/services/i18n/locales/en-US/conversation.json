@@ -484,6 +484,7 @@
       "genericError": "Voice input failed. Please try again"
     }
   },
+  "runtimeRestoring": "Restoring conversation…",
   "refreshContext": {
     "description": "Refresh the context to recover normal output (uses a small amount of extra quota)",
     "pending": "Context refresh is under development",

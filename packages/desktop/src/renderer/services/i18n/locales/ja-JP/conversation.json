@@ -484,6 +484,7 @@
       "genericError": "音声入力に失敗しました。もう一度お試しください"
     }
   },
+  "runtimeRestoring": "会話を復元しています…",
   "refreshContext": {
     "description": "コンテキストを更新して通常の出力に戻します（少量の追加クォータを消費）",
     "pending": "コンテキスト更新は開発中です",

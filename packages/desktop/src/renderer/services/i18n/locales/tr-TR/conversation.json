@@ -469,6 +469,7 @@
       "genericError": "Sesli giriş başarısız oldu. Lütfen tekrar deneyin"
     }
   },
+  "runtimeRestoring": "Sohbet geri yükleniyor…",
   "refreshContext": {
     "description": "Normal çıktıya dönmek için bağlamı yenileyin (az miktarda ek kota kullanır)",
     "pending": "Bağlam yenileme geliştiriliyor",

@@ -15,6 +15,7 @@ const {
   messageInfoMock,
   messageSuccessMock,
   messageErrorMock,
+  runtimeHandlers,
   pasteOptionsRef,
   dragOptionsRef,
   messageListRef,
@@ -25,6 +26,10 @@ const {
   messageInfoMock: vi.fn(),
   messageSuccessMock: vi.fn(),
   messageErrorMock: vi.fn(),
+  runtimeHandlers: {
+    restoring: [] as Array<(p: { conversation_id: string; phase: string }) => void>,
+    ready: [] as Array<(p: { conversation_id: string; phase: string }) => void>,
+  },
   pasteOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
   dragOptionsRef: { current: null as { onFilesAdded?: (files: Array<{ path: string }>) => void } | null },
   messageListRef: { current: [] as unknown[] },
@@ -38,6 +43,20 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('@/common', () => ({
   ipcBridge: {
+    conversation: {
+      runtimeRestoring: {
+        on: (h: (p: { conversation_id: string; phase: string }) => void) => {
+          runtimeHandlers.restoring.push(h);
+          return () => {};
+        },
+      },
+      runtimeReady: {
+        on: (h: (p: { conversation_id: string; phase: string }) => void) => {
+          runtimeHandlers.ready.push(h);
+          return () => {};
+        },
+      },
+    },
     fs: {
       listAvailableSkills: { invoke: vi.fn().mockResolvedValue([]) },
       listWorkspaceFiles: { invoke: vi.fn().mockResolvedValue([]) },
@@ -506,6 +525,32 @@ describe('SendBox selection→focus downward effect', () => {
     fireEvent.change(screen.getByTestId('sendbox-input'), { target: { value: 'x' } });
 
     expect(screen.queryByTestId('sendbox-reply-suggest')).toBeNull();
+  });
+
+  it('shows the restore hint only for the current conversation and hides it on ready', () => {
+    render(<SendBoxHarness initialValue='' />);
+    const conversationId = 'sendbox-active-focus-conversation';
+
+    expect(screen.queryByTestId('sendbox-runtime-restoring')).toBeNull();
+
+    act(() => {
+      runtimeHandlers.restoring.forEach((h) => h({ conversation_id: conversationId, phase: 'restoring' }));
+    });
+    expect(screen.getByTestId('sendbox-runtime-restoring')).not.toBeNull();
+
+    act(() => {
+      runtimeHandlers.ready.forEach((h) => h({ conversation_id: conversationId, phase: 'ready' }));
+    });
+    expect(screen.queryByTestId('sendbox-runtime-restoring')).toBeNull();
+  });
+
+  it('ignores restore events for another conversation', () => {
+    render(<SendBoxHarness initialValue='' />);
+
+    act(() => {
+      runtimeHandlers.restoring.forEach((h) => h({ conversation_id: 'other-conversation', phase: 'restoring' }));
+    });
+    expect(screen.queryByTestId('sendbox-runtime-restoring')).toBeNull();
   });
 
   it('registers /refresh in the slash menu', () => {

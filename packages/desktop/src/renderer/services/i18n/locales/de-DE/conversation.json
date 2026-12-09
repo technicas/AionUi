@@ -485,6 +485,7 @@
       "genericError": "Spracheingabe fehlgeschlagen. Bitte erneut versuchen"
     }
   },
+  "runtimeRestoring": "Unterhaltung wird wiederhergestellt…",
   "refreshContext": {
     "description": "Kontext aktualisieren, um normale Ausgabe wiederherzustellen (verbraucht etwas zusätzliches Kontingent)",
     "pending": "Kontextaktualisierung wird entwickelt",
