@@ -16,6 +16,7 @@ This repository is a self-maintained fork. Before starting any fork work:
 8. **Evidence over confidence**: separate what a command or file actually shows from what you infer. Never report "X is caused by Y" or "X is fixed" without a code/command citation and, for user-visible behavior, a real run. If a sub-agent reports a conclusion, open the cited file before repeating it.
 9. **Temp artifacts**: write scratch output only under `%TEMP%\<topic>\`; never into the repo, user data directories, or the desktop. Clean up when done.
 10. **Versioning**: every build follows `docs/fork/VERSIONING.md` — occupy a new `2.2.2-fork.N` in the CHANGELOG map before building; versions are never reused.
+11. **Test cost discipline**: during development, verify only the affected scope (the changed crate/package plus format and lint). The full suite is the push gate's job and runs once there. Do not run the full suite after every intermediate change — it duplicates the gate, and in a large Rust workspace it blocks the single writer for 30–45 minutes. Batch local commits and push at a milestone; run the full gate once before pushing and before building a release.
 
 ## Code Conventions
 
