@@ -35,6 +35,54 @@ export const MARKDOWN_REMARK_PLUGINS = [remarkGfm, remarkMath, remarkBreaks];
  * Sanitizing before KaTeX (not after) is what lets raw HTML be shown safely while
  * math keeps working — this is the behaviour that must not regress.
  */
+type HastNode = {
+  type: string;
+  tagName?: string;
+  properties?: Record<string, unknown>;
+  children?: HastNode[];
+  value?: string;
+};
+
+const SLUG_DISALLOWED = /[^\p{L}\p{N}\p{M}_-]+/gu;
+
+/** GitHub-compatible-ish slug: lowercase, spaces to dashes, keep letters (CJK
+ *  included), digits, marks, `_` and `-`; collapse/trim dashes. */
+const toHeadingSlug = (text: string): string => {
+  const slug = text
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(SLUG_DISALLOWED, '')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+  return slug || 'section';
+};
+
+const hastText = (node: HastNode): string => {
+  if (node.type === 'text') return node.value ?? '';
+  return (node.children ?? []).map(hastText).join('');
+};
+
+/**
+ * BUG-035 residual: give headings a stable `id` so `[x](#heading)` links have a
+ * real scroll target. Runs after sanitize (we generate the id ourselves, so the
+ * sanitizer must not strip it) and is a small in-repo equivalent of rehype-slug;
+ * no extra dependency. Duplicate headings get `-1`, `-2`, … suffixes.
+ */
+export const rehypeHeadingIds = () => (tree: HastNode) => {
+  const seen = new Map<string, number>();
+  const walk = (node: HastNode) => {
+    if (node.type === 'element' && /^h[1-6]$/.test(node.tagName ?? '') && !node.properties?.id) {
+      const base = toHeadingSlug(hastText(node));
+      const count = seen.get(base) ?? 0;
+      seen.set(base, count + 1);
+      node.properties = { ...node.properties, id: count === 0 ? base : `${base}-${count}` };
+    }
+    for (const child of node.children ?? []) walk(child);
+  };
+  walk(tree);
+};
+
 export const SANITIZED_HTML_REHYPE_PLUGINS: ReactMarkdownOptions['rehypePlugins'] = [
   rehypeRaw,
   [
@@ -48,6 +96,13 @@ export const SANITIZED_HTML_REHYPE_PLUGINS: ReactMarkdownOptions['rehypePlugins'
       // filters. Dropping the tags closes that bypass; `<img>` fallbacks are
       // still rendered and keep their `src` handling.
       tagNames: defaultSchema.tagNames?.filter((tag) => tag !== 'picture' && tag !== 'source'),
+      attributes: {
+        ...defaultSchema.attributes,
+        // BUG-035: explicit in-document anchors (`<a id="bug-022"></a>`) are the
+        // scroll targets written by the docs. Only `id` is added; every other
+        // attribute/tag stays on the default allowlist.
+        a: [...(defaultSchema.attributes?.a ?? []), 'id'],
+      },
       protocols: {
         ...defaultSchema.protocols,
         // `file:` stays allowed for local image previews via LocalImageView.
@@ -63,6 +118,7 @@ export const SANITIZED_HTML_REHYPE_PLUGINS: ReactMarkdownOptions['rehypePlugins'
       },
     },
   ],
+  rehypeHeadingIds,
   rehypeKatex,
 ];
 

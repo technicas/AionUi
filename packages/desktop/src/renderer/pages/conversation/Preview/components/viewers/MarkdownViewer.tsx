@@ -297,7 +297,11 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
     } catch {
       // Malformed escape: keep the literal id and try that.
     }
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // rehype-sanitize prefixes ids with `user-content-` to prevent DOM
+    // clobbering. Accept both the sanitized and the literal id (heading ids we
+    // generate after sanitize are unprefixed).
+    const target = document.getElementById(id) ?? document.getElementById(`user-content-${id}`);
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
 
   // 使用滚动同步 Hooks / Use scroll sync hooks

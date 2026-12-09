@@ -270,24 +270,27 @@ describe('MarkdownViewer', () => {
     expect(previewMocks.openPreview).not.toHaveBeenCalled();
   });
 
-  it('scrolls to an in-document anchor instead of opening a window', () => {
+  it('renders explicit <a id> anchors and scrolls to them instead of opening a window', () => {
+    render(<MarkdownViewer content={['<a id="bug-022"></a>', '', '[详情](#bug-022)'].join(String.fromCharCode(10))} />);
+
+    const target = document.getElementById('user-content-bug-022');
+    expect(target).not.toBeNull();
     const scrollIntoView = vi.fn();
-    const target = document.createElement('div');
-    target.id = 'bug-022';
-    target.scrollIntoView = scrollIntoView;
-    document.body.appendChild(target);
+    (target as HTMLElement).scrollIntoView = scrollIntoView;
 
-    try {
-      render(<MarkdownViewer content='[详情](#bug-022)' />);
-      const link = screen.getByRole('link', { name: '详情' });
+    const link = screen.getByRole('link', { name: '详情' });
+    expect(link).not.toHaveAttribute('target');
+    fireEvent.click(link);
 
-      expect(link).not.toHaveAttribute('target');
-      fireEvent.click(link);
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    target?.remove();
+  });
 
-      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
-    } finally {
-      target.remove();
-    }
+  it('gives headings stable ids so #heading links have a target', () => {
+    render(<MarkdownViewer content='## Hello World' />);
+    const heading = document.getElementById('hello-world');
+    expect(heading).not.toBeNull();
+    expect(heading?.textContent).toBe('Hello World');
   });
 
   it('keeps external links opening in a new window', () => {

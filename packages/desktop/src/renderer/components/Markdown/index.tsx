@@ -28,7 +28,13 @@ import { detectBareFilename, detectInlinePath, detectInlineUrl } from './inlineP
 import LocalFileLink from './LocalFileLink';
 import { isHttpUrl, openUrlInSystemBrowser } from './openInSystemBrowser';
 import ShadowView from './ShadowView';
-import { DEFAULT_REHYPE_PLUGINS, MARKDOWN_REMARK_PLUGINS, MarkdownTable, MarkdownTd } from './markdownComponents';
+import {
+  DEFAULT_REHYPE_PLUGINS,
+  MARKDOWN_REMARK_PLUGINS,
+  MarkdownTable,
+  MarkdownTd,
+  rehypeHeadingIds,
+} from './markdownComponents';
 import { resolveLocalFileLinkPath, resolveLocalFileLinkReference } from './markdownUtils';
 import type { LocalFileLinkReference } from './markdownUtils';
 
@@ -89,7 +95,11 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
       } catch {
         // Malformed escape: keep the literal id and try that.
       }
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // rehype-sanitize prefixes ids with `user-content-` to prevent DOM
+      // clobbering. Accept both the sanitized and the literal id (heading ids we
+      // generate after sanitize are unprefixed).
+      const target = document.getElementById(id) ?? document.getElementById(`user-content-${id}`);
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, []);
 
     // Shared left-click behaviour for both markdown links and inline-code URLs:
@@ -228,7 +238,10 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
       [codeStyle, hiddenCodeCopyButton, handleLinkClick, onLocalFileLink, openUrlLeftClick, workspace, t]
     );
 
-    const rehypePlugins = useMemo(() => (allowHtml ? [rehypeRaw, rehypeKatex] : DEFAULT_REHYPE_PLUGINS), [allowHtml]);
+    const rehypePlugins = useMemo(
+      () => (allowHtml ? [rehypeRaw, rehypeHeadingIds, rehypeKatex] : DEFAULT_REHYPE_PLUGINS),
+      [allowHtml]
+    );
 
     return (
       <div className={classNames('relative w-full', className)}>

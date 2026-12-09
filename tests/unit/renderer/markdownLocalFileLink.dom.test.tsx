@@ -209,26 +209,32 @@ describe('MarkdownView local file links', () => {
     expect(image).toHaveAttribute('alt', '');
   });
 
-  it('scrolls to an in-document anchor instead of opening it externally', () => {
-    const scrollIntoView = vi.fn();
-    const target = document.createElement('div');
-    target.id = 'bug-022';
-    target.scrollIntoView = scrollIntoView;
-    document.body.appendChild(target);
+  it('renders explicit <a id> anchors and scrolls to them instead of opening externally', () => {
     vi.mocked(openExternalUrl).mockClear();
 
-    try {
-      render(<MarkdownView>{'[详情](#bug-022)'}</MarkdownView>);
-      const link = screen.getByRole('link', { name: '详情' });
+    render(
+      <MarkdownView>{['<a id="bug-022"></a>', '', '[详情](#bug-022)'].join(String.fromCharCode(10))}</MarkdownView>
+    );
 
-      expect(link).not.toHaveAttribute('target');
-      fireEvent.click(link);
+    const target = document.getElementById('user-content-bug-022');
+    expect(target).not.toBeNull();
+    const scrollIntoView = vi.fn();
+    (target as HTMLElement).scrollIntoView = scrollIntoView;
 
-      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
-      expect(openExternalUrl).not.toHaveBeenCalled();
-    } finally {
-      target.remove();
-    }
+    const link = screen.getByRole('link', { name: '详情' });
+    expect(link).not.toHaveAttribute('target');
+    fireEvent.click(link);
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    expect(openExternalUrl).not.toHaveBeenCalled();
+    target?.remove();
+  });
+
+  it('gives headings stable ids so #heading links have a target', () => {
+    render(<MarkdownView>{'## Hello World'}</MarkdownView>);
+    const heading = document.getElementById('hello-world');
+    expect(heading).not.toBeNull();
+    expect(heading?.textContent).toBe('Hello World');
   });
 
   it('keeps external links opening externally', () => {
