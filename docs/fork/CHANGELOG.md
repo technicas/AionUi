@@ -12,8 +12,31 @@
 | 2.2.2-fork.2 | 2026-12-09 | `4af386ff7` | `d72ef77c`    | `8b3b23f5..d72ef77c`（3 个提交）+ AionUi `9f91e2f47..4af386ff7`                | `6f109da43ac1c48b39e4c1ffdf654afada5547da186870f64f87dd651b58f83d`（正式包） |
 | 2.2.2-fork.3 | 2026-12-09 | `b2650d3a2` | `36c4d02f`    | `d72ef77c..36c4d02f`（3 个提交）+ AionUi `4af386ff7..b2650d3a2`                | `a88cba2bb2694a47892877cbfc5efee21822d10cf1a676b621bd824e54336b7b`（正式包） |
 | 2.2.2-fork.4 | 2026-12-09 | `2fc1c54cb` | `d1c8b6c7`    | `36c4d02f..d1c8b6c7`（1 个提交）+ AionUi `b2650d3a2..2fc1c54cb`（ISSUES 文档） | `1ea1ad3633e83ec7a2af38729a1e44b55fd624a234e061114d8f9a159e40fbf6`（正式包） |
+| 2.2.2-fork.5 | 2026-12-09 | `61cd50e21` | `32327c5c`    | `d1c8b6c7..32327c5c`（5 个提交）+ AionUi `3cf2ad031..61cd50e21`（含 REQ-024/025、/refresh） | `d38ca7f543ee1671f0d0e73c074968a8304723e632b5c05c72dc3ec288bceb4a`（正式包） |
 
 ## 2026-12-09
+
+### 23:23 正式包 2.2.2-fork.5（BUG-041 + REQ-024 + REQ-025）
+- 基线：`61cd50e21`（AionUi）+ AionCore `32327c5c`（本地 ahead 7，未推送；按要求用本地代码构建）
+- 内容（AionCore `d1c8b6c7..32327c5c`）：
+  - `d1d891a6`：BUG-041 压缩咨询回合绑定 dispatch 的 `turn_gen`，旧回合延迟 result 不再被当作咨询答案；空 terminal 继续等待真实答案，60s 超时兜底
+  - `3ac28ba0`：REQ-024 solo 空闲回收阈值 10→30 分钟，新增 5 分钟近期活动保护窗；重建前广播 `conversation.runtimeRestoring`、就绪广播 `runtimeReady`
+  - `32327c5c`：REQ-025 规则保存后标记 pending，团队下一回合边界 build-first 生效；广播 applied/failed 状态
+  - `77ff0ec5`：REQ-026 程序化投递受理（带 correlation id，随本地 HEAD 一并进入本包）
+  - `19df000a`：`.ps1` 钩子按 `powershell -File` 调用（路径含空格）
+- 内容（AionUi `3cf2ad031..61cd50e21`）：
+  - `445a30092`：REQ-024 运行时会话重建时显示「正在恢复会话…」
+  - `06deb0d22`：REQ-025 助手规则 pending/applied/failed 徽标（监听 `conversation.assistantRulesApplied` / `assistantRulesRebuildFailed`）
+  - `06226ec6d`：`/refresh` 通过切换模型再切回实现
+  - `7aceec509`：Markdown 标题生成 id 并保留显式锚点
+- 版本：根 `package.json` → `2.2.2-fork.5`
+- 安装包：`D:\AionUi\.build\pack-out-p800\AionUi-2.2.2-fork.5-win-x64.exe` 192,885,189 B
+- sha256：`d38ca7f543ee1671f0d0e73c074968a8304723e632b5c05c72dc3ec288bceb4a`
+- 打包内 aioncore：`4bc5337639164e1ec0eecadc178b4f89b0d6c9689911b59885d33d68c3b60c4f`（32327c5c 重编，与 release 产物一致）
+- 迁移：046=0、045=6（字符串计数；数据库保持 45）
+- 静态抽查：打包内 aioncore 含 `compact consult: ignoring a terminal that belongs to another turn`、`conversation.runtimeRestoring`、`assistant rules: marked pending for the next turn`；asar 版本 `2.2.2-fork.5`，含 `runtimeRestoring`、`conversation.assistantRulesApplied`、`conversation.assistantRulesRebuildFailed`
+- 未触碰 `D:\AionUi\App`：构建前后 87 项快照 diff 为空
+- 人工验收：MT-047～MT-049
 
 ### 20:46 正式包 2.2.2-fork.4（BUG-038 cmd/bat 钩子修复）
 
