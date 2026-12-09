@@ -61,6 +61,7 @@
 | BUG-033 | 缺陷 | Markdown 表格列宽不自适应，长文本列被压得过窄                                 | 中     | fixed（待打包实测）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 预览面板中每列硬设 120px 下限，6 列时长文本的摘要列被压窄、靠换行撑高；同文件在其他 MD 编辑器列宽更合理。 [详情](#bug-033)                                               |
 | BUG-034 | 缺陷 | MCP 检测命令超时后残留子进程，测试进程无法退出（AionCore）                    | 中     | fixing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 实测 `aionui-app --test mcp_e2e get_agent_configs` 测试体执行完但进程不退出（--exact >10 分钟），残留 mcp_e2e-\*.exe 锁住产物致 LNK1104。 [详情](#bug-034)               |
 | REQ-024 | 需求 | 长程稳定性：空闲回收与重建导致「时不时断」，需保障会话连续性                  | 高     | open（计划 fork.4）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 会话空闲 10 分钟（团队 30 分钟）后回收 CLI 进程，下次消息重建且前端无「恢复中」提示，长任务体验像被中断；日志无崩溃。 [详情](#req-024)                                   |
+| BUG-035 | 缺陷 | 点击文档内锚点链接会弹出登录窗口，应页内滚动                                  | 中     | fixing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 预览与聊天都把 `#bug-022` 这类 hash 链接当外链：预览渲染 `target=_blank`、聊天调 openExternal，结果弹出登录页。 [详情](#bug-035)                                         |
 
 <a id="bug-001"></a>
 
@@ -533,6 +534,23 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 3. 重建期间前端显示「正在恢复会话」，避免静默等待被当成断线；
 4. 恢复后校验上下文锚点与消息历史无缝续接。
    计划 fork.4 实现，先于其他非紧急需求。
+
+<a id="bug-035"></a>
+
+### BUG-035 点击文档内锚点链接会弹出登录窗口，应页内滚动
+
+**证据 / 根因**
+
+用户实测（fork.2）：MD 预览中点击 `[详情](#bug-022)`，弹出 AionUi 登录窗口，未跳转到文档对应位置。
+
+代码事实：
+
+- 预览 `MarkdownViewer.tsx:321-335`：`a` 组件除本地文件外一律渲染 `<a target="_blank">`，hash-only 链接被当作新窗口/应用路由打开；
+- 聊天 `Markdown/index.tsx:83-101,160-170`：点击一律 `openExternalUrl(href)`，同样把 `#anchor` 当外链。
+
+**下一步**
+
+两处统一处理 hash-only 链接：渲染不再加 `target=_blank`/不调 openExternal；onClick preventDefault 后按 id `scrollIntoView`；找不到目标静默。补预览与聊天各一条测试，非 hash 链接行为不变。已派前端维护（P5-98）。
 
 ## 二、已完成（fixed / verified / wontfix）
 
