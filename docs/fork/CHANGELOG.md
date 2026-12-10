@@ -20,8 +20,26 @@
 | 2.2.2-fork.10 | 2026-12-10 | `3630a8d2a` | `e3e902ab`    | `822f5cd3..e3e902ab`（BUG-046 steer）+ AionUi `2131cb1af..3630a8d2a`（steered 前端/AGENTS）+ 版本号提交                              | `9cb0d04a40b07f2885dde9c7735359872f2618606ad75bdc59d3aaf650f406c7`（正式包，本地构建） |
 | 2.2.2-fork.11 | 2026-12-10 | `6ae3b9610` | `e0862997`    | `e3e902ab..e0862997`（4 个提交：BUG-046 队列/steer、BUG-047 两提交）+ AionUi `5e4b6dc13..6ae3b9610`（steered 提示/文档）+ 版本号提交 | `46d87e9ff75f5f8dc9792fef727ebfb0ade759fc32feaef2b674adefeded8563`（正式包，本地构建） |
 | 2.2.2-fork.12 | 2026-12-10 | `2743194d3` | `5ad35261`    | `e0862997..5ad35261`（1 个提交：BUG-048）+ AionUi 版本号提交                                                                         | `b6ac5d9b90aa48f9cb63dfec3e487cc5bf45baa4805c5b9a7567f18094ec4aed`（正式包，本地构建） |
+| 2.2.2-fork.13 | 2026-12-10 | `f44b3827f` | `c923c182`    | `5ad35261..c923c182`（1 个提交：REQ-030）+ AionUi `a741b347c` 及版本号提交                                                           | `32e18e2d33cc8353a457dffbcbbedc9597ca3890f3348ef069df18f6e14c226b`（正式包，本地构建） |
 
 ## 2026-12-10
+
+### 23:44 正式包 2.2.2-fork.13（REQ-030 助手规则热编辑）
+
+- 基线：`f44b3827f`（AionUi，版本号提交）+ AionCore `c923c182`（均为本地 HEAD，未推送）
+- 内容：
+  - `c923c182`（AionCore）：REQ-030 规则编辑同步进助手快照并暴露重载状态——`/api/conversations/{id}/assistant-rules-status`；快照 upsert 失败重试一次、失败保留旧 `extra` 不让 revision 领先内容
+  - `a741b347c`（AionUi）：运行期规则状态徽标 + 内置助手只读原因提示
+  - `92a298467`、`9b96483e0`：REQ-030 文档、REQ-029 暂缓记录
+- 版本：根 `package.json` → `2.2.2-fork.13`（提交 `f44b3827f`）
+- 安装包：`D:\AionUi\.build\pack-out-p970\AionUi-2.2.2-fork.13-win-x64.exe` 192,952,548 B
+- sha256：`32e18e2d33cc8353a457dffbcbbedc9597ca3890f3348ef069df18f6e14c226b`
+- 打包内 aioncore：`e7876488b68988bd04b05821fece926a9e770d6656192e3d109effaea017d408`（c923c182 本地构建；确认构建 1.11s 无重编）
+- 迁移：046=0、045=6（字符串计数；数据库保持 45）
+- 静态抽查：aioncore 含 `/api/conversations/{id}/assistant-rules-status`=1、`assistant rules: snapshot upsert failed; retrying once`=1；asar 含 `assistant-rules-status`=5、`assistantRulesStatus`=13；asar 版本 `2.2.2-fork.13`
+- 构建说明：打包前两次确认工作区干净、HEAD=c923c182；确认构建无重编，产物与提交一致
+- 未触碰 `D:\AionUi\App`：构建前后 87 项快照 diff 为空
+- 人工验收：MT-058（规则热编辑状态）
 
 ### 18:39 正式包 2.2.2-fork.12（BUG-047 + BUG-048 合并包）
 
