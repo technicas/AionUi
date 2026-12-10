@@ -488,6 +488,7 @@ export type I18nKey =
   | 'conversation.agentTip.codes.CLI_VERSION_NEWER.body'
   | 'conversation.agentTip.codes.CLI_VERSION_OLDER.body'
   | 'conversation.agentTip.codes.CODEX_RETRYING.body'
+  | 'conversation.agentTip.codes.COMPACTION_COMPLETED.body'
   | 'conversation.chat.apiErrorNoCli'
   | 'conversation.chat.apiErrorSwitchFailed'
   | 'conversation.chat.apiErrorSwitched'

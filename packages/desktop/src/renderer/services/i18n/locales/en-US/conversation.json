@@ -643,6 +643,9 @@
       },
       "CODEX_RETRYING": {
         "body": "{{detail}} (attempt {{attempts}}, {{elapsed}} so far — the agent's provider keeps dropping the connection; AionUi is waiting it out.)"
+      },
+      "COMPACTION_COMPLETED": {
+        "body": "Context compacted. The usage indicator refreshes on the next turn."
       }
     }
   },
