@@ -91,7 +91,9 @@ export type IInterruptTeamAgentParams = ISendTeamAgentMessageParams & {
 };
 
 export type TeamRunTargetRole = 'lead' | 'teammate';
-export type TeamRunStatus = 'accepted' | 'running' | 'cancelling' | 'completed' | 'cancelled' | 'failed';
+/** `steered` only ever appears on a child-turn event: a mailbox batch was folded
+ * into an already-running turn, not a terminal run status (BUG-046). */
+export type TeamRunStatus = 'accepted' | 'running' | 'cancelling' | 'completed' | 'cancelled' | 'failed' | 'steered';
 export type TeamSlotWorkState = 'idle' | 'queued' | 'starting' | 'running' | 'paused' | 'blocked';
 export type TeamSlotBlockedReason = 'runtime_starting' | 'runtime_failed' | 'removing' | 'session_stopped';
 export type TeamMessageEnqueueStatus = 'accepted' | 'queued' | 'blocked_runtime_starting';
@@ -166,6 +168,10 @@ export type ITeamChildTurnEvent = {
   conversation_id: string;
   turn_id: string;
   status: TeamRunStatus;
+  /** Mailbox rows this turn delivered (REQ-026, additive). */
+  message_ids?: string[];
+  /** Tasks promoted by this turn (REQ-026, additive). */
+  task_ids?: string[];
   reason?: string;
   replacement_message_id?: string;
 };

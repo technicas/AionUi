@@ -78,6 +78,7 @@ vi.mock('@/common', () => ({
       runCancelled: makeTeamEventChannel('runCancelled'),
       runFailed: makeTeamEventChannel('runFailed'),
       childTurnStarted: makeTeamEventChannel('childTurnStarted'),
+      childTurnSteered: makeTeamEventChannel('childTurnSteered'),
       childTurnCompleted: makeTeamEventChannel('childTurnCompleted'),
       childTurnCancelled: makeTeamEventChannel('childTurnCancelled'),
       slotWorkChanged: makeTeamEventChannel('slotWorkChanged'),

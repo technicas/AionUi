@@ -34,6 +34,7 @@ const teamEventMocks = vi.hoisted(() => {
       runCancelled: makeOn('runCancelled'),
       runFailed: makeOn('runFailed'),
       childTurnStarted: makeOn('childTurnStarted'),
+      childTurnSteered: makeOn('childTurnSteered'),
       childTurnCompleted: makeOn('childTurnCompleted'),
       childTurnCancelled: makeOn('childTurnCancelled'),
       listChanged: makeOn('listChanged'),
@@ -175,6 +176,96 @@ describe('useTeamRunView', () => {
     expect(result.current.state.slotWorkBySlot.worker).toEqual(work);
     act(() => childCompleted({ ...child, status: 'completed' }));
     expect(result.current.state.slotWorkBySlot.worker).toEqual(work);
+  });
+
+  it('child_steered_marks_the_turn_inserted_without_ending_the_run', () => {
+    const { result } = renderHook(() => useTeamRunView('team-1'));
+    const work = slotWork('worker', {
+      state: 'running',
+      queued_background_count: 1,
+      active_turn_id: 'turn-worker',
+    });
+    const run = runEvent({
+      slot_work: [work],
+      target_slot_id: 'worker',
+      target_role: 'teammate',
+    });
+    const runUpdated = teamEventMocks.handlers.runUpdated as TeamRunHandler;
+    const childStarted = teamEventMocks.handlers.childTurnStarted as ChildTurnHandler;
+    const childSteered = teamEventMocks.handlers.childTurnSteered as ChildTurnHandler;
+    const child: ITeamChildTurnEvent = {
+      team_id: 'team-1',
+      team_run_id: 'run-1',
+      slot_id: 'worker',
+      role: 'teammate',
+      conversation_id: 'conv-worker',
+      turn_id: 'turn-worker',
+      status: 'running',
+    };
+
+    act(() => runUpdated(run));
+    act(() => childStarted(child));
+    act(() =>
+      childSteered({
+        ...child,
+        status: 'steered',
+        message_ids: ['mail-1'],
+        task_ids: ['task-1'],
+      })
+    );
+
+    // The steered batch was folded into the running turn: the run and slot work
+    // stay live, and the child-turn entry records the injection instead of
+    // being deleted like a terminal event would.
+    expect(result.current.state.activeRun).toEqual(run);
+    expect(result.current.state.slotWorkBySlot.worker).toEqual(work);
+    expect(result.current.state.childTurnsBySlot.worker?.status).toBe('steered');
+    expect(result.current.state.childTurnsBySlot.worker?.message_ids).toEqual(['mail-1']);
+    expect(result.current.state.childTurnsBySlot.worker?.task_ids).toEqual(['task-1']);
+  });
+
+  it('child_steered_ignores_other_teams', () => {
+    const { result } = renderHook(() => useTeamRunView('team-1'));
+    const childSteered = teamEventMocks.handlers.childTurnSteered as ChildTurnHandler;
+
+    act(() =>
+      childSteered({
+        team_id: 'other-team',
+        team_run_id: 'run-1',
+        slot_id: 'worker',
+        role: 'teammate',
+        conversation_id: 'conv-worker',
+        turn_id: 'turn-worker',
+        status: 'steered',
+      })
+    );
+
+    expect(result.current.state.childTurnsBySlot).toEqual({});
+  });
+
+  it('child_steered_with_an_unknown_status_does_not_crash_or_clear_the_run', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { result } = renderHook(() => useTeamRunView('team-1'));
+    const run = runEvent();
+    const runUpdated = teamEventMocks.handlers.runUpdated as TeamRunHandler;
+    const childSteered = teamEventMocks.handlers.childTurnSteered as ChildTurnHandler;
+
+    act(() => runUpdated(run));
+    act(() =>
+      childSteered({
+        team_id: 'team-1',
+        team_run_id: 'run-1',
+        slot_id: 'worker',
+        role: 'teammate',
+        conversation_id: 'conv-worker',
+        turn_id: 'turn-worker',
+        status: 'future_status' as ITeamChildTurnEvent['status'],
+      })
+    );
+
+    expect(result.current.state.activeRun).toEqual(run);
+    expect(result.current.state.childTurnsBySlot.worker?.status).toBe('future_status');
+    warn.mockRestore();
   });
 
   it('reconnect_replaces_all_slot_work_from_snapshot', async () => {

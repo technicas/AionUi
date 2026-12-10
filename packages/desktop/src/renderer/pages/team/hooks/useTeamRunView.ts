@@ -196,6 +196,28 @@ export const useTeamRunView = (team_id: string) => {
     [team_id]
   );
 
+  /**
+   * BUG-046: the batch was steered into an already-running turn. This is NOT a
+   * terminal child event: the turn keeps running and will not emit
+   * `childTurnCompleted` for it, so keep the slot's child-turn entry (now marked
+   * `steered`) and leave the active run / slot work untouched. Queued-count and
+   * mailbox read-state updates arrive through their own events.
+   */
+  const applyChildSteered = useCallback(
+    (event: ITeamChildTurnEvent) => {
+      if (event.team_id !== team_id) return;
+      debugTeamChildTurnEvent('websocket:steered', event);
+      setState((prev) => ({
+        ...prev,
+        childTurnsBySlot: {
+          ...prev.childTurnsBySlot,
+          [event.slot_id]: event,
+        },
+      }));
+    },
+    [team_id]
+  );
+
   const applyChildTerminal = useCallback(
     (event: ITeamChildTurnEvent) => {
       if (event.team_id !== team_id) return;
@@ -290,6 +312,7 @@ export const useTeamRunView = (team_id: string) => {
       ipcBridge.team.runCancelled.on(applyRunEvent),
       ipcBridge.team.runFailed.on(applyRunEvent),
       ipcBridge.team.childTurnStarted.on(applyChildStarted),
+      ipcBridge.team.childTurnSteered.on(applyChildSteered),
       ipcBridge.team.childTurnCompleted.on(applyChildTerminal),
       ipcBridge.team.childTurnCancelled.on(applyChildTerminal),
       ipcBridge.team.slotWorkChanged.on(applySlotWork),
@@ -335,7 +358,7 @@ export const useTeamRunView = (team_id: string) => {
       if (agentStatusReconcileTimer) clearTimeout(agentStatusReconcileTimer);
       unsubs.forEach((unsubscribe) => unsubscribe());
     };
-  }, [applyChildStarted, applyChildTerminal, applySlotWork, applyRunEvent, reconcile, team_id]);
+  }, [applyChildStarted, applyChildSteered, applyChildTerminal, applySlotWork, applyRunEvent, reconcile, team_id]);
 
   return useMemo(
     () => ({

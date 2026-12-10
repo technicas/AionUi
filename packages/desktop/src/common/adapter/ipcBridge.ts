@@ -2503,6 +2503,9 @@ export const team = {
   childTurnStarted: wsEmitter<ITeamChildTurnEvent>('team.childTurnStarted'),
   childTurnCompleted: wsEmitter<ITeamChildTurnEvent>('team.childTurnCompleted'),
   childTurnCancelled: wsEmitter<ITeamChildTurnEvent>('team.childTurnCancelled'),
+  /** BUG-046: the batch was folded into the already-running `turn_id`; the
+   *  turn keeps running and will NOT send a `childTurnCompleted`. */
+  childTurnSteered: wsEmitter<ITeamChildTurnEvent>('team.childTurnSteered'),
   slotWorkChanged: wsEmitter<ITeamSlotWorkChangedEvent>('team.slotWorkChanged'),
 };
 
