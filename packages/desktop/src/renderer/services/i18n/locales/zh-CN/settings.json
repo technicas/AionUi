@@ -202,6 +202,12 @@
   "assistantPromptRequired": "提示词不能为空",
   "assistantPromptHint": "输入此助手的规则。注意：Gemini 目前仅支持规则。",
   "assistantRulesSavedPending": "已保存，将对本团队下一回合生效",
+  "assistantRulesBuiltinReadonlyHint": "内置助手的规则随版本发布，不可编辑；可复制为自定义助手后修改。",
+  "assistantRulesStatus": {
+    "pending": "已保存，下一轮生效",
+    "applied": "已生效（revision {{revision}}）",
+    "failed": "重建失败，仍在使用旧规则"
+  },
   "assistantRules": "规则",
   "assistantRulesHint": "Define additional rules for assistant behavior.",
   "assistantRulesPlaceholder": "请输入 Markdown 格式的规则...",

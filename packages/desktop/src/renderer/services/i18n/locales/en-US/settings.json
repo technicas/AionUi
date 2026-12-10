@@ -202,6 +202,12 @@
   "assistantPromptRequired": "Prompt is required",
   "assistantPromptHint": "Enter rules for this assistant. Note: Gemini currently only supports rules.",
   "assistantRulesSavedPending": "Saved; it will apply on this team's next turn",
+  "assistantRulesBuiltinReadonlyHint": "Builtin assistant rules ship with the app and cannot be edited. Duplicate this assistant as a custom one to change them.",
+  "assistantRulesStatus": {
+    "pending": "Saved; applies next turn",
+    "applied": "Applied (revision {{revision}})",
+    "failed": "Rebuild failed; previous rules still in use"
+  },
   "assistantRules": "Rules",
   "assistantRulesHint": "Define additional rules for assistant behavior.",
   "assistantRulesPlaceholder": "Enter rules in Markdown format...",

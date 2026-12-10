@@ -29,6 +29,7 @@ import type {
 import type {
   Assistant,
   AssistantDetail,
+  AssistantRulesRuntimeStatus,
   CreateAssistantRequest,
   ImportAssistantsRequest,
   ImportAssistantsResult,
@@ -309,6 +310,10 @@ export const conversation = {
       (p) => `/api/conversations/${p.conversation_id}/associated`
     ),
     (list) => list.map(fromApiConversation)
+  ),
+  /** REQ-030: read the runtime assistant-rules status so the badge survives a reload. */
+  assistantRulesStatus: httpGet<AssistantRulesRuntimeStatus, { conversation_id: string }>(
+    (p) => `/api/conversations/${encodeURIComponent(p.conversation_id)}/assistant-rules-status`
   ),
   listByCronJob: withResponseMap(
     httpGet<TChatConversation[], { cron_job_id: string }>((p) => `/api/cron/jobs/${p.cron_job_id}/conversations`),

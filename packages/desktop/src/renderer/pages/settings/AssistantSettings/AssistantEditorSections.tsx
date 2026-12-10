@@ -568,6 +568,8 @@ const AssistantEditorSections: React.FC<AssistantEditorSectionsProps> = ({ edito
         editContext={editContext}
         setEditContext={setEditContext}
         readOnlyLabel={readOnlyLabel}
+        assistantId={activeAssistant?.id}
+        builtinReadOnly={isBuiltin}
       />
     </div>
   );

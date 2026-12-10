@@ -1,4 +1,5 @@
 import MarkdownView from '@/renderer/components/Markdown';
+import AssistantRulesStatusBadge from '@/renderer/components/chat/AssistantRulesStatusBadge';
 import { Button, Input } from '@arco-design/web-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +15,10 @@ type RulesSectionProps = {
   editContext: string;
   setEditContext: (value: string) => void;
   readOnlyLabel: string;
+  /** REQ-030: show the save/apply status for this assistant (editor has no conversation). */
+  assistantId?: string;
+  /** REQ-030: explain why a builtin assistant's rules cannot be edited. */
+  builtinReadOnly?: boolean;
 };
 
 const RulesSection: React.FC<RulesSectionProps> = ({
@@ -26,6 +31,8 @@ const RulesSection: React.FC<RulesSectionProps> = ({
   editContext,
   setEditContext,
   readOnlyLabel,
+  assistantId,
+  builtinReadOnly,
 }) => {
   const { t } = useTranslation();
   const isRuleEditable = !isReadOnly;
@@ -40,6 +47,7 @@ const RulesSection: React.FC<RulesSectionProps> = ({
       readOnlyLabel={readOnlyLabel}
       extra={
         <div className='flex items-center gap-6px'>
+          {assistantId ? <AssistantRulesStatusBadge assistantId={assistantId} /> : null}
           {isReadOnly ? (
             <span className='rounded-8px bg-fill-1 px-8px py-3px text-10px font-500 text-t-tertiary'>
               {readOnlyLabel}
@@ -79,6 +87,17 @@ const RulesSection: React.FC<RulesSectionProps> = ({
       }
       testId='assistant-card-rules'
     >
+      {builtinReadOnly ? (
+        <div
+          data-testid='assistant-rules-builtin-readonly-hint'
+          className='mb-10px rounded-8px bg-fill-1 px-12px py-8px text-12px leading-18px text-t-tertiary'
+        >
+          {t('settings.assistantRulesBuiltinReadonlyHint', {
+            defaultValue:
+              'Builtin assistant rules ship with the app and cannot be edited. Duplicate this assistant as a custom one to change them.',
+          })}
+        </div>
+      ) : null}
       <div
         className='overflow-hidden rounded-12px border border-border-2 bg-fill-1'
         style={{ height: rulesContainerHeight }}

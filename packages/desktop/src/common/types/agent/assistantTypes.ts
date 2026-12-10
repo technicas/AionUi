@@ -77,6 +77,17 @@ export interface AssistantRules {
   storage_mode: string;
 }
 
+/**
+ * REQ-030: runtime rule status of one conversation, read on first paint.
+ * `pending` means the saved rules have not been rebuilt into the running
+ * runtime yet; they apply on the next turn.
+ */
+export type AssistantRulesRuntimeStatus = {
+  pending: boolean;
+  revision: number;
+  applied_at: number | null;
+};
+
 export interface AssistantPrompts {
   recommended: string[];
   recommended_i18n: Record<string, string[]>;
