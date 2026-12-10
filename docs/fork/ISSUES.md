@@ -72,6 +72,7 @@
 | BUG-043 | 缺陷 | 咨询进行中用户插话导致 turn 卡死（fork.6 真机）                               | 高     | fixed（fork.8 真机验证）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 用户 turn 的 CLI 帧被咨询抑制吞掉、terminal 被 epoch 校验丢弃，claim 永不释放、界面无限转圈；AionCore `5766fa31` 按 gen 抑制 + 用户插话抢占排队修复。 [详情](#bug-043)                                                                             |
 | BUG-044 | 缺陷 | Lead 被 teammate 唤醒的 turn 误发桌面通知                                     | 中     | fixed（待 fork.9 验证）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 2026-12-10 07:22 连续 3 条「已完成本轮回复」通知，来自 Lead 会话 176417eb 的短 turn（0.2–9 秒）；finish 帧无来源字段。AionCore `0c2e2b22` + AionUi `3e88f8c12`。 [详情](#bug-044)                                                                  |
 | BUG-045 | 缺陷 | /compact 已执行但上下文百分比不降（压缩后 usage 快照滞后）                    | 中     | open（根因已定位）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 压缩后主动 `query_session_info` 返回旧值（33633→34079，+9s 不变），只有下一轮真实 turn 才刷新（25876）；A 方案不可行，已实现 B（AionCore `822f5cd3`，未 push）。 [详情](#bug-045)                                                                  |
+| BUG-048 | 缺陷 | teammate 任务通知被 ack 但未执行，slot 长时间静默（本次 69 分钟）             | 高     | open（根因已定位）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 任务通知触发的 turn 只输出旧任务总结（无工具调用），batch terminal 后 `message_awaits_start` 失效、watchdog 静默；直到 IdleTimeout 杀进程 + 手动消息才恢复。 [详情](#bug-048)                                                                      |
 | REQ-026 | 需求 | 团队消息互通需程序保证「已受理」通知，Lead 不应靠轮询确认                     | 高     | fixed（残余见详情）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 指派/发消息后目标进入处理时无受理事件，Lead 只能靠 await_started_ms、agentStatus 或文件变化猜测。 [详情](#req-026)                                                                                                                                 |
 | REQ-027 | 需求 | 输入时用 `@` 艾特/引用某个会话，团队会话也应可用                              | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 现有 `@` 是文件提及、`@@` 是会话引用，但 `@@` 在团队会话被禁用（spec §9.2）；用户希望在团队里也能 @ 会话。语义待确认。 [详情](#req-027)                                                                                                            |
 | REQ-028 | 需求 | 同一次提问支持多条回复/分条推送（渠道会话）                                   | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 汇报会话只能单条回复且无主动推送，长清单/多段结论无法持续送达；与 BUG-040、团队汇报通道同批设计。 [详情](#req-028)                                                                                                                                 |
@@ -949,6 +950,65 @@ fork.5 真机日志（2026-12-09 23:40、23:46 本地，conversation `a0dded96`�
 **下一步**
 
 A 方案（压缩后主动查询刷新）已放弃，不再重试。B 方案已实现：`compact_boundary` → `Notice{code: COMPACTION_COMPLETED}` → 后台 watcher 落库 tips 并广播；不能用 `post_tokens` 估算（AionCore `822f5cd3`，未 push）。
+
+<a id="bug-048"></a>
+
+### BUG-048 teammate 任务通知被 ack 但未执行，slot 长时间静默
+
+**证据 / 根因**
+
+现象：teammate 收到任务通知后长时间不处理。本次（2026-12-10，slot `01a24c88-0acb-7f23-91f9-1ba44b13556b`，会话 `a0dded96`）任务创建到真正开始间隔 69 分钟；DB `team_tasks.updated_at` 在 14:49:22 创建后直到 15:59:19 才首次变化。
+
+时间线（本地时间 UTC+8）：
+
+```
+14:49:21  agent 正在收尾 P5-159 / P5-160
+14:49:22.945  📋 Task assigned: P5-162 投影为会话消息
+14:49:22.950  team work enqueue committed  source=McpSendMessage priority=Directed
+14:49:22.950  task owner notified and woken  task=01a25eb6-b8e4
+14:49:22.951  team work batch claimed  message_count=1
+14:49:22.956  turn_4bf87084 开始
+14:49:22.960  WARN user turn started mid CLI-initiated turn; closing orphan feed
+              → turn_e8864619 自 14:39:07 起已挂 615303ms，text_len=0，claimed=false
+14:49:25.018  输出 762 字，内容为 P5-159 / P5-160 收尾汇报，未提 P5-162
+              turn_terminal: saw_tool_or_side_effect=false
+14:49:26.734  turn terminal；batch terminal（ack_count=1, observed_count=0）；slot quiescent
+14:49:26.734  percent=60 → compact consult；14:49:30 approved → /compact dispatched
+14:50:08  tips: Context compacted
+15:20:16  Idle scan: idle_ms=1808036 threshold_ms=1800000 reason=IdleTimeout
+          → Idle kill: task removed from manager → background stream watcher stopped
+15:58:49  GET config-options → 409 TEAM_RUNTIME_NOT_READY
+15:59:12  lazy runtime wakeup triggered（trigger=agent）→ attach completed 230ms → 才开始 P5-162
+15:59:19  team_tasks.updated_at 首次变化
+```
+
+机制：
+
+- `message_awaits_start`（`crates/aionui-team/src/work_coordinator/coordinator.rs:1628-1635`）只在 intent 处于 `Queued | Starting` 时返回 true；batch 一旦被 claim，判据立即失效。
+- accept watchdog（`crates/aionui-team/src/session.rs:2304-2356`）：`MESSAGE_ACCEPT_TIMEOUT=45s`（`crates/aionui-team/src/work_coordinator/model.rs:18`）后检查一次，再等 `MESSAGE_ACCEPT_RETRY_WINDOW=15s`（同文件 `:19`）后通知 Lead；判据失效即静默退出。
+- 因此系统只保证「消息被受理（claim）」，不保证「任务被执行」。本次 `observed_count=0`、`saw_tool_or_side_effect=false`、`task.updated_at` 未变，三个信号都表明没执行，但没有任何一个被用作判据。
+- 15:20:16 的 IdleTimeout 回收运行时后，`MemberRuntimeSnapshot::Absent` 映射为 `RuntimeConstraint::Starting { operation_id: 0 }`（`crates/aionui-team/src/session.rs:369-380`），新消息会排队等 attach；但本案例没有新消息，所以既不触发 attach，也没有重试。
+
+关联：
+
+- BUG-046（steer）：本次 batch 是 `McpSendMessage / Directed`，不走 steer 路径。
+- BUG-047（orphan turn）：14:49:22 被关闭的 615 秒孤儿 turn 与 BUG-047 同源；孤儿 turn 没有无帧超时，只能等下一条用户消息来关闭。
+- 日志中另有 25 次 `REQ-026: message not started within the accept window; re-woke the target slot`（2026-12-09 至 12-10），未逐条核对是否同一模式。
+
+**下一步**
+
+修复方向（实现任务 P5-164）：
+
+- **A（推荐）受理判据升级**：turn 结束后若 `task.status` 仍 in_progress、`updated_at` 未变、且该 turn 无工具副作用，则重新投递一次 notice（有界 1 次，带 retry 标记防循环）。风险：模型合法「只回复不动手」时会被重跑，需要显式 ack 或按任务类型区分。
+- **B 结构化任务注入**：wake payload 强制列出 owned + in_progress 任务，并要求开工前更新任务状态。风险：提示行为变化、token 增加，需真机验证。
+- **C 压缩与唤醒互斥**：压缩进行中推迟该 slot 的下一次唤醒到 `Compacted` 之后。风险：延迟增加，只覆盖压缩这一种情形。
+- **D 孤儿 turn 无帧超时**：`background_stream` 的 CLI-initiated turn 在无活动帧超时（如 120s）时关闭并记 warn。风险：长工具调用的 turn 可能被误杀，必须按「有活动帧」而非总时长判定。
+
+**未验证**
+
+- Dormant / IdleTimeout 的完整判定未逐条读代码；本次仅确认日志 `threshold_ms=1800000` 与 `idle_class=Finished`。
+- 其余 25 次 re-woke 未逐条核对。
+- 「压缩回合结束后 agent 是否处于语义上的 idle」仅有日志 `status=Some(Finished)` 与 `idle_class=Finished` 佐证，未读状态机源码。
 
 ## 二、已完成（fixed / verified / wontfix）
 
