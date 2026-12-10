@@ -15,8 +15,26 @@
 | 2.2.2-fork.5 | 2026-12-09 | `61cd50e21` | `32327c5c`    | `d1c8b6c7..32327c5c`（5 个提交）+ AionUi `3cf2ad031..61cd50e21`（含 REQ-024/025、/refresh） | `d38ca7f543ee1671f0d0e73c074968a8304723e632b5c05c72dc3ec288bceb4a`（正式包） |
 | 2.2.2-fork.6 | 2026-12-10 | `eeacd7701` | `91d2b0c6`    | `32327c5c..91d2b0c6`（1 个提交）+ AionUi `61cd50e21..eeacd7701`（ISSUES 文档）              | `5e3f0e4665754c007eeab67d5a3150b4ee245d0305db25f7ae667ec1ba3f2731`（正式包） |
 | 2.2.2-fork.7 | 2026-12-10 | `65e14e956` | `aecca8cd`    | `91d2b0c6..aecca8cd`（6 个提交：BUG-040/037/036、P5-125/131）+ AionUi 版本号提交            | `25074925efce0d4147c1127e0bebb069718db050cd77118a00911f05c812bc90`（正式包） |
+| 2.2.2-fork.8 | 2026-12-10 | `b34f287ac` | `0c2e2b22`    | `aecca8cd..0c2e2b22`（3 个提交：BUG-043/044、门禁可见性）+ AionUi 版本号提交                 | `f03ba8b738e8eb13f15632f6fd135aaadbab79584046926bd19163710ff646e3`（正式包） |
 
 ## 2026-12-10
+
+### 08:33 正式包 2.2.2-fork.8（BUG-043 + BUG-044 + 门禁可见性）
+- 基线：`b34f287ac`（AionUi，版本号提交）+ AionCore `0c2e2b22`
+- 内容（AionCore `aecca8cd..0c2e2b22`）：
+  - `5766fa31`：BUG-043 用户插话不再卡住进行中的压缩咨询——抢占后跳过 Cancel、结算当前回合并释放；日志 `compact consult: preempted by a user message`
+  - `0c2e2b22`：BUG-044 回合 origin 进入 stream 帧与 `turn.completed`（`team_mailbox` 等来源可被前端识别）
+  - `27573f3d`：P5-143 门禁阶段标记 + 规则
+- 内容（AionUi `3e88f8c12`）：BUG-044 前端过滤 TeamMailbox 回合通知；`99b29eb45`/`ed1a015e7` 门禁可见性与单机串行门禁规则
+- 版本：根 `package.json` → `2.2.2-fork.8`（提交 `b34f287ac`）
+- 安装包：`D:\AionUi\.build\pack-out-p920\AionUi-2.2.2-fork.8-win-x64.exe` 192,915,996 B
+- sha256：`f03ba8b738e8eb13f15632f6fd135aaadbab79584046926bd19163710ff646e3`
+- 打包内 aioncore：`90fb69dc88d1c8ddf13e419a26affbdf3251b00d771cdc4d01973fff3dca469a`（0c2e2b22 构建，与 release 产物一致）
+- 迁移：046=0、045=6（字符串计数；数据库保持 45）
+- 静态抽查：`team_mailbox`=15、`compact consult: preempted by a user message`=2；`turn.completed` 由编译器立即数拼装（`turn.com` + `ompleted`），源码位置 `runtime_completion.rs:99`；asar 版本 `2.2.2-fork.8`
+- 构建说明：再次用既有 managed-resources（Node 24.11.0）+ 新二进制组装 `aioncore-bundle-p146`，跳过 nodejs.org 下载；打包 exit 0 / 378s
+- 未触碰 `D:\AionUi\App`：构建前后 87 项快照 diff 为空
+- 人工验收：MT-052（TeamMailbox 通知过滤）、MT-053（插话不卡死咨询）
 
 ### 01:43 正式包 2.2.2-fork.7（BUG-040 + usage + 端口超时 + P5-131）
 
