@@ -79,6 +79,7 @@
 | REQ-027 | 需求 | 输入时用 `@` 艾特/引用某个会话，团队会话也应可用                              | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 现有 `@` 是文件提及、`@@` 是会话引用，但 `@@` 在团队会话被禁用（spec §9.2）；用户希望在团队里也能 @ 会话。语义待确认。 [详情](#req-027)                                                                                                                                                    |
 | REQ-028 | 需求 | 同一次提问支持多条回复/分条推送（渠道会话）                                   | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 汇报会话只能单条回复且无主动推送，长清单/多段结论无法持续送达；与 BUG-040、团队汇报通道同批设计。 [详情](#req-028)                                                                                                                                                                         |
 | REQ-029 | 需求 | 团队协作规范模板化：Lead 只协调/派工并行/派活确认/QA 独立验收可复用           | 中     | deferred（暂缓）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 角色提示已内置在 `aionui-team-prompts`（Lead/Teammate 共享），缺角色分级、可覆盖与建团队模板入口；建议产品级团队角色模板。 2026-12-10 用户决策：暂不实现，能力不足；调研报告已留档，重启时先读该报告。 [详情](#req-029)                                                                    |
+| REQ-030 | 需求 | 助手规则运行期编辑，已有会话下一轮生效                                        | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 编辑入口与 REQ-025 热更新已存在；缺口在 snapshot 未同步、pending 无兜底、普通会话无状态提示、内置助手只读无说明。 [详情](#req-030)                                                                                                                                                         |
 | BUG-035 | 缺陷 | 点击文档内锚点链接会弹出登录窗口，应页内滚动                                  | 中     | fixed（待打包实测）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 预览与聊天都把 `#bug-022` 这类 hash 链接当外链：预览渲染 `target=_blank`、聊天调 openExternal，结果弹出登录页。 [详情](#bug-035)                                                                                                                                                           |
 
 <a id="bug-001"></a>
@@ -860,6 +861,28 @@ REQ-023 的主动咨询在真机上无效；75% 强制兜底与现有 autocompac
 用户决定：暂不实现，原因是当前能力不足以实现。本条目状态改为 `deferred`（暂缓），已有调研与方案保留备用。
 
 重启该需求时先读调研报告：`D:\doc-center\01-oa-dev\notes\2026-12-10-ai-team-template-survey.md`（18 个来源），再决定采用哪一层方案。
+
+<a id="req-030"></a>
+
+### REQ-030 助手规则运行期编辑，已有会话下一轮生效
+
+**背景**
+
+P5-172 定位：规则编辑入口已存在（`RulesSection` + `POST /api/skills/assistant-rule/write`），REQ-025（`32327c5c`）也已实现「下一轮 build-first 重建」。但该链路从未在真机触发过（DB 0 条 `assistant_rules_revision`、日志 0 条 `assistant rules`），且存在四个缺口。
+
+**缺口**
+
+- A. listener 只写 `conversations.extra`，不写 `conversation_assistant_snapshots.rules_content`（`crates/aionui-app/src/assistant_rules_listener.rs:90-99`）→ fork 会话与更新会话设置路径沿用旧规则。
+- B. `assistant_rules_pending` 只写不清理兜底（同文件 `:99`、`:252`）。
+- C. 状态提示只覆盖团队页（`useTeamAssistantRulesStatus.ts`、`TeamPage.tsx:782`），普通会话与助手编辑页没有，且状态在内存、刷新即丢。
+- D. 内置助手规则只读，但界面没有解释（`AssistantEditorSections.tsx:137-139`）。
+
+**方案**
+
+- 方案 A（最小闭环，补 A+C，1.5–2 天）：listener 同步写 snapshot；前端补普通会话/编辑页状态与只读查询端点。
+- 方案 B（A + B 兜底 + D 提示，2.5–3 天）：pending 异常判据绑定 turn 边界（不能用墙钟超时），内置助手只读加说明。
+
+设计稿：`D:\doc-center\01-oa-dev\plans\2026-12-10-assistant-rules-hot-edit-plan.md`。
 
 <a id="bug-042"></a>
 
