@@ -69,6 +69,8 @@
 | BUG-040 | 缺陷 | 汇报会话已转述消息但用户端未看到（跨会话→渠道投递丢失）                       | 高     | open（根因已定位）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 汇报会话 e6642027 已输出转述内容，用户手机未收到；Lead→汇报会话→用户链路中某段丢失，原因未查。 [详情](#bug-040)                                                                                                                                    |
 | BUG-041 | 缺陷 | 压缩咨询回合秒回 no_answer，模型实际未回答（REQ-023 无效）                    | 高     | fixed（测试通过，待打包真机）                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 真机日志：percent=72 dispatched 后 0.23s 即 `no clear answer; treating as NO_COMPACT`，is_error=false；评估回合没有真正等待模型回复。 [详情](#bug-041)                                                                                             |
 | BUG-042 | 缺陷 | 评估回合模型不产生有效回答，只能空等 60s 超时（fork.5 真机）                  | 高     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | a0dded96 在 74%/76% 各 dispatch 一次，收到 empty terminal ×2，60s 超时 NO_COMPACT；AionCore `91d2b0c6` 修复后 fork.6 双证 7/7（真机 3141/3435ms，隔离 2704/2849/2116ms），empty terminal / timeout / no clear answer 计数均为 0。 [详情](#bug-042) |
+| BUG-043 | 缺陷 | 咨询进行中用户插话导致 turn 卡死（fork.6 真机）                               | 高     | fixed（fork.8 真机验证）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 用户 turn 的 CLI 帧被咨询抑制吞掉、terminal 被 epoch 校验丢弃，claim 永不释放、界面无限转圈；AionCore `5766fa31` 按 gen 抑制 + 用户插话抢占排队修复。 [详情](#bug-043)                                                                             |
+| BUG-044 | 缺陷 | Lead 被 teammate 唤醒的 turn 误发桌面通知                                     | 中     | fixed（待 fork.9 验证）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 2026-12-10 07:22 连续 3 条「已完成本轮回复」通知，来自 Lead 会话 176417eb 的短 turn（0.2–9 秒）；finish 帧无来源字段。AionCore `0c2e2b22` + AionUi `3e88f8c12`。 [详情](#bug-044)                                                                  |
 | BUG-045 | 缺陷 | /compact 已执行但上下文百分比不降（压缩后 usage 快照滞后）                    | 中     | open（根因已定位）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 压缩后主动 `query_session_info` 返回旧值（33633→34079，+9s 不变），只有下一轮真实 turn 才刷新（25876）；A 方案不可行，已实现 B（AionCore `822f5cd3`，未 push）。 [详情](#bug-045)                                                                  |
 | REQ-026 | 需求 | 团队消息互通需程序保证「已受理」通知，Lead 不应靠轮询确认                     | 高     | fixed（残余见详情）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 指派/发消息后目标进入处理时无受理事件，Lead 只能靠 await_started_ms、agentStatus 或文件变化猜测。 [详情](#req-026)                                                                                                                                 |
 | REQ-027 | 需求 | 输入时用 `@` 艾特/引用某个会话，团队会话也应可用                              | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 现有 `@` 是文件提及、`@@` 是会话引用，但 `@@` 在团队会话被禁用（spec §9.2）；用户希望在团队里也能 @ 会话。语义待确认。 [详情](#req-027)                                                                                                            |
@@ -872,6 +874,40 @@ fork.5 真机日志（2026-12-09 23:40、23:46 本地，conversation `a0dded96`�
 原「待定位」四问已闭环：1）prompt 确实送达——dispatched 后 2.1–3.4s 出答案；2）回复不再被抑制——marker 与 delta 两种来源均被识别；3）未出现 CLI 拒绝或空响应；4）超时无需缩短——60s 保留，实测 3.4s 内完成。
 
 剩余未覆盖（留用户侧，不阻塞）：界面目验「咨询无气泡」（目前仅日志 `persisted_assistant_output=false` 佐证）；真实高占用（≥60%）会话中模型答 NO_COMPACT 的组合——高占用已验 COMPACT_NOW、低占用已验 NO_COMPACT，两条路径均已证明可达。
+
+<a id="bug-043"></a>
+
+### BUG-043 咨询进行中用户插话导致 turn 卡死（fork.6 真机）
+
+**证据 / 根因**
+
+现象：fork.6 真机，咨询 dispatch 后用户发消息，用户 turn 的 CLI 帧被咨询抑制吞掉、terminal 被 epoch 校验丢弃，claim 永不释放，界面无限转圈；咨询 60s 超时。QA 隔离复现：300ms 插入延迟 45s 仍 running；800/1500ms 正常。
+
+根因（P5-139）：`consult_turn` 抑制范围过大；派发后无取消路径；超时 Cancel 可能误杀用户 turn。
+
+**修复与验收**
+
+修复：AionCore `5766fa31`（按 gen 抑制 + 用户插话抢占排队 + 超时 Cancel 保护）。
+
+验收（fork.8 真机，2026-12-10 08:36 本地）：咨询 62% 派发后用户插话，2.3 秒出现 `compact consult: preempted by a user message`；用户 turn 正常 `turn_terminal=Finish` 且 `claim released`（fork.6 时永不释放）；63% 自动重试咨询，2.3 秒 `model approved compaction` → `/compact dispatched`，全程约 5 秒。
+
+状态：fixed（fork.8 真机验证）。
+
+<a id="bug-044"></a>
+
+### BUG-044 Lead 被 teammate 唤醒的 turn 误发桌面通知
+
+**证据 / 根因**
+
+现象：团队内 teammate 汇报/idle 唤醒 Lead 时，Lead 会话的短 turn 会误发「已完成本轮回复」桌面通知。2026-12-10 07:22 连续 3 条，来自 Lead 会话 176417eb 的短 turn（0.2–9 秒）。
+
+根因（P5-142）：通知监听 finish 帧但帧内无来源；Lead 团队唤醒 turn 被硬编码 `SendOrigin::Rest`；REQ-022 只按 teammate 会话抑制。
+
+**修复与验收**
+
+修复：AionCore `0c2e2b22`（`SendOrigin` 增加 `TeamMailbox`，`message.stream` 与 `turn.completed` 携带 `origin`）+ AionUi `3e88f8c12`（`origin=team_mailbox` 时抑制通知，未知 origin 照常通知）。
+
+状态：fixed（待 fork.9 验证）。fork.8 只含后端 `0c2e2b22`（origin 字段）；前端过滤 `3e88f8c12` 在 fork.8 之后提交，未进 fork.8，用户可见行为需等 fork.9 真机确认。
 
 <a id="bug-045"></a>
 
