@@ -69,6 +69,7 @@
 | BUG-040 | 缺陷 | 汇报会话已转述消息但用户端未看到（跨会话→渠道投递丢失）                       | 高     | open（根因已定位）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 汇报会话 e6642027 已输出转述内容，用户手机未收到；Lead→汇报会话→用户链路中某段丢失，原因未查。 [详情](#bug-040)                                                                                                                                    |
 | BUG-041 | 缺陷 | 压缩咨询回合秒回 no_answer，模型实际未回答（REQ-023 无效）                    | 高     | fixed（测试通过，待打包真机）                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 真机日志：percent=72 dispatched 后 0.23s 即 `no clear answer; treating as NO_COMPACT`，is_error=false；评估回合没有真正等待模型回复。 [详情](#bug-041)                                                                                             |
 | BUG-042 | 缺陷 | 评估回合模型不产生有效回答，只能空等 60s 超时（fork.5 真机）                  | 高     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | a0dded96 在 74%/76% 各 dispatch 一次，收到 empty terminal ×2，60s 超时 NO_COMPACT；AionCore `91d2b0c6` 修复后 fork.6 双证 7/7（真机 3141/3435ms，隔离 2704/2849/2116ms），empty terminal / timeout / no clear answer 计数均为 0。 [详情](#bug-042) |
+| BUG-045 | 缺陷 | /compact 已执行但上下文百分比不降（压缩后 usage 快照滞后）                    | 中     | open（根因已定位）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 压缩后主动 `query_session_info` 返回旧值（33633→34079，+9s 不变），只有下一轮真实 turn 才刷新（25876）；A 方案不可行，已实现 B（AionCore `822f5cd3`，未 push）。 [详情](#bug-045)                                                                  |
 | REQ-026 | 需求 | 团队消息互通需程序保证「已受理」通知，Lead 不应靠轮询确认                     | 高     | fixed（残余见详情）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 指派/发消息后目标进入处理时无受理事件，Lead 只能靠 await_started_ms、agentStatus 或文件变化猜测。 [详情](#req-026)                                                                                                                                 |
 | REQ-027 | 需求 | 输入时用 `@` 艾特/引用某个会话，团队会话也应可用                              | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 现有 `@` 是文件提及、`@@` 是会话引用，但 `@@` 在团队会话被禁用（spec §9.2）；用户希望在团队里也能 @ 会话。语义待确认。 [详情](#req-027)                                                                                                            |
 | REQ-028 | 需求 | 同一次提问支持多条回复/分条推送（渠道会话）                                   | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 汇报会话只能单条回复且无主动推送，长清单/多段结论无法持续送达；与 BUG-040、团队汇报通道同批设计。 [详情](#req-028)                                                                                                                                 |
@@ -871,6 +872,47 @@ fork.5 真机日志（2026-12-09 23:40、23:46 本地，conversation `a0dded96`�
 原「待定位」四问已闭环：1）prompt 确实送达——dispatched 后 2.1–3.4s 出答案；2）回复不再被抑制——marker 与 delta 两种来源均被识别；3）未出现 CLI 拒绝或空响应；4）超时无需缩短——60s 保留，实测 3.4s 内完成。
 
 剩余未覆盖（留用户侧，不阻塞）：界面目验「咨询无气泡」（目前仅日志 `persisted_assistant_output=false` 佐证）；真实高占用（≥60%）会话中模型答 NO_COMPACT 的组合——高占用已验 COMPACT_NOW、低占用已验 NO_COMPACT，两条路径均已证明可达。
+
+<a id="bug-045"></a>
+
+### BUG-045 /compact 已执行但上下文百分比不降（压缩后 usage 快照滞后）
+
+**证据 / 根因**
+
+用户报障：`/compact` 已派发，但界面上下文百分比不降。
+
+定位结论（前序只读定位，conversation `286b0cfb`，fork.8，claude CLI 2.1.337）：压缩真实执行并完成（transcript `system{compact_boundary}`：preTokens=629714、durationMs=44891；随后 `local-command-stdout: Compacted ... completed successfully`）。百分比不变是显示滞后，不是压缩失败：
+
+- 压缩 turn 的 `result` 携带全零 usage，`session_agent.rs` 的 `informative_usage` 主动丢弃零报告；
+- `compact_boundary.post_tokens` 与真实占用基线不同（不含 system prompt/tools），代码明确禁止用其估算；
+- `GET /usage` 只读 `acp_session.session_config.runtime.context_usage` 持久化快照，只在下一轮真实 turn 的非零 UsageDelta 时刷新；
+- `ConversationSession::query_session_info("context_usage")` 已实现且 claude 支持，但 session 层之上无调用方。
+
+**实测：A 方案不可行（2026-12-10，P5-149）**
+
+环境：隔离真实 claude CLI 2.1.337 会话（session `3813eb86-…`，`%TEMP%` 隔离目录，spawn flags 与 AionCore 一致），未触碰用户会话。时间戳为本地时间 UTC+8。
+
+```
+[08:59:31] RESULT input=33632 cache_read=0 turns=1
+[08:59:31] QSI ctl-qsi-usage-1 total=33633 max=1000000 messages=[11775]      ← 压缩前
+[08:59:41] BOUNDARY {"trigger":"manual","pre_tokens":33635,"post_tokens":9196,"cumulative_dropped_tokens":24439,"duration_ms":9059}
+[08:59:41] RESULT input=0 cache_read=0 turns=0                              ← 压缩自身零 usage
+[08:59:44] QSI ctl-qsi-usage-2 total=34079 max=1000000 messages=[12426]      ← 压缩后 +3s
+[08:59:50] QSI ctl-qsi-usage-3 total=34079 max=1000000 messages=[12426]      ← +9s 仍不变
+[08:59:51] RESULT input=10643 cache_read=15232 turns=1
+[08:59:51] QSI ctl-qsi-usage-4 total=25876 max=1000000 messages=[4018]       ← 真实 turn 后才刷新
+```
+
+结论：
+
+- 压缩前 33633/1000000（3.36%）；压缩后 +3s 与 +9s 均为 34079/1000000（3.41%，不降反升且 6 秒内不变）。
+- 下一轮真实 turn 后才变为 25876/1000000（2.59%），与该 turn 的 input 10643 + cache_read 15232 吻合。
+- 因此「压缩完成后主动 `query_session_info("context_usage")` 刷新」不可行：压缩后窗口期内该查询返回旧值；已据此放弃 A，改实现 B（commit `822f5cd3`，未 push）。
+- 另一次更大上下文复现：`compact_boundary` pre_tokens=64584 / post_tokens=9372 / duration_ms=14335，压缩后 0.5s 内查询的 categories 与压缩前一致（该次 total 字段被日志截断，未作为判定依据）。
+
+**下一步**
+
+A 方案（压缩后主动查询刷新）已放弃，不再重试。B 方案已实现：`compact_boundary` → `Notice{code: COMPACTION_COMPLETED}` → 后台 watcher 落库 tips 并广播；不能用 `post_tokens` 估算（AionCore `822f5cd3`，未 push）。
 
 ## 二、已完成（fixed / verified / wontfix）
 
