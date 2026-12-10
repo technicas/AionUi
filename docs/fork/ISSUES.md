@@ -73,6 +73,8 @@
 | BUG-044 | 缺陷 | Lead 被 teammate 唤醒的 turn 误发桌面通知                                     | 中     | fixed（待 fork.9 验证）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 2026-12-10 07:22 连续 3 条「已完成本轮回复」通知，来自 Lead 会话 176417eb 的短 turn（0.2–9 秒）；finish 帧无来源字段。AionCore `0c2e2b22` + AionUi `3e88f8c12`。 [详情](#bug-044)                                                                  |
 | BUG-045 | 缺陷 | /compact 已执行但上下文百分比不降（压缩后 usage 快照滞后）                    | 中     | open（根因已定位）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 压缩后主动 `query_session_info` 返回旧值（33633→34079，+9s 不变），只有下一轮真实 turn 才刷新（25876）；A 方案不可行，已实现 B（AionCore `822f5cd3`，未 push）。 [详情](#bug-045)                                                                  |
 | BUG-048 | 缺陷 | teammate 任务通知被 ack 但未执行，slot 长时间静默（本次 69 分钟）             | 高     | open（根因已定位）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 任务通知触发的 turn 只输出旧任务总结（无工具调用），batch terminal 后 `message_awaits_start` 失效、watchdog 静默；直到 IdleTimeout 杀进程 + 手动消息才恢复。 [详情](#bug-048)                                                                      |
+| BUG-046 | 缺陷 | 团队消息 steer 未在入队时机触发，忙时排队数十秒不插队                         | 中     | fixed（待 fork.11 真机验证）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | fork.10 实测忙时消息排队 46 秒才插队；steer 判定在 batch 执行期，晚于入队。AionCore `9f4ce944` + `7022c169`，前端 `659375e1d` / `3630a8d2a`。 [详情](#bug-046)                                                                                     |
+| BUG-047 | 缺陷 | 渠道会话后续 turn 不回推（orphan turn 无 origin、relay 未挂 delivery port）   | 高     | 修复中（P5-162）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 飞书首条回复可回推，后续 CLI 自发 orphan turn（无 claim/origin→Rest）不回推；投递闸门要求 `origin == External`，orphan relay 未挂 `turn_delivery` port。 [详情](#bug-047)                                                                          |
 | REQ-026 | 需求 | 团队消息互通需程序保证「已受理」通知，Lead 不应靠轮询确认                     | 高     | fixed（残余见详情）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 指派/发消息后目标进入处理时无受理事件，Lead 只能靠 await_started_ms、agentStatus 或文件变化猜测。 [详情](#req-026)                                                                                                                                 |
 | REQ-027 | 需求 | 输入时用 `@` 艾特/引用某个会话，团队会话也应可用                              | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 现有 `@` 是文件提及、`@@` 是会话引用，但 `@@` 在团队会话被禁用（spec §9.2）；用户希望在团队里也能 @ 会话。语义待确认。 [详情](#req-027)                                                                                                            |
 | REQ-028 | 需求 | 同一次提问支持多条回复/分条推送（渠道会话）                                   | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 汇报会话只能单条回复且无主动推送，长清单/多段结论无法持续送达；与 BUG-040、团队汇报通道同批设计。 [详情](#req-028)                                                                                                                                 |
@@ -1009,6 +1011,50 @@ A 方案（压缩后主动查询刷新）已放弃，不再重试。B 方案已�
 - Dormant / IdleTimeout 的完整判定未逐条读代码；本次仅确认日志 `threshold_ms=1800000` 与 `idle_class=Finished`。
 - 其余 25 次 re-woke 未逐条核对。
 - 「压缩回合结束后 agent 是否处于语义上的 idle」仅有日志 `status=Some(Finished)` 与 `idle_class=Finished` 佐证，未读状态机源码。
+
+<a id="bug-046"></a>
+
+### BUG-046 团队消息 steer 未在入队时机触发
+
+**证据 / 根因**
+
+现象：teammate 忙时发来的消息排队数十秒不插队（fork.10 实测 46 秒）。
+
+根因：steer 判定放在 batch 执行期，晚于入队时机；此时消息已经排进队列，再判定是否插队已无法改变顺序。修法是把判定移到入队时机（进入 `Steering` 状态 + 失败时按 FIFO 原位恢复）。
+
+**下一步**
+
+已修复：
+
+- AionCore `9f4ce944`（steer at enqueue time）；
+- AionCore `7022c169`（steer 未确认时回队列，不丢消息）；
+- AionUi `659375e1d` / `3630a8d2a`（前端展示 `steered` 状态）。
+
+现状：fork.10 起进包；真机验证待 fork.11。
+
+<a id="bug-047"></a>
+
+### BUG-047 渠道会话后续 turn 不回推
+
+**证据 / 根因**
+
+现象：飞书首条回复能回推，后续回合不回推。后续回合是 CLI 自发的 orphan turn：没有 claim、没有 origin（默认 `Rest`）。
+
+根因（P5-160 定位）：
+
+- `stream_relay` 的投递闸门要求 `origin == External`；
+- orphan relay 构造时没有挂 `turn_delivery` port；
+- 渠道绑定（lark + `oc_…`）存在但从未被检查。
+
+**下一步**
+
+P5-162 进行中，按方案 A 实现：
+
+- relay 闸门由 `origin == External` 改为 `origin != ChannelInbound`；
+- 给 orphan relay 注入 `turn_delivery` port；
+- outbound 二次守卫同步调整。
+
+状态：修复中，未验证。
 
 ## 二、已完成（fixed / verified / wontfix）
 
