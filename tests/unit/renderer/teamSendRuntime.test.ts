@@ -5,6 +5,7 @@ import {
   buildTeamSendRuntime,
   buildTeamStopHandler,
   buildTeamWorkStatusText,
+  getTeamSendAckHintKey,
 } from '@/renderer/pages/team/components/teamSendRuntime';
 import type { TeamRunViewState } from '@/renderer/pages/team/hooks/useTeamRunView';
 import { ipcBridge } from '@/common';
@@ -253,6 +254,23 @@ describe('buildTeamStopHandler', () => {
 
     expect(onStopSucceeded).toHaveBeenCalledOnce();
     expect(onRunStateStale).toHaveBeenCalledOnce();
+  });
+});
+
+describe('getTeamSendAckHintKey', () => {
+  it('returns the inserted hint for a steered send ack', () => {
+    expect(getTeamSendAckHintKey('steered')).toBe('team.work.steeredInserted');
+  });
+
+  it('keeps queued/accepted/blocked acks on the existing queued display', () => {
+    expect(getTeamSendAckHintKey('queued')).toBeNull();
+    expect(getTeamSendAckHintKey('accepted')).toBeNull();
+    expect(getTeamSendAckHintKey('blocked_runtime_starting')).toBeNull();
+  });
+
+  it('does not crash or invent a hint for an unknown status', () => {
+    expect(getTeamSendAckHintKey('future_status' as never)).toBeNull();
+    expect(getTeamSendAckHintKey(undefined)).toBeNull();
   });
 });
 

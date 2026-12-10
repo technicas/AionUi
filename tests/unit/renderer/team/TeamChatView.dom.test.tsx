@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import { Message } from '@arco-design/web-react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const usePresetAssistantInfoMock = vi.fn();
@@ -118,6 +119,57 @@ describe('TeamChatView', () => {
         agent_name: 'Planner Assistant',
       })
     );
+  });
+
+  it('shows an inserted hint when the send ack is steered', async () => {
+    usePresetAssistantInfoMock.mockReturnValue({ info: null });
+    const invoke = vi.spyOn(ipcBridge.team.sendMessage, 'invoke').mockResolvedValue({
+      enqueue_status: 'steered',
+      message_id: 'msg-1',
+      run: {
+        team_id: 'team-1',
+        team_run_id: 'run-1',
+        source: 'user_message',
+        has_user_intervention: false,
+        target_slot_id: 'lead',
+        target_role: 'lead',
+        status: 'running',
+        queued_intent_count: 0,
+        starting_batch_count: 0,
+        running_batch_count: 1,
+        active_enqueue_lease_count: 0,
+        slot_work: [],
+      },
+    });
+    const success = vi.spyOn(Message, 'success').mockImplementation(() => {});
+
+    render(
+      <TeamChatView
+        team_id='team-1'
+        isLeader
+        conversation={{
+          id: 'conv-1',
+          type: 'acp',
+          name: 'Team leader',
+          created_at: Date.now(),
+          updated_at: Date.now(),
+          extra: { workspace: '/tmp' },
+        }}
+      />
+    );
+
+    expect(await screen.findByTestId('mock-acp-chat')).toBeInTheDocument();
+    const props = acpChatMock.mock.calls[0]?.[0] as {
+      teamSendMessage: (payload: { input: string; files: [] }) => Promise<void>;
+    };
+    await act(async () => {
+      await props.teamSendMessage({ input: 'hi', files: [] });
+    });
+
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(success).toHaveBeenCalledWith('Inserted into the current turn');
+    invoke.mockRestore();
+    success.mockRestore();
   });
 
   it('does not inject a Team orchestration clear command into the agent slash catalog', async () => {

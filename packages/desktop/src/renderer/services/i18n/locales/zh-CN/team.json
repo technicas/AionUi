@@ -27,6 +27,7 @@
   "work": {
     "processingWithQueued": "正在处理中……已排队 {{count}} 条",
     "queued": "已排队 {{count}} 条",
+    "steeredInserted": "已插入当前回合",
     "runtimeStarting": "正在等待该成员启动……",
     "runtimeFailed": "该成员启动失败。",
     "removing": "正在移除该成员……",

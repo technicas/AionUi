@@ -27,6 +27,7 @@
   "work": {
     "processingWithQueued": "Processing… {{count}} queued",
     "queued": "{{count}} queued",
+    "steeredInserted": "Inserted into the current turn",
     "runtimeStarting": "Waiting for this assistant to start…",
     "runtimeFailed": "This assistant failed to start.",
     "removing": "Removing this assistant…",

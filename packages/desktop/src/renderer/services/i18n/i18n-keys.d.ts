@@ -2932,6 +2932,7 @@ export type I18nKey =
   | 'team.work.runtimeFailed'
   | 'team.work.runtimeStarting'
   | 'team.work.sessionStopped'
+  | 'team.work.steeredInserted'
   | 'tools.actions.create'
   | 'tools.actions.delete'
   | 'tools.actions.modify'

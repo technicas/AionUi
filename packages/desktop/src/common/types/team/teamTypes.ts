@@ -96,7 +96,7 @@ export type TeamRunTargetRole = 'lead' | 'teammate';
 export type TeamRunStatus = 'accepted' | 'running' | 'cancelling' | 'completed' | 'cancelled' | 'failed' | 'steered';
 export type TeamSlotWorkState = 'idle' | 'queued' | 'starting' | 'running' | 'paused' | 'blocked';
 export type TeamSlotBlockedReason = 'runtime_starting' | 'runtime_failed' | 'removing' | 'session_stopped';
-export type TeamMessageEnqueueStatus = 'accepted' | 'queued' | 'blocked_runtime_starting';
+export type TeamMessageEnqueueStatus = 'accepted' | 'queued' | 'blocked_runtime_starting' | 'steered';
 
 export type ITeamSlotWork = {
   slot_id: string;
@@ -117,6 +117,23 @@ export type ITeamRunAck = {
   enqueue_status: TeamMessageEnqueueStatus;
   message_id: string;
   run: ITeamRunEvent;
+};
+
+/**
+ * Mirror of the backend MCP `TeamSendMessageQueuedResponse` (agent-facing tool
+ * result, not consumed by the renderer). Kept here so the additive `steered`
+ * flag has a typed counterpart on this side of the bridge.
+ */
+export type ITeamSendMessageQueuedResponse = {
+  team_run_id: string | null;
+  target: ITeamSlotWork;
+  message_id?: string;
+  task_id?: string;
+  /** BUG-046: folded into the target's already-running turn instead of queued. */
+  steered?: boolean;
+  started?: boolean;
+  active_turn_id?: string;
+  started_at_ms?: number;
 };
 
 export type ITeamInterruptAgentResponse = {

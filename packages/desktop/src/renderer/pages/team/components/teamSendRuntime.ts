@@ -1,7 +1,7 @@
 import { ipcBridge } from '@/common';
 import { isBackendHttpError } from '@/common/adapter/httpBridge';
 import type { ConversationCommandQueueRuntimeGate } from '@/renderer/pages/conversation/platforms/useConversationCommandQueue';
-import type { ITeamSlotWork, TeamSlotBlockedReason } from '@/common/types/team/teamTypes';
+import type { ITeamSlotWork, TeamMessageEnqueueStatus, TeamSlotBlockedReason } from '@/common/types/team/teamTypes';
 import type { ChatFileRef } from '@/common/types/chatFile';
 import type { TeamRunReconcileResult, TeamRunViewState } from '../hooks/useTeamRunView';
 
@@ -83,6 +83,15 @@ type TeamWorkStatusTextFormatters = {
 
 export const getTeamWorkQueuedCount = (work?: ITeamSlotWork): number =>
   (work?.queued_foreground_count ?? 0) + (work?.queued_background_count ?? 0);
+
+/**
+ * BUG-046: a send ack with `enqueue_status === 'steered'` means the message was
+ * folded into the target's already-running turn — show "inserted" instead of
+ * leaving the user with the queued/processing hint. Unknown statuses (and
+ * `queued` / `accepted` / `blocked_runtime_starting`) need no ack toast.
+ */
+export const getTeamSendAckHintKey = (status: TeamMessageEnqueueStatus | undefined): string | null =>
+  status === 'steered' ? 'team.work.steeredInserted' : null;
 
 const isTeamWorkProcessing = (work?: ITeamSlotWork): boolean => {
   if (work?.state === 'starting' || work?.state === 'running') return true;

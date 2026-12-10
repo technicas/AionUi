@@ -12,6 +12,7 @@ import {
   buildTeamSendRuntime,
   buildTeamStopHandler,
   buildTeamWorkStatusText,
+  getTeamSendAckHintKey,
 } from './teamSendRuntime';
 import type { TeamSendBoxRuntime } from './teamSendRuntime';
 import type { TeamRunReconcileResult, TeamRunViewState } from '../hooks/useTeamRunView';
@@ -156,16 +157,23 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
   const teamSendMessage = useCallback<TeamSendOverride>(
     async ({ input, files }) => {
       if (!team_id) throw new Error('Missing team id for team send');
+      const announceAck = (ack: ITeamRunAck) => {
+        // BUG-046: `steered` means the message was folded into the running turn,
+        // not queued — say so instead of leaving the queued hint as the only cue.
+        const hintKey = getTeamSendAckHintKey(ack.enqueue_status);
+        if (hintKey) Message.success(t(hintKey, { defaultValue: 'Inserted into the current turn' }));
+        onTeamRunAck?.(ack);
+      };
       if (isLeader) {
         const ack = await ipcBridge.team.sendMessage.invoke({ team_id, input, files });
-        onTeamRunAck?.(ack);
+        announceAck(ack);
         return;
       }
       if (!slot_id) throw new Error('Missing slot id for team agent send');
       const ack = await ipcBridge.team.sendMessageToAgent.invoke({ team_id, slot_id, input, files });
-      onTeamRunAck?.(ack);
+      announceAck(ack);
     },
-    [isLeader, onTeamRunAck, slot_id, team_id]
+    [isLeader, onTeamRunAck, slot_id, t, team_id]
   );
   const teamSendMessageOverride = team_id ? teamSendMessage : undefined;
   const resolvedAssistantBackend =
