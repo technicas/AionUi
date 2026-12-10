@@ -6,19 +6,37 @@
 
 格式见 [VERSIONING.md](VERSIONING.md)：`<上游基线>-fork.<N>`，每次出包递增，N 永不复用。
 
-| 版本         | 日期       | AionUi HEAD | AionCore HEAD | 提交范围                                                                                         | 安装包 sha256                                                                |
-| ------------ | ---------- | ----------- | ------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| 2.2.2-fork.1 | 2026-12-09 | `ac0fb2bba` | `8b3b23f5`    | `f45832cd..8b3b23f5`（9 个提交）+ AionUi 版本号提交                                              | `5196bb90a011363115dd71f4b8af67a16bbd6bfdeff8ee316460c6780c6a90a4`（正式包） |
-| 2.2.2-fork.2 | 2026-12-09 | `4af386ff7` | `d72ef77c`    | `8b3b23f5..d72ef77c`（3 个提交）+ AionUi `9f91e2f47..4af386ff7`                                  | `6f109da43ac1c48b39e4c1ffdf654afada5547da186870f64f87dd651b58f83d`（正式包） |
-| 2.2.2-fork.3 | 2026-12-09 | `b2650d3a2` | `36c4d02f`    | `d72ef77c..36c4d02f`（3 个提交）+ AionUi `4af386ff7..b2650d3a2`                                  | `a88cba2bb2694a47892877cbfc5efee21822d10cf1a676b621bd824e54336b7b`（正式包） |
-| 2.2.2-fork.4 | 2026-12-09 | `2fc1c54cb` | `d1c8b6c7`    | `36c4d02f..d1c8b6c7`（1 个提交）+ AionUi `b2650d3a2..2fc1c54cb`（ISSUES 文档）                   | `1ea1ad3633e83ec7a2af38729a1e44b55fd624a234e061114d8f9a159e40fbf6`（正式包） |
-| 2.2.2-fork.5 | 2026-12-09 | `61cd50e21` | `32327c5c`    | `d1c8b6c7..32327c5c`（5 个提交）+ AionUi `3cf2ad031..61cd50e21`（含 REQ-024/025、/refresh）      | `d38ca7f543ee1671f0d0e73c074968a8304723e632b5c05c72dc3ec288bceb4a`（正式包） |
-| 2.2.2-fork.6 | 2026-12-10 | `eeacd7701` | `91d2b0c6`    | `32327c5c..91d2b0c6`（1 个提交）+ AionUi `61cd50e21..eeacd7701`（ISSUES 文档）                   | `5e3f0e4665754c007eeab67d5a3150b4ee245d0305db25f7ae667ec1ba3f2731`（正式包） |
-| 2.2.2-fork.7 | 2026-12-10 | `65e14e956` | `aecca8cd`    | `91d2b0c6..aecca8cd`（6 个提交：BUG-040/037/036、P5-125/131）+ AionUi 版本号提交                 | `25074925efce0d4147c1127e0bebb069718db050cd77118a00911f05c812bc90`（正式包） |
-| 2.2.2-fork.8 | 2026-12-10 | `b34f287ac` | `0c2e2b22`    | `aecca8cd..0c2e2b22`（3 个提交：BUG-043/044、门禁可见性）+ AionUi 版本号提交                     | `f03ba8b738e8eb13f15632f6fd135aaadbab79584046926bd19163710ff646e3`（正式包） |
-| 2.2.2-fork.9 | 2026-12-10 | `6864086f4` | `822f5cd3`    | `0c2e2b22..822f5cd3`（BUG-045）+ AionUi `3e88f8c12..2131cb1af`（前端过滤/i18n/文档）+ 版本号提交 | `7a067f7eba4cdd7934f991a54ab660221548a51f28bcb2f40678a76aa10d8d03`（正式包） |
+| 版本          | 日期       | AionUi HEAD | AionCore HEAD | 提交范围                                                                                                | 安装包 sha256                                                                |
+| ------------- | ---------- | ----------- | ------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 2.2.2-fork.1  | 2026-12-09 | `ac0fb2bba` | `8b3b23f5`    | `f45832cd..8b3b23f5`（9 个提交）+ AionUi 版本号提交                                                     | `5196bb90a011363115dd71f4b8af67a16bbd6bfdeff8ee316460c6780c6a90a4`（正式包） |
+| 2.2.2-fork.2  | 2026-12-09 | `4af386ff7` | `d72ef77c`    | `8b3b23f5..d72ef77c`（3 个提交）+ AionUi `9f91e2f47..4af386ff7`                                         | `6f109da43ac1c48b39e4c1ffdf654afada5547da186870f64f87dd651b58f83d`（正式包） |
+| 2.2.2-fork.3  | 2026-12-09 | `b2650d3a2` | `36c4d02f`    | `d72ef77c..36c4d02f`（3 个提交）+ AionUi `4af386ff7..b2650d3a2`                                         | `a88cba2bb2694a47892877cbfc5efee21822d10cf1a676b621bd824e54336b7b`（正式包） |
+| 2.2.2-fork.4  | 2026-12-09 | `2fc1c54cb` | `d1c8b6c7`    | `36c4d02f..d1c8b6c7`（1 个提交）+ AionUi `b2650d3a2..2fc1c54cb`（ISSUES 文档）                          | `1ea1ad3633e83ec7a2af38729a1e44b55fd624a234e061114d8f9a159e40fbf6`（正式包） |
+| 2.2.2-fork.5  | 2026-12-09 | `61cd50e21` | `32327c5c`    | `d1c8b6c7..32327c5c`（5 个提交）+ AionUi `3cf2ad031..61cd50e21`（含 REQ-024/025、/refresh）             | `d38ca7f543ee1671f0d0e73c074968a8304723e632b5c05c72dc3ec288bceb4a`（正式包） |
+| 2.2.2-fork.6  | 2026-12-10 | `eeacd7701` | `91d2b0c6`    | `32327c5c..91d2b0c6`（1 个提交）+ AionUi `61cd50e21..eeacd7701`（ISSUES 文档）                          | `5e3f0e4665754c007eeab67d5a3150b4ee245d0305db25f7ae667ec1ba3f2731`（正式包） |
+| 2.2.2-fork.7  | 2026-12-10 | `65e14e956` | `aecca8cd`    | `91d2b0c6..aecca8cd`（6 个提交：BUG-040/037/036、P5-125/131）+ AionUi 版本号提交                        | `25074925efce0d4147c1127e0bebb069718db050cd77118a00911f05c812bc90`（正式包） |
+| 2.2.2-fork.8  | 2026-12-10 | `b34f287ac` | `0c2e2b22`    | `aecca8cd..0c2e2b22`（3 个提交：BUG-043/044、门禁可见性）+ AionUi 版本号提交                            | `f03ba8b738e8eb13f15632f6fd135aaadbab79584046926bd19163710ff646e3`（正式包） |
+| 2.2.2-fork.9  | 2026-12-10 | `6864086f4` | `822f5cd3`    | `0c2e2b22..822f5cd3`（BUG-045）+ AionUi `3e88f8c12..2131cb1af`（前端过滤/i18n/文档）+ 版本号提交        | `7a067f7eba4cdd7934f991a54ab660221548a51f28bcb2f40678a76aa10d8d03`（正式包） |
+| 2.2.2-fork.10 | 2026-12-10 | `3630a8d2a` | `e3e902ab`    | `822f5cd3..e3e902ab`（BUG-046 steer）+ AionUi `2131cb1af..3630a8d2a`（steered 前端/AGENTS）+ 版本号提交 | 待构建                                                                       |
 
 ## 2026-12-10
+
+### 12:17 正式包 2.2.2-fork.10（BUG-046 团队消息 steer 插队 + 前端 steered）
+
+- 基线：`3630a8d2a`（AionUi，版本号提交）+ AionCore `e3e902ab`（均为本地 HEAD，未推送）
+- 内容：
+  - `5aaa8350`（AionCore）：BUG-046 团队消息插队（steer，仅 teammate）——mailbox 批次可并入运行中的 teammate 回合；日志 `team mailbox batch steered`
+  - `32efd753b`（AionUi）：处理 `team.childTurnSteered` 事件与 `"steered"` 子回合状态
+  - `c6ec4f413`/`e3e902ab`：AGENTS 非里程碑禁止推送规则（不影响产物）
+- 版本：根 `package.json` → `2.2.2-fork.10`（提交 `3630a8d2a`）
+- 安装包：`D:\AionUi\.build\pack-out-p940\AionUi-2.2.2-fork.10-win-x64.exe` 192,922,197 B
+- sha256：`9cb0d04a40b07f2885dde9c7735359872f2618606ad75bdc59d3aaf650f406c7`
+- 打包内 aioncore：`47a92a5950c7904cad673b3a66747bf634988245f41f1045909c2a049de589e9`（e3e902ab 本地构建，与 release 产物一致）
+- 迁移：046=0、045=6（字符串计数；数据库保持 45）
+- 静态抽查：aioncore 含 `team mailbox batch steered`=1、`childTurnSteered`=1；`try_steer_turn` 为函数名（release 剥离）；asar 含 `team.childTurnSteered`=1；asar 版本 `2.2.2-fork.10`
+- 构建说明：p152 managed-resources + 新二进制组装 `aioncore-bundle-p157`，跳过 nodejs.org 下载；打包 exit 0 / 363s
+- 未触碰 `D:\AionUi\App`：构建前后 87 项快照 diff 为空
+- 人工验收：MT-055（团队 steer 插队）
 
 ### 09:52 正式包 2.2.2-fork.9（BUG-044 前端过滤 + BUG-045 提示）
 
