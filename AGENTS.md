@@ -20,6 +20,7 @@ This repository is a self-maintained fork. Before starting any fork work:
 12. **Gate progress visible**: when running `just push` / `just docs-push` or any long gate, open a live tracking window as well (PowerShell `Get-Content <log> -Wait -Tail 30`) and put the log path in the first line of the report. Report once whenever the stage changes (lint / fmt / typecheck / i18n / test / push).
 13. **One full gate per machine**: never run a full suite in two repositories at the same time. Concurrent full gates saturate the CPU (observed: 100% and 26 build processes), slow the other gate's tests and cause timeout-type flakes. Serialize gates; wait for the other repository's gate to finish before starting yours.
 14. **Format docs before committing**: run `bun x oxfmt <changed docs>` on every Markdown change before committing. `CHANGELOG.md` and `MANUAL-TESTS.md` have repeatedly failed `fmt-check` at the gate; do not rely on the gate to catch formatting.
+15. **No push outside milestones**: do not run `just push` and do not push to GitHub unless the user/Lead explicitly declares a milestone. Outside milestones, commit locally only; builds and release packages must be produced from local source (`git` working tree / local commits), never by pulling or waiting for a remote push.
 
 ## Code Conventions
 
