@@ -19,8 +19,25 @@
 | 2.2.2-fork.9  | 2026-12-10 | `6864086f4` | `822f5cd3`    | `0c2e2b22..822f5cd3`（BUG-045）+ AionUi `3e88f8c12..2131cb1af`（前端过滤/i18n/文档）+ 版本号提交                                     | `7a067f7eba4cdd7934f991a54ab660221548a51f28bcb2f40678a76aa10d8d03`（正式包）           |
 | 2.2.2-fork.10 | 2026-12-10 | `3630a8d2a` | `e3e902ab`    | `822f5cd3..e3e902ab`（BUG-046 steer）+ AionUi `2131cb1af..3630a8d2a`（steered 前端/AGENTS）+ 版本号提交                              | `9cb0d04a40b07f2885dde9c7735359872f2618606ad75bdc59d3aaf650f406c7`（正式包，本地构建） |
 | 2.2.2-fork.11 | 2026-12-10 | `6ae3b9610` | `e0862997`    | `e3e902ab..e0862997`（4 个提交：BUG-046 队列/steer、BUG-047 两提交）+ AionUi `5e4b6dc13..6ae3b9610`（steered 提示/文档）+ 版本号提交 | `46d87e9ff75f5f8dc9792fef727ebfb0ade759fc32feaef2b674adefeded8563`（正式包，本地构建） |
+| 2.2.2-fork.12 | 2026-12-10 | `2743194d3` | `5ad35261`    | `e0862997..5ad35261`（1 个提交：BUG-048）+ AionUi 版本号提交                                                                         | `b6ac5d9b90aa48f9cb63dfec3e487cc5bf45baa4805c5b9a7567f18094ec4aed`（正式包，本地构建） |
 
 ## 2026-12-10
+
+### 18:39 正式包 2.2.2-fork.12（BUG-047 + BUG-048 合并包）
+
+- 基线：`2743194d3`（AionUi，版本号提交）+ AionCore `5ad35261`（均为本地 HEAD，未推送）
+- 内容：
+  - `e0862997` 及之前（AionCore）：BUG-047 渠道投递限定 REST/external turn（继承 fork.11）
+  - `5ad35261`（AionCore）：BUG-048 任务通知仅在执行后接受——`maybe_notify_task_owner` 绑定 task_id，event_loop 作 ack 排除与 Retry/Escalate 判定；未执行时重投一次；日志 `task notice replied without execution; re-delivering once`
+- 版本：根 `package.json` → `2.2.2-fork.12`（提交 `2743194d3`）
+- 安装包：`D:\AionUi\.build\pack-out-p960\AionUi-2.2.2-fork.12-win-x64.exe` 192,943,020 B
+- sha256：`b6ac5d9b90aa48f9cb63dfec3e487cc5bf45baa4805c5b9a7567f18094ec4aed`
+- 打包内 aioncore：`83e84b3e184bceace0721cfc4add4b91370c17216d8a79008edb209a20d44b24`（5ad35261 本地构建；确认构建 1.67s 无重编）
+- 迁移：046=0、045=6（字符串计数；数据库保持 45）
+- 静态抽查：aioncore 含 `task notice replied without execution; re-delivering once`=1（BUG-048）、`origin not deliverable to a channel chat; dropping`=1（BUG-047）；asar 版本 `2.2.2-fork.12`
+- 构建说明：打包前两次确认工作区干净、HEAD=5ad35261；确认构建无重编，产物与提交一致
+- 未触碰 `D:\AionUi\App`：构建前后 87 项快照 diff 为空
+- 人工验收：MT-056（渠道回推，fork.11 起）、MT-057（任务通知执行验收）
 
 ### 18:18 正式包 2.2.2-fork.11（BUG-047 渠道回推 + BUG-046 steer 加固）
 
