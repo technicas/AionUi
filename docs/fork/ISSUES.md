@@ -779,6 +779,8 @@ QA 小冒烟（fork.4，P5-104）：扩展根目录含空格时，`.ps1` onInsta
 - 若为 1：解除团队会话的 `@@` 限制，并定义发出方身份与回执（与 REQ-026 的 accepted 通知联动）；
 - 若为 2：新增会话引用 token 与上下文抓取，明确隐私边界（哪些内容可被引用）。
 
+**调研（2026-12-11，只读，未实现）**：`D:\doc-center\01-oa-dev\notes\2026-12-11-req027-team-session-mention-survey.md`。结论：`@@` 现为跨会话投递；团队会话被四层同时挡住（前端 lane、Team API 无 sessions 字段、普通发送拒绝团队会话、session-message 拒绝团队发送方/目标）。最小可行：团队内成员引用走已有 `team_send_message`（Team API 加可选 `mentions`），跨会话上下文引用需新增只读接口与安全评审。
+
 <a id="bug-040"></a>
 
 ### BUG-040 汇报会话已转述消息但用户端未看到（跨会话→渠道投递丢失）
