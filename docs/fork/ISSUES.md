@@ -83,7 +83,7 @@
 | BUG-035 | 缺陷 | 点击文档内锚点链接会弹出登录窗口，应页内滚动                                  | 中     | fixed（待打包实测）                                            | 预览与聊天都把 `#bug-022` 这类 hash 链接当外链：预览渲染 `target=_blank`、聊天调 openExternal，结果弹出登录页。 [详情](#bug-035)                                                                                                                                                                                                                                                                                                                  |
 | BUG-049 | 缺陷 | aionrs 会话输入框不显示上下文用量，指示器只挂在 ACP 侧                        | 中     | verified                                                       | 帧类型消费错位：后端先发 `acp_context_usage` 帧再 Finish，Finish 不带 usage；旧前端只在 `finish` 读 input_tokens。前端 `f27b57be4` 新增该帧消费与 extra 快照。用户 2026-12-11 在 fork.15 真机确认通过（MT-061 passed）。父问题 BUG-037。 [详情](#bug-049)                                                                                                                                                                                         |
 | BUG-050 | 缺陷 | 团队页成员状态圆点显示灰色，但成员实际在工作                                  | 高     | verified                                                       | fork.14 真机确认圆点即时变绿；QA 验证 REST 7/7 成员带 status、与 CLI 同源、`team.agentStatusChanged` 有 info 日志（P5-190）。 AionCore `07e96a3f` + AionUi `6861ecbd6`。 [详情](#bug-050)                                                                                                                                                                                                                                                         |
-| BUG-051 | 缺陷 | buildWithBuilder 单测在 EPERM 时删除真实 out/ 且不恢复备份                    | 高     | open                                                           | 门禁实测：`renameSync(outDir, backup)` 偶发 EPERM 使 `movedExistingOut` 保持 false，finally 的 `rmSync(outDir)` 会删掉仓库真实 `out/`，需手动 `bun run package` 重建。 [详情](#bug-051)                                                                                                                                                                                                                                                           |
+| BUG-051 | 缺陷 | buildWithBuilder 单测在 EPERM 时删除真实 out/ 且不恢复备份                    | 高     | fixed                                                          | `96a5134ff`：测试改用临时构建根（新增 `AIONUI_BUILD_OUT_DIR`，未设置时生产路径不变），不再 rename/rm 真实 out；vitest 12 passed，真实 out/ 指纹 before=after `248:1796998138702.008`。 [详情](#bug-051)                                                                                                                                                                                                                                           |
 | BUG-052 | 缺陷 | aionrs 压缩后用量指示器不下降（协议 Usage 只含 input/output/cache）           | 中     | open                                                           | 引擎压缩后已更新本地估算，但 `aion-protocol` 的 Usage 不带 context 估算，AionCore 只能从累计 `result.usage` 造帧；需改 aionrs（第三仓）发版，长期项。 [详情](#bug-052)                                                                                                                                                                                                                                                                            |
 | BUG-053 | 缺陷 | aionrs Spawn 子代理绕过审批与工作区约束                                       | 高     | open                                                           | 子代理 `auto_approve=true`（`spawner.rs:72,154`），工具注册用无界 `WriteTool::new(None)`/`EditTool::new(None)`（`:208-209`）；Spawn 一次审批后子代理写文件既无审批也无 workspace 边界。需 aionrs v0.2.17 修复。 [详情](#bug-053)                                                                                                                                                                                                                  |
 | REQ-031 | 需求 | 行内文件/目录路径右键菜单增加「复制路径」「复制相对路径」                     | 中     | verified                                                       | 用户 2026-12-11 真机核实：复制路径/复制相对路径均正常。实现 `7d0735945`，建档 `521438844`。 [详情](#req-031)                                                                                                                                                                                                                                                                                                                                      |
@@ -1366,9 +1366,22 @@ verified。依据：用户在 fork.14 真机确认圆点即时变绿；质量验
 - 次选：finally 改为「先还原备份、再删除测试产生的目录」；`renameSync` 失败时不得进入删除分支，并把备份路径与处置写进报错信息。
 - 若保留真实 `out/` 方案，至少为 `renameSync` EPERM 增加退避重试，并在 finally 中保证「有备份必还原」。
 
+**修复与验收（2026-12-11，P5-216）**
+
+- 修复：`96a5134ff`（2 文件，+117/-40）：
+  - `scripts/build-with-builder.js` 新增 `resolveBuildOutDir()`：设置 `AIONUI_BUILD_OUT_DIR` 时 7 处输出路径统一走该目录；**未设置时默认仍是仓库 `out/`，生产路径不变**。
+  - 两个用例改用 `mkdtempSync(tmpdir())` 作为构建根，不再 rename/rm 真实 `out/`；mock electron-vite 的占位文件也写入临时根；finally 只清理临时目录。
+  - 既有断言（返回码、报错文案、sentry DSN、NSIS installUtil、prepare 调用 arch）全部保留，未删除或弱化。
+- 验收证据：
+  - `vitest tests/unit/bootstrap/buildWithBuilder.test.ts` → 1 file / 12 passed；
+  - 真实 `out/` 指纹（文件数 + 最新 mtime）在完整测试文件运行前后一致：`248:1796998138702.008` → `248:1796998138702.008`；
+  - 新增失败分支用例：非法构建根（父级为文件）→ 脚本非零退出，真实 `out/` 指纹不变；
+  - `node --check` 通过；oxfmt/oxlint 0 warning / 0 error。
+- 说明：原 `renameSync` EPERM 路径已被整体移除（测试不再 rename 真实 `out/`），进程内无法强制同款 EPERM，用「失败分支 + 指纹不变」构造等价安全证明。
+
 **状态**
 
-open（2026-12-11）。只记录，未实现。
+fixed（2026-12-11）。
 
 <a id="bug-052"></a>
 
