@@ -24,8 +24,27 @@
 | 2.2.2-fork.14 | 2026-12-11 | `b0eb62f76` | `07e96a3f`    | `c923c182..07e96a3f`（P5-185 团队状态快照叠加）+ AionUi `dd94245a4..b0eb62f76`（REQ-031 复制路径、BUG-050 状态圆点、版本号提交）                                              | `b62a1713af4c6462fa5f14fc8a70cbd9cb4515febca22826411424ea955fe6e3`（正式包，本地构建） |
 | 2.2.2-fork.15 | 2026-12-11 | `3ab160213` | `07e96a3f`    | AionCore 无新提交；AionUi `33e68ce0b..3ab160213`（BUG-049 + 台账 + 版本号提交）                                                                                               | `f243a32d956b38a895d9ba31c8d95e7472bb0f34ebd25daaf42479f060a7f455`（正式包，本地构建） |
 | 2.2.2-fork.16 | 2026-12-11 | `2b17ba781` | `d74e22bc`    | `c17674e4..d74e22bc`（4 提交：P5-205 渠道幂等/Lark 日志、P5-200 钩子测试、门禁脚本）+ AionUi `092c65d1c..2b17ba781`（BUG-045 stale 提示、BUG-051 台账、门禁脚本、版本号提交） | `806ac785a1de6a816ec25168322ba13bb04850f864f9bc726b7ddd8db5306a8e`（正式包，本地构建） |
+| 2.2.2-fork.17 | 2026-12-11 | `7d94f2551` | `1b7ef8d1`    | `d74e22bc..1b7ef8d1`（2 提交：REQ-028 分条推送默认关、P5-208 force_kill 用例）+ AionUi `cd17089cc..7d94f2551`（台账 + 版本号提交）                                            | `a9f8c972b6a9cd98ad84e989110aa1dca901479a2b64d25fdd364ffeda473b97`（正式包，本地构建） |
 
 ## 2026-12-11
+
+### 22:13 正式包 2.2.2-fork.17（REQ-028 渠道分条推送，开关默认关）
+
+- 基线：`7d94f2551`（AionUi，版本号提交）+ AionCore `1b7ef8d1`（均为本地 HEAD，未推送）
+- 内容：
+  - `1b7ef8d1`（AionCore）：REQ-028 每个 app 文本气泡投递一条 IM 消息，受 `AIONUI_CHANNEL_SEGMENTED_DELIVERY` 控制（未设置/非真值即单条合并，默认关）；出站按气泡切段、超过 8 段并入最后一段、拼接校验不通过回退单条；入站 `SegmentBreak` 映射
+  - `891f182d`（AionCore）：P5-208 锁定 force_kill 缺失进程的 locale 无关路径
+  - `cd17089cc..17dbad320`（AionUi）：BUG-028/029/030/031、BUG-032、BUG-053、REQ-027/028 台账
+- 版本：根 `package.json` → `2.2.2-fork.17`（提交 `7d94f2551`）
+- 安装包：`D:\AionUi\.build\pack-out-p1010\AionUi-2.2.2-fork.17-win-x64.exe` 192,975,250 B
+- sha256：`a9f8c972b6a9cd98ad84e989110aa1dca901479a2b64d25fdd364ffeda473b97`
+- 打包内 aioncore：`8b8017d73b89d6a1b0920c9138a6ca92a600eeae22cc8eafe3be0b6d17f7d85c`（1b7ef8d1 本地构建；首编 3m28s 0 warning，二次构建 1.11s 无重编）
+- 迁移：045 为最新（45 个迁移文件），本包无新增迁移
+- 静态抽查：aioncore `AIONUI_CHANNEL_SEGMENTED_DELIVERY` 0→1（相对 fork.16）；默认关由 `feature_flags.rs:17-23` 保证（未设置/空/非真值均 false）；未发现启动期打印该开关状态的日志，运行期默认关只能按代码路径确认
+- 构建说明：打包前确认两仓工作区干净、HEAD=AionCore `1b7ef8d1` / AionUi `7d94f2551`、本人无残留编译进程；构建期间另有会话运行 `cargo test -p aionui-conversation --lib channel_segments`（debug target，未触碰 release 产物）；确认构建无重编，产物与提交一致
+- 未触碰 `D:\AionUi\App`：构建前后 2561 个文件 sha256 快照 diff 为空
+- 耗时：22:04 版本提交 → 22:13 出包（约 9m27s）
+- 人工验收：MT-064（REQ-028）
 
 ### 21:34 正式包 2.2.2-fork.16（压缩后用量刷新提示 + 渠道段幂等 + 钩子测试）
 
