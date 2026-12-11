@@ -83,6 +83,7 @@
 | BUG-035 | 缺陷 | 点击文档内锚点链接会弹出登录窗口，应页内滚动                                  | 中     | fixed（待打包实测）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 预览与聊天都把 `#bug-022` 这类 hash 链接当外链：预览渲染 `target=_blank`、聊天调 openExternal，结果弹出登录页。 [详情](#bug-035)                                                                                                                                                           |
 | BUG-049 | 缺陷 | aionrs 会话输入框不显示上下文用量，指示器只挂在 ACP 侧                        | 中     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 帧类型消费错位：后端先发 `acp_context_usage` 帧再 Finish，Finish 不带 usage；旧前端只在 `finish` 读 input_tokens。前端 `f27b57be4` 新增该帧消费与 extra 快照。用户 2026-12-11 在 fork.15 真机确认通过（MT-061 passed）。父问题 BUG-037。 [详情](#bug-049)                                  |
 | BUG-050 | 缺陷 | 团队页成员状态圆点显示灰色，但成员实际在工作                                  | 高     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | fork.14 真机确认圆点即时变绿；QA 验证 REST 7/7 成员带 status、与 CLI 同源、`team.agentStatusChanged` 有 info 日志（P5-190）。 AionCore `07e96a3f` + AionUi `6861ecbd6`。 [详情](#bug-050)                                                                                                  |
+| BUG-051 | 缺陷 | buildWithBuilder 单测在 EPERM 时删除真实 out/ 且不恢复备份                    | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 门禁实测：`renameSync(outDir, backup)` 偶发 EPERM 使 `movedExistingOut` 保持 false，finally 的 `rmSync(outDir)` 会删掉仓库真实 `out/`，需手动 `bun run package` 重建。 [详情](#bug-051)                                                                                                    |
 | REQ-031 | 需求 | 行内文件/目录路径右键菜单增加「复制路径」「复制相对路径」                     | 中     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 用户 2026-12-11 真机核实：复制路径/复制相对路径均正常。实现 `7d0735945`，建档 `521438844`。 [详情](#req-031)                                                                                                                                                                               |
 
 <a id="bug-001"></a>
@@ -1227,6 +1228,33 @@ verified。依据：用户在 fork.14 真机确认圆点即时变绿；质量验
 **边界（设计内）**
 
 无活跃会话的团队不返回 `status`（后端无运行会话时字段缺省，不报错），打开团队页时成员全灰；前端不以缺省值伪造状态。若产品期望显示「上次状态」，需另立需求（涉及快照持久化与陈旧判据），不在本缺陷范围。
+
+<a id="bug-051"></a>
+
+### BUG-051 buildWithBuilder 单测在 EPERM 时删除真实 out/ 且不恢复备份
+
+**证据 / 根因（代码事实）**
+
+`tests/unit/bootstrap/buildWithBuilder.test.ts` 有两个用例直接在仓库真实 `out/` 上做「移走 → 测试 → 删掉 → 还原」：
+
+- 用例 1（`:52-106`，skip-vite）：`renameSync(outDir, backupOutDir)`（`:72`）→ … → finally `rmSync(outDir, { recursive: true, force: true })`，若 `movedExistingOut` 为真再 `renameSync(backupOutDir, outDir)`（`:100-103`）。
+- 用例 2（`:272-379`，逐 arch）：同一模式，`renameSync` 在 `:344`，finally 在 `:373-376`。
+
+破坏路径：`renameSync(outDir, backupOutDir)` 本身抛 EPERM 时，`movedExistingOut = true`（紧随其后的赋值）不会执行；finally 先 `rmSync(outDir, …)` 删除仓库真实 `out/`，随后因 `movedExistingOut === false` 不执行还原 → 构建产物被清空。第二个风险窗口是还原 `renameSync(backupOutDir, outDir)` 自身失败，此时备份以 `.tmp-out-backup-*` 留在仓库根。
+
+**现象 / 实测**
+
+本次门禁（2026-12-11）实测一次：失败条件真实复现一次（重新构建 `out/` 后再跑即通过），判定为高并发/文件占用下的偶发 `renameSync` EPERM；后果不止门禁中断，还删掉了工作区真实 `out/`，需手动 `bun run package` 重建。
+
+**建议方向（只记录，不实现）**
+
+- 首选：测试不再触碰仓库真实 `out/`，改用 `mkdtempSync(tmpdir())` 作为构建输出目录（脚本需支持输出路径覆盖，或测试在临时副本/临时 cwd 中运行）。
+- 次选：finally 改为「先还原备份、再删除测试产生的目录」；`renameSync` 失败时不得进入删除分支，并把备份路径与处置写进报错信息。
+- 若保留真实 `out/` 方案，至少为 `renameSync` EPERM 增加退避重试，并在 finally 中保证「有备份必还原」。
+
+**状态**
+
+open（2026-12-11）。只记录，未实现。
 
 ## 二、已完成（fixed / verified / wontfix）
 
