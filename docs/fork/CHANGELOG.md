@@ -6,25 +6,46 @@
 
 格式见 [VERSIONING.md](VERSIONING.md)：`<上游基线>-fork.<N>`，每次出包递增，N 永不复用。
 
-| 版本          | 日期       | AionUi HEAD | AionCore HEAD | 提交范围                                                                                                                             | 安装包 sha256                                                                          |
-| ------------- | ---------- | ----------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| 2.2.2-fork.1  | 2026-12-09 | `ac0fb2bba` | `8b3b23f5`    | `f45832cd..8b3b23f5`（9 个提交）+ AionUi 版本号提交                                                                                  | `5196bb90a011363115dd71f4b8af67a16bbd6bfdeff8ee316460c6780c6a90a4`（正式包）           |
-| 2.2.2-fork.2  | 2026-12-09 | `4af386ff7` | `d72ef77c`    | `8b3b23f5..d72ef77c`（3 个提交）+ AionUi `9f91e2f47..4af386ff7`                                                                      | `6f109da43ac1c48b39e4c1ffdf654afada5547da186870f64f87dd651b58f83d`（正式包）           |
-| 2.2.2-fork.3  | 2026-12-09 | `b2650d3a2` | `36c4d02f`    | `d72ef77c..36c4d02f`（3 个提交）+ AionUi `4af386ff7..b2650d3a2`                                                                      | `a88cba2bb2694a47892877cbfc5efee21822d10cf1a676b621bd824e54336b7b`（正式包）           |
-| 2.2.2-fork.4  | 2026-12-09 | `2fc1c54cb` | `d1c8b6c7`    | `36c4d02f..d1c8b6c7`（1 个提交）+ AionUi `b2650d3a2..2fc1c54cb`（ISSUES 文档）                                                       | `1ea1ad3633e83ec7a2af38729a1e44b55fd624a234e061114d8f9a159e40fbf6`（正式包）           |
-| 2.2.2-fork.5  | 2026-12-09 | `61cd50e21` | `32327c5c`    | `d1c8b6c7..32327c5c`（5 个提交）+ AionUi `3cf2ad031..61cd50e21`（含 REQ-024/025、/refresh）                                          | `d38ca7f543ee1671f0d0e73c074968a8304723e632b5c05c72dc3ec288bceb4a`（正式包）           |
-| 2.2.2-fork.6  | 2026-12-10 | `eeacd7701` | `91d2b0c6`    | `32327c5c..91d2b0c6`（1 个提交）+ AionUi `61cd50e21..eeacd7701`（ISSUES 文档）                                                       | `5e3f0e4665754c007eeab67d5a3150b4ee245d0305db25f7ae667ec1ba3f2731`（正式包）           |
-| 2.2.2-fork.7  | 2026-12-10 | `65e14e956` | `aecca8cd`    | `91d2b0c6..aecca8cd`（6 个提交：BUG-040/037/036、P5-125/131）+ AionUi 版本号提交                                                     | `25074925efce0d4147c1127e0bebb069718db050cd77118a00911f05c812bc90`（正式包）           |
-| 2.2.2-fork.8  | 2026-12-10 | `b34f287ac` | `0c2e2b22`    | `aecca8cd..0c2e2b22`（3 个提交：BUG-043/044、门禁可见性）+ AionUi 版本号提交                                                         | `f03ba8b738e8eb13f15632f6fd135aaadbab79584046926bd19163710ff646e3`（正式包）           |
-| 2.2.2-fork.9  | 2026-12-10 | `6864086f4` | `822f5cd3`    | `0c2e2b22..822f5cd3`（BUG-045）+ AionUi `3e88f8c12..2131cb1af`（前端过滤/i18n/文档）+ 版本号提交                                     | `7a067f7eba4cdd7934f991a54ab660221548a51f28bcb2f40678a76aa10d8d03`（正式包）           |
-| 2.2.2-fork.10 | 2026-12-10 | `3630a8d2a` | `e3e902ab`    | `822f5cd3..e3e902ab`（BUG-046 steer）+ AionUi `2131cb1af..3630a8d2a`（steered 前端/AGENTS）+ 版本号提交                              | `9cb0d04a40b07f2885dde9c7735359872f2618606ad75bdc59d3aaf650f406c7`（正式包，本地构建） |
-| 2.2.2-fork.11 | 2026-12-10 | `6ae3b9610` | `e0862997`    | `e3e902ab..e0862997`（4 个提交：BUG-046 队列/steer、BUG-047 两提交）+ AionUi `5e4b6dc13..6ae3b9610`（steered 提示/文档）+ 版本号提交 | `46d87e9ff75f5f8dc9792fef727ebfb0ade759fc32feaef2b674adefeded8563`（正式包，本地构建） |
-| 2.2.2-fork.12 | 2026-12-10 | `2743194d3` | `5ad35261`    | `e0862997..5ad35261`（1 个提交：BUG-048）+ AionUi 版本号提交                                                                         | `b6ac5d9b90aa48f9cb63dfec3e487cc5bf45baa4805c5b9a7567f18094ec4aed`（正式包，本地构建） |
-| 2.2.2-fork.13 | 2026-12-10 | `f44b3827f` | `c923c182`    | `5ad35261..c923c182`（1 个提交：REQ-030）+ AionUi `a741b347c` 及版本号提交                                                           | `32e18e2d33cc8353a457dffbcbbedc9597ca3890f3348ef069df18f6e14c226b`（正式包，本地构建） |
-| 2.2.2-fork.14 | 2026-12-11 | `b0eb62f76` | `07e96a3f`    | `c923c182..07e96a3f`（P5-185 团队状态快照叠加）+ AionUi `dd94245a4..b0eb62f76`（REQ-031 复制路径、BUG-050 状态圆点、版本号提交）     | `b62a1713af4c6462fa5f14fc8a70cbd9cb4515febca22826411424ea955fe6e3`（正式包，本地构建） |
-| 2.2.2-fork.15 | 2026-12-11 | `3ab160213` | `07e96a3f`    | AionCore 无新提交；AionUi `33e68ce0b..3ab160213`（BUG-049 + 台账 + 版本号提交）                                                      | `f243a32d956b38a895d9ba31c8d95e7472bb0f34ebd25daaf42479f060a7f455`（正式包，本地构建） |
+| 版本          | 日期       | AionUi HEAD | AionCore HEAD | 提交范围                                                                                                                                                                      | 安装包 sha256                                                                          |
+| ------------- | ---------- | ----------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 2.2.2-fork.1  | 2026-12-09 | `ac0fb2bba` | `8b3b23f5`    | `f45832cd..8b3b23f5`（9 个提交）+ AionUi 版本号提交                                                                                                                           | `5196bb90a011363115dd71f4b8af67a16bbd6bfdeff8ee316460c6780c6a90a4`（正式包）           |
+| 2.2.2-fork.2  | 2026-12-09 | `4af386ff7` | `d72ef77c`    | `8b3b23f5..d72ef77c`（3 个提交）+ AionUi `9f91e2f47..4af386ff7`                                                                                                               | `6f109da43ac1c48b39e4c1ffdf654afada5547da186870f64f87dd651b58f83d`（正式包）           |
+| 2.2.2-fork.3  | 2026-12-09 | `b2650d3a2` | `36c4d02f`    | `d72ef77c..36c4d02f`（3 个提交）+ AionUi `4af386ff7..b2650d3a2`                                                                                                               | `a88cba2bb2694a47892877cbfc5efee21822d10cf1a676b621bd824e54336b7b`（正式包）           |
+| 2.2.2-fork.4  | 2026-12-09 | `2fc1c54cb` | `d1c8b6c7`    | `36c4d02f..d1c8b6c7`（1 个提交）+ AionUi `b2650d3a2..2fc1c54cb`（ISSUES 文档）                                                                                                | `1ea1ad3633e83ec7a2af38729a1e44b55fd624a234e061114d8f9a159e40fbf6`（正式包）           |
+| 2.2.2-fork.5  | 2026-12-09 | `61cd50e21` | `32327c5c`    | `d1c8b6c7..32327c5c`（5 个提交）+ AionUi `3cf2ad031..61cd50e21`（含 REQ-024/025、/refresh）                                                                                   | `d38ca7f543ee1671f0d0e73c074968a8304723e632b5c05c72dc3ec288bceb4a`（正式包）           |
+| 2.2.2-fork.6  | 2026-12-10 | `eeacd7701` | `91d2b0c6`    | `32327c5c..91d2b0c6`（1 个提交）+ AionUi `61cd50e21..eeacd7701`（ISSUES 文档）                                                                                                | `5e3f0e4665754c007eeab67d5a3150b4ee245d0305db25f7ae667ec1ba3f2731`（正式包）           |
+| 2.2.2-fork.7  | 2026-12-10 | `65e14e956` | `aecca8cd`    | `91d2b0c6..aecca8cd`（6 个提交：BUG-040/037/036、P5-125/131）+ AionUi 版本号提交                                                                                              | `25074925efce0d4147c1127e0bebb069718db050cd77118a00911f05c812bc90`（正式包）           |
+| 2.2.2-fork.8  | 2026-12-10 | `b34f287ac` | `0c2e2b22`    | `aecca8cd..0c2e2b22`（3 个提交：BUG-043/044、门禁可见性）+ AionUi 版本号提交                                                                                                  | `f03ba8b738e8eb13f15632f6fd135aaadbab79584046926bd19163710ff646e3`（正式包）           |
+| 2.2.2-fork.9  | 2026-12-10 | `6864086f4` | `822f5cd3`    | `0c2e2b22..822f5cd3`（BUG-045）+ AionUi `3e88f8c12..2131cb1af`（前端过滤/i18n/文档）+ 版本号提交                                                                              | `7a067f7eba4cdd7934f991a54ab660221548a51f28bcb2f40678a76aa10d8d03`（正式包）           |
+| 2.2.2-fork.10 | 2026-12-10 | `3630a8d2a` | `e3e902ab`    | `822f5cd3..e3e902ab`（BUG-046 steer）+ AionUi `2131cb1af..3630a8d2a`（steered 前端/AGENTS）+ 版本号提交                                                                       | `9cb0d04a40b07f2885dde9c7735359872f2618606ad75bdc59d3aaf650f406c7`（正式包，本地构建） |
+| 2.2.2-fork.11 | 2026-12-10 | `6ae3b9610` | `e0862997`    | `e3e902ab..e0862997`（4 个提交：BUG-046 队列/steer、BUG-047 两提交）+ AionUi `5e4b6dc13..6ae3b9610`（steered 提示/文档）+ 版本号提交                                          | `46d87e9ff75f5f8dc9792fef727ebfb0ade759fc32feaef2b674adefeded8563`（正式包，本地构建） |
+| 2.2.2-fork.12 | 2026-12-10 | `2743194d3` | `5ad35261`    | `e0862997..5ad35261`（1 个提交：BUG-048）+ AionUi 版本号提交                                                                                                                  | `b6ac5d9b90aa48f9cb63dfec3e487cc5bf45baa4805c5b9a7567f18094ec4aed`（正式包，本地构建） |
+| 2.2.2-fork.13 | 2026-12-10 | `f44b3827f` | `c923c182`    | `5ad35261..c923c182`（1 个提交：REQ-030）+ AionUi `a741b347c` 及版本号提交                                                                                                    | `32e18e2d33cc8353a457dffbcbbedc9597ca3890f3348ef069df18f6e14c226b`（正式包，本地构建） |
+| 2.2.2-fork.14 | 2026-12-11 | `b0eb62f76` | `07e96a3f`    | `c923c182..07e96a3f`（P5-185 团队状态快照叠加）+ AionUi `dd94245a4..b0eb62f76`（REQ-031 复制路径、BUG-050 状态圆点、版本号提交）                                              | `b62a1713af4c6462fa5f14fc8a70cbd9cb4515febca22826411424ea955fe6e3`（正式包，本地构建） |
+| 2.2.2-fork.15 | 2026-12-11 | `3ab160213` | `07e96a3f`    | AionCore 无新提交；AionUi `33e68ce0b..3ab160213`（BUG-049 + 台账 + 版本号提交）                                                                                               | `f243a32d956b38a895d9ba31c8d95e7472bb0f34ebd25daaf42479f060a7f455`（正式包，本地构建） |
+| 2.2.2-fork.16 | 2026-12-11 | `2b17ba781` | `d74e22bc`    | `c17674e4..d74e22bc`（4 提交：P5-205 渠道幂等/Lark 日志、P5-200 钩子测试、门禁脚本）+ AionUi `092c65d1c..2b17ba781`（BUG-045 stale 提示、BUG-051 台账、门禁脚本、版本号提交） | `806ac785a1de6a816ec25168322ba13bb04850f864f9bc726b7ddd8db5306a8e`（正式包，本地构建） |
 
 ## 2026-12-11
+
+### 21:34 正式包 2.2.2-fork.16（压缩后用量刷新提示 + 渠道段幂等 + 钩子测试）
+
+- 基线：`2b17ba781`（AionUi，版本号提交）+ AionCore `d74e22bc`（均为本地 HEAD，未推送）
+- 内容：
+  - `d74e22bc`（AionCore）：P5-205 `deliver_segments` 对同一回合、同一群、同一文本在 2s 窗口内去重（发送成功后才记录，重试本身不被吞；跳过记 info `duplicate channel segment suppressed within dedup window`）；Lark `send_card` 成功记 `chat_id`+`message_id`（不记录卡片正文）
+  - `43fbccbe`、`8e6f254d`（AionCore）：P5-200 `.bat` 钩子空格路径用例与 `.ps1` 保持裸 `-File` 的原因记录
+  - `26b9edc7`（AionCore）、`eca2c9bcd`（AionUi）：门禁硬约束 `scripts/gate-push.ps1`（可见进度窗口 + 退出码透传 + `just push` 守卫）
+  - `9a0451d6b`（AionUi）：BUG-045 压缩后把 ACP 用量标 stale，指示器显示「用量刷新中…」，下一帧覆盖后恢复
+  - `652a4dd94`、`3ce8d1cd9`：BUG-051 台账、BUG-038/039/045/052 状态
+- 版本：根 `package.json` → `2.2.2-fork.16`（提交 `2b17ba781`）
+- 安装包：`D:\AionUi\.build\pack-out-p1000\AionUi-2.2.2-fork.16-win-x64.exe` 192,980,412 B
+- sha256：`806ac785a1de6a816ec25168322ba13bb04850f864f9bc726b7ddd8db5306a8e`
+- 打包内 aioncore：`1783c9b3ae0bb2e54d948a1a0bdaf8d74be889c02fc7da883035485052fc35d5`（d74e22bc 本地构建；首编 2m35s 0 warning，二次构建 1.11s 无重编；比 fork.15 的 `0a118776` 大 11,264 B）
+- 迁移：045 为最新（45 个迁移文件），本包无新增迁移
+- 静态抽查：aioncore `channel segment delivered` 0→1、`duplicate channel segment suppressed within dedup window` 0→1、`lark` 75→76；`SegmentDeduper` 0/0（release 不保留类型名，按事实记录）；asar `package.json` 版本 `2.2.2-fork.16`，`usageStale` 0→2、`COMPACTION_COMPLETED` 4→5、`contextUsage.refreshing` 0→3、中文「用量刷新中…」0→2、「上下文已压缩，用量将在下一轮后更新。」0→2
+- 构建说明：打包前两次确认工作区干净、HEAD=AionCore `d74e22bc` / AionUi `2b17ba781`、无残留编译进程；确认构建无重编，产物与提交一致；cargo 0 warning，前端仅已知 esbuild `use client` 警告
+- 未触碰 `D:\AionUi\App`：构建前后 2561 个文件 sha256 快照 diff 为空
+- 耗时：21:26 版本提交 → 21:34 出包（约 8m27s）
+- 人工验收：MT-062（BUG-045）、MT-063（BUG-023）
 
 ### 18:14 正式包 2.2.2-fork.15（BUG-049 aionrs 上下文用量指示器）
 
