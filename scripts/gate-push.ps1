@@ -21,11 +21,70 @@ param(
     [switch]$NoWindow,
     [int]$Tail = 40,
     [string]$JustArgs = '',
+    [switch]$CheckToolchain,
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$Rest
 )
 
+# A bare `pwsh -NoProfile` does not inherit the agent shell's PATH, so cargo,
+# node and bun may be missing even though the fork keeps a self-contained
+# toolchain. Probe the fork root (repo/../..) and prepend what is found.
+function Ensure-ForkToolchain {
+    $forkRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    $toolsDir = Join-Path $forkRoot '.tools'
+    $pathSep = [IO.Path]::PathSeparator
+
+    $toolBin = Join-Path $toolsDir 'bin'
+    if (Test-Path $toolBin) { $env:PATH = $toolBin + $pathSep + $env:PATH }
+
+    if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+        $rustHome = Join-Path $toolsDir 'rust'
+        $cargoExe = Join-Path $rustHome 'bin\cargo.exe'
+        if (Test-Path $cargoExe) {
+            $env:RUSTUP_HOME = $rustHome
+            $env:CARGO_HOME = $rustHome
+            $env:PATH = (Join-Path $rustHome 'bin') + $pathSep + $env:PATH
+            Write-Host "using fork rust toolchain: $rustHome"
+        } else {
+            Write-Warning "cargo not found on PATH and no fork toolchain at $rustHome; the gate may fail"
+        }
+    }
+
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+        $nodeDir = Get-ChildItem -LiteralPath $toolsDir -Directory -Filter 'node-v*' -ErrorAction SilentlyContinue |
+            Where-Object { Test-Path (Join-Path $_.FullName 'node.exe') } |
+            Select-Object -First 1
+        if ($nodeDir) {
+            $env:PATH = $nodeDir.FullName + $pathSep + $env:PATH
+            Write-Host "using fork node: $($nodeDir.FullName)"
+        } else {
+            Write-Warning "node not found on PATH and no fork node under $toolsDir; the gate may fail"
+        }
+    }
+
+    if (-not (Get-Command bun -ErrorAction SilentlyContinue)) {
+        $bunExe = @((Join-Path $toolsDir 'bun.exe'), (Join-Path $toolsDir 'bin\bun.exe')) |
+            Where-Object { Test-Path $_ } |
+            Select-Object -First 1
+        if ($bunExe) {
+            $env:PATH = (Split-Path -Parent $bunExe) + $pathSep + $env:PATH
+            Write-Host "using fork bun: $bunExe"
+        } else {
+            Write-Warning "bun not found on PATH and no fork bun under $toolsDir; the gate may fail"
+        }
+    }
+}
+
 $ErrorActionPreference = 'Stop'
+
+Ensure-ForkToolchain
+if ($CheckToolchain) {
+    foreach ($name in 'cargo', 'rustc', 'node', 'bun', 'just') {
+        $cmd = Get-Command $name -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($cmd) { Write-Host "$name=$($cmd.Source)" } else { Write-Host "$name=<missing>" }
+    }
+    exit 0
+}
 
 $repo = Split-Path -Leaf (Split-Path -Parent $PSScriptRoot)
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -116,14 +175,20 @@ if (-not $NoWindow -and $isWindowsHost -and -not $windowVisible) {
 $env:AIONUI_GATE_WRAPPER = '1'
 $exitCode = 1
 try {
-    & just push @forward 2>&1 | Tee-Object -FilePath $log -Append
+    # Redirect straight to the log instead of piping through Tee-Object. On
+    # Windows, a native command that leaves a grandchild holding stdout keeps a
+    # PowerShell pipeline open after `just` exits (observed: the gate finished
+    # and pushed, then hung before GATE_DONE). A file redirect has no pipe EOF
+    # to wait on.
+    & just push @forward 2>&1 >> $log
     $exitCode = $LASTEXITCODE
 } catch {
-    Write-GateLog "ERROR: $($_.Exception.Message)"
+    Add-Content -LiteralPath $log -Value "ERROR: $($_.Exception.Message)" -Encoding utf8
     $exitCode = 1
 }
 Set-Content -LiteralPath "$log.exit" -Value $exitCode -Encoding ascii
-Write-GateLog "GATE_DONE exit=$exitCode"
+Add-Content -LiteralPath $log -Value "GATE_DONE exit=$exitCode" -Encoding utf8
+Get-Content -LiteralPath $log -Tail 20 | Write-Host
 Write-Host "gate log: $log"
 Write-Host "GATE_DONE exit=$exitCode"
 exit $exitCode
