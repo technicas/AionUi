@@ -42,6 +42,8 @@ export type UseAcpMessageReturn = {
   resetState: () => void;
   tokenUsage: TokenUsageData | null;
   context_limit: number;
+  /** True after a compaction until a fresh usage frame supersedes the old figure. */
+  usageStale: boolean;
   hasThinkingMessage: boolean;
   slashCommands: SlashCommandItem[];
   /** Catalogue is still being fetched/retried (AGENT_NOT_READY). */
@@ -56,6 +58,9 @@ const BREAKDOWN_KEYS = [
   'cached_read_tokens',
   'cached_write_tokens',
 ] as const;
+
+/** Wire code of the backend's "context compacted" tip (aionui-common constant). */
+const COMPACTION_COMPLETED_CODE = 'COMPACTION_COMPLETED';
 
 /**
  * Convert an ACP UsageUpdate payload (live acp_context_usage frame or
@@ -126,6 +131,12 @@ export const useAcpMessage = (
   // conversation turn clock so it survives unmount on conversation switches.
   const [turnStartedAtMs, setTurnStartedAtMs] = useState<number | null>(null);
   const [tokenUsage, setTokenUsage] = useState<TokenUsageData | null>(null);
+  // BUG-045/P5-202: after a compaction the upstream reports no usable new
+  // occupancy (zero result usage, stale get_context_usage), so the last figure
+  // describes the pre-compaction context. Mark it stale and let the indicator
+  // say it is refreshing instead of showing a number that is known to be wrong;
+  // the next real acp_context_usage frame clears the flag.
+  const [usageStale, setUsageStale] = useState(false);
   const [context_limit, setContextLimit] = useState<number>(0);
   const [slashCommands, setSlashCommands] = useState<SlashCommandItem[]>([]);
   // True until the catalogue arrives (including AGENT_NOT_READY retries) so the
@@ -518,6 +529,9 @@ export const useAcpMessage = (
               if (!next.cost && prev?.cost) next.cost = prev.cost;
               return next;
             });
+            // A real frame is a fresh measurement — the stale marker (if any)
+            // has been superseded.
+            setUsageStale(false);
             if (usageData.size > 0) {
               setContextLimit(usageData.size);
             }
@@ -533,6 +547,10 @@ export const useAcpMessage = (
           // clear it (the same regression the `acp_config_option` case guards against).
           // Error-severity tips are handled earlier by isErrorTipMessage; only info/
           // warning advisories reach here.
+          // BUG-045/P5-202: the compaction turn reports no usable occupancy, so
+          // the figure on screen now describes the pre-compaction context. Mark
+          // it stale (the indicator shows "refreshing", never the old number).
+          if ((message.data as { code?: unknown } | null)?.code === COMPACTION_COMPLETED_CODE) setUsageStale(true);
           mergeLiveMessage(transformedMessage);
           break;
         case 'request_trace':
@@ -609,6 +627,7 @@ export const useAcpMessage = (
     setThought({ subject: '', description: '' });
     setAcpStatus(null);
     setTokenUsage(null);
+    setUsageStale(false);
     setContextLimit(0);
     setSlashCommands([]);
     hasContentInTurnRef.current = false;
@@ -816,6 +835,7 @@ export const useAcpMessage = (
     resetState,
     tokenUsage,
     context_limit,
+    usageStale,
     hasThinkingMessage,
     slashCommands,
     slashCommandsLoading,

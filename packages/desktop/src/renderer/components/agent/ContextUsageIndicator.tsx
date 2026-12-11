@@ -19,6 +19,12 @@ interface ContextUsageIndicatorProps {
    * percentage — never a percentage against a guessed denominator.
    */
   context_limit: number;
+  /**
+   * The last figure is known to be outdated (a compaction just rewrote the
+   * context). Shows "refreshing" instead of a number that would be wrong; the
+   * next real usage report clears it.
+   */
+  stale?: boolean;
   className?: string;
   size?: number;
 }
@@ -26,13 +32,15 @@ interface ContextUsageIndicatorProps {
 const ContextUsageIndicator: React.FC<ContextUsageIndicatorProps> = ({
   tokenUsage,
   context_limit,
+  stale = false,
   className = '',
   size = 20,
 }) => {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
 
-  const hasWindow = context_limit > 0;
+  const isStale = Boolean(stale);
+  const hasWindow = !isStale && context_limit > 0;
 
   const { percentage, displayTotal, displayLimit, isWarning, isDanger } = useMemo(() => {
     if (!tokenUsage) {
@@ -134,8 +142,22 @@ const ContextUsageIndicator: React.FC<ContextUsageIndicatorProps> = ({
 
   // Percentages are only honest against an agent-reported window size —
   // never substitute a hardcoded per-model default here. Without a window
-  // the popover reports the raw count and says the window is unknown.
-  const popoverContent = hasWindow ? (
+  // the popover reports the raw count and says the window is unknown. A stale
+  // figure is suppressed entirely: after compaction it describes the context
+  // that no longer exists.
+  const popoverContent = isStale ? (
+    <div className='p-8px min-w-160px' data-testid='context-usage-stale'>
+      <div className='text-14px font-medium text-t-primary'>
+        {t('conversation.contextUsage.refreshing', 'Refreshing usage…')}
+      </div>
+      <div className='text-12px text-t-secondary mt-4px'>
+        {t(
+          'conversation.contextUsage.refreshingHint',
+          'Context was compacted. The figure updates after the next turn.'
+        )}
+      </div>
+    </div>
+  ) : hasWindow ? (
     <div className='p-8px min-w-160px'>
       <div className='text-14px font-medium text-t-primary'>
         {formatPercentage(percentage, locale)} · {displayTotal} / {displayLimit}{' '}
@@ -160,9 +182,11 @@ const ContextUsageIndicator: React.FC<ContextUsageIndicatorProps> = ({
       <div
         className={`context-usage-indicator cursor-pointer flex items-center justify-center ${className}`}
         style={{ width: 32, height: 32 }}
+        aria-label={isStale ? t('conversation.contextUsage.refreshing', 'Refreshing usage…') : undefined}
+        data-stale={isStale ? 'true' : undefined}
       >
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: 'rotate(-90deg)' }}>
-          {/* 背景圆环 */}
+          {/* 背景圆环 — dashed while stale so the ring reads as "pending", not "empty" */}
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -170,6 +194,7 @@ const ContextUsageIndicator: React.FC<ContextUsageIndicatorProps> = ({
             fill='none'
             stroke={getTrackColor()}
             strokeWidth={strokeWidth}
+            {...(isStale ? { strokeDasharray: '3 3' } : {})}
           />
           {/* 进度圆环 — only when the denominator is known; otherwise the hollow track alone signals "count available, window unknown" */}
           {hasWindow && (

@@ -727,3 +727,72 @@ describe('useAcpMessage slash catalogue on conversation switch', () => {
     await waitFor(() => expect(result.current.slashCommands.map((command) => command.name)).toEqual(['beta']));
   });
 });
+
+describe('useAcpMessage compaction usage staleness (BUG-045 / P5-202)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetConversationTurnClockForTests();
+    resetEnsureConversationRuntimeStateForTests();
+    ensureRuntimeInvokeMock.mockResolvedValue({ recovered: false, config_options: [], runtime: null });
+    getSlashCommandsInvokeMock.mockResolvedValue([]);
+    getUsageInvokeMock.mockResolvedValue(null);
+    responseStreamHandlerRef.current = undefined;
+  });
+
+  it('marks usage stale on COMPACTION_COMPLETED and clears it on the next real frame', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+    const { result } = renderHook(() => useAcpMessage('conv-1'));
+    await waitFor(() => expect(result.current.hasHydratedRunningState).toBe(true));
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        type: 'acp_context_usage',
+        data: { used: 90_000, size: 200_000 },
+        msg_id: 'usage-1',
+        conversation_id: 'conv-1',
+      } as unknown as IResponseMessage);
+    });
+    expect(result.current.tokenUsage).toEqual({ total_tokens: 90_000 });
+    expect(result.current.usageStale).toBe(false);
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        type: 'tips',
+        data: { content: 'Context compacted.', tip_type: 'info', code: 'COMPACTION_COMPLETED' },
+        msg_id: 'tip-1',
+        conversation_id: 'conv-1',
+      } as unknown as IResponseMessage);
+    });
+    // The old figure is kept in state but flagged stale — the indicator hides it.
+    expect(result.current.usageStale).toBe(true);
+    expect(result.current.tokenUsage).toEqual({ total_tokens: 90_000 });
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        type: 'acp_context_usage',
+        data: { used: 20_000, size: 200_000 },
+        msg_id: 'usage-2',
+        conversation_id: 'conv-1',
+      } as unknown as IResponseMessage);
+    });
+    expect(result.current.usageStale).toBe(false);
+    expect(result.current.tokenUsage).toEqual({ total_tokens: 20_000 });
+  });
+
+  it('leaves usage usable for unrelated tips', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+    const { result } = renderHook(() => useAcpMessage('conv-1'));
+    await waitFor(() => expect(result.current.hasHydratedRunningState).toBe(true));
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        type: 'tips',
+        data: { content: 'Config rejected.', tip_type: 'warning', code: 'CONFIG_REJECTED' },
+        msg_id: 'tip-2',
+        conversation_id: 'conv-1',
+      } as unknown as IResponseMessage);
+    });
+
+    expect(result.current.usageStale).toBe(false);
+  });
+});

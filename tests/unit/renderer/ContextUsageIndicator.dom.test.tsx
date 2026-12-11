@@ -193,3 +193,33 @@ describe('formatCostAmount', () => {
     expect(formatCostAmount({ amount: 0.00003, currency: 'US' }, 'en-US')).toBe('0.00003 US');
   });
 });
+
+describe('ContextUsageIndicator stale state (BUG-045 / P5-202)', () => {
+  it('shows refreshing instead of the outdated figure after a compaction', () => {
+    const { container, getByTestId } = render(
+      <ContextUsageIndicator tokenUsage={{ total_tokens: 12_600 }} context_limit={262_144} stale />
+    );
+
+    const ring = container.querySelector('.context-usage-indicator') as HTMLElement;
+    expect(ring.getAttribute('data-stale')).toBe('true');
+    // Only the hollow (dashed) track — no progress arc is drawn for stale data.
+    expect(container.querySelectorAll('circle')).toHaveLength(1);
+
+    const content = getByTestId('popover-content').textContent ?? '';
+    expect(content).toContain('Refreshing usage');
+    expect(content).toContain('Context was compacted');
+    // Neither the old token count nor a percentage may survive.
+    expect(content).not.toContain('12.6K');
+    expect(content).not.toContain('%');
+  });
+
+  it('returns to the normal ring and numbers when not stale', () => {
+    const { container, getByTestId } = render(
+      <ContextUsageIndicator tokenUsage={{ total_tokens: 12_600 }} context_limit={262_144} />
+    );
+
+    expect(container.querySelector('.context-usage-indicator')?.getAttribute('data-stale')).toBeNull();
+    expect(container.querySelectorAll('circle')).toHaveLength(2);
+    expect(getByTestId('popover-content').textContent).toContain('4.8% · 12.6K / 262.1K');
+  });
+});

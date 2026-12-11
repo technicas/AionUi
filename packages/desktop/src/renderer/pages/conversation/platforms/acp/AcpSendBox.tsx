@@ -126,6 +126,7 @@ const AcpSendBox: React.FC<{
     slashCommandsLoading,
     tokenUsage,
     context_limit,
+    usageStale,
   } = messageState;
   const { t } = useTranslation();
   const teamPermission = useTeamPermission();
@@ -953,7 +954,9 @@ Please check your local CLI tool authentication status`,
                 {t('team.interruptAndSend')}
               </Button>
             )}
-            {tokenUsage ? <ContextUsageIndicator tokenUsage={tokenUsage} context_limit={context_limit} /> : undefined}
+            {tokenUsage ? (
+              <ContextUsageIndicator tokenUsage={tokenUsage} context_limit={context_limit} stale={usageStale} />
+            ) : undefined}
           </>
         }
         onAddToDraft={handleAddToQueue}

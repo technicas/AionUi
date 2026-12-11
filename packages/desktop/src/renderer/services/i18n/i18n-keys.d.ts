@@ -561,6 +561,8 @@ export type I18nKey =
   | 'conversation.contextUsage.contextUsed'
   | 'conversation.contextUsage.input'
   | 'conversation.contextUsage.output'
+  | 'conversation.contextUsage.refreshing'
+  | 'conversation.contextUsage.refreshingHint'
   | 'conversation.contextUsage.sessionCost'
   | 'conversation.contextUsage.thought'
   | 'conversation.contextUsage.tokensUsed'

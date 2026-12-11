@@ -558,7 +558,9 @@
     "output": "Output",
     "thought": "Thinking",
     "cachedRead": "Cache read",
-    "cachedWrite": "Cache write"
+    "cachedWrite": "Cache write",
+    "refreshing": "Refreshing usage…",
+    "refreshingHint": "Context was compacted. The figure updates after the next turn."
   },
   "skill_generator": {
     "title": "Generate Skill/Rule",
