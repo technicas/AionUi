@@ -63,7 +63,7 @@
 | REQ-024 | 需求 | 长程稳定性：空闲回收与重建导致「时不时断」，需保障会话连续性                  | 高     | fixed（测试通过，待打包目验）                                  | 会话空闲 10 分钟（团队 30 分钟）后回收 CLI 进程，下次消息重建且前端无「恢复中」提示，长任务体验像被中断；日志无崩溃。 [详情](#req-024)                                                                                                                                                                                                                                                                                                            |
 | REQ-025 | 需求 | 团队活动期间编辑助手规则后需即时生效，无需新建团队                            | 高     | fixed（测试通过，前端进行中）                                  | 设置→助手→规则已有编辑入口（RulesSection.tsx），但会话创建时把规则快照写入 DB，运行中的团队会话不重读；重启软件也无效。 [详情](#req-025)                                                                                                                                                                                                                                                                                                          |
 | BUG-036 | 缺陷 | 端口探测测试在 Windows 上超过 120 秒，拖慢全量测试                            | 低     | fixed（待真机复测）                                            | `port_timeout_on_no_listener` 用 `start_paused`，但 `is_port_listening` 的真实 `TcpStream::connect` 不受虚拟时钟控制；Windows 上部分端口等待系统超时。 AionCore `db08b159`（250ms 连接超时 + 15s 总 deadline）。 [详情](#bug-036)                                                                                                                                                                                                                 |
-| BUG-037 | 缺陷 | aionrs 会话不产生 usage，REQ-023 压缩咨询对 aionrs 不可达                     | 高     | partial（UI token 已上报，根因未修）                           | QA 冒烟：aionrs 会话 75 回合上报 6.2 万 usage，0 次咨询；UsageDelta 仅 claude/acp/antigravity 产生，manager/aionrs 无 usage 处理。 AionCore `0bd52c72` 已把 aionrs 回合的 usage 映射到 AcpContextUsage；REQ-023 仍不可达（无 SessionAgentTask pump、无 context window）。 [详情](#bug-037)                                                                                                                                                        |
+| BUG-037 | 缺陷 | aionrs 会话不产生 usage，REQ-023 压缩咨询对 aionrs 不可达                     | 高     | partial（usage 帧已修；REQ-023 咨询仍不可达）                  | AionCore `390a4f06` 已让 aionrs usage 帧用 `context_usage`/`context_window`（见 BUG-052）；但 REQ-023 的百分比 latch/consult 对 aionrs 仍无 SessionAgentTask pump，方案已落 doc-center（`2026-12-11-aionrs-usage-latch-and-consult-plan.md`，`6a68d0a`），单独立项。 [详情](#bug-037)                                                                                                                                                             |
 | BUG-038 | 缺陷 | `.cmd/.bat` 扩展钩子缺 `/C`，status=0 但脚本未执行                            | 中     | verified                                                       | 修复 `d1c8b6c7`（cmd/bat 走 `cmd /C`）；`43fbccbe` 补 .bat 空格路径 marker 用例，`lifecycle_hooks_test` 13 passed（P5-200）。 [详情](#bug-038)                                                                                                                                                                                                                                                                                                    |
 | BUG-039 | 缺陷 | 扩展路径含空格时 `.ps1` 钩子失败（路径被空格截断）                            | 中     | verified                                                       | 修复 `19df000a`（`-File` + 参数数组，无 `-ExecutionPolicy Bypass`——非 Windows pwsh 不合法）；`43fbccbe` 补测试。 [详情](#bug-039)                                                                                                                                                                                                                                                                                                                 |
 | BUG-040 | 缺陷 | 汇报会话已转述消息但用户端未看到（跨会话→渠道投递丢失）                       | 高     | fixed（待复测）                                                | 汇报会话 e6642027 已输出转述内容，用户手机未收到；Lead→汇报会话→用户链路中某段丢失，根因已定位：CLI-initiated turn 未创建 relay。 AionCore `a9068865` 改为回合级出口 + 共享 registry；根因见详情。 [详情](#bug-040)                                                                                                                                                                                                                               |
@@ -84,7 +84,7 @@
 | BUG-049 | 缺陷 | aionrs 会话输入框不显示上下文用量，指示器只挂在 ACP 侧                        | 中     | verified                                                       | 帧类型消费错位：后端先发 `acp_context_usage` 帧再 Finish，Finish 不带 usage；旧前端只在 `finish` 读 input_tokens。前端 `f27b57be4` 新增该帧消费与 extra 快照。用户 2026-12-11 在 fork.15 真机确认通过（MT-061 passed）。父问题 BUG-037。 [详情](#bug-049)                                                                                                                                                                                         |
 | BUG-050 | 缺陷 | 团队页成员状态圆点显示灰色，但成员实际在工作                                  | 高     | verified                                                       | fork.14 真机确认圆点即时变绿；QA 验证 REST 7/7 成员带 status、与 CLI 同源、`team.agentStatusChanged` 有 info 日志（P5-190）。 AionCore `07e96a3f` + AionUi `6861ecbd6`。 [详情](#bug-050)                                                                                                                                                                                                                                                         |
 | BUG-051 | 缺陷 | buildWithBuilder 单测在 EPERM 时删除真实 out/ 且不恢复备份                    | 高     | fixed                                                          | `96a5134ff`：测试改用临时构建根（新增 `AIONUI_BUILD_OUT_DIR`，未设置时生产路径不变），不再 rename/rm 真实 out；vitest 12 passed，真实 out/ 指纹 before=after `248:1796998138702.008`。 [详情](#bug-051)                                                                                                                                                                                                                                           |
-| BUG-052 | 缺陷 | aionrs 压缩后用量指示器不下降（协议 Usage 只含 input/output/cache）           | 中     | open                                                           | 引擎压缩后已更新本地估算，但 `aion-protocol` 的 Usage 不带 context 估算，AionCore 只能从累计 `result.usage` 造帧；需改 aionrs（第三仓）发版，长期项。 [详情](#bug-052)                                                                                                                                                                                                                                                                            |
+| BUG-052 | 缺陷 | aionrs 压缩后用量指示器不下降（协议 Usage 只含 input/output/cache）           | 中     | fixed（待真机验证）                                            | AionCore `390a4f06`：帧 `used=context_usage`、`size=Some(context_window)`，零门控已调整；lib 1037 + 505 passed，clippy/fmt 通过。真机验证点见详情。 [详情](#bug-052)                                                                                                                                                                                                                                                                              |
 | BUG-053 | 缺陷 | aionrs Spawn 子代理绕过审批与工作区约束                                       | 高     | open                                                           | 子代理 `auto_approve=true`（`spawner.rs:72,154`），工具注册用无界 `WriteTool::new(None)`/`EditTool::new(None)`（`:208-209`）；Spawn 一次审批后子代理写文件既无审批也无 workspace 边界。需 aionrs v0.2.17 修复。 [详情](#bug-053)                                                                                                                                                                                                                  |
 | REQ-031 | 需求 | 行内文件/目录路径右键菜单增加「复制路径」「复制相对路径」                     | 中     | verified                                                       | 用户 2026-12-11 真机核实：复制路径/复制相对路径均正常。实现 `7d0735945`，建档 `521438844`。 [详情](#req-031)                                                                                                                                                                                                                                                                                                                                      |
 
@@ -692,6 +692,13 @@ QA 独立冒烟（fork.3 打包产物，P5-101）：aionrs 会话 mock 连续 75
 **下一步**
 
 随 BUG 修复：定位 aionrs 引擎是否提供 token/usage 信息（引用一手来源），在 manager 层翻译为 `UsageDelta`；若引擎不提供，评估替代（如按消息估算）并说明精度。修复后重新出包并复测 MT-042。
+
+**状态更新（2026-12-11，P5-217）**
+
+- **usage 帧已修**：AionCore `390a4f06` 把 aionrs 回合 usage 帧改为当前上下文占用 + 窗口（`used = context_usage`、`size = Some(context_window)`，零门控调整），aionrs 指示器现在能看到真实占用量并随压缩下降（详见 BUG-052）。
+- **REQ-023 仍不可达**：百分比 latch / consult 依赖 `SessionAgentTask` 的 pump，`AionrsAgentManager` 仍未接入；60% 咨询与 75% 强制兜底对 aionrs 依旧不触发。
+- 方案已落 doc-center：`D:/doc-center/01-oa-dev/plans/2026-12-11-aionrs-usage-latch-and-consult-plan.md`（`6a68d0a`），单独立项，不在本条内实现。
+- 状态保持 **partial**（UI usage 已上报；REQ-023 咨询链路未接入）。
 
 <a id="bug-038"></a>
 
@@ -1402,9 +1409,18 @@ fixed（2026-12-11）。
 - 口径风险：`used` 必须改为「上下文估算」，不能继续用累计 token，避免双重语义。
 - 成本：需改 **aionrs（第三仓）并发版/升 tag**，AionCore 依赖其后更新，属长期项。
 
+**修复与验收（2026-12-11，P5-217）**
+
+- 修复：AionCore `390a4f06`（2026-12-11，`fix(aionrs): report current context occupancy as usage (BUG-052)`）——aionrs 回合的 usage 帧改为 `used = status.context_usage`、`size = Some(status.context_window)`（`crates/aionui-ai-agent/src/manager/aionrs/agent.rs:470-483`），零 usage 门控相应调整，压缩后的本地估算现在会送到前端。
+- 测试：`aionui-ai-agent` lib 1037 passed、`aionui-conversation` lib 505 passed；clippy / fmt 通过。
+- 真机验证点（待 fork 真机）：
+  1. 长上下文 → `/compact` 后指示器**立即下降**并出现百分比；
+  2. 压缩回合日志显示 `context_usage < context_window` 且 `input/output = 0`。
+- 状态：fixed（待真机验证）。
+
 **状态**
 
-open（长期项，2026-12-11）。不属于 ACP 前端可修范围。
+fixed（待真机验证，2026-12-11）。
 
 <a id="bug-053"></a>
 
