@@ -85,6 +85,7 @@
 | BUG-050 | 缺陷 | 团队页成员状态圆点显示灰色，但成员实际在工作                                  | 高     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | fork.14 真机确认圆点即时变绿；QA 验证 REST 7/7 成员带 status、与 CLI 同源、`team.agentStatusChanged` 有 info 日志（P5-190）。 AionCore `07e96a3f` + AionUi `6861ecbd6`。 [详情](#bug-050)                                                                                                  |
 | BUG-051 | 缺陷 | buildWithBuilder 单测在 EPERM 时删除真实 out/ 且不恢复备份                    | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 门禁实测：`renameSync(outDir, backup)` 偶发 EPERM 使 `movedExistingOut` 保持 false，finally 的 `rmSync(outDir)` 会删掉仓库真实 `out/`，需手动 `bun run package` 重建。 [详情](#bug-051)                                                                                                    |
 | BUG-052 | 缺陷 | aionrs 压缩后用量指示器不下降（协议 Usage 只含 input/output/cache）           | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 引擎压缩后已更新本地估算，但 `aion-protocol` 的 Usage 不带 context 估算，AionCore 只能从累计 `result.usage` 造帧；需改 aionrs（第三仓）发版，长期项。 [详情](#bug-052)                                                                                                                     |
+| BUG-053 | 缺陷 | aionrs Spawn 子代理绕过审批与工作区约束                                       | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 子代理 `auto_approve=true`（`spawner.rs:72,154`），工具注册用无界 `WriteTool::new(None)`/`EditTool::new(None)`（`:208-209`）；Spawn 一次审批后子代理写文件既无审批也无 workspace 边界。需 aionrs v0.2.17 修复。 [详情](#bug-053)                                                           |
 | REQ-031 | 需求 | 行内文件/目录路径右键菜单增加「复制路径」「复制相对路径」                     | 中     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 用户 2026-12-11 真机核实：复制路径/复制相对路径均正常。实现 `7d0735945`，建档 `521438844`。 [详情](#req-031)                                                                                                                                                                               |
 
 <a id="bug-001"></a>
@@ -1361,6 +1362,38 @@ open（2026-12-11）。只记录，未实现。
 **状态**
 
 open（长期项，2026-12-11）。不属于 ACP 前端可修范围。
+
+<a id="bug-053"></a>
+
+### BUG-053 aionrs Spawn 子代理绕过审批与工作区约束
+
+**证据 / 根因（代码事实，本次打开 aionrs `7d1aabc` / v0.2.16 源码核对）**
+
+- 子代理自动批准：`crates/aion-agent/src/spawner.rs:72`（`spawn_one`）与 `:154`（`spawn_fork`）都设置 `config.tools.auto_approve = true`。
+- 子代理工具注册无边界：`spawner.rs:201-216` 的 `build_tool_registry` 用 `WriteTool::new(None)`（`:208`）/ `EditTool::new(None)`（`:209`），构造器语义即「不施加 workspace 边界」；`cwd` 只传给了 `ExecCommand` / `Grep` / `Glob`。
+- 主路径已修、子路径未修：`crates/aion-agent/src/bootstrap.rs:212-222` 主注册表用 `WriteTool::new_with_policy(…, workspace_path, write_allow_paths)` / `EditTool::new_with_policy(…)`；而同一文件的 `:346-353` 无条件注册 `SpawnTool`，子代理策略继承父策略（`effective_child_tool_policy`），`Spawn` 输入 schema 只有 name/prompt，无 allowed_tools 限制。
+- 可达性：AionCore 走 `AgentBootstrap`（`crates/aionui-ai-agent/src/manager/aionrs/agent.rs:235`），Spawn 工具随 bootstrap 注册，路径可达。
+
+**影响**
+
+- 默认 allow_list 只有 Read/Grep/Glob（`aion-config/src/config.rs:256-258`），触发 `Spawn` 需要一次用户审批；**批准之后**，子代理写文件既不再有审批，也没有 workspace 根校验。
+- 即 BUG-032 第 2 项（Write/Edit 无 workspace 根校验、审批可关闭）在 Spawn 子路径上仍成立；主路径已由 v0.2.16 修复。**本条是残余缺口，不据此回退 BUG-032 的状态。**
+
+**修复方向（不实现）**
+
+- 上游 aionrs（目标 v0.2.17）：子代理注册表改用 `WriteTool::new_with_policy` / `EditTool::new_with_policy` 并传入 cwd/allow_paths；去掉子代理无条件 `auto_approve`（或至少把 Write/Edit 排除出自动批准）；补「子代理不能写 workspace 外路径」单测。
+- 短期缓解（需用户确认，不默认执行）：AionCore 侧移除/禁用 `SpawnTool`，或限制 Spawn 可用场景（会牺牲多代理能力）。
+- 版本层无需升级：AionCore 三层已锁 v0.2.16。
+
+**状态**
+
+open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
+
+**未验证**
+
+- `Spawn` 在 default / auto_edit / yolo 各会话模式下的实际可调用性与工具策略差异未逐模式验证。
+- 未做端到端越界利用实测（本结论基于源码路径与注册关系）。
+- P5-214 报告：`D:/doc-center/01-oa-dev/notes/2026-12-11-p5-214-aionrs-version-bug032-check.md`。
 
 ## 二、已完成（fixed / verified / wontfix）
 
