@@ -82,7 +82,8 @@
 | REQ-030 | 需求 | 助手规则运行期编辑，已有会话下一轮生效                                        | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 编辑入口与 REQ-025 热更新已存在；缺口在 snapshot 未同步、pending 无兜底、普通会话无状态提示、内置助手只读无说明。 [详情](#req-030)                                                                                                                                                                                                                                                                              |
 | BUG-035 | 缺陷 | 点击文档内锚点链接会弹出登录窗口，应页内滚动                                  | 中     | fixed（待打包实测）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 预览与聊天都把 `#bug-022` 这类 hash 链接当外链：预览渲染 `target=_blank`、聊天调 openExternal，结果弹出登录页。 [详情](#bug-035)                                                                                                                                                                                                                                                                                |
 | BUG-049 | 缺陷 | aionrs 会话输入框不显示上下文用量，指示器只挂在 ACP 侧                        | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 实测（2026-12-11，0.2.2 / build `1796581691`）：aionrs 会话 `6682968a` 输入框无任何上下文指示；`ContextUsageIndicator` 全仓仅 `AcpSendBox.tsx:956` 一处挂载，`AionrsSendBox.tsx:148` 未解构 `tokenUsage`（hook 已在 `useAionrsMessage.ts:272-284` 算出并落 `extra.last_token_usage`）；该会话 `extra` 无 `last_token_usage`、`GET /api/conversations/{id}/usage` 返回 `null`。父问题 BUG-037。 [详情](#bug-049) |
-| REQ-031 | 需求 | 行内文件/目录路径右键菜单增加「复制路径」「复制相对路径」                     | 中     | fixed（待真机目验）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 已实现：行内路径右键新增复制绝对/相对路径，相对基准=项目根（用户 2026-12-11 确认），分隔符 `/`；无项目根时置灰并 tooltip 说明。`InlinePathCode.tsx`、`inlinePathDetection.ts:toProjectRelative`。 [详情](#req-031)                                                                                                                                                                                              |
+| BUG-050 | 缺陷 | 团队页成员状态圆点显示灰色，但成员实际在工作                                  | 高     | fixed（待 fork.14 真机验证）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 成员在团队页挂载前已 working，圆点一直灰到下次状态迁移；根因：`GET /api/teams/:id` 成员不带 status、前端只挂载时播种且未订阅 `realtime.reconnected`。 AionCore `07e96a3f` + AionUi `6861ecbd6`。 [详情](#bug-050)                                                                                                                                                                                               |
+| REQ-031 | 需求 | 行内文件/目录路径右键菜单增加「复制路径」「复制相对路径」                     | 中     | fixed（待 fork.14 真机验证）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 已实现（`7d0735945`，建档 `521438844`）：复制绝对/相对路径，相对基准=项目根（用户 2026-12-11 确认），分隔符 `/`；无项目根时置灰并 tooltip 说明。 [详情](#req-031)                                                                                                                                                                                                                                               |
 
 <a id="bug-001"></a>
 
@@ -1175,6 +1176,37 @@ P5-162 进行中，按方案 A 实现：
 - 复制在 WebUI 也可用（纯前端字符串）；裸文件名复制依赖桌面端存在性探测，WebUI 不提供。
 - 测试：`tests/unit/renderer/inlinePathCode.dom.test.tsx` 覆盖菜单项存在、绝对/相对复制内容、子仓前缀、无根置灰、复制失败；`tests/unit/renderer/inlinePathDetection.test.ts` 覆盖 `toProjectRelative` 边界。
 - 未扩展预览正文 `MarkdownViewer`（本轮范围外）。
+
+**状态（2026-12-11）**
+
+建档 `521438844`，实现 `7d0735945`；本地单测/tsc/oxlint/oxfmt/check-i18n 全过。状态 fixed（待 fork.14 真机验证）。
+
+<a id="bug-050"></a>
+
+### BUG-050 团队页成员状态圆点显示灰色，但成员实际在工作
+
+**证据 / 根因**
+
+用户实测（2026-12-11）：成员在团队页打开前已处于 working，页面打开后圆点一直灰色，直到该成员下一次状态迁移才变绿。
+
+代码事实（P5-184 定位，详见 `D:/doc-center/01-oa-dev/notes/2026-12-11-p5-184-team-status-dot-stale.md`）：
+
+- `GET /api/teams/:id` 的成员对象不带 `status`（`TeamAgent.status` 为 None 时序列化跳过）；DB `teams.agents` 也无该键。
+- 前端 `statusMap` 只在挂载时用这份无 status 的快照播种（`useTeamSession.ts` 初始化器），未命中即 `idle`（灰）；此后只靠 `team.agentStatusChanged` 覆盖。
+- 该 hook 未订阅 `realtime.reconnected`，SWR 数据刷新也不会重建 `statusMap`；早于挂载的 working 广播永久丢失。
+
+**判据**
+
+成员 working 期间刷新团队页（或切走再切回）：圆点应保持灰色，直到下一次状态迁移——确定性复现，不依赖日志。
+
+**修复**
+
+- AionCore `07e96a3f`：`get_team` 快照叠加实时调度器状态（与 MCP `team_members` 同源），并为 `team.agentStatusChanged` 补 info 级日志。
+- AionUi `6861ecbd6`：`useTeamSession` 在挂载、SWR 数据更新、`realtime.reconnected` 时按快照合并重建 `statusMap`；`teamMapper` 增加 `status_from_backend` 标记，字段缺失时不覆盖 WS 值；WS 事件继续实时覆盖。
+
+**状态（2026-12-11）**
+
+fixed（待 fork.14 真机验证）。新增测试 `tests/unit/renderer/team/useTeamSessionStatus.dom.test.ts` 5 条覆盖：REST active 挂载即绿、WS 覆盖 REST、无 status 快照不覆盖 WS、后续快照重播种、reconnected 重取。
 
 ## 二、已完成（fixed / verified / wontfix）
 
