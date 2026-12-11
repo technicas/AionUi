@@ -1322,6 +1322,7 @@ export type I18nKey =
   | 'preview.continueEdit'
   | 'preview.copyPath'
   | 'preview.copyRelativePath'
+  | 'preview.copyRelativePathUnavailable'
   | 'preview.diagramZoomHint'
   | 'preview.downloadCode'
   | 'preview.downloadDiff'

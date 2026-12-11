@@ -6,14 +6,16 @@
 
 import { ipcBridge } from '@/common';
 import { getContentTypeByExtension } from '@/renderer/pages/conversation/Preview/fileUtils';
+import { copyText } from '@/renderer/utils/ui/clipboard';
 import { isElectronDesktop } from '@/renderer/utils/platform';
 import { revealPathInFolder } from '@/renderer/utils/revealInFolder';
-import { Dropdown, Menu, Message } from '@arco-design/web-react';
+import { Dropdown, Menu, Message, Tooltip } from '@arco-design/web-react';
 import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   resolveBareFilenameAsync,
   resolveInlinePathAsync,
+  toProjectRelative,
   type InlinePathMatch,
   type PathExistsProbe,
 } from './inlinePathDetection';
@@ -53,6 +55,10 @@ const InlinePathCode: React.FC<InlinePathCodeProps> = (props) => {
   const previewable = !isDirectory && getContentTypeByExtension(match?.raw ?? bareFilename ?? '') !== 'unsupported';
   const canOpen = Boolean(onOpen && hasBase && previewable);
   const canReveal = desktop && hasBase;
+  // Copying is a pure front-end string operation, so it also works on the WebUI.
+  // A bare file name needs the desktop existence probe before it becomes a path.
+  const canCopy = hasBase && (desktop || !bareFilename);
+  const canCopyRelative = canCopy && Boolean(workspace);
 
   const probe = useMemo<PathExistsProbe | undefined>(
     () =>
@@ -137,7 +143,37 @@ const InlinePathCode: React.FC<InlinePathCodeProps> = (props) => {
     }
   }, [bareFilename, resolve, reportFailure]);
 
-  const title = canOpen ? t('preview.openInPanelTooltip') : canReveal ? t('preview.openLocation') : undefined;
+  const copy = useCallback(
+    async (relative: boolean) => {
+      const { path: resolved, attempted } = await resolve();
+      if (!resolved) {
+        if (!bareFilename) reportFailure('preview.openLocationFailed', attempted);
+        return;
+      }
+      // The project root is the conversation workspace; a resolved path outside
+      // it has no project-relative form, so say why instead of copying a guess.
+      const text = relative ? toProjectRelative(resolved, workspace) : resolved;
+      if (!text) {
+        Message.error(t('preview.copyRelativePathUnavailable'));
+        return;
+      }
+      try {
+        await copyText(text);
+        Message.success(t('conversation.explorer.pathCopied'));
+      } catch {
+        Message.error(t('conversation.explorer.copyFailed'));
+      }
+    },
+    [bareFilename, resolve, reportFailure, t, workspace]
+  );
+
+  const title = canOpen
+    ? t('preview.openInPanelTooltip')
+    : canReveal
+      ? t('preview.openLocation')
+      : canCopy
+        ? t('preview.copyPath')
+        : undefined;
 
   const code = (
     <code
@@ -146,8 +182,11 @@ const InlinePathCode: React.FC<InlinePathCodeProps> = (props) => {
         fontWeight: 'bold',
         // Any actionable path shows the affordance, including formats the
         // preview cannot render: those have no left-click action but do have a
-        // right-click menu, and without the hint the user never looks for it.
-        ...(canOpen || canReveal ? { cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: '2px' } : {}),
+        // right-click menu (reveal and/or copy), and without the hint the user
+        // never looks for it.
+        ...(canOpen || canReveal || canCopy
+          ? { cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: '2px' }
+          : {}),
       }}
       title={title}
       role={canOpen ? 'button' : undefined}
@@ -159,7 +198,7 @@ const InlinePathCode: React.FC<InlinePathCodeProps> = (props) => {
     </code>
   );
 
-  if (!canReveal) return code;
+  if (!canReveal && !canCopy) return code;
 
   return (
     <Dropdown
@@ -167,10 +206,22 @@ const InlinePathCode: React.FC<InlinePathCodeProps> = (props) => {
       droplist={
         <Menu
           onClickMenuItem={(key: string) => {
-            if (key === 'revealInFolder') void reveal();
+            if (key === 'copyPath') void copy(false);
+            else if (key === 'copyRelativePath' && canCopyRelative) void copy(true);
+            else if (key === 'revealInFolder') void reveal();
           }}
         >
-          <Menu.Item key='revealInFolder'>{t('preview.openLocation')}</Menu.Item>
+          <Menu.Item key='copyPath'>{t('preview.copyPath')}</Menu.Item>
+          <Menu.Item key='copyRelativePath' disabled={!canCopyRelative}>
+            {canCopyRelative ? (
+              t('preview.copyRelativePath')
+            ) : (
+              <Tooltip content={t('preview.copyRelativePathUnavailable')}>
+                <span>{t('preview.copyRelativePath')}</span>
+              </Tooltip>
+            )}
+          </Menu.Item>
+          {canReveal ? <Menu.Item key='revealInFolder'>{t('preview.openLocation')}</Menu.Item> : null}
         </Menu>
       }
     >

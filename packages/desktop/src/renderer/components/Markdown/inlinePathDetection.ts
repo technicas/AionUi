@@ -130,6 +130,40 @@ export const resolveInlinePathAsync = async (
 };
 
 // ---------------------------------------------------------------------------
+// Project-relative form — for the inline path context menu's "copy relative path".
+// ---------------------------------------------------------------------------
+
+/** A Windows-shaped path (drive letter, or backslashes) — decided from the string, not the host OS. */
+const isWindowsShapedPath = (value: string): boolean => /^[a-zA-Z]:[\\/]/.test(value) || value.includes('\\');
+
+/**
+ * Express an absolute path relative to a project root, using `/` separators.
+ *
+ * Returns `undefined` when the path is not inside the root (a shared prefix that
+ * does not land on a separator is not containment), and `.` when it IS the root
+ * itself — mirroring the Explorer's copy-relative-path behaviour. Windows paths
+ * compare case-insensitively because the two strings often come from different
+ * sources; POSIX paths do not, where case is meaningful.
+ */
+export const toProjectRelative = (absolute: string, root?: string): string | undefined => {
+  const base = root?.trim().replace(/[\\/]+$/, '');
+  if (!base) return undefined;
+
+  const fold = (value: string): string => (isWindowsShapedPath(absolute) ? value.toLowerCase() : value);
+  if (!fold(absolute).startsWith(fold(base))) return undefined;
+
+  const rest = absolute.slice(base.length);
+  if (rest === '') return '.';
+  if (!/^[\\/]/.test(rest)) return undefined;
+
+  const relative = rest
+    .replace(/^[\\/]+/, '')
+    .replace(/\\/g, '/')
+    .replace(/\/+$/, '');
+  return relative || '.';
+};
+
+// ---------------------------------------------------------------------------
 // URLs in inline code — separate recogniser, never mixed with file paths.
 // ---------------------------------------------------------------------------
 

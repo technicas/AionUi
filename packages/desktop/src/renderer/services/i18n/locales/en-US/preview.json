@@ -47,6 +47,7 @@
   "closeUnmodified": "Close Unmodified",
   "copyPath": "Copy Path",
   "copyRelativePath": "Copy Relative Path",
+  "copyRelativePathUnavailable": "No project root available to resolve a relative path",
   "openLocation": "Show in folder",
   "openLocationFailed": "Failed to open containing folder",
   "readOnlyLabel": "Read-only preview",

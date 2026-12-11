@@ -14,6 +14,7 @@ import {
   resolveBareFilenameAsync,
   resolveInlinePath,
   resolveInlinePathAsync,
+  toProjectRelative,
 } from '@/renderer/components/Markdown/inlinePathDetection';
 
 describe('detectInlinePath', () => {
@@ -272,5 +273,34 @@ describe('bare filename resolution', () => {
         'D:\\AionUi/aionrs/package.json',
       ],
     });
+  });
+});
+
+describe('toProjectRelative (REQ-031 copy relative path)', () => {
+  it.each([
+    // Windows: one root ends in a separator, the drive letter case disagrees.
+    ['D:\\AionUi\\AionUi\\docs\\fork\\ISSUES.md', 'D:\\AionUi\\', 'AionUi/docs/fork/ISSUES.md'],
+    ['d:\\aionui\\packages\\desktop\\src\\index.ts', 'D:\\AionUi', 'packages/desktop/src/index.ts'],
+    // Mixed separators from a workspace probe.
+    ['D:\\AionUi/pkg/a.ts', 'D:\\AionUi', 'pkg/a.ts'],
+    // POSIX is case-sensitive.
+    ['/repo/src/a.ts', '/repo/', 'src/a.ts'],
+    // A directory keeps no trailing separator.
+    ['/ws/docs/fork/', '/ws', 'docs/fork'],
+    // The root itself is its own relative path.
+    ['D:\\AionUi', 'D:\\AionUi\\', '.'],
+  ])('maps %s under %s to %s', (absolute, root, expected) => {
+    expect(toProjectRelative(absolute, root)).toBe(expected);
+  });
+
+  it.each([[undefined], [''], ['   ']])('returns undefined without a project root (%s)', (root) => {
+    expect(toProjectRelative('D:\\AionUi\\a.ts', root)).toBeUndefined();
+  });
+
+  it('rejects paths outside the root or sharing only a name prefix', () => {
+    // Shared prefix that does not land on a separator is not containment.
+    expect(toProjectRelative('D:\\AionUiExtra\\a.ts', 'D:\\AionUi')).toBeUndefined();
+    // POSIX case is meaningful, so /Repo is a different directory from /repo.
+    expect(toProjectRelative('/Repo/a.ts', '/repo')).toBeUndefined();
   });
 });
