@@ -836,6 +836,8 @@ QA 小冒烟（fork.4，P5-104）：扩展根目录含空格时，`.ps1` onInsta
 
 **补充（与 BUG-040 现象对齐）**：必须覆盖「非用户提问触发」的助手输出（外部事件唤起、跨会话消息到达后的转达），这类回合当前整体不转发；分条推送设计要同时解决这条路径。
 
+**设计稿（2026-12-11，P5-211，未实现）**：`D:\doc-center\01-oa-dev\plans\2026-12-11-req028-channel-segmented-delivery-plan.md`。要点：出口在 relay 内捕获段落文本、按 `rewrite_segments` 规则构造 1..N 段；入站 relay 消费 `SegmentBreak` 并开新 message_id；`SegmentDeduper` key 加入 `segment_index`；含平台策略表、回滚开关与测试计划。团队汇报推送建议单列另立需求。
+
 <a id="bug-041"></a>
 
 ### BUG-041 压缩咨询回合秒回 no_answer，模型实际未回答（REQ-023 无效）
