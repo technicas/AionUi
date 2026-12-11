@@ -25,8 +25,28 @@
 | 2.2.2-fork.15 | 2026-12-11 | `3ab160213` | `07e96a3f`    | AionCore 无新提交；AionUi `33e68ce0b..3ab160213`（BUG-049 + 台账 + 版本号提交）                                                                                               | `f243a32d956b38a895d9ba31c8d95e7472bb0f34ebd25daaf42479f060a7f455`（正式包，本地构建） |
 | 2.2.2-fork.16 | 2026-12-11 | `2b17ba781` | `d74e22bc`    | `c17674e4..d74e22bc`（4 提交：P5-205 渠道幂等/Lark 日志、P5-200 钩子测试、门禁脚本）+ AionUi `092c65d1c..2b17ba781`（BUG-045 stale 提示、BUG-051 台账、门禁脚本、版本号提交） | `806ac785a1de6a816ec25168322ba13bb04850f864f9bc726b7ddd8db5306a8e`（正式包，本地构建） |
 | 2.2.2-fork.17 | 2026-12-11 | `7d94f2551` | `1b7ef8d1`    | `d74e22bc..1b7ef8d1`（2 提交：REQ-028 分条推送默认关、P5-208 force_kill 用例）+ AionUi `cd17089cc..7d94f2551`（台账 + 版本号提交）                                            | `a9f8c972b6a9cd98ad84e989110aa1dca901479a2b64d25fdd364ffeda473b97`（正式包，本地构建） |
+| 2.2.2-fork.18 | 2026-12-11 | `8ce2ba0ae` | `390a4f06`    | `1b7ef8d1..390a4f06`（BUG-052 用量帧改用 context_status）+ AionUi `7d94f2551..8ce2ba0ae`（BUG-051 测试隔离、台账、版本号提交）                                                | `2a969c5b20d93f0185f390350fa85b3d76febc7c2b9ca3c17fcc8ac9b38be75e`（正式包，本地构建） |
 
 ## 2026-12-11
+
+### 22:34 正式包 2.2.2-fork.18（BUG-052 aionrs 用量帧改用当前占用 + BUG-051 测试隔离）
+
+- 基线：`8ce2ba0ae`（AionUi，版本号提交）+ AionCore `390a4f06`（均为本地 HEAD，未推送）
+- 内容：
+  - `390a4f06`（AionCore）：BUG-052 aionrs 用量帧改用 `AgentEngine::context_status()` 的当前上下文占用与窗口（压缩后会下降），不再用会话累计 `AgentResult.usage`；压缩回合 provider token 为 0 时，只要占用估算存在仍发帧
+  - `96a5134ff`（AionUi）：BUG-051 测试通过 `AIONUI_BUILD_OUT_DIR` 隔离到临时目录；`build-with-builder.js` 7 处路径统一走 `resolveBuildOutDir()`，默认仍解析到仓库 `out/`
+  - `494a698cb`、`2ce16460b`、`28991b6a3`、`e5f4f1277`：BUG-013/REQ-023/REQ-028/REQ-030/BUG-051/BUG-052 台账
+- 版本：根 `package.json` → `2.2.2-fork.18`（提交 `8ce2ba0ae`）
+- 安装包：`D:\AionUi\.build\pack-out-p1020\AionUi-2.2.2-fork.18-win-x64.exe` 192,963,608 B
+- sha256：`2a969c5b20d93f0185f390350fa85b3d76febc7c2b9ca3c17fcc8ac9b38be75e`
+- 打包内 aioncore：`c86cac252698a897b340bbd6f7bbcd993ba09f91aa7e3bf37452741fa9852474`（390a4f06 本地构建；首编 2m04s 0 warning，二次构建 1.17s 无重编）
+- 迁移：045 为最新（45 个迁移文件），本包无新增迁移
+- 静态抽查：aioncore `context_usage` 9→10、`context_window` 2→3（新增 tracing 字段）、`acp_context_usage` 2→2
+- 构建脚本路径核对（96a5134ff 后首次真实构建）：未设 `AIONUI_BUILD_OUT_DIR` 时 `out/` 与 `out/.build-hash` 原位刷新（22:30），无 `.tmp-out-backup-*` 残留目录，打包日志无 ENOENT/路径不存在错误零处，产物正确写入 `pack-out-p1020`
+- 构建说明：打包前确认两仓工作区干净、HEAD=AionCore `390a4f06` / AionUi `8ce2ba0ae`、无残留编译进程；确认构建无重编，产物与提交一致；cargo 0 warning，前端仅 4 条已知 esbuild `use client` 警告
+- 未触碰 `D:\AionUi\App`：构建前后 2561 个文件 sha256 快照 diff 为空
+- 耗时：22:27 版本提交 → 22:34 出包（约 7m43s）
+- 人工验收：MT-065（BUG-052）
 
 ### 22:13 正式包 2.2.2-fork.17（REQ-028 渠道分条推送，开关默认关）
 
