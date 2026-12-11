@@ -11,8 +11,8 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
-  renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,6 +20,33 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const repoRoot = resolve(__dirname, '../../..');
+
+/**
+ * A cheap fingerprint of the repository's real `out/`, used to prove a test
+ * scenario never touched build artifacts (BUG-051). File count + newest mtime;
+ * `absent` when the directory does not exist (typical CI checkout).
+ */
+function fingerprintRealOut(): string {
+  const realOut = resolve(repoRoot, 'out');
+  if (!existsSync(realOut)) return 'absent';
+
+  let files = 0;
+  let newestMtimeMs = 0;
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.isFile()) {
+        files += 1;
+        const { mtimeMs } = statSync(full);
+        if (mtimeMs > newestMtimeMs) newestMtimeMs = mtimeMs;
+      }
+    }
+  };
+  walk(realOut);
+  return `${files}:${newestMtimeMs}`;
+}
 
 function readInstallerErrorDefinitions(): Array<{ defineName: string; code: string }> {
   const source = readFileSync(resolve(repoRoot, 'resources/windows/installer-errors-sentry.nsh'), 'utf8');
@@ -50,10 +77,13 @@ function resolveAppBuilderInstallUtil(): string {
 
 describe('build-with-builder', () => {
   it('rejects skip-vite when renderer output is only a source html shell', () => {
-    const outDir = resolve(repoRoot, 'out');
-    const backupOutDir = resolve(repoRoot, `.tmp-out-backup-${process.pid}-${Date.now()}`);
+    // BUG-051: build into an isolated temp root. The script honours
+    // AIONUI_BUILD_OUT_DIR, so this scenario can never rename or delete the
+    // repository's real out/ (the EPERM window in the previous design).
     const tempDir = mkdtempSync(join(tmpdir(), 'aionui-build-skip-vite-test-'));
+    const outDir = join(tempDir, 'out');
     const hookPath = join(tempDir, 'hook.cjs');
+    const realOutBefore = fingerprintRealOut();
 
     writeFileSync(
       hookPath,
@@ -66,12 +96,7 @@ childProcess.execSync = function mockedExecSync(command) {
       'utf8'
     );
 
-    let movedExistingOut = false;
     try {
-      if (existsSync(outDir)) {
-        renameSync(outDir, backupOutDir);
-        movedExistingOut = true;
-      }
       mkdirSync(resolve(outDir, 'main'), { recursive: true });
       mkdirSync(resolve(outDir, 'renderer'), { recursive: true });
       writeFileSync(resolve(outDir, 'main/index.js'), 'console.log("main placeholder");\n', 'utf8');
@@ -89,6 +114,7 @@ childProcess.execSync = function mockedExecSync(command) {
           encoding: 'utf8',
           env: {
             ...process.env,
+            AIONUI_BUILD_OUT_DIR: outDir,
             NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require=${hookPath}`].filter(Boolean).join(' '),
           },
         }
@@ -97,11 +123,56 @@ childProcess.execSync = function mockedExecSync(command) {
       expect(result.status).not.toBe(0);
       expect(result.stderr + result.stdout).toContain('Renderer build output is incomplete');
     } finally {
-      rmSync(outDir, { recursive: true, force: true });
-      if (movedExistingOut) {
-        renameSync(backupOutDir, outDir);
-      }
       rmSync(tempDir, { recursive: true, force: true });
+      // The regression this guards: a failed scenario must leave real out/ intact.
+      expect(fingerprintRealOut(), 'real out/ must be untouched by the test').toBe(realOutBefore);
+    }
+  });
+
+  it('leaves the real out/ untouched when an isolated build scenario fails (BUG-051)', () => {
+    // Constructs the failure branch the old design mishandled: a build scenario
+    // that ends in an error used to run rmSync(repoOut) in its finally. The
+    // isolated root here is deliberately invalid (its parent is a file), so the
+    // script fails the same way — and the real out/ must still be byte-identical
+    // in shape (file count + newest mtime).
+    const tempDir = mkdtempSync(join(tmpdir(), 'aionui-build-failure-test-'));
+    const blocker = join(tempDir, 'blocker');
+    const hookPath = join(tempDir, 'hook.cjs');
+    const brokenOutDir = join(blocker, 'out');
+    const realOutBefore = fingerprintRealOut();
+
+    writeFileSync(blocker, 'not a directory\n', 'utf8');
+    writeFileSync(
+      hookPath,
+      `
+const childProcess = require('node:child_process');
+childProcess.execSync = function mockedExecSync(command) {
+  return Buffer.from('');
+};
+`,
+      'utf8'
+    );
+
+    try {
+      const result = spawnSync(
+        process.execPath,
+        ['scripts/build-with-builder.js', 'x64', '--skip-vite', '--pack-only'],
+        {
+          cwd: repoRoot,
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            AIONUI_BUILD_OUT_DIR: brokenOutDir,
+            NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require=${hookPath}`].filter(Boolean).join(' '),
+          },
+        }
+      );
+
+      expect(result.status).not.toBe(0);
+      expect(result.stderr + result.stdout).toContain('did not generate out/');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+      expect(fingerprintRealOut(), 'real out/ must survive a failing build scenario').toBe(realOutBefore);
     }
   });
 
@@ -272,8 +343,9 @@ childProcess.execSync = function mockedExecSync(command) {
     const tempDir = mkdtempSync(join(tmpdir(), 'aionui-build-test-'));
     const hookPath = join(tempDir, 'hook.cjs');
     const callsPath = join(tempDir, 'prepare-calls.json');
-    const outDir = resolve(repoRoot, 'out');
-    const backupOutDir = resolve(repoRoot, `.tmp-out-backup-${process.pid}-${Date.now()}-${expectedArch}`);
+    // BUG-051: the build root is a temp directory, never the repository's out/.
+    const outDir = join(tempDir, 'out');
+    const realOutBefore = fingerprintRealOut();
 
     writeFileSync(
       hookPath,
@@ -309,11 +381,11 @@ Module._load = function patchedLoad(request, parent, isMain) {
   return originalLoad.call(this, request, parent, isMain);
 };
 
-// Satisfy build-with-builder's output checks without clobbering real build
-// artifacts: out/ lives in the actual repo (the script resolves it from its
-// own __dirname), so only create empty placeholders when nothing is there.
+// BUG-051: placeholders go to the isolated build root the test points the
+// script at, so this scenario never touches the repository's real out/.
+const outRoot = process.env.AIONUI_BUILD_OUT_DIR;
 function ensurePlaceholder(relativePath) {
-  const target = path.join(process.cwd(), relativePath);
+  const target = path.join(outRoot, relativePath);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   if (!fs.existsSync(target)) {
     fs.writeFileSync(target, '');
@@ -323,12 +395,12 @@ function ensurePlaceholder(relativePath) {
 childProcess.execSync = function mockedExecSync(command) {
   const commandText = String(command);
   if (commandText.includes('electron-vite build')) {
-    ensurePlaceholder('out/main/index.js');
-    ensurePlaceholder('out/preload/index.js');
-    ensurePlaceholder('out/renderer/assets/index-test.js');
-    ensurePlaceholder('out/renderer/assets/index-test.css');
+    ensurePlaceholder('main/index.js');
+    ensurePlaceholder('preload/index.js');
+    ensurePlaceholder('renderer/assets/index-test.js');
+    ensurePlaceholder('renderer/assets/index-test.css');
     fs.writeFileSync(
-      path.join(process.cwd(), 'out/renderer/index.html'),
+      path.join(outRoot, 'renderer/index.html'),
       '<!doctype html><html><head><script type="module" src="./assets/index-test.js"></script><link rel="stylesheet" href="./assets/index-test.css"></head><body><div id="root"></div></body></html>\\n'
     );
   }
@@ -338,18 +410,13 @@ childProcess.execSync = function mockedExecSync(command) {
       'utf8'
     );
 
-    let movedExistingOut = false;
     try {
-      if (existsSync(outDir)) {
-        renameSync(outDir, backupOutDir);
-        movedExistingOut = true;
-      }
-
       const result = spawnSync(process.execPath, ['scripts/build-with-builder.js', ...args], {
         cwd: repoRoot,
         encoding: 'utf8',
         env: {
           ...process.env,
+          AIONUI_BUILD_OUT_DIR: outDir,
           AIONUI_PREPARE_CALLS_FILE: callsPath,
           NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require=${hookPath}`].filter(Boolean).join(' '),
         },
@@ -370,11 +437,8 @@ childProcess.execSync = function mockedExecSync(command) {
       const calls = JSON.parse(readFileSync(callsPath, 'utf8')) as Array<{ arch?: string } | null>;
       expect(calls).toContainEqual(expect.objectContaining({ arch: expectedArch }));
     } finally {
-      rmSync(outDir, { recursive: true, force: true });
-      if (movedExistingOut) {
-        renameSync(backupOutDir, outDir);
-      }
       rmSync(tempDir, { recursive: true, force: true });
+      expect(fingerprintRealOut(), 'real out/ must be untouched by the test').toBe(realOutBefore);
     }
   });
 });

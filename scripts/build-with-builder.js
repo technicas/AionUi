@@ -26,6 +26,19 @@ const DMG_RETRY_DELAY_SEC = 30;
 
 // Incremental build: hash of source files to detect changes
 const INCREMENTAL_CACHE_FILE = 'out/.build-hash';
+
+/**
+ * Build output root. Defaults to the repository's `out/`.
+ *
+ * BUG-051: tests set AIONUI_BUILD_OUT_DIR to an isolated temp directory so a
+ * failing build scenario can never rename or delete the developer's real
+ * `out/`. Unset (production) keeps the original path.
+ */
+function resolveBuildOutDir() {
+  return process.env.AIONUI_BUILD_OUT_DIR
+    ? path.resolve(process.env.AIONUI_BUILD_OUT_DIR)
+    : path.resolve(__dirname, '../out');
+}
 const DEBUG_AUTO_UPDATE_CURRENT_VERSION_ENV = 'AIONUI_DEBUG_AUTO_UPDATE_CURRENT_VERSION';
 
 function patchElectronBuilderNsisInstaller() {
@@ -231,7 +244,7 @@ function computeSourceHash() {
 
 function loadCachedHash() {
   try {
-    const cacheFile = path.resolve(__dirname, '..', INCREMENTAL_CACHE_FILE);
+    const cacheFile = path.join(resolveBuildOutDir(), path.basename(INCREMENTAL_CACHE_FILE));
     if (fs.existsSync(cacheFile)) {
       return fs.readFileSync(cacheFile, 'utf8').trim();
     }
@@ -241,7 +254,7 @@ function loadCachedHash() {
 
 function saveCurrentHash(hash) {
   try {
-    const cacheFile = path.resolve(__dirname, '..', INCREMENTAL_CACHE_FILE);
+    const cacheFile = path.join(resolveBuildOutDir(), path.basename(INCREMENTAL_CACHE_FILE));
     const viteDir = path.dirname(cacheFile);
     if (!fs.existsSync(viteDir)) {
       fs.mkdirSync(viteDir, { recursive: true });
@@ -251,7 +264,7 @@ function saveCurrentHash(hash) {
 }
 
 function viteBuildExists() {
-  const outDir = path.resolve(__dirname, '../out');
+  const outDir = resolveBuildOutDir();
   const mainDir = path.join(outDir, 'main');
   const rendererDir = path.join(outDir, 'renderer');
 
@@ -345,7 +358,7 @@ function validateRendererBuildOutput(rendererDir) {
 }
 
 function validateViteBuildOutput() {
-  const outDir = path.resolve(__dirname, '../out');
+  const outDir = resolveBuildOutDir();
   const problems = [];
 
   for (const relPath of ['main/index.js', 'preload/index.js']) {
@@ -541,7 +554,7 @@ function createMacArtifactsWithPrepackaged(appDir, targetArch) {
 
 function buildWithDmgRetry(cmd, targetArch) {
   const isMac = process.platform === 'darwin';
-  const outDir = path.resolve(__dirname, '../out');
+  const outDir = resolveBuildOutDir();
 
   try {
     execSync(cmd, { stdio: 'inherit', shell: process.platform === 'win32' });
@@ -578,7 +591,7 @@ function buildWithDmgRetry(cmd, targetArch) {
 
 // Clean stale Windows packaging outputs from previous runs
 function cleanupWindowsPackOutput(targetDir) {
-  const outDir = targetDir || path.resolve(__dirname, '../out');
+  const outDir = targetDir || resolveBuildOutDir();
   if (!fs.existsSync(outDir)) return;
 
   const removed = [];
@@ -745,7 +758,7 @@ try {
   });
 
   // 3. Verify electron-vite output
-  const outDir = path.resolve(__dirname, '../out');
+  const outDir = resolveBuildOutDir();
   if (!fs.existsSync(outDir)) {
     throw new Error('electron-vite did not generate out/ directory');
   }
