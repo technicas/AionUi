@@ -47,6 +47,13 @@ export type TeamAssistant = {
   icon?: string;
   assistant_name: string;
   status: TeammateStatus;
+  /**
+   * Whether the backend actually sent a status for this assistant. The mapper
+   * normalises a missing field to 'idle', which must not overwrite a newer
+   * realtime value; the status map only re-seeds from snapshots where this is
+   * true (P5-186).
+   */
+  status_from_backend?: boolean;
   cli_path?: string;
   assistant_id?: string;
   model?: string;

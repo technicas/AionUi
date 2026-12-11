@@ -51,6 +51,41 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
     }
   }, [team.id, warmupPhase]);
 
+  // Re-seed statusMap from every team snapshot: mount, SWR revalidation and
+  // realtime reconnect. A status event fired before this page mounted was
+  // previously lost forever and the badge stayed grey (P5-184).
+  //
+  // Merge rule: only a backend-provided status may correct the map. The mapper
+  // collapses a missing field to 'idle', which must not overwrite a newer WS
+  // value; a direct WS event still applies on top of whatever the snapshot left
+  // behind (no timestamps are cached).
+  useEffect(() => {
+    setStatusMap((prev) => {
+      const next = new Map<string, AgentStatusInfo>();
+      for (const assistant of team.assistants) {
+        const current = prev.get(assistant.slot_id);
+        next.set(assistant.slot_id, {
+          slot_id: assistant.slot_id,
+          status: assistant.status_from_backend ? assistant.status : (current?.status ?? assistant.status),
+          last_message: current?.last_message,
+        });
+      }
+
+      if (next.size === prev.size) {
+        let unchanged = true;
+        for (const [slotId, entry] of next) {
+          const current = prev.get(slotId);
+          if (!current || current.status !== entry.status || current.last_message !== entry.last_message) {
+            unchanged = false;
+            break;
+          }
+        }
+        if (unchanged) return prev;
+      }
+      return next;
+    });
+  }, [team.id, team.assistants]);
+
   useEffect(() => {
     const unsubStatus = ipcBridge.team.agentStatusChanged.on((event: ITeamAgentStatusEvent) => {
       if (event.team_id !== team.id) return;
@@ -115,6 +150,12 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
       void mutateTeam();
     });
 
+    // A reconnect means the WS stream may have dropped status events; refetch
+    // so the merge effect above can correct the map from the snapshot.
+    const unsubReconnected = ipcBridge.realtime.reconnected.on(() => {
+      void mutateTeam();
+    });
+
     return () => {
       unsubStatus();
       unsubSpawned();
@@ -124,6 +165,7 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
       unsubSessionStatus();
       unsubTaskChanged();
       unsubSessionChanged();
+      unsubReconnected();
     };
   }, [team.id, mutateTeam]);
 

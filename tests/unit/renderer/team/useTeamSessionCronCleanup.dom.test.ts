@@ -50,6 +50,9 @@ vi.mock('@/common', () => ({
       taskChanged: eventChannel,
       sessionChanged: eventChannel,
     },
+    realtime: {
+      reconnected: eventChannel,
+    },
   },
 }));
 

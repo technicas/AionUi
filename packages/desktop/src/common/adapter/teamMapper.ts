@@ -111,6 +111,7 @@ export function fromBackendAssistant(raw: unknown): TeamAssistant {
       (r.name as string | undefined) ??
       '',
     status: normalizeTeamStatus(r.status as BackendTeammateStatus | undefined),
+    status_from_backend: typeof r.status === 'string',
     cli_path: r.cli_path as string | undefined,
     assistant_id: r.assistant_id as string | undefined,
     model: r.model as string | undefined,
