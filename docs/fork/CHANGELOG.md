@@ -21,6 +21,28 @@
 | 2.2.2-fork.11 | 2026-12-10 | `6ae3b9610` | `e0862997`    | `e3e902ab..e0862997`（4 个提交：BUG-046 队列/steer、BUG-047 两提交）+ AionUi `5e4b6dc13..6ae3b9610`（steered 提示/文档）+ 版本号提交 | `46d87e9ff75f5f8dc9792fef727ebfb0ade759fc32feaef2b674adefeded8563`（正式包，本地构建） |
 | 2.2.2-fork.12 | 2026-12-10 | `2743194d3` | `5ad35261`    | `e0862997..5ad35261`（1 个提交：BUG-048）+ AionUi 版本号提交                                                                         | `b6ac5d9b90aa48f9cb63dfec3e487cc5bf45baa4805c5b9a7567f18094ec4aed`（正式包，本地构建） |
 | 2.2.2-fork.13 | 2026-12-10 | `f44b3827f` | `c923c182`    | `5ad35261..c923c182`（1 个提交：REQ-030）+ AionUi `a741b347c` 及版本号提交                                                           | `32e18e2d33cc8353a457dffbcbbedc9597ca3890f3348ef069df18f6e14c226b`（正式包，本地构建） |
+| 2.2.2-fork.14 | 2026-12-11 | `b0eb62f76` | `07e96a3f`    | `c923c182..07e96a3f`（P5-185 团队状态快照叠加）+ AionUi `dd94245a4..b0eb62f76`（REQ-031 复制路径、BUG-050 状态圆点、版本号提交）     | `b62a1713af4c6462fa5f14fc8a70cbd9cb4515febca22826411424ea955fe6e3`（正式包，本地构建） |
+
+## 2026-12-11
+
+### 17:55 正式包 2.2.2-fork.14（REQ-031 行内路径复制 + BUG-050 团队状态圆点）
+
+- 基线：`b0eb62f76`（AionUi，版本号提交）+ AionCore `07e96a3f`（均为本地 HEAD，未推送）
+- 内容：
+  - `07e96a3f`（AionCore）：P5-185 `GET /api/teams/:id` 快照叠加调度器实时状态（与 MCP `team_members` 同源，无运行会话时 status 缺省不报错）；`team.agentStatusChanged` 补 info 级日志便于生产审计
+  - `6861ecbd6`（AionUi）：BUG-050 挂载、SWR 刷新、`realtime.reconnected` 时按快照重建 `statusMap`；`status_from_backend` 标记避免无 status 快照覆盖 WS 值
+  - `7d0735945`（AionUi）：REQ-031 行内路径右键菜单新增「复制路径」「复制相对路径」，相对基准=项目根、`/` 分隔符、无根置灰并 tooltip 说明
+  - `aa79cd6f0`：REQ-031/BUG-050 文档与台账
+- 版本：根 `package.json` → `2.2.2-fork.14`（提交 `b0eb62f76`）
+- 安装包：`D:\AionUi\.build\pack-out-p980\AionUi-2.2.2-fork.14-win-x64.exe` 192,979,493 B
+- sha256：`b62a1713af4c6462fa5f14fc8a70cbd9cb4515febca22826411424ea955fe6e3`
+- 打包内 aioncore：`0a11877679400173da610c6014ff3ee8cfa9bbd86194a691d8d33c49d4f189af`（07e96a3f 本地构建；首编 2m27s 0 warning，二次构建 1.21s 无重编；比 fork.13 的 `e7876488` 大 72,192 B）
+- 迁移：045 为最新（45 个迁移文件），本包无新增迁移
+- 静态抽查：aioncore 含 `team.agentStatusChanged`=1（日志字面量与事件名链接期合并去重）、`assistant-rules-status`=1；asar `package.json` 版本 `2.2.2-fork.14`，含 `copyRelativePathUnavailable`=9、`status_from_backend`=2、`team.agentStatusChanged`=2、`realtime.reconnected`=6，中文「无法确定项目根，不能生成相对路径」=2
+- 构建说明：打包前两次确认工作区干净、HEAD=AionCore `07e96a3f` / AionUi `b0eb62f76`、无残留编译进程；确认构建无重编，产物与提交一致；cargo 0 warning，前端仅已知 esbuild `use client` 警告
+- 未触碰 `D:\AionUi\App`：构建前后 2561 个文件 sha256 快照 diff 为空，顶层 20 项一致
+- 耗时：17:47 起，17:55 打包完成（约 8 分钟）
+- 人工验收：MT-059（REQ-031）、MT-060（BUG-050）
 
 ## 2026-12-10
 
