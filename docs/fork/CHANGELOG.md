@@ -22,8 +22,26 @@
 | 2.2.2-fork.12 | 2026-12-10 | `2743194d3` | `5ad35261`    | `e0862997..5ad35261`（1 个提交：BUG-048）+ AionUi 版本号提交                                                                         | `b6ac5d9b90aa48f9cb63dfec3e487cc5bf45baa4805c5b9a7567f18094ec4aed`（正式包，本地构建） |
 | 2.2.2-fork.13 | 2026-12-10 | `f44b3827f` | `c923c182`    | `5ad35261..c923c182`（1 个提交：REQ-030）+ AionUi `a741b347c` 及版本号提交                                                           | `32e18e2d33cc8353a457dffbcbbedc9597ca3890f3348ef069df18f6e14c226b`（正式包，本地构建） |
 | 2.2.2-fork.14 | 2026-12-11 | `b0eb62f76` | `07e96a3f`    | `c923c182..07e96a3f`（P5-185 团队状态快照叠加）+ AionUi `dd94245a4..b0eb62f76`（REQ-031 复制路径、BUG-050 状态圆点、版本号提交）     | `b62a1713af4c6462fa5f14fc8a70cbd9cb4515febca22826411424ea955fe6e3`（正式包，本地构建） |
+| 2.2.2-fork.15 | 2026-12-11 | `3ab160213` | `07e96a3f`    | AionCore 无新提交；AionUi `33e68ce0b..3ab160213`（BUG-049 + 台账 + 版本号提交）                                                      | `f243a32d956b38a895d9ba31c8d95e7472bb0f34ebd25daaf42479f060a7f455`（正式包，本地构建） |
 
 ## 2026-12-11
+
+### 18:14 正式包 2.2.2-fork.15（BUG-049 aionrs 上下文用量指示器）
+
+- 基线：`3ab160213`（AionUi，版本号提交）+ AionCore `07e96a3f`（与 fork.14 相同，无新提交；均为本地 HEAD，未推送）
+- 内容：
+  - `f27b57be4`（AionUi）：BUG-049 aionrs 消费实时 `acp_context_usage` 帧（后端在 Finish 前发出、Finish 不带 usage），换算为 `ContextUsageIndicator` 载荷；无真实 context window 时保持空心环 + 原始 token，不按猜测分母显示百分比；usage 帧同时写入 extra 快照
+  - `33e68ce0b`（AionUi）：BUG-049 根因记录，BUG-050 / REQ-031 标 verified
+- 版本：根 `package.json` → `2.2.2-fork.15`（提交 `3ab160213`）
+- 安装包：`D:\AionUi\.build\pack-out-p990\AionUi-2.2.2-fork.15-win-x64.exe` 192,977,193 B
+- sha256：`f243a32d956b38a895d9ba31c8d95e7472bb0f34ebd25daaf42479f060a7f455`
+- 打包内 aioncore：`0a11877679400173da610c6014ff3ee8cfa9bbd86194a691d8d33c49d4f189af`（07e96a3f；与 fork.14 相同，二次构建 1.34s 无重编）
+- 迁移：045 为最新（45 个迁移文件），本包无新增迁移
+- 静态抽查：asar `package.json` 版本 `2.2.2-fork.15`；`acp_context_usage` 3→4（新增点在 `AionrsChat` chunk；`AcpChat` 2 + `index` 1 未变），`thought_tokens`/`cached_read_tokens`/`cached_write_tokens` 均 3→4；`context-usage-indicator` 类名=1 且 `AionrsChat` chunk 引用其所在共享 chunk；`ContextUsageIndicator` 标识符=0（打包压缩后不保留原标识符）
+- 构建说明：打包前两次确认工作区干净、HEAD=AionCore `07e96a3f` / AionUi `3ab160213`、无残留编译进程；确认构建无重编，产物与提交一致；cargo 0 warning，前端仅已知 esbuild `use client` 警告
+- 未触碰 `D:\AionUi\App`：构建前后 2561 个文件 sha256 快照 diff 为空，顶层 20 项一致
+- 耗时：18:08 版本提交 → 18:14 出包（约 6 分钟）
+- 人工验收：MT-061（BUG-049）；MT-059、MT-060 已在 fork.14 用户实测通过，本轮同步台账
 
 ### 17:55 正式包 2.2.2-fork.14（REQ-031 行内路径复制 + BUG-050 团队状态圆点）
 
