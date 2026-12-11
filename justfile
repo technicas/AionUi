@@ -4,6 +4,8 @@
 # On Windows, simple recipes (no shebang) use PowerShell
 set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
 
+gate_guard := if os_family() == "windows" { "& ./scripts/gate-guard.ps1; exit $LASTEXITCODE" } else { "true" }
+
 # Default recipe: show available commands
 default:
     @just --list --unsorted
@@ -329,6 +331,7 @@ check: lint fmt-check typecheck i18n-check
 # Uses --quiet to suppress warnings (exit code is still non-zero on errors)
 # Stage markers are echoed so a tail window shows progress; behavior/exit codes unchanged.
 push *ARGS:
+    @{{gate_guard}}
     @echo "==> [1/6] lint-strict"
     @just lint-strict
     @echo "==> [2/6] fmt-check"
