@@ -64,14 +64,14 @@
 | REQ-025 | 需求 | 团队活动期间编辑助手规则后需即时生效，无需新建团队                            | 高     | fixed（测试通过，前端进行中）                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 设置→助手→规则已有编辑入口（RulesSection.tsx），但会话创建时把规则快照写入 DB，运行中的团队会话不重读；重启软件也无效。 [详情](#req-025)                                                                                                                                                   |
 | BUG-036 | 缺陷 | 端口探测测试在 Windows 上超过 120 秒，拖慢全量测试                            | 低     | fixed（待真机复测）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `port_timeout_on_no_listener` 用 `start_paused`，但 `is_port_listening` 的真实 `TcpStream::connect` 不受虚拟时钟控制；Windows 上部分端口等待系统超时。 AionCore `db08b159`（250ms 连接超时 + 15s 总 deadline）。 [详情](#bug-036)                                                          |
 | BUG-037 | 缺陷 | aionrs 会话不产生 usage，REQ-023 压缩咨询对 aionrs 不可达                     | 高     | partial（UI token 已上报，根因未修）                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | QA 冒烟：aionrs 会话 75 回合上报 6.2 万 usage，0 次咨询；UsageDelta 仅 claude/acp/antigravity 产生，manager/aionrs 无 usage 处理。 AionCore `0bd52c72` 已把 aionrs 回合的 usage 映射到 AcpContextUsage；REQ-023 仍不可达（无 SessionAgentTask pump、无 context window）。 [详情](#bug-037) |
-| BUG-038 | 缺陷 | `.cmd/.bat` 扩展钩子缺 `/C`，status=0 但脚本未执行                            | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | lifecycle.rs 对 cmd 只传脚本路径；对照实验 `cmd.exe /C script.cmd` 才真正执行。 [详情](#bug-038)                                                                                                                                                                                           |
-| BUG-039 | 缺陷 | 扩展路径含空格时 `.ps1` 钩子失败（路径被空格截断）                            | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | QA p5104：含空格扩展根下 .ps1 onInstall exit_code=1，日志「无法将 …\p5104 项识别为 cmdlet」；无空格路径通过。 [详情](#bug-039)                                                                                                                                                             |
+| BUG-038 | 缺陷 | `.cmd/.bat` 扩展钩子缺 `/C`，status=0 但脚本未执行                            | 中     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 修复 `d1c8b6c7`（cmd/bat 走 `cmd /C`）；`43fbccbe` 补 .bat 空格路径 marker 用例，`lifecycle_hooks_test` 13 passed（P5-200）。 [详情](#bug-038)                                                                                                                                             |
+| BUG-039 | 缺陷 | 扩展路径含空格时 `.ps1` 钩子失败（路径被空格截断）                            | 中     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 修复 `19df000a`（`-File` + 参数数组，无 `-ExecutionPolicy Bypass`——非 Windows pwsh 不合法）；`43fbccbe` 补测试。 [详情](#bug-039)                                                                                                                                                          |
 | BUG-040 | 缺陷 | 汇报会话已转述消息但用户端未看到（跨会话→渠道投递丢失）                       | 高     | fixed（待复测）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 汇报会话 e6642027 已输出转述内容，用户手机未收到；Lead→汇报会话→用户链路中某段丢失，根因已定位：CLI-initiated turn 未创建 relay。 AionCore `a9068865` 改为回合级出口 + 共享 registry；根因见详情。 [详情](#bug-040)                                                                        |
 | BUG-041 | 缺陷 | 压缩咨询回合秒回 no_answer，模型实际未回答（REQ-023 无效）                    | 高     | fixed（QA 7/7 已验证）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 真机日志：percent=72 dispatched 后 0.23s 即 `no clear answer; treating as NO_COMPACT`，is_error=false；评估回合没有真正等待模型回复。 AionCore `d1d891a6`。 [详情](#bug-041)                                                                                                               |
 | BUG-042 | 缺陷 | 评估回合模型不产生有效回答，只能空等 60s 超时（fork.5 真机）                  | 高     | fixed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | a0dded96 在 74%/76% 各 dispatch 一次，收到 empty terminal ×2，60s 超时 NO_COMPACT；AionCore `91d2b0c6` 修复后 fork.6 双证 7/7（真机 3141/3435ms，隔离 2704/2849/2116ms），empty terminal / timeout / no clear answer 计数均为 0。 [详情](#bug-042)                                         |
 | BUG-043 | 缺陷 | 咨询进行中用户插话导致 turn 卡死（fork.6 真机）                               | 高     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 用户 turn 的 CLI 帧被咨询抑制吞掉、terminal 被 epoch 校验丢弃，claim 永不释放、界面无限转圈；AionCore `5766fa31` 按 gen 抑制 + 用户插话抢占排队修复。fork.8 真机 3/3 通过。 [详情](#bug-043)                                                                                               |
 | BUG-044 | 缺陷 | Lead 被 teammate 唤醒的 turn 误发桌面通知                                     | 中     | fixed（fork.9 起进包，待复测）                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 2026-12-10 07:22 连续 3 条「已完成本轮回复」通知，来自 Lead 会话 176417eb 的短 turn（0.2–9 秒）；finish 帧无来源字段。AionCore `0c2e2b22` + AionUi `3e88f8c12`（fork.9 起进包）。 [详情](#bug-044)                                                                                         |
-| BUG-045 | 缺陷 | /compact 已执行但上下文百分比不降（压缩后 usage 快照滞后）                    | 中     | partial（B 方案已上线，根因未修）                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 压缩后主动 `query_session_info` 返回旧值（33633→34079，+9s 不变），只有下一轮真实 turn 才刷新（25876）；A 方案实测不可行；B 已上线：AionCore `822f5cd3` + AionUi `05ac9e339`（fork.10 起）。根因（usage 快照滞后）未修。 [详情](#bug-045)                                                  |
+| BUG-045 | 缺陷 | /compact 已执行但上下文百分比不降（压缩后 usage 快照滞后）                    | 中     | partial（ACP 侧已尽力；aionrs 缺口另立 BUG-052）                                                                                                                                                                                                                                                                                                                                                                                                                                                            | ACP 侧压缩后上游无新数据，立即算准不可行（P5-201）；已上线 B 方案 + 前端 stale 态（`9a0451d6b`，显示「刷新中」）。aionrs 侧协议不带本地估算，见 BUG-052。 [详情](#bug-045)                                                                                                                 |
 | BUG-048 | 缺陷 | teammate 任务通知被 ack 但未执行，slot 长时间静默（本次 69 分钟）             | 高     | fixed（fork.12 待真机验证）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 任务通知触发的 turn 只输出旧任务总结（无工具调用），batch terminal 后 `message_awaits_start` 失效、watchdog 静默；直到 IdleTimeout 杀进程 + 手动消息才恢复。 AionCore `5ad35261`（受理判据改为执行后确认）。 [详情](#bug-048)                                                              |
 | BUG-046 | 缺陷 | 团队消息 steer 未在入队时机触发，忙时排队数十秒不插队                         | 中     | fixed（fork.12 待真机验证）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | fork.10 实测忙时消息排队 46 秒才插队；steer 判定在 batch 执行期，晚于入队。AionCore `9f4ce944` + `7022c169`，前端 `659375e1d`（steered 展示）；`3630a8d2a` 为 fork.10 构建提交。 [详情](#bug-046)                                                                                          |
 | BUG-047 | 缺陷 | 渠道会话后续 turn 不回推（orphan turn 无 origin、relay 未挂 delivery port）   | 高     | fixed（fork.12 待真机验证）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 飞书首条回复可回推，后续 CLI 自发 orphan turn（无 claim/origin→Rest）不回推；投递闸门要求 `origin == External`，orphan relay 未挂 `turn_delivery` port。 AionCore `e275a7e6` + `e0862997`（P5-162 实现）。 [详情](#bug-047)                                                                |
@@ -84,6 +84,7 @@
 | BUG-049 | 缺陷 | aionrs 会话输入框不显示上下文用量，指示器只挂在 ACP 侧                        | 中     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 帧类型消费错位：后端先发 `acp_context_usage` 帧再 Finish，Finish 不带 usage；旧前端只在 `finish` 读 input_tokens。前端 `f27b57be4` 新增该帧消费与 extra 快照。用户 2026-12-11 在 fork.15 真机确认通过（MT-061 passed）。父问题 BUG-037。 [详情](#bug-049)                                  |
 | BUG-050 | 缺陷 | 团队页成员状态圆点显示灰色，但成员实际在工作                                  | 高     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | fork.14 真机确认圆点即时变绿；QA 验证 REST 7/7 成员带 status、与 CLI 同源、`team.agentStatusChanged` 有 info 日志（P5-190）。 AionCore `07e96a3f` + AionUi `6861ecbd6`。 [详情](#bug-050)                                                                                                  |
 | BUG-051 | 缺陷 | buildWithBuilder 单测在 EPERM 时删除真实 out/ 且不恢复备份                    | 高     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 门禁实测：`renameSync(outDir, backup)` 偶发 EPERM 使 `movedExistingOut` 保持 false，finally 的 `rmSync(outDir)` 会删掉仓库真实 `out/`，需手动 `bun run package` 重建。 [详情](#bug-051)                                                                                                    |
+| BUG-052 | 缺陷 | aionrs 压缩后用量指示器不下降（协议 Usage 只含 input/output/cache）           | 中     | open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 引擎压缩后已更新本地估算，但 `aion-protocol` 的 Usage 不带 context 估算，AionCore 只能从累计 `result.usage` 造帧；需改 aionrs（第三仓）发版，长期项。 [详情](#bug-052)                                                                                                                     |
 | REQ-031 | 需求 | 行内文件/目录路径右键菜单增加「复制路径」「复制相对路径」                     | 中     | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 用户 2026-12-11 真机核实：复制路径/复制相对路径均正常。实现 `7d0735945`，建档 `521438844`。 [详情](#req-031)                                                                                                                                                                               |
 
 <a id="bug-001"></a>
@@ -668,6 +669,12 @@ QA 独立冒烟（P5-101）：`.ps1`/`.sh` 钩子执行成功；`.cmd` 日志报
 
 最小修复：cmd/bat 分发返回 `vec!["/C", script]`；显式 interpreter 为 cmd 时同样处理。补单测断言 argv 包含 `/C`，并加一个真实执行的集成用例（Windows）。
 
+**修复与验收（2026-12-11）**
+
+- 修复：AionCore `d1c8b6c7`（2026-12-09，`fix(extension): run .cmd/.bat hooks through \`cmd /C\``），cmd/bat 分发改为经 `cmd /C`。
+- 测试：`43fbccbe`（2026-12-11，P5-200）补齐 `.bat` 含空格路径的 marker 用例；`lifecycle_hooks_test` 13 passed。
+- 状态：verified（实测结论来自 P5-200 门禁运行）。
+
 <a id="bug-039"></a>
 
 ### BUG-039 扩展路径含空格时 `.ps1` 钩子失败（路径被空格截断）
@@ -683,6 +690,13 @@ QA 小冒烟（fork.4，P5-104）：扩展根目录含空格时，`.ps1` onInsta
 **下一步**
 
 定位 `lifecycle.rs` 的 ps1 分发参数构造，确保脚本路径作为单个带引号参数传给 `-File`（或用 `-File "…"` 显式引号语义）；补含空格路径的单测/真机用例。
+
+**修复与验收（2026-12-11）**
+
+- 修复：AionCore `19df000a`（2026-12-09，`fix(extension): pass .ps1 hooks to PowerShell with -File`）——脚本路径走 `-File` + 参数数组，空格不再被命令行拼装截断。
+- 取舍：**不加** `-ExecutionPolicy Bypass`。该参数在非 Windows 的 pwsh 上不合法，而参数数组已解决截断这一根因；不加可保持跨平台可执行。
+- 测试：`43fbccbe`（P5-200）补含空格路径用例，`lifecycle_hooks_test` 13 passed。
+- 状态：verified。
 
 <a id="req-026"></a>
 
@@ -988,6 +1002,26 @@ fork.5 真机日志（2026-12-09 23:40、23:46 本地，conversation `a0dded96`�
 
 A 方案（压缩后主动查询刷新）已放弃，不再重试。B 方案已实现：`compact_boundary` → `Notice{code: COMPACTION_COMPLETED}` → 后台 watcher 落库 tips 并广播；不能用 `post_tokens` 估算（AionCore `822f5cd3`，未 push）。
 
+**P5-201 定位结论（2026-12-11，ACP 侧再也算不准）**
+
+报告：`D:/doc-center/01-oa-dev/notes/2026-12-11-p5-201-bug045-usage-stale-locate.md`。
+
+- claude/ACP 压缩回合没有可用的新占用量：`result.usage` 全零、`compact_boundary` 主动清空 `last_call_tokens`、`get_context_usage` 实测压缩后 +9s 仍返回旧值；唯一正确的数值只能等下一轮真实 API 调用。
+- AionCore 丢弃零 usage 是**有意设计**（写零会把真实读数抹成 0，`session_agent.rs:4417-4454`），不是缓存 bug。
+- 结论：ACP 侧「立即算准」不可行，维持提示方案；前端唯一可做的是不再展示已知过期的数字。
+
+**P5-202 前端 stale 态（2026-12-11，AionUi `9a0451d6b`）**
+
+- 前端在 `message.stream` 的 `tips` 帧（`data.code = COMPACTION_COMPLETED`，AionCore `background_stream.rs:299-303` 下发）到达时把 `tokenUsage` 标记为 stale。
+- `ContextUsageIndicator` 在 stale 时显示进度轨道虚线 + popover「用量刷新中… / 上下文已压缩，用量将在下一轮后更新」，**不显示旧数字、百分比或 0**；收到下一帧 `acp_context_usage` 后自动恢复。
+- aionrs 侧不同：协议未携带引擎的本地估算，见 BUG-052。
+
+**已知边界**
+
+压缩后若直接重开应用，会从持久化快照读到压缩前的旧值且不显示 stale，直到下一轮刷新。解决需读持久化 tips 或改后端快照语义（超出前端范围，未做）。
+
+状态：partial（ACP 侧前端已尽力：stale 提示已上线；根因——上游压缩回合无新数据——不可修；aionrs 缺口另立 BUG-052，待 fork 真机目验 `9a0451d6b`）。
+
 <a id="bug-048"></a>
 
 ### BUG-048 teammate 任务通知被 ack 但未执行，slot 长时间静默
@@ -1255,6 +1289,29 @@ verified。依据：用户在 fork.14 真机确认圆点即时变绿；质量验
 **状态**
 
 open（2026-12-11）。只记录，未实现。
+
+<a id="bug-052"></a>
+
+### BUG-052 aionrs 压缩后用量指示器不下降（协议 Usage 只含 input/output/cache）
+
+**证据 / 根因（代码事实，P5-201 定位）**
+
+报告：`D:/doc-center/01-oa-dev/notes/2026-12-11-p5-201-bug045-usage-stale-locate.md`。
+
+- aionrs 引擎在压缩成功后**已更新本地估算**：`refresh_local_context_estimate` → `context_state.context_usage`（`aionrs/crates/aion-agent/src/engine.rs:1393-1415` → `:1101-1113`）。
+- 但协议没有把它送出去：`aionrs/crates/aion-protocol/src/events.rs:132-139` 的 `StreamEnd.usage` 只有 `input_tokens` / `output_tokens` / cache 计数，无 context 估算字段。
+- AionCore 只能从 `AgentResult.usage` 造 `AcpContextUsage` 帧（`crates/aionui-ai-agent/src/manager/aionrs/agent.rs:454-469`），而该值是**会话累计** `total_usage`（`aion-agent/engine.rs:1030-1043`），既非当前占用量，也不会因压缩下降。
+- 压缩回合 `result.usage` 为零 → AionCore 零门控丢弃（与 BUG-045 同一门控），前端拿不到任何新帧，指示器停在压缩前的数值。
+
+**建议方向（只记录，不实现）**
+
+- 扩 `StreamEnd.usage` 或新增 `context_usage` 事件，携带压缩后的本地估算与已知窗口；AionCore aionrs manager 映射成 `AcpContextUsage` 帧。前端已能消费，无需改 UI。
+- 口径风险：`used` 必须改为「上下文估算」，不能继续用累计 token，避免双重语义。
+- 成本：需改 **aionrs（第三仓）并发版/升 tag**，AionCore 依赖其后更新，属长期项。
+
+**状态**
+
+open（长期项，2026-12-11）。不属于 ACP 前端可修范围。
 
 ## 二、已完成（fixed / verified / wontfix）
 
