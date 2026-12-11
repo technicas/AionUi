@@ -24,6 +24,7 @@ const {
   runtimeViewIsProcessingRef,
   runtimeSupportsMidturnRef,
   sendModeRef,
+  usageRef,
 } = vi.hoisted(() => ({
   ensureConversationRuntimeMock: vi.fn().mockResolvedValue({ recovered: false, config_options: [], runtime: null }),
   sendMessageInvokeMock: vi.fn().mockResolvedValue(undefined),
@@ -41,6 +42,7 @@ const {
   runtimeViewIsProcessingRef: { current: false },
   runtimeSupportsMidturnRef: { current: false },
   sendModeRef: { current: 'queue' as 'queue' | 'immediate' },
+  usageRef: { current: null as null | { tokenUsage: { total_tokens: number }; context_limit: number } },
 }));
 
 vi.mock('@/common', () => ({
@@ -127,6 +129,11 @@ vi.mock('@/renderer/components/chat/SendBox', () => ({
 }));
 
 vi.mock('@/renderer/components/agent/AgentModeSelector', () => ({ default: () => null }));
+vi.mock('@/renderer/components/agent/ContextUsageIndicator', () => ({
+  default: ({ tokenUsage, context_limit }: { tokenUsage: { total_tokens: number }; context_limit: number }) => (
+    <div data-testid='context-usage-indicator' data-total={tokenUsage.total_tokens} data-limit={context_limit} />
+  ),
+}));
 vi.mock('@/renderer/components/chat/CommandQueuePanel', () => ({ default: () => null }));
 vi.mock('@/renderer/components/chat/MobileActionSheet', () => ({
   default: () => null,
@@ -299,6 +306,8 @@ vi.mock('@/renderer/pages/conversation/platforms/aionrs/useAionrsMessage', () =>
   useAionrsMessage: () => ({
     thought: { subject: '', description: '' },
     running: false,
+    tokenUsage: usageRef.current?.tokenUsage ?? null,
+    context_limit: usageRef.current?.context_limit ?? 0,
     setActiveMsgId: vi.fn(),
     setWaitingResponse: vi.fn(),
     resetState: vi.fn(),
@@ -323,6 +332,24 @@ describe('AionrsSendBox', () => {
     useTeamPermissionMock.mockReturnValue(null);
     draftContentRef.current = '';
     runtimeViewIsProcessingRef.current = false;
+    usageRef.current = null;
+  });
+
+  it('mounts the context usage indicator when the hook reports token usage', () => {
+    usageRef.current = { tokenUsage: { total_tokens: 1234 }, context_limit: 0 };
+
+    render(<AionrsSendBox conversation_id='conv-1' modelSelection={modelSelection} />);
+
+    const indicator = screen.getByTestId('context-usage-indicator');
+    expect(indicator.getAttribute('data-total')).toBe('1234');
+    // No window reported → context_limit stays 0 (hollow ring, no percentage).
+    expect(indicator.getAttribute('data-limit')).toBe('0');
+  });
+
+  it('renders no indicator before any usage is reported', () => {
+    render(<AionrsSendBox conversation_id='conv-1' modelSelection={modelSelection} />);
+
+    expect(screen.queryByTestId('context-usage-indicator')).toBeNull();
   });
 
   it('does not warm up team session when draft content changes', async () => {

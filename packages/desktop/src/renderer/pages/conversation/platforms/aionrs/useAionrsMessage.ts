@@ -21,6 +21,44 @@ import { processLocalCronResponse } from './localCronCommands';
 type TokenUsage = {
   input_tokens?: number;
   output_tokens?: number;
+  cache_creation_tokens?: number;
+  cache_read_tokens?: number;
+};
+
+/** Per-turn counters the ACP usage frame nests under `_meta`. */
+const BREAKDOWN_KEYS = [
+  'input_tokens',
+  'output_tokens',
+  'thought_tokens',
+  'cached_read_tokens',
+  'cached_write_tokens',
+] as const;
+
+/**
+ * Convert the live `acp_context_usage` frame (the aionrs manager emits it from
+ * AgentResult.usage before Finish — BUG-037) into the indicator's payload.
+ * `size` is only present when the backend knows a real context window; without
+ * it the indicator must stay a hollow token ring, never a guessed percentage.
+ */
+const tokenUsageFromContextUsageFrame = (data: unknown): { usage: TokenUsageData; contextLimit?: number } | null => {
+  if (typeof data !== 'object' || data === null) return null;
+  const frame = data as { used?: unknown; size?: unknown; _meta?: unknown };
+  if (typeof frame.used !== 'number' || !Number.isFinite(frame.used) || frame.used <= 0) return null;
+
+  const usage: TokenUsageData = { total_tokens: frame.used };
+  if (typeof frame._meta === 'object' && frame._meta !== null) {
+    const meta = frame._meta as Record<string, unknown>;
+    const breakdown: NonNullable<TokenUsageData['breakdown']> = {};
+    for (const key of BREAKDOWN_KEYS) {
+      const value = meta[key];
+      if (typeof value === 'number' && value >= 0) breakdown[key] = value;
+    }
+    if (Object.keys(breakdown).length > 0) usage.breakdown = breakdown;
+  }
+
+  const contextLimit =
+    typeof frame.size === 'number' && Number.isFinite(frame.size) && frame.size > 0 ? frame.size : undefined;
+  return { usage, contextLimit };
 };
 
 export const useAionrsMessage = (
@@ -43,6 +81,9 @@ export const useAionrsMessage = (
     subject: '',
   });
   const [tokenUsage, setTokenUsage] = useState<TokenUsageData | null>(null);
+  // Agent-reported context window; 0 when unknown so the indicator never draws
+  // a percentage against a guessed denominator.
+  const [contextLimit, setContextLimit] = useState<number>(0);
   // Turn start origin for the elapsed indicator; backed by the module-level
   // conversation turn clock so it survives unmount on conversation switches.
   const [turnStartedAtMs, setTurnStartedAtMs] = useState<number | null>(null);
@@ -355,6 +396,27 @@ export const useAionrsMessage = (
         case 'config_changed':
           onConfigChangedRef.current?.(message.data as Record<string, unknown>);
           break;
+        case 'acp_context_usage': {
+          // BUG-049: the aionrs manager emits this frame from AgentResult.usage
+          // just before Finish. It is not a chat row — persist the snapshot so
+          // the indicator survives a conversation reopen, and feed the live
+          // indicator from the same value.
+          const parsed = tokenUsageFromContextUsageFrame(message.data);
+          if (!parsed) break;
+          setTokenUsage(parsed.usage);
+          if (parsed.contextLimit) setContextLimit(parsed.contextLimit);
+          void ipcBridge.conversation.update.invoke({
+            id: conversation_id,
+            updates: {
+              extra: {
+                last_token_usage: parsed.usage,
+                ...(parsed.contextLimit ? { last_context_limit: parsed.contextLimit } : {}),
+              } as TChatConversation['extra'],
+            },
+            merge_extra: true,
+          });
+          break;
+        }
         default: {
           if (message.type === 'error') {
             logStreamTerminalObserved(conversation_id, message.turn_id, 'aionrs', message.type);
@@ -392,6 +454,7 @@ export const useAionrsMessage = (
 
     setThought({ subject: '', description: '' });
     setTokenUsage(null);
+    setContextLimit(0);
     hasContentInTurnRef.current = false;
     setHasHydratedRunningState(false);
 
@@ -432,9 +495,12 @@ export const useAionrsMessage = (
       waitingResponseRef.current = isRunning;
       // Load persisted token usage stats
       if (res.type === 'aionrs' && res.extra?.last_token_usage) {
-        const { last_token_usage } = res.extra;
+        const { last_token_usage, last_context_limit } = res.extra;
         if (last_token_usage.total_tokens > 0) {
           setTokenUsage(last_token_usage);
+        }
+        if (last_context_limit && last_context_limit > 0) {
+          setContextLimit(last_context_limit);
         }
       }
       setHasHydratedRunningState(true);
@@ -465,6 +531,7 @@ export const useAionrsMessage = (
     hasHydratedRunningState,
     turnStartedAtMs,
     tokenUsage,
+    context_limit: contextLimit,
     setActiveMsgId,
     setWaitingResponse,
     resetState,

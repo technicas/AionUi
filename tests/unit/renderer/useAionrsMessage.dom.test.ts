@@ -199,3 +199,92 @@ describe('useAionrsMessage turn clock', () => {
     nowSpy.mockRestore();
   });
 });
+
+describe('useAionrsMessage context usage (BUG-049)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetConversationTurnClockForTests();
+    conversationUpdateInvokeMock.mockResolvedValue(undefined);
+    responseStreamHandlerRef.current = undefined;
+  });
+
+  it('consumes the live acp_context_usage frame and persists the snapshot', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+    const { result } = renderHook(() => useAionrsMessage('conv-1'));
+    await waitFor(() => expect(result.current.hasHydratedRunningState).toBe(true));
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'acp_context_usage',
+        data: {
+          used: 12_345,
+          input_tokens: 12_000,
+          output_tokens: 345,
+          _meta: { input_tokens: 12_000, output_tokens: 345, cached_read_tokens: 800 },
+        },
+      } as IResponseMessage);
+    });
+
+    expect(result.current.tokenUsage).toEqual({
+      total_tokens: 12_345,
+      breakdown: { input_tokens: 12_000, output_tokens: 345, cached_read_tokens: 800 },
+    });
+    // No window in the frame → hollow ring, never a guessed percentage.
+    expect(result.current.context_limit).toBe(0);
+    await waitFor(() =>
+      expect(conversationUpdateInvokeMock).toHaveBeenCalledWith({
+        id: 'conv-1',
+        updates: {
+          extra: {
+            last_token_usage: {
+              total_tokens: 12_345,
+              breakdown: { input_tokens: 12_000, output_tokens: 345, cached_read_tokens: 800 },
+            },
+          },
+        },
+        merge_extra: true,
+      })
+    );
+    // The usage frame is not a chat row.
+    expect(addOrUpdateMessageMock).not.toHaveBeenCalled();
+  });
+
+  it('ignores a zero or malformed usage frame so nothing paints a 0 counter', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+    const { result } = renderHook(() => useAionrsMessage('conv-1'));
+    await waitFor(() => expect(result.current.hasHydratedRunningState).toBe(true));
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'acp_context_usage',
+        data: { used: 0 },
+      } as IResponseMessage);
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'acp_context_usage',
+        data: null,
+      } as unknown as IResponseMessage);
+    });
+
+    expect(result.current.tokenUsage).toBeNull();
+    expect(conversationUpdateInvokeMock).not.toHaveBeenCalled();
+  });
+
+  it('restores the persisted usage and window when reopening the conversation', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue({
+      type: 'aionrs',
+      runtime: { is_processing: false },
+      extra: { last_token_usage: { total_tokens: 5_000 }, last_context_limit: 1_000_000 },
+    } as never);
+
+    const { result } = renderHook(() => useAionrsMessage('conv-1'));
+
+    await waitFor(() => {
+      expect(result.current.hasHydratedRunningState).toBe(true);
+      expect(result.current.tokenUsage).toEqual({ total_tokens: 5_000 });
+    });
+    expect(result.current.context_limit).toBe(1_000_000);
+  });
+});

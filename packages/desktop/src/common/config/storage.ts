@@ -483,6 +483,8 @@ export type TChatConversation =
         is_health_check?: boolean;
         /** Last token usage stats */
         last_token_usage?: TokenUsageData;
+        /** Agent-reported context window capacity (absent until a backend reports one) */
+        last_context_limit?: number;
         /** Cron job ID that spawned this conversation */
         cron_job_id?: string;
       }
