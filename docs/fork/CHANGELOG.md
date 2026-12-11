@@ -26,6 +26,30 @@
 | 2.2.2-fork.16 | 2026-12-11 | `2b17ba781` | `d74e22bc`    | `c17674e4..d74e22bc`（4 提交：P5-205 渠道幂等/Lark 日志、P5-200 钩子测试、门禁脚本）+ AionUi `092c65d1c..2b17ba781`（BUG-045 stale 提示、BUG-051 台账、门禁脚本、版本号提交） | `806ac785a1de6a816ec25168322ba13bb04850f864f9bc726b7ddd8db5306a8e`（正式包，本地构建） |
 | 2.2.2-fork.17 | 2026-12-11 | `7d94f2551` | `1b7ef8d1`    | `d74e22bc..1b7ef8d1`（2 提交：REQ-028 分条推送默认关、P5-208 force_kill 用例）+ AionUi `cd17089cc..7d94f2551`（台账 + 版本号提交）                                            | `a9f8c972b6a9cd98ad84e989110aa1dca901479a2b64d25fdd364ffeda473b97`（正式包，本地构建） |
 | 2.2.2-fork.18 | 2026-12-11 | `8ce2ba0ae` | `390a4f06`    | `1b7ef8d1..390a4f06`（BUG-052 用量帧改用 context_status）+ AionUi `7d94f2551..8ce2ba0ae`（BUG-051 测试隔离、台账、版本号提交）                                                | `2a969c5b20d93f0185f390350fa85b3d76febc7c2b9ca3c17fcc8ac9b38be75e`（正式包，本地构建） |
+| 2.2.2-fork.19 | 2026-12-12 | `c0e69fe7c` | `4aa2a488`    | `3bfab0b5..4aa2a488`（5 提交：REQ-009 诊断日志/写保护/首条注入、门禁说明、输出重定向）+ AionUi `397cebac5..c0e69fe7c`（generated 只读、门禁说明、版本号提交）                 | `7a50ebe6a74cb09755770d52697c92da5f4d510fe0487972b6d6b977b02ce42d`（正式包，本地构建） |
+
+## 2026-12-12
+
+### 03:57 正式包 2.2.2-fork.19（REQ-009 诊断/写保护/首条注入 + generated 只读）
+
+- 基线：`c0e69fe7c`（AionUi，版本号提交）+ AionCore `4aa2a488`（均为本地 HEAD）
+- 内容：
+  - `58104736`（AionCore）：REQ-009 建议未达输入框的二分诊断日志（`reply suggestion skipped: turn still active` / `reply suggestion forwarded out of turn`）
+  - `e29eac91`（AionCore）：generated 助手（`bare:<agent>` / source=generated）拒绝规则/技能写删，报 `Cannot write/delete rule|skill for a generated assistant`；读仍允许
+  - `4aa2a488`（AionCore）：`AIONUI_ASSISTANT_RULES_FIRST_MESSAGE`（默认关）首条用户消息携带助手规则
+  - `8bebca2b2`（AionUi）：generated 助手规则只读 + 托管提示文案「该助手的规则由应用管理，不可编辑…」
+  - `97fd757c`、`63df5345`、`3fe13692d`：门禁输出重定向与「每仓每里程碑一次全量门禁」说明
+- 版本：根 `package.json` → `2.2.2-fork.19`（提交 `c0e69fe7c`）
+- 安装包：`D:\AionUi\.build\pack-out-p1030\AionUi-2.2.2-fork.19-win-x64.exe` 192,969,921 B
+- sha256：`7a50ebe6a74cb09755770d52697c92da5f4d510fe0487972b6d6b977b02ce42d`
+- 打包内 aioncore：`30a303ab77a7e5c7503dcc6364f10b8adb974a4b058a5f3a71bdfccd3aa417e6`（4aa2a488 本地构建；首编 3m23s 0 warning，二次构建 1.13s 无重编）
+- 迁移：045 为最新（45 个迁移文件），本包无新增迁移
+- 静态抽查：aioncore 新增字符串均 0→1（`Cannot write rule for a generated assistant`、`AIONUI_ASSISTANT_RULES_FIRST_MESSAGE`、`reply suggestion skipped: turn still active`、`reply suggestion forwarded out of turn`）；asar `package.json` 版本 `2.2.2-fork.19`，新提示文案出现 2 次
+- 构建脚本路径核对：未设 `AIONUI_BUILD_OUT_DIR`，`out/` 与 `out/.build-hash` 原位刷新（03:52–03:53），无 `.tmp-out-backup-*`，日志路径错误 0 处，产物写入 `pack-out-p1030`（p1020 未覆盖）
+- 构建说明：打包前确认两仓工作区干净、HEAD=AionCore `4aa2a488` / AionUi `c0e69fe7c`、无残留编译进程；确认构建无重编，产物与提交一致；cargo 0 warning，前端仅 4 条已知 esbuild `use client` 警告
+- 未触碰 `D:\AionUi\App`：构建前后 2561 个文件 sha256 快照 diff 为空
+- 耗时：03:48 版本提交 → 03:57 出包（约 9m30s）
+- 人工验收：MT-066（generated 只读）、MT-067（首条注入开关）
 
 ## 2026-12-11
 
