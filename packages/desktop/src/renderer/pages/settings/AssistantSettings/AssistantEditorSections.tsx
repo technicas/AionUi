@@ -136,6 +136,11 @@ const AssistantEditorSections: React.FC<AssistantEditorSectionsProps> = ({ edito
 
   const isBuiltin = activeAssistant?.source === 'builtin';
   const isGenerated = activeAssistant?.source === 'generated';
+  // Only the rules surface is app-managed for generated assistants: the backend
+  // rejects rule writes for `bare:`/generated ids with 400, while their local
+  // defaults/prompts stay editable (product contract, covered by tests). Keeping
+  // this separate from isReadOnlyAssistant avoids freezing the other sections.
+  const isRulesReadOnly = isBuiltin || isGenerated;
   const isReadOnlyAssistant = isBuiltin;
   const isIdentityLocked = isBuiltin || isGenerated;
   const isDescriptionReadOnly = isBuiltin;
@@ -559,7 +564,7 @@ const AssistantEditorSections: React.FC<AssistantEditorSectionsProps> = ({ edito
       />
 
       <RulesSection
-        isReadOnly={isReadOnlyAssistant}
+        isReadOnly={isRulesReadOnly}
         promptViewMode={promptViewMode}
         setPromptViewMode={setPromptViewMode}
         rulesExpanded={rulesExpanded}
@@ -569,7 +574,7 @@ const AssistantEditorSections: React.FC<AssistantEditorSectionsProps> = ({ edito
         setEditContext={setEditContext}
         readOnlyLabel={readOnlyLabel}
         assistantId={activeAssistant?.id}
-        builtinReadOnly={isBuiltin}
+        builtinReadOnly={isRulesReadOnly}
       />
     </div>
   );

@@ -17,7 +17,7 @@ type RulesSectionProps = {
   readOnlyLabel: string;
   /** REQ-030: show the save/apply status for this assistant (editor has no conversation). */
   assistantId?: string;
-  /** REQ-030: explain why a builtin assistant's rules cannot be edited. */
+  /** REQ-030: explain why an app-managed (builtin or generated) assistant's rules cannot be edited. */
   builtinReadOnly?: boolean;
 };
 
@@ -94,7 +94,7 @@ const RulesSection: React.FC<RulesSectionProps> = ({
         >
           {t('settings.assistantRulesBuiltinReadonlyHint', {
             defaultValue:
-              'Builtin assistant rules ship with the app and cannot be edited. Duplicate this assistant as a custom one to change them.',
+              "This assistant's rules are managed by the app and cannot be edited. Duplicate this assistant as a custom one to change them.",
           })}
         </div>
       ) : null}

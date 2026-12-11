@@ -48,7 +48,7 @@ describe('RulesSection builtin read-only hint', () => {
   it('explains why a builtin assistant cannot edit rules', () => {
     render(renderRules(true));
     expect(screen.getByTestId('assistant-rules-builtin-readonly-hint')).toHaveTextContent(
-      'Builtin assistant rules ship with the app and cannot be edited. Duplicate this assistant as a custom one to change them.'
+      "This assistant's rules are managed by the app and cannot be edited. Duplicate this assistant as a custom one to change them."
     );
   });
 

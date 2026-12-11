@@ -938,9 +938,34 @@ describe('AssistantEditorSections', () => {
     expect(
       within(screen.getByTestId('assistant-card-prompts')).getByRole('button', { name: 'Add' })
     ).toBeInTheDocument();
-    expect(
-      within(screen.getByTestId('assistant-card-rules')).getByRole('button', { name: 'Edit' })
-    ).toBeInTheDocument();
+    // Generated assistants are app-managed: their rules are read-only and the
+    // managed hint explains why (backend rejects writes with 400).
+    const rulesCard = within(screen.getByTestId('assistant-card-rules'));
+    expect(rulesCard.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(rulesCard.getByTestId('assistant-rules-builtin-readonly-hint')).toHaveTextContent(
+      "This assistant's rules are managed by the app and cannot be edited. Duplicate this assistant as a custom one to change them."
+    );
+  });
+
+  it('keeps user-authored assistant rules editable and hides the managed hint', () => {
+    renderWithProviders(
+      <AssistantEditorSections
+        editor={createEditor()}
+        activeAssistant={{
+          id: 'user-assistant',
+          name: 'Mine',
+          sort_order: 2,
+          source: 'user',
+          enabled: true,
+          agent_id: 'agent-claude',
+          agent: { type: 'claude', source: 'custom' },
+        }}
+      />
+    );
+
+    const rulesCard = within(screen.getByTestId('assistant-card-rules'));
+    expect(rulesCard.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(rulesCard.queryByTestId('assistant-rules-builtin-readonly-hint')).not.toBeInTheDocument();
   });
 
   it('renders single default-skill and default-mcp controls with hub links', () => {
