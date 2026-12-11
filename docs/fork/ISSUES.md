@@ -779,7 +779,26 @@ QA 小冒烟（fork.4，P5-104）：扩展根目录含空格时，`.ps1` onInsta
 - 若为 1：解除团队会话的 `@@` 限制，并定义发出方身份与回执（与 REQ-026 的 accepted 通知联动）；
 - 若为 2：新增会话引用 token 与上下文抓取，明确隐私边界（哪些内容可被引用）。
 
-**调研（2026-12-11，只读，未实现）**：`D:\doc-center\01-oa-dev\notes\2026-12-11-req027-team-session-mention-survey.md`。结论：`@@` 现为跨会话投递；团队会话被四层同时挡住（前端 lane、Team API 无 sessions 字段、普通发送拒绝团队会话、session-message 拒绝团队发送方/目标）。最小可行：团队内成员引用走已有 `team_send_message`（Team API 加可选 `mentions`），跨会话上下文引用需新增只读接口与安全评审。
+**调研结论（2026-12-11，只读，未实现）**
+
+语义事实：`@@` 是**跨会话投递**，不是只读引用——后端把引用解析成 `[[AION_SESSIONS]]` 块并提示 agent 调 `session-message` 技能投递（`session_mentions.rs:57-94`）。
+
+团队会话被四层同时挡住（代码事实）：
+
+1. 前端 lane 禁用：`SendBox/index.tsx:285-290,576-596`（`canMentionSessions = crossSessionEnabled && !isTeamConversation`）；团队判定 `AcpSendBox.tsx:840-841` / `AionrsSendBox.tsx:789-790`。
+2. 团队发送路径丢字段：`AcpSendBox.tsx:293-307` 团队分支 `teamSendMessage({ input, files })`；`TeamChatView.tsx:160-180` 调 Team API，无 `sessions`。
+3. 协议与发送边界：`SendTeamMessageRequest`/`SendAgentMessageRequest` 只有 content/files（`api-types/team.rs:284-299`）；普通发送拒绝团队会话（`service.rs:4122-4132` "must be sent through Team API"）。
+4. 投递服务：`session-message` 拒绝团队发送方 `SenderIsTeam`（`service.rs:159-170`，理由=防止 teammate 绕过团队邮箱）、团队目标 `TargetIsTeam`（`:216-226`）；候选列表排除团队行（`targets.rs:74-88`）；能力面只有 `send`/`targets`，**没有会话读取接口**（`routes.rs:40-48`）。
+
+放开方案：
+
+- **A（推荐，最小）**：团队内成员引用——UI 放开 lane 但数据源限定本团队 slot；Team API 加可选 `mentions: Vec<slot_id>`，服务端校验本团队并注入 `[[AION_TEAM_MENTIONS]]`，提示用已有 `team_send_message`；不触碰 `SenderIsTeam`、不新增读接口。
+- **B（中等）**：只读上下文引用——需新增会话读取/摘要接口 + 数据隔离安全评审（teammate 可读同用户任意会话）。
+- **C（不推荐）**：放开团队发送方跨会话投递，绕过团队邮箱与治理。
+
+状态：**暂不实现**，等用户拍板语义（投递 vs 上下文）与范围（仅本团队 vs 任意会话）。Lead 倾向：只对 Lead 放开向团队外会话的投递、teammate 仍禁止（避免绕过团队邮箱），待用户确认。
+
+全文：`D:\doc-center\01-oa-dev\notes\2026-12-11-req027-team-session-mention-survey.md`。
 
 <a id="bug-040"></a>
 
