@@ -32,7 +32,7 @@
 - 目标 runtime 未就绪 → 有界等待/排队，失败时回 `TEAM_RUNTIME_NOT_READY`（上游 #4343 仍 open）。
 - teammate 忙 → mailbox 批次尝试 steer；CLI 拒绝（回合已结束）→ 回退为开新回合。
 - 成员被移除时若有在途 batch → 默认行为直接杀进程；开启 reconcile 后先终态化（`slot_removed` 分类，`work_coordinator/coordinator.rs:1546`）。
-- 团队 MCP rebuild → `kill_and_wait(reason=TeamMcpRebuild)`（`crates/aionui-team/src/provisioning.rs:566`）；高频 ensure 可能误杀运行中回合（上游 #4352，open）。
+- 团队 MCP rebuild → `kill_and_wait(reason=TeamMcpRebuild)`（`crates/aionui-team/src/provisioning.rs:560-567`）；BUG-062 已修（`24594144`）：reserve 跳过 Running、attach kill 前二次校验、cleanup 跳过活跃回合，显式 restart 保留原行为（单测验证，真机待验）。
 - 邮箱并发读写 → 当前 `sqlite_team.rs:197-199` 用 deferred 事务，可能 `database is locked`（BUG-054，open）。
 
 ## 5. 可观测性（日志关键字）
@@ -62,7 +62,7 @@
 | `crates/aionui-conversation/src/service.rs:3980-4012`               | 团队 steer 落地                 |
 | `crates/aionui-team/src/service/spawn_support.rs:860-870,1283`      | 合成助手权限默认值              |
 | `crates/aionui-team/src/work_coordinator/coordinator.rs:1546`       | `slot_removed` 分类             |
-| `crates/aionui-team/src/provisioning.rs:566`                        | TeamMcpRebuild kill             |
+| `crates/aionui-team/src/provisioning.rs:560-567`                    | TeamMcpRebuild kill             |
 | `crates/aionui-ai-agent/src/manager/process_registry.rs`            | agent 进程注册表                |
 | `crates/aionui-db/src/repository/sqlite_team.rs:197-199`            | 邮箱并发事务（BUG-054）         |
 
@@ -70,6 +70,7 @@
 
 - BUG-054（邮箱并发 database is locked）、BUG-055/056（渠道非文本，见 channel 文档）、BUG-057 及上游团队类 16 条（BUG-059–BUG-082 中团队项）均为 **open**，未修复。
 - 团队删除不级联清理成员会话/进程（上游 #4250，已入册 BUG-059），未验证。
-- 进程↔注册表一致性、30 分钟僵尸、Codex 子线程归因等（BUG-062/071/072 等）仅上游描述，本地未复现。
+- 进程↔注册表一致性、30 分钟僵尸、Codex 子线程归因等（BUG-061/071/072 等）仅上游描述，本地未复现。
+- BUG-062 已修但真机未验：若会话状态停在脏 Running（后端崩溃未写 Finished），该会话的 ensure 对账会被跳过，需手动 restart 才能重建。
 - 移除 slot 对账开关仍在 P5-237 实现中，开关名/默认值未定稿（待 P5-237 完成后核对）；代码里当前候选名与单测在 `feature_flags.rs:75-80`、`service.rs:4094` 附近，不代表已发布。
 - 团队页权限审批在网格视图不可见（上游 #4357，BUG-078），未修。
