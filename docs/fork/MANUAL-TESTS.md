@@ -13,11 +13,22 @@
 
 ## 待验证
 
-构建版本：`2.2.2-fork.21`（待出包，sha256 `TBD`）
+构建版本：`2.2.2-fork.21`（2026-12-12 12:03，安装包 sha256 前 8 位 `3a24e165`）
 
-| ID     | 关联    | 测试步骤                                                       | 预期结果                                                                                                            | 状态    | 验证版本 |
-| ------ | ------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------- | -------- |
-| MT-075 | REQ-032 | 连续发起超过 50 次 `web_fetch`（如 51 次），观察第 51 次的返回 | 返回 `code=budget_exceeded`，message 含 `local tool limit` 与 `not a network failure`（明确为本地额度，非网络故障） | pending | —        |
+| ID     | 关联    | 测试步骤                                                       | 预期结果                                                                                                            | 状态   | 验证版本                      |
+| ------ | ------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------ | ----------------------------- |
+| MT-075 | REQ-032 | 连续发起超过 50 次 `web_fetch`（如 51 次），观察第 51 次的返回 | 返回 `code=budget_exceeded`，message 含 `local tool limit` 与 `not a network failure`（明确为本地额度，非网络故障） | passed | 2.2.2-fork.21（协议层 51 次） |
+
+### fork.21 MT-075 验收证据（2026-12-12）
+
+被测：`win-unpacked/resources/app.asar.unpacked/out/main/builtin-mcp-websearch.js`，`node` spawn 走 MCP stdio；包内常量 `MAX_SEARCHES = 50`、`MAX_FETCHES = 50`。
+
+- 预算计数顺序已确认：`withBudget().fetch` 先 `budget.takeFetch()` 再 `handlers.fetch(args)`，失败请求同样消耗预算。
+- 51 次串行 `web_fetch http://127.0.0.1:1/`（SSRF 拒绝，快速失败，每次 0–1 ms）：
+  - 第 1–50 次：50/50 返回 `fetch_failed`（`refusing local or private host: 127.0.0.1`），`budget_exceeded` 计数为 0；
+  - 第 21 次：`fetch_failed`，未触发旧的 20 次上限；
+  - 第 51 次：`code=budget_exceeded`，`isError=true`，无 JSON-RPC `-32603`；原始 message：`built-in web search quota exhausted: more than 50 fetches per 10 minutes. This is a local tool limit, not a network failure. Wait for the window to reset or tell the user the quota is used up.`
+- 失败请求计数由本次结果自证：51 次全部为失败请求，若失败不计数则第 51 次仍应为 `fetch_failed`。
 
 构建版本：`2.2.2-fork.19`（2026-12-12 03:57，安装包 sha256 前 8 位 `7a50ebe6`）
 
