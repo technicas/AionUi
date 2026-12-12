@@ -2205,7 +2205,7 @@ BUG-055（同一上游 #4331 原始入册）、BUG-056（飞书 post 富文本�
 ### BUG-089 /compact 被 aioncore 重启中断且无重试（60–70% 压缩未生效）
 
 - 问题：模型已批准压缩、`/compact` 已 Started，但 aioncore 重启带走 CLI，压缩无 Completed、无重试；60–69% 的模型 decline 属设计内行为。
-- 本地位置：compact 直发 `IAgentTask::send_message`（`session_agent.rs:921-946`）；`pending_compact` 持久化（`:1342-1353`，DB `acp_session.rs:46-64`、`sqlite_acp_session.rs:127,189-197`）；启动恢复 `resume_pending_compact`（`:4924-4973`）；latch 按效应（`:288-300,352-395`，`MAX_COMPACT_SILENT_RETRIES=2`，`:3639`）。
+- 本地位置：compact 直发 `IAgentTask::send_message`（`session_agent.rs:921-946`）；`pending_compact` 持久化（`:1342-1353`，DB `acp_session.rs:46-64`、`sqlite_acp_session.rs:127,189-197`）；启动恢复 `resume_pending_compact`（`:4924-4987`）；latch 按效应（`:288-300,352-395`，`MAX_COMPACT_SILENT_RETRIES=2`，`:3639`）。
 - 证据等级：事实（日志时间线与代码已核对）；重启原因未验证；修复为单测验证、真机待验。
 - 优先级：中
 - 状态：fixed（单测验证，真机待验；AionCore `d25bbadb`）
