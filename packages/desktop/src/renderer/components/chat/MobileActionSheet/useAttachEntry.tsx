@@ -52,8 +52,11 @@ export const useAttachEntry = ({
       const fileList = e.target.files;
       if (!fileList || fileList.length === 0 || !onLocalFilesAdded) return;
       try {
-        const processed = await FileService.processDroppedFiles(fileList, conversationContext?.conversation_id);
-        if (processed.length > 0) onLocalFilesAdded(processed);
+        // 每完成一个就回填，避免长批次空转等待。
+        // Append each file as soon as its upload settles.
+        await FileService.processDroppedFiles(fileList, conversationContext?.conversation_id, 'sendbox', (file) =>
+          onLocalFilesAdded([file])
+        );
       } catch {
         Message.error(t('common.fileAttach.failed'));
       }

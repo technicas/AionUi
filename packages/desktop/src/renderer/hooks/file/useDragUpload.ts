@@ -89,11 +89,11 @@ export const useDragUpload = ({ supportedExts = [], onFilesAdded, conversation_i
             length: validFiles.length,
             item: (index: number) => validFiles[index] || null,
           }) as unknown as FileList;
-          const processedFiles = await FileService.processDroppedFiles(validFileList, conversation_id);
-
-          if (processedFiles.length > 0) {
-            onFilesAdded(processedFiles);
-          }
+          // 每完成一个就回填，失败的文件不再拖住整批。
+          // Append each file as it settles so one failure never stalls the batch.
+          await FileService.processDroppedFiles(validFileList, conversation_id, 'sendbox', (file) =>
+            onFilesAdded([file])
+          );
         }
       } catch (err) {
         console.error('Failed to process dropped files:', err);

@@ -69,6 +69,30 @@ const HorizontalFileList: React.FC<HorizontalFileListProps> = ({ children }) => 
     const resizeObserver = new ResizeObserver(scheduleCheck);
     resizeObserver.observe(container);
 
+    /**
+     * children 变化不能用依赖数组监听：`children` 每次渲染都是新数组，挂依赖会让
+     * 父组件任意重渲染都强制读一次 scrollWidth/clientWidth（50 个 chip 时非常贵）。
+     * 改为 MutationObserver 只在节点结构真正变化时重算，并顺带观察每个 child 的尺寸
+     * （图片加载完成等导致的内容变宽也能覆盖）。
+     *
+     * `children` cannot be a dependency: it is a new array on every parent render, so that
+     * effect re-read scrollWidth/clientWidth on every render (expensive with 50 chips).
+     * MutationObserver only reacts to real DOM structure changes, and observing each child
+     * also covers content width changes such as late image loads.
+     */
+    const observeChildren = () => {
+      for (const child of Array.from(container.children)) {
+        resizeObserver.observe(child);
+      }
+    };
+    observeChildren();
+
+    const mutationObserver = new MutationObserver(() => {
+      observeChildren();
+      scheduleCheck();
+    });
+    mutationObserver.observe(container, { childList: true });
+
     // 监听滚动事件，实时更新按钮显示状态
     container.addEventListener('scroll', checkScroll, { passive: true });
 
@@ -77,14 +101,10 @@ const HorizontalFileList: React.FC<HorizontalFileListProps> = ({ children }) => 
         cancelAnimationFrame(rafId);
       }
       resizeObserver.disconnect();
+      mutationObserver.disconnect();
       container.removeEventListener('scroll', checkScroll);
     };
   }, [checkScroll]);
-
-  // 当 children 变化时也需要检查一次，但不需要作为 useEffect 的依赖导致频繁重运行
-  useEffect(() => {
-    checkScroll();
-  }, [children, checkScroll]);
 
   /**
    * 向右滚动 200px

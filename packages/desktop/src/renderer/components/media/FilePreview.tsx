@@ -8,7 +8,7 @@ import { Close } from '@icon-park/react';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatByteSize } from '@/renderer/services/i18n/format';
-import { getFileExtension } from '@/renderer/services/FileService';
+import { getFileExtension, getUploadedFileMetadata } from '@/renderer/services/FileService';
 import { ipcBridge } from '@/common';
 import { Image, Tooltip } from '@arco-design/web-react';
 import fileIcon from '@/renderer/assets/icons/file-icon.svg';
@@ -32,9 +32,17 @@ interface FilePreviewProps {
   readonly?: boolean;
   /** Optional tooltip shown on the chip (e.g. "sent as a file path"). */
   hint?: string;
+  /**
+   * File size in bytes when the caller already knows it. Supplying it (or rendering a
+   * path this session just uploaded) avoids the per-chip `/api/fs/metadata` request.
+   *
+   * 调用方已知文件大小时传入；或本会话刚上传过的路径（FileService 缓存命中），
+   * 都不再为每个 chip 发 `/api/fs/metadata`。
+   */
+  size?: number;
 }
 
-const FilePreview: React.FC<FilePreviewProps> = ({ path, onRemove, readonly = false, hint }) => {
+const FilePreview: React.FC<FilePreviewProps> = ({ path, onRemove, readonly = false, hint, size }) => {
   // Defensive check: ensure path is a string
   if (typeof path !== 'string') {
     console.error('[FilePreview] Invalid path type:', typeof path, path);
@@ -51,15 +59,26 @@ const FilePreview: React.FC<FilePreviewProps> = ({ path, onRemove, readonly = fa
   const [fileSize, setFileSize] = useState<string>('');
 
   useEffect(() => {
-    // 获取文件大小
-    ipcBridge.fs.getFileMetadata
-      .invoke({ path })
-      .then((metadata) => {
-        setFileSize(formatByteSize(metadata.size, i18n.language));
-      })
-      .catch((error) => {
-        console.error('[FilePreview] Failed to get file metadata:', { path, error });
-      });
+    /**
+     * 已知大小就直接格式化，不再请求后端：调用方传入的 `size` 优先，其次是本会话
+     * 上传时缓存的元数据。两者都没有（历史消息、外部路径）才回源。
+     *
+     * Use a known size when available — the `size` prop first, then this session's
+     * upload cache — and only fall back to `/api/fs/metadata` for historical/unknown paths.
+     */
+    const knownSize = typeof size === 'number' ? size : getUploadedFileMetadata(path)?.size;
+    if (typeof knownSize === 'number') {
+      setFileSize(formatByteSize(knownSize, i18n.language));
+    } else {
+      ipcBridge.fs.getFileMetadata
+        .invoke({ path })
+        .then((metadata) => {
+          setFileSize(formatByteSize(metadata.size, i18n.language));
+        })
+        .catch((error) => {
+          console.error('[FilePreview] Failed to get file metadata:', { path, error });
+        });
+    }
 
     // 如果是图片，获取图片的base64
     // Retry when the file is not found yet (race condition: display message rendered
@@ -100,7 +119,7 @@ const FilePreview: React.FC<FilePreviewProps> = ({ path, onRemove, readonly = fa
     }
 
     return undefined;
-  }, [isImage, path]);
+  }, [isImage, path, size, i18n.language]);
 
   const handleRemove = (e: React.MouseEvent) => {
     e.stopPropagation();

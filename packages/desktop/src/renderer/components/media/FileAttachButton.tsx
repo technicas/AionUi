@@ -115,8 +115,11 @@ const FileAttachButton: React.FC<FileAttachButtonProps> = ({
       if (!fileList || fileList.length === 0 || !onLocalFilesAdded) return;
       setUploading(true);
       try {
-        const processed = await FileService.processDroppedFiles(fileList, conversationContext?.conversation_id);
-        if (processed.length > 0) onLocalFilesAdded(processed);
+        // 每完成一个就回填，长批次不再等全部上传完才出现 chip。
+        // Append as each file finishes instead of waiting for the whole batch.
+        await FileService.processDroppedFiles(fileList, conversationContext?.conversation_id, 'sendbox', (file) =>
+          onLocalFilesAdded([file])
+        );
       } catch {
         Message.error(t('common.fileAttach.failed'));
       } finally {

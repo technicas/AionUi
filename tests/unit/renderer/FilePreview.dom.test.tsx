@@ -37,6 +37,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 import FilePreview from '@/renderer/components/media/FilePreview';
+import { rememberUploadedFileMetadata } from '@/renderer/services/FileService';
 
 const DATA_URL = 'data:image/png;base64,AAAA';
 
@@ -106,5 +107,40 @@ describe('FilePreview — image thumbnail keeps aspect ratio (#4277)', () => {
     expect(await screen.findByText('report.pdf')).toBeTruthy();
     expect(container.querySelector('.h-60px.flex.items-center')).not.toBeNull();
     expect(fsMocks.getImageBase64).not.toHaveBeenCalled();
+  });
+
+  /**
+   * 上游 #4264：每个附件 chip 挂载都请求 `/api/fs/metadata`。调用方已知大小时不应再请求；
+   * 本会话刚上传过的路径走 FileService 缓存，同样跳过。
+   *
+   * Upstream #4264: every chip mount requested `/api/fs/metadata`. A caller-provided size
+   * must skip it, and a path uploaded earlier this session comes from the FileService cache.
+   */
+  it('skips the metadata request when the caller provides size', async () => {
+    render(<FilePreview path='/tmp/sized.pdf' onRemove={vi.fn()} size={2048} />);
+
+    expect(await screen.findByText('sized.pdf')).toBeTruthy();
+    await waitFor(() => expect(fsMocks.getFileMetadata).not.toHaveBeenCalled());
+  });
+
+  it('skips the metadata request for a path uploaded earlier in this session', async () => {
+    rememberUploadedFileMetadata({
+      name: 'cached.pdf',
+      path: '/tmp/cached.pdf',
+      size: 4096,
+      type: 'application/pdf',
+      lastModified: 0,
+    });
+
+    render(<FilePreview path='/tmp/cached.pdf' onRemove={vi.fn()} />);
+
+    expect(await screen.findByText('cached.pdf')).toBeTruthy();
+    await waitFor(() => expect(fsMocks.getFileMetadata).not.toHaveBeenCalled());
+  });
+
+  it('still requests metadata when neither size nor cache is available', async () => {
+    render(<FilePreview path='/tmp/unknown.pdf' onRemove={vi.fn()} />);
+
+    await waitFor(() => expect(fsMocks.getFileMetadata).toHaveBeenCalledWith({ path: '/tmp/unknown.pdf' }));
   });
 });

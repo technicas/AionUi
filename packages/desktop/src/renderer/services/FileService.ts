@@ -177,6 +177,71 @@ export interface FileMetadata {
 }
 
 /**
+ * 小并发上传的并发度。串行上传让 50 个文件的总耗时等于逐个相加；并发 4 路在
+ * 本地后端与远程 WebUI 下都能明显缩短首尾延迟，同时不会打满连接池。
+ *
+ * Concurrency for batch uploads. Serial uploads made total latency the sum of every
+ * file; four in flight helps both local and remote WebUI without flooding connections.
+ */
+export const UPLOAD_CONCURRENCY = 4;
+
+/**
+ * 同一会话内上传过的文件元数据缓存，供附件 chip 复用，避免每个 chip 挂载时再请求
+ * `/api/fs/metadata`。上传路径唯一且不可变，键按 path 缓存即可；上限 1000 条防止
+ * 长会话无限增长（超出后先淘汰最早插入的键）。
+ *
+ * Metadata of files uploaded in this session, reused by attachment chips so each chip
+ * does not re-request `/api/fs/metadata` on mount. Upload paths are unique and immutable,
+ * so a path-keyed map is safe; capped at 1000 to bound a long session.
+ */
+const uploadedFileMetadataCache = new Map<string, FileMetadata>();
+const UPLOADED_METADATA_CACHE_LIMIT = 1000;
+
+export function rememberUploadedFileMetadata(metadata: FileMetadata): void {
+  if (uploadedFileMetadataCache.size >= UPLOADED_METADATA_CACHE_LIMIT) {
+    const oldest = uploadedFileMetadataCache.keys().next();
+    if (!oldest.done) uploadedFileMetadataCache.delete(oldest.value);
+  }
+  uploadedFileMetadataCache.set(metadata.path, metadata);
+}
+
+export function getUploadedFileMetadata(path: string): FileMetadata | undefined {
+  return uploadedFileMetadataCache.get(path);
+}
+
+/**
+ * Run `worker` over `items` with at most `limit` in flight, preserving result order.
+ *
+ * The worker is expected to swallow its own per-item failures and return `undefined`
+ * for them — one failed item must not cancel the others (the previous serial loop
+ * simply `continue`d). `onResult` fires as each item settles, so the UI can append
+ * finished files progressively instead of waiting for the whole batch.
+ */
+export async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  worker: (item: T, index: number) => Promise<R | undefined>,
+  onResult?: (result: R, index: number) => void
+): Promise<(R | undefined)[]> {
+  const results: (R | undefined)[] = Array.from({ length: items.length }, () => undefined as R | undefined);
+  const width = Math.max(1, Math.min(limit, items.length));
+  let nextIndex = 0;
+
+  const runWorker = async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex;
+      nextIndex += 1;
+      const result = await worker(items[index], index);
+      results[index] = result;
+      if (result !== undefined) onResult?.(result, index);
+    }
+  };
+
+  await Promise.all(Array.from({ length: width }, runWorker));
+  return results;
+}
+
+/**
  * 检查文件是否被支持
  * 注意：当前实现为预先设计的架构，支持所有文件类型
  * supportedExts 参数预留给将来的文件类型过滤功能
@@ -314,53 +379,62 @@ class FileServiceClass {
   async processDroppedFiles(
     files: FileList,
     conversation_id?: string,
-    source: UploadSource = 'sendbox'
+    source: UploadSource = 'sendbox',
+    onFileReady?: (file: FileMetadata) => void
   ): Promise<FileMetadata[]> {
-    const processedFiles: FileMetadata[] = [];
+    const fileList = Array.from({ length: files.length }, (_, index) => files[index]);
+    let sizeError: Error | null = null;
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-
-      // Each upload owns its own AbortController; the tracker exposes an `abort()`
-      // that triggers the signal so user-driven cancel and conversation-switch
-      // bulk-abort go through the same path.
-      const controller = new AbortController();
-      const tracker = trackUpload(file.size, {
-        source,
-        name: file.name,
-        conversationId: conversation_id || undefined,
-        onAbort: () => controller.abort(),
-      });
-      let file_path = '';
-      try {
-        file_path = await uploadFileViaHttp(file, conversation_id || '', tracker.onProgress, undefined, {
-          signal: controller.signal,
+    /**
+     * 4 路并发，每个文件独立 AbortController；成功的文件立刻通过 onFileReady 回填，
+     * 不再等整批结束。单文件失败（含用户取消）只跳过自己；FILE_TOO_LARGE 先记下，
+     * 等其余文件跑完再抛出，调用方仍能弹一次大小错误提示，已成功的文件已回填。
+     *
+     * Four in flight, each file with its own AbortController. Successful files are handed
+     * to `onFileReady` immediately instead of waiting for the batch. A failed file (including
+     * a user abort) only skips itself; FILE_TOO_LARGE is remembered and thrown after the rest
+     * finish, so the caller still shows one size toast while finished files stay in the UI.
+     */
+    const results = await mapWithConcurrency(
+      fileList,
+      UPLOAD_CONCURRENCY,
+      async (file) => {
+        const controller = new AbortController();
+        const tracker = trackUpload(file.size, {
+          source,
+          name: file.name,
+          conversationId: conversation_id || undefined,
+          onAbort: () => controller.abort(),
         });
-      } catch (error) {
-        // Re-throw size errors so caller can show user-facing toast
-        if (error instanceof Error && error.message === 'FILE_TOO_LARGE') {
-          throw error;
+        try {
+          const file_path = await uploadFileViaHttp(file, conversation_id || '', tracker.onProgress, undefined, {
+            signal: controller.signal,
+          });
+          const metadata: FileMetadata = {
+            name: file.name,
+            path: file_path,
+            size: file.size,
+            type: file.type,
+            lastModified: file.lastModified,
+          };
+          rememberUploadedFileMetadata(metadata);
+          return metadata;
+        } catch (error) {
+          if (error instanceof Error && error.message === 'FILE_TOO_LARGE') {
+            sizeError ??= error;
+          } else if (!(error instanceof Error && error.message === UPLOAD_ABORTED_ERROR)) {
+            console.error('Failed to upload file:', error);
+          }
+          return undefined;
+        } finally {
+          tracker.finish();
         }
-        if (error instanceof Error && error.message === UPLOAD_ABORTED_ERROR) {
-          // User-initiated abort: drop this file silently (the UI already reflects it).
-          continue;
-        }
-        console.error('Failed to upload file:', error);
-        continue;
-      } finally {
-        tracker.finish();
-      }
+      },
+      onFileReady
+    );
 
-      processedFiles.push({
-        name: file.name,
-        path: file_path,
-        size: file.size,
-        type: file.type,
-        lastModified: file.lastModified,
-      });
-    }
-
-    return processedFiles;
+    if (sizeError) throw sizeError;
+    return results.filter((metadata): metadata is FileMetadata => metadata !== undefined);
   }
 }
 
