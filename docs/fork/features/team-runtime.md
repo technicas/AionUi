@@ -14,16 +14,17 @@
 3. **执行中插队**：teammate 回合运行中收到 mailbox 批次 → `try_steer_turn`（`team_conversation_adapters.rs:159-170`）→ `ConversationService::try_steer_team_turn`（`crates/aionui-conversation/src/service.rs:3980-4012`）→ `agent.deliver_midturn`，CLI 侧显示 Steer。
 4. **状态**：执行开始/结束更新 slot 状态并广播 `team.agentStatusChanged`（`crates/aionui-team/src/events.rs:70-78`；`scheduler/state.rs:8-20`）；REST `GET /api/teams/{id}` 也会带成员 status。
 5. **回合结束**：terminal → 团队任务板 promote/完成；成员回到 idle。
-6. **删除成员/团队**：删除团队现在与 ensure 串行（全程持每团队成员锁），先 stop 会话并逐成员杀进程，再逐个删除成员会话（删除钩子会再 kill 一次）；删除失败兜底 `kill_and_wait(TeamDeleted)`，逐成员删除后再 sweep 一次仍在 manager 的成员任务（BUG-059 已修，`951a822f`）。移除 slot 前的对账开关仍在 P5-237 实现中（开关名待 P5-237 完成后核对，当前不要按已存在配置使用）。
+6. **空闲回收**：空闲达 30 分钟（默认）→ idle scanner 每 60s 扫描 → `kill_and_wait(IdleTimeout)`；每轮扫描前先用活跃会话集合对账旧 JSON 注册表，身份门控（`start_time_ticks`）后回收孤儿进程（BUG-061 已修，`1558d9fc`）。
+7. **删除成员/团队**：删除团队现在与 ensure 串行（全程持每团队成员锁），先 stop 会话并逐成员杀进程，再逐个删除成员会话（删除钩子会再 kill 一次）；删除失败兜底 `kill_and_wait(TeamDeleted)`，逐成员删除后再 sweep 一次仍在 manager 的成员任务（BUG-059 已修，`951a822f`）。移除 slot 前的对账开关仍在 P5-237 实现中（开关名待 P5-237 完成后核对，当前不要按已存在配置使用）。
 
 ## 3. 配置项、默认值、优先级
 
-| 配置                 | 默认                         | 说明                                                                                       |
-| -------------------- | ---------------------------- | ------------------------------------------------------------------------------------------ |
-| 移除 slot 前对账开关 | 待 P5-237                    | 开关名与默认值待 P5-237 完成后核对；当前候选见 `feature_flags.rs:75-80`（未定稿）          |
-| 团队空闲回收         | 30 分钟                      | AionCore idle scanner（`solo_timeout_secs=1800` / `team_timeout_secs=1800`，启动日志可见） |
-| 成员权限             | 合成助手硬编码 `auto`        | `spawn_support.rs:866`、`:1283`（BUG-057/上游 #4356，open）                                |
-| steer 回执等待       | 由 conversation runtime 决定 | `SteerAckKind`（`service.rs:412-424`）                                                     |
+| 配置                 | 默认                         | 说明                                                                                                                                                                                          |
+| -------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 移除 slot 前对账开关 | 待 P5-237                    | 开关名与默认值待 P5-237 完成后核对；当前候选见 `feature_flags.rs:75-80`（未定稿）                                                                                                             |
+| 团队空闲回收         | 30 分钟                      | AionCore idle scanner（`solo/team_timeout_secs=1800`，扫描 60s；env `AIONUI_IDLE_TIMEOUT_SECS` / `AIONUI_TEAM_IDLE_TIMEOUT_SECS` / `AIONUI_IDLE_SCAN_INTERVAL_SECS` 可覆盖，阈值下限 5 分钟） |
+| 成员权限             | 合成助手硬编码 `auto`        | `spawn_support.rs:866`、`:1283`（BUG-057/上游 #4356，open）                                                                                                                                   |
+| steer 回执等待       | 由 conversation runtime 决定 | `SteerAckKind`（`service.rs:412-424`）                                                                                                                                                        |
 
 无按角色的阈值配置；团队规模/列数由前端 REQ-014 控制。
 
@@ -33,6 +34,7 @@
 - teammate 忙 → mailbox 批次尝试 steer；CLI 拒绝（回合已结束）→ 回退为开新回合。
 - 成员被移除时若有在途 batch → 默认行为直接杀进程；开启 reconcile 后先终态化（`slot_removed` 分类，`work_coordinator/coordinator.rs:1546`）。
 - 团队 MCP rebuild → `kill_and_wait(reason=TeamMcpRebuild)`（`crates/aionui-team/src/provisioning.rs:560-567`）；BUG-062 已修（`24594144`）：reserve 跳过 Running、attach kill 前二次校验、cleanup 跳过活跃回合，显式 restart 保留原行为（单测验证，真机待验）。
+- 空闲回收后进程幸存（kill 失败/未确认退出）→ BUG-061 已修（`1558d9fc`）：`kill` 失败重新注册 task；idle scanner 每轮按活跃会话对账旧 JSON 注册表，按进程 start time 身份门控后 kill 孤儿，失败保留行重试；消息超时「无 lead / lead 即卡住 slot」补 warn（单测验证，真机待验）。
 - 团队删除 → BUG-059 已修（`951a822f`）：`remove_team` 全程持成员锁与 ensure 串行；会话删除失败兜底 `TeamDeleted` kill；删后 sweep 再杀仍注册的成员；teardown 3s 超时记 warn（单测验证，真机待验）。在飞 attach 的最后窗口（attach 在取锁前 spawn）理论仍可能漏。
 - 邮箱并发读写 → 当前 `sqlite_team.rs:197-199` 用 deferred 事务，可能 `database is locked`（BUG-054，open）。
 
@@ -48,6 +50,10 @@
 - `team removal: member conversation delete failed; forcing a process kill`（删除失败兜底）
 - `team removal: member runtime re-appeared during teardown; killing it`（删后 sweep 命中）
 - `team teardown: member kills exceeded 3s`（kill 超时）
+- `orphan agent process reap completed`（每轮回收统计 killed/pruned/kept）
+- `reaped orphan agent process (identity-confirmed, no live task)`（孤儿已杀）
+- `agent kill failed; task re-registered so the live process stays reachable` / `ACP kill did not confirm process exit`（kill 失败兜底）
+- `REQ-026: message was not started and no lead exists to notify` / `...the stuck slot IS the lead; notice skipped`（超时通知被跳过）
 - `slot_removed`（对账分类）
 
 ## 6. 测试与验收
@@ -71,15 +77,16 @@
 | `crates/aionui-team/src/service/spawn_support.rs:860-870,1283`      | 合成助手权限默认值                                           |
 | `crates/aionui-team/src/work_coordinator/coordinator.rs:1546`       | `slot_removed` 分类                                          |
 | `crates/aionui-team/src/provisioning.rs:560-567`                    | TeamMcpRebuild kill                                          |
-| `crates/aionui-ai-agent/src/manager/process_registry.rs`            | agent 进程注册表                                             |
+| `crates/aionui-ai-agent/src/manager/process_registry.rs:148-225`    | agent 进程注册表 + 孤儿对账/身份门控回收（BUG-061）          |
 | `crates/aionui-db/src/repository/sqlite_team.rs:197-199`            | 邮箱并发事务（BUG-054）                                      |
 
 ## 8. 已知限制与未验证场景
 
-- BUG-054（邮箱并发 database is locked）、BUG-055/056（渠道非文本，见 channel 文档）、BUG-057 及上游团队类其余项（BUG-059–BUG-082 中团队项，BUG-059/062 已修除外）均为 **open**，未修复。
+- BUG-054（邮箱并发 database is locked）、BUG-055/056（渠道非文本，见 channel 文档）、BUG-057 及上游团队类其余项（BUG-059–BUG-082 中团队项，BUG-059/061/062 已修除外）均为 **open**，未修复。
 - BUG-059 已修（`951a822f`，单测验证，真机待验）：删团队不再因并发 ensure 窗口、会话删除失败或删后重现的 runtime 留下孤儿；在飞 attach 最后窗口、sweep 对注册表可见性的依赖、3s kill 超时不重试仍属已知限制。
 - 环境变量：成员运行期固定注入 5 个 `AIONUI_*` 变量（`types.rs:55-96`），CLI 契约不要求 `SLOT_ID/AGENT_ID`（`team_capabilities.rs:26`）；Hermes shell 缺变量若真机存在，按 BUG-065/#4267 的子进程继承问题跟踪。
-- 进程↔注册表一致性、30 分钟僵尸、Codex 子线程归因等（BUG-061/071/072 等）仅上游描述，本地未复现。
+- BUG-061 已修（`1558d9fc`，单测验证，真机待验）：空闲回收不再因 kill 失败丢失 task 记录，idle scanner 每轮回收身份匹配的孤儿进程；真实 30 分钟僵尸未端到端复现，身份缺失/为 0 时只 prune 不 kill，未注册进程不在回收范围。
+- Codex 子线程归因等（BUG-071/072 等）仅上游描述，本地未复现。
 - BUG-062 已修但真机未验：若会话状态停在脏 Running（后端崩溃未写 Finished），该会话的 ensure 对账会被跳过，需手动 restart 才能重建。
 - 移除 slot 对账开关仍在 P5-237 实现中，开关名/默认值未定稿（待 P5-237 完成后核对）；代码里当前候选名与单测在 `feature_flags.rs:75-80`、`service.rs:4094` 附近，不代表已发布。
 - 团队页权限审批在网格视图不可见（上游 #4357，BUG-078），未修。

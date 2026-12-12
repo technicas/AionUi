@@ -95,7 +95,7 @@
 | BUG-058 | 缺陷 | Windows claude.cmd 只把助手规则首行传给 Claude（上游 #4296）                                    | 高     | open                                                           | 上游 #4296；`crates/aionui-ai-agent/src/session_agent.rs:2644-2653`（.cmd 经 cmd.exe）；REQ-009 开关在 `feature_flags.rs:33-39` 但默认关闭；事实（调用路径已核对）；默认路径是否截断为推断；建议：默认启用首条消息注入，或改 stdin/文件传规则。 [详情](#bug-058)                                                                                                                                                                                  |
 | BUG-059 | 缺陷 | 删团队后成员 ACP 进程成孤儿；Hermes 队友缺 AIONUI\_\* 环境变量（上游 #4250）                    | 高     | fixed（单测验证，真机待验）                                    | 上游 #4250；P5-255 修复 `951a822f`：`remove_team` 全程持 `add_agent_locks`（`service.rs:885-892`）、删除失败兜底 kill（`:901-921`）、删后 sweep（`:924-940`）；RED 2 + 回归 2，lib 546 + 集成 274 passed（提交记录）；环境变量：5 个变量足够，`SLOT_ID/AGENT_ID` 非 CLI 契约要求（`team_capabilities.rs:26`），Hermes shell 缺变量另归 BUG-065/#4267。 [详情](#bug-059)                                                                           |
 | BUG-060 | 缺陷 | 成员执行中被移除后 run 永久 running（上游 #4279）                                               | 高     | open                                                           | 上游 #4279；`crates/aionui-team/src/work_coordinator/coordinator.rs:1546`（已有 `slot_removed` 分类）；移除路径是否调用未核对；事实（部分）；建议：移除槽位时终态化在途 batch（reason=slot_removed）并补用例。 [详情](#bug-060)                                                                                                                                                                                                                   |
-| BUG-061 | 缺陷 | 团队 agent 约 30 分钟后僵尸：进程活、注册表空、Stop 无效（上游 #4374）                          | 高     | open                                                           | 上游 #4374；`crates/aionui-ai-agent/src/manager/process_registry.rs`（存在）；进程↔注册表对账未核对；推断（issue 描述；本地未复现）；建议：加心跳/对账与孤儿进程回收；消息丢弃上报 UI。 [详情](#bug-061)                                                                                                                                                                                                                                          |
+| BUG-061 | 缺陷 | 团队 agent 约 30 分钟后僵尸：进程活、注册表空、Stop 无效（上游 #4374）                          | 高     | fixed（单测验证，真机待验）                                    | 上游 #4374；P5-261 修复 `1558d9fc`：idle scanner 每轮按活跃会话对账旧注册表并回收身份匹配的孤儿（`process_registry.rs:148-225`）；根因是 `kill_and_wait` 先删内存记录、ACP kill 结果被 `let _=` 吞掉（`task_manager.rs:414`、修复前 `agent.rs:1691`）；现 kill 失败重注册 task、消息超时两分支补 warn（`session.rs:2426-2445`）；agent lib 1052 / team lib 546 passed（Lead 实跑，未重跑）；真机未复现。 [详情](#bug-061)                         |
 | BUG-062 | 缺陷 | 刷新用量仪表盘触发 ensure 风暴，TeamMcpRebuild 杀掉运行中回合（上游 #4352）                     | 高     | fixed（单测验证，真机待验）                                    | 上游 #4352；P5-253 修复 `24594144`：reserve 跳过 Running、attach kill 前二次校验、cleanup 跳过活跃回合、显式 restart 走 `attach_member_runtime_restart`（`session.rs:2779-2843`、`service.rs:1681-1697,1883-1897,2787`；attach kill 在 `provisioning.rs:560-567`）；RED 2 条 + 回归 2 条，lib 542 + 集成 274 passed；「仪表盘触发 ensure」本地未证实；已知限制：脏 Running 阻塞自动重建，需手动 restart。 [详情](#bug-062)                        |
 | BUG-063 | 缺陷 | API 重试日志写入聊天历史，导致会话永久冻结（上游 #4259）                                        | 高     | open                                                           | 上游 #4259；AionCore 源码未找到 `Retrying (attempt` 字符串（事实）；疑在 aionrs/CLI 适配层；推断（未复现）；建议：重试状态只做临时 UI，禁止写入历史。 [详情](#bug-063)                                                                                                                                                                                                                                                                            |
 | BUG-064 | 缺陷 | 升级重装后 MCP/模型配置丢失（上游 #652）                                                        | 中     | open                                                           | 上游 #652；未定位（安装器/升级路径未核对）；推断（版本关系；未复现）；建议：复现一次升级，核对 userData/DB 迁移与保留。 [详情](#bug-064)                                                                                                                                                                                                                                                                                                          |
@@ -1644,11 +1644,15 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 
 - 上游编号：#4374
 - 问题：进程仍在但注册表为空，Stop 找不到进程，消息被静默丢弃，DB 状态不一致。
-- 本地位置：`crates/aionui-ai-agent/src/manager/process_registry.rs`（存在）；进程↔注册表对账未核对
-- 证据等级：推断（issue 描述；本地未复现）
+- 本地位置：`crates/aionui-ai-agent/src/task_manager.rs:414`（`kill_and_wait` 先删内存记录再 kill）；修复前 `manager/acp/agent.rs:1691`（`let _ = process.kill`）；`crates/aionui-app/src/router/state.rs:652-658`（Stop 只走内存 task map）；旧 JSON 注册表修复前无读取方
+- 证据等级：事实（修复代码、调用链与测试已核对）；上游现象本地未复现；「消息永久 pending」为代码路径 + 后端只读结论
 - 优先级：高
-- 状态：open
-- 建议动作：加心跳/对账与孤儿进程回收；消息丢弃上报 UI。
+- 状态：fixed（单测验证，真机待验；AionCore `1558d9fc`）
+- 修复：新增 `OrphanReaper`，idle scanner 每轮按 `active_conversation_ids` 对账旧 JSON 注册表，按 `start_time_ticks` 身份门控后 kill 孤儿、失败保留行重试；`kill` 失败重注册 task；ACP kill 失败记 error；消息超时「无 lead / lead 即卡住 slot」两分支补 warn。
+- 测试：RED `failed_kill_keeps_the_task_registered_for_a_later_stop`（`task_manager.rs:1110`）、`orphan_with_matching_identity_is_a_kill_target`（`process_registry.rs:621`）；回归 4 条身份门控用例；agent lib 1052 / team lib 546 passed（Lead 实跑记录，本次回填未重跑）。
+- 已知限制：真实 30 分钟僵尸未端到端复现；身份缺失/为 0 时只 prune 不 kill；未注册进程不在回收范围；supervisor 注册表与旧注册表关系按后端只读结论。
+- 注：提交信息「Stop only knew the legacy registry」与代码不符，Stop 实际只读内存 task map（`state.rs:652-658`）；档案以代码为准。
+- 详述：[bugs/BUG-061.md](./bugs/BUG-061.md)。
 
 <a id="bug-062"></a>
 
