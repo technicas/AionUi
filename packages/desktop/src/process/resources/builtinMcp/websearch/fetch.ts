@@ -228,7 +228,16 @@ export async function fetchPage(args: FetchArgs, deps: FetchDeps = {}): Promise<
     throw new FetchError('fetch_failed', `HTTP ${response.status}`);
   }
 
-  const body = await readTextCapped(response, maxBytes);
+  let body: string;
+  try {
+    body = await readTextCapped(response, maxBytes);
+  } catch (error) {
+    // The 20 s AbortSignal also aborts a slow body, so an AbortError can surface
+    // here. Keep the tool's error contract: every fetch failure carries the
+    // stable fetch_failed code rather than leaking a protocol-level error.
+    if (error instanceof FetchError) throw error;
+    throw new FetchError('fetch_failed', error instanceof Error ? error.message : String(error));
+  }
 
   const title = extractTitle(body);
   const text = toReadableText(body);

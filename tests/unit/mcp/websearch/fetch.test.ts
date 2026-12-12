@@ -120,3 +120,30 @@ describe('web_fetch resource and address guards', () => {
     expect(chunksRead).toBeLessThan(10);
   });
 });
+
+describe('web_fetch error contract', () => {
+  it('maps an aborted body read to fetch_failed instead of leaking AbortError', async () => {
+    const fetchImpl = (async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'text/html' }),
+      body: {
+        getReader: () => ({
+          read: async () => {
+            throw new DOMException('aborted', 'AbortError');
+          },
+          cancel: async () => undefined,
+          releaseLock: () => undefined,
+        }),
+      },
+      text: async () => '',
+    })) as unknown as typeof fetch;
+
+    await expect(
+      fetchPage(
+        { url: 'https://example.com/slow' },
+        { fetchImpl, lookupImpl: async () => [{ address: '93.184.216.34', family: 4 }], timeoutMs: 50 }
+      )
+    ).rejects.toMatchObject({ code: 'fetch_failed' });
+  });
+});
