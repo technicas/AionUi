@@ -4,7 +4,7 @@
 > 后续要做什么，从这里挑（优先「待处理」区）。
 
 - 类型：`需求` / `缺陷`
-- 状态：`open` / `fixing` / `fixed` / `verified` / `verified-clean`（本地核对无需修复）/ `wontfix`
+- 状态：`open` / `fixing` / `fixed` / `verified` / `verified-clean`（本地核对无需修复）/ `已评估待排期`（评估完成，暂不修）/ `wontfix`
 - 证据等级：**代码事实**（读过源码）/ **实测**（命令或运行结果）/ **推断**（未验证）
 
 ## 背景
@@ -121,6 +121,7 @@
 | BUG-084 | 缺陷 | 聊天内点击 Markdown 相对链接弹出空白 AionUi 窗口（不预览、不调系统程序）                        | 中     | fixed（单测验证，真机待验）                                    | 相对链接未被本地分类器识别（`normalizeLocalFileHrefToPath` 只认 file:/绝对路径），落入 `<a target=_blank>`；全仓无 setWindowOpenHandler，Electron 默认为新 URL 开 BrowserWindow → 白屏。`5edbd7837` 新增 `classifyMarkdownLink` 按文档目录解析并改走应用内预览/明确提示。 [详情](#bug-084)                                                                                                                                                        |
 | BUG-085 | 缺陷 | 清空 teammate 上下文后 UI 仍显示旧上下文占用（seed 把旧 usage 灌回新会话）                      | 中     | fixed（单测验证，真机待验）                                    | 用户 2026-12-12 14:49 实测：team_clear_agent_context 返回 completed，session_id e81078d1→6e19a8a5（后端会话已重建），但 06:49:34Z 日志 `compact: seeded context usage from persisted runtime state percent=Some(78)`，DB `context_usage={used:777783,size:1000000}` 未清除。 [详情](#bug-085)                                                                                                                                                     |
 | BUG-086 | 缺陷 | 成员工具执行期间团队状态显示 idle（右侧成员圆点灰、左侧团队图标不转圈）                         | 中     | fixed（单测验证，真机待验）                                    | P5-247 只读定位：团队状态只在 `crates/aionui-team/src/scheduler/state.rs:7-20` 写入；16:13 实测 `team_members` status=idle，同期 cargo/rustc 16:13:01、会话 8bc0fec8 16:13:02 进度 text；该工具执行在 CLI-initiated orphan turn（08:12:49 `background stream: CLI-initiated turn started claimed:false`，turn_023fecf3 08:13:03 Finish）中，不走团队调度器。 [详情](#bug-086)                                                                     |
+| BUG-087 | 缺陷 | 微信文件发送仅文本出站、入站媒体被丢弃（上游 #4331，评估待排期）                                | 中     | 已评估待排期                                                   | 上游 #4331（与 BUG-055 同源；P5-260 评估）：出站只发 text（`weixin/plugin.rs:155-166`、`api.rs:183-219`），入站纯媒体被丢（`plugin.rs:341-343,365`），`UnifiedOutgoingMessage` 媒体字段全仓无 `Some` 构造；AionCore 无 ilink 媒体实现（`getuploadurl` 等三字段零命中）。结论：可做，需 ilink 媒体链路 + aes/md-5，7–8 文件/15–20 测试，协议无官方文档，风险中高。 [详情](#bug-087)                                                                |
 
 <a id="bug-001"></a>
 
@@ -2083,6 +2084,46 @@ fixed（单测验证，真机待验）。修复提交：AionCore `47f86f97`「fi
 **关联**
 
 BUG-050（状态可见性，已修）、BUG-046（steer 入队时机）、REQ-023/REQ-026（团队受理与运行态）。上游无对应 issue。
+
+<a id="bug-087"></a>
+
+### BUG-087 微信文件发送评估：仅文本出站、入站媒体丢弃（上游 #4331，评估待排期）
+
+**现象**
+
+- 用户在微信会话里要求发送文件/图片时，渠道只发出文本，附件丢失（上游 #4331；本地未真机复现，BUG-055 入册时同样未复现）。
+- 对方发纯图片/文件时，入站消息被丢弃，不进入会话。
+
+**本地代码事实（2026-12-12 只读核对）**
+
+1. **出站只发文本**：`crates/aionui-channel/src/plugins/weixin/plugin.rs:155-166` 只取 `message.text` 调 `api.send_message`；`api.rs:183-219` 构造的 `item_list` 只有一个 `ITEM_TYPE_TEXT` item；`image_url/file_url/file_name/media_actions` 未参与发送。
+2. **入站丢媒体**：`plugin.rs:339` 解构出 `_has_media` 但未使用；`extract_content`（`:379-421`）对 `item_type` 2/4 只置 `has_media=true`（`:405-407`），不产出附件；`attachments: None`（`:365`）；纯媒体消息被 `if text.is_empty() { return; }`（`:341-343`）直接丢弃。
+3. **消息结构有媒体字段但无构造**：`UnifiedOutgoingMessage`（`crates/aionui-channel/src/types.rs:360-385`）含 `image_url/file_url/file_name/media_actions`；全仓出站构造点 `grep` 均为 `None`，无 `Some` 命中。
+4. **AionCore 无 ilink 媒体实现**：`getuploadurl` / `CDN_BASE_URL` / `x-encrypted-param` 在 AionCore 源码零命中；`weixin/api.rs` 只有二维码、`getupdates`、`sendmessage`（`:118,139,165,183`）。
+5. **依赖现状**：workspace 只有 `aes-gcm = "0.10"`（`AionCore/Cargo.toml:115`），无 `aes`、无 `md-5`。
+
+**参考实现（上游 PR #1993；源文件已从工作区删除，从 git 历史读取）**
+
+- AionUi 提交 `6b47d79bd`「feat(weixin): support channel file send protocol (#1993)」，涉及 `src/process/channels/plugins/weixin/WeixinMonitor.ts`、`src/process/channels/utils/channelSendProtocol.ts` 等；后在 `d91be9c42`「refactor(channel): delete src/process/channels/」中删除。
+- 参考流程（`git show 6b47d79bd:<path>` 核对）：解析 `[AIONUI_CHANNEL_SEND]` 块并做工作区路径校验（`channelSendProtocol.ts`）→ `AES-128-ECB` 加密（`WeixinMonitor.ts:254-255`）→ `ilink/bot/getuploadurl`（`:273`）→ CDN 上传并读响应头 `x-encrypted-param`（`:304-350`）→ `ilink/bot/sendmessage` 发 `image_item`/`file_item`，字段 `encrypt_query_param` / `aes_key` / `encrypt_type:1` / `mid_size` / `file_name` / `len`（`:409-450`）。
+- **协议字段标注：参考实现依据，官方文档未验证。** 本地未抓包、未调用真实 ilink 媒体接口，字段语义以该实现为准。
+
+**评估结论（P5-260，未实施）**
+
+- 可做，工作量中高。修复范围 4 层：①渠道 send 协议解析（`[AIONUI_CHANNEL_SEND]` + 路径/工作区校验）；②技能注入（weixin-file-send 类 SKILL）；③出站接线（把 `UnifiedOutgoingMessage` 的媒体字段真正构造出来）；④weixin API/plugin 的媒体上传与发送。估算 7–8 文件、15–20 测试（**估算值，未实施**）。
+- 依赖：需新增 `aes`、`md-5`（AionCore 现只有 `aes-gcm`）。
+- 风险：ilink 协议无官方文档（只有参考实现）；新增加密依赖；路径穿越/工作区边界安全；入站媒体仍不通。
+- 文本链接替代不可行：本地文件路径对微信用户不可达（推断，未真机验证）。
+
+**状态**
+
+已评估待排期（2026-12-12 Lead 决定排期，不立即修）。本次无代码改动。
+
+与 BUG-055 的关系：BUG-055 是同一上游 issue #4331 的原始入册（同样指向 `weixin/plugin.rs:155-166`）；本条承载 P5-260 评估结论。建议后续以本条为排期主条目并合并 BUG-055，本次未改 BUG-055。
+
+**关联**
+
+BUG-055（同一上游 #4331 原始入册）、BUG-056（飞书 post 富文本入站丢弃，同类渠道媒体缺口）。
 
 ## 二、已完成（fixed / verified / wontfix）
 
