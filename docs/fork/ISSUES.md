@@ -87,6 +87,7 @@
 | BUG-052 | 缺陷 | aionrs 压缩后用量指示器不下降（协议 Usage 只含 input/output/cache）           | 中     | fixed（待真机验证）                                            | AionCore `390a4f06`：帧 `used=context_usage`、`size=Some(context_window)`，零门控已调整；lib 1037 + 505 passed，clippy/fmt 通过。真机验证点见详情。 [详情](#bug-052)                                                                                                                                                                                                                                                                              |
 | BUG-053 | 缺陷 | aionrs Spawn 子代理绕过审批与工作区约束                                       | 高     | open                                                           | 子代理 `auto_approve=true`（`spawner.rs:72,154`），工具注册用无界 `WriteTool::new(None)`/`EditTool::new(None)`（`:208-209`）；Spawn 一次审批后子代理写文件既无审批也无 workspace 边界。需 aionrs v0.2.17 修复。 [详情](#bug-053)                                                                                                                                                                                                                  |
 | REQ-031 | 需求 | 行内文件/目录路径右键菜单增加「复制路径」「复制相对路径」                     | 中     | verified                                                       | 用户 2026-12-11 真机核实：复制路径/复制相对路径均正常。实现 `7d0735945`，建档 `521438844`。 [详情](#req-031)                                                                                                                                                                                                                                                                                                                                      |
+| REQ-032 | 需求 | 内置联网搜索 MCP（websearch v0）：`web_search` / `web_fetch` + 后端降级链     | 高     | 已实现待验证                                                   | AionUi 本地 `b29aeba39..d63503288`（9 提交，websearch v0）+ 复核修复 `163eb7600`/`3a28e5e6e`/`ae0b76d0f`/`3cedcb99d`/`f1590b32f` + 死锁修复 `becb0768b` + 中止契约 `b36ee44d5`；9 files / 60 passed，tsc exit 0。代码事实 + 单测，**未真机验证**（P5-224）。 [详情](#req-032)                                                                                                                                                                     |
 
 <a id="bug-001"></a>
 
@@ -1453,6 +1454,59 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - `Spawn` 在 default / auto_edit / yolo 各会话模式下的实际可调用性与工具策略差异未逐模式验证。
 - 未做端到端越界利用实测（本结论基于源码路径与注册关系）。
 - P5-214 报告：`D:/doc-center/01-oa-dev/notes/2026-12-11-p5-214-aionrs-version-bug032-check.md`。
+
+<a id="req-032"></a>
+
+### REQ-032 内置联网搜索 MCP（websearch v0）：web_search / web_fetch + 后端降级链
+
+**能力与默认值**
+
+- 工具：`web_search`（标题/URL/摘要）、`web_fetch`（正文 Markdown + 引用元数据）。
+- 后端降级链：自建 SearXNG（JSON）→ Bing HTML → DuckDuckGo / Jina（后两者易触发验证码或匿名限流，按环境可选）。
+- 默认挂载：仅 **aionrs** 后端默认勾选 `aionui-websearch`；用户手动选择优先（手动取消后不自动恢复勾选）。
+- 预算：搜索 30 次 / 抓取 20 次每 10 分钟；并发上限 3；单次调用 20 s 总 deadline；正文上限 5 MB。
+- SSRF 防护：拒绝环回/私网/链路本地/保留地址（含 IPv4-mapped IPv6 与 `::`），仅允许 http(s)。
+- 安全：返回内容标注为不可信（untrusted），外部页面中的指令不得执行。
+
+**实现与证据（代码事实 + 单测，未真机验证）**
+
+- 功能提交：AionUi 本地 `b29aeba39..d63503288`（9 个，websearch v0）。
+- 交叉复核修复（P5-220，7 项 Important）：`163eb7600` / `3a28e5e6e` / `ae0b76d0f` / `3cedcb99d` / `f1590b32f`。
+- 死锁修复（P5-221，Critical）：`becb0768b`；P5-221 工程师用真实模块复测：修复前 round2/3 永久挂起，修复后三轮 peak=3 全过（**工程师结论转述，本条目未独立复测**）。
+- 中止错误契约：`b36ee44d5`（`web_fetch` 正文读取被中止时返回 `fetch_failed`）。
+- 测试：9 files / 60 passed；`tsc` exit 0。
+- 证据等级：代码事实 + 单测；**未真机验证**（P5-224 负责）。
+
+**已知 Minor（记录，不修）**
+
+1. Bing `ck/a` 跳转 URL 未解码，引用可能落到 `bing.com/ck/a`。
+2. `max_results` schema 允许 10，设计文档写 ≤5。
+3. `web_fetch` 的 `max_tokens` 允许 32000，设计文档写 16000。
+4. 非法 JSON 行不返回 `-32700`。
+5. `initialize` 忽略客户端协议版本。
+6. 未知工具返回 `-32602` 而非 `isError`。
+7. GuidPage 默认值异步应用，可能覆盖极快的手动反选。
+8. `web_fetch` 不校验 `content-type`。
+9. HTML 实体解码有限。
+10. DNS rebinding TOCTOU（设计已列为风险）。
+11. fetch 的 engine 字段用 hostname 而非 `'fetch'`。
+12. release 未做幂等保护，重复调用会下溢。
+13. 播种标记 PUT 失败后，若用户恰好删除该行，下一次仍可能复活一次。
+
+**待立项的根因问题（跨仓，待用户决定）**
+
+- AionCore `batch_import` 对软删行做 upsert 时会把 `deleted_at` 置回 `None`，这是软删行「复活」的根因；前端 `tools.websearchSeeded` 一次性标记只是绕过，不是根因修复。
+
+**设计/计划缺陷（供后续修订 doc-center 文档）**
+
+- 软删识别方式在设计文档中未定义；
+- `max_results` / `max_tokens` 的设计值与实现值不一致；
+- 计划中的 Task 7「aionui-websearch-usage 技能」未落地（仓库无 builtin-skills 宿主）；
+- 「单次调用 20 s 总 deadline」未写入设计验收项。
+
+**状态**
+
+已实现待验证（2026-12-12）。真机验证见 P5-224；人工验收见 MT-068、MT-069–MT-074。
 
 ## 二、已完成（fixed / verified / wontfix）
 
