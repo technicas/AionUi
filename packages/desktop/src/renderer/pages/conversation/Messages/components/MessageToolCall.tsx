@@ -8,7 +8,10 @@ import type { IMessageToolCall } from '@/common/chat/chatLib';
 import { normalizeToolCall } from '@/common/chat/normalizeToolCall';
 import type { NormalizedToolStatus } from '@/common/chat/normalizeToolCall';
 import FileChangesPanel from '@/renderer/components/base/FileChangesPanel';
+import FilePreview from '@/renderer/components/media/FilePreview';
+import { useConversationContextSafe } from '@/renderer/hooks/context/ConversationContext';
 import { useDiffPreviewHandlers } from '@/renderer/hooks/file/useDiffPreviewHandlers';
+import { isPathInsideWorkspace, resolveMessageFilePath } from './fileMarker';
 import { parseDiff } from '@/renderer/utils/file/diffUtils';
 import { Badge } from '@arco-design/web-react';
 import { IconDown, IconRight } from '@arco-design/web-react/icon';
@@ -57,6 +60,7 @@ const ReplacePreview: React.FC<{ message: IMessageToolCall }> = ({ message }) =>
 const MessageToolCall: React.FC<{ message: IMessageToolCall }> = ({ message }) => {
   const { name } = message.content;
   const [expanded, setExpanded] = useState(false);
+  const conversationContext = useConversationContextSafe();
 
   if (name === 'replace' || name === 'Edit') {
     return <ReplacePreview message={message} />;
@@ -66,6 +70,20 @@ const MessageToolCall: React.FC<{ message: IMessageToolCall }> = ({ message }) =
   if (!normalized) {
     return <div className='text-t-primary'>{name}</div>;
   }
+
+  /**
+   * 直连工具结果的图片（AionCore `5c7c934a`）：只渲染 workspace 内的路径；workspace 外
+   * 降级为文本路径，不挂 FilePreview、不请求 `/api/fs/image-base64`（与 #4268 一致）。
+   *
+   * Direct tool-result images: render only paths inside the workspace. Out-of-workspace
+   * paths degrade to text and never mount FilePreview, so no image request is made.
+   */
+  const imagePath = normalized.imagePath
+    ? resolveMessageFilePath(normalized.imagePath, conversationContext?.workspace)
+    : undefined;
+  const renderableImagePath =
+    imagePath && isPathInsideWorkspace(imagePath, conversationContext?.workspace) ? imagePath : undefined;
+  const outsideImagePath = imagePath && !renderableImagePath ? imagePath : undefined;
 
   const hasDetail = normalized.input || normalized.output;
 
@@ -96,6 +114,20 @@ const MessageToolCall: React.FC<{ message: IMessageToolCall }> = ({ message }) =
           </span>
         )}
       </div>
+      {renderableImagePath && (
+        <div className='m-l-20px m-t-6px' data-testid='tool-call-image'>
+          <FilePreview path={renderableImagePath} onRemove={() => undefined} readonly />
+        </div>
+      )}
+      {outsideImagePath && (
+        <div
+          className='m-l-20px m-t-4px text-12px text-t-secondary break-all'
+          data-testid='tool-call-image-path'
+          title={outsideImagePath}
+        >
+          {outsideImagePath}
+        </div>
+      )}
       {expanded && hasDetail && (
         <div className='tool-detail-panel m-l-20px m-t-4px'>
           {normalized.input && (

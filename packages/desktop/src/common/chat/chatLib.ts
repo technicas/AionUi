@@ -224,6 +224,13 @@ export type IMessageToolCall = IMessage<
     input?: Record<string, any>;
     output?: string;
     description?: string;
+    /**
+     * Image produced by a direct (non-ACP) tool call, e.g. a screenshot or chart.
+     * Backend contract (AionCore `5c7c934a`): `{ path, mime_type, source }`.
+     *
+     * 直连工具产生的图片结果（path/mime_type/source），供工具卡片渲染缩略图。
+     */
+    image?: { path: string; mime_type?: string; source?: string };
   }
 >;
 
