@@ -33,8 +33,26 @@
 | 2.2.2-fork.23 | 2026-12-12 | `d46f9356f` | `951a822f`    | AionUi `6ecc552a1..1dd77000a`（BUG-086 自适应轮询、BUG-062/086/059/081 档案、通知格式）+ 版本号提交；AionCore `3e42f455..951a822f`（3 提交：BUG-086/062、teardown 串行化）    | `3d023a790edc37fa2c6a87472edd3203304ddf098bcbaedaab58da19c0d02053`（正式包，本地构建） |
 | 2.2.2-fork.24 | 2026-12-12 | `96a7fd4e9` | `f805debf`    | AionUi `70394cad5..552ba1a06`（6 个台账提交：BUG-061/065/076/082 档案、BUG-087/055 入册）+ 版本号提交；AionCore `951a822f..f805debf`（4 提交：BUG-076/082/061/065）           | `d65342733353de29c0a82d6182bfcad4228e58a43dac73ff165fbd6911dcd1a8`（正式包，本地构建） |
 | 2.2.2-fork.25 | 2026-12-13 | `a4d44414b` | `6723aec4`    | AionUi `96a7fd4e9..506060e1d`（11 提交：BUG-088 前端修复、BUG-088/089 档案、REQ-023/P5-277 台账）+ 版本号提交；AionCore `f805debf..6723aec4`（2 提交：BUG-089、P5-277）       | `b673065381de5a7127313c6a7161926b1d78f7eeace4a4af78fb2ad4faecbb7c`（正式包，本地构建） |
+| 2.2.2-fork.26 | 2026-12-13 | `83012ae07` | `8eca7738`    | AionUi `77f3e100b..164cc8695`（2 提交：BUG-060/066/073 七节档案、A 类状态回填与台账）+ 版本号提交；AionCore `6723aec4..8eca7738`（3 提交：BUG-060、BUG-066、BUG-073）         | `845d55762e90f30c78829160b887798fca3bf785ce330461232c871b1f4f1928`（正式包，本地构建） |
 
 ## 2026-12-13
+
+### 04:34 正式包 2.2.2-fork.26（BUG-060 + BUG-066 + BUG-073）
+
+- 基线：代码基线 `164cc8695` / 出包提交 `83012ae07`（AionUi，本地，未推送）+ AionCore `8eca7738`（本地，未推送）
+- 内容：
+  - `f0bc0e77`（AionCore）：BUG-060 移除成员的在途工作终态化默认开启（`AIONUI_TEAM_REMOVE_SLOT_RECONCILE=0` 可回滚）；日志 `removed member's in-flight work terminalized via session reconcile`
+  - `7faa11b1`（AionCore）：BUG-066 Antigravity 超长 prompt 在 spawn 前快速失败（`ARGV_LENGTH_LIMIT=30000`），不截断；日志 `agy prompt is too long for a single command line`
+  - `8eca7738`（AionCore）：BUG-073 启动 `quick_check` + WAL checkpoint，损坏时写可恢复副本并拒绝运行（`AIONUI_DB_STARTUP_CHECK=0` 可关）；日志 `Database WAL checkpointed at startup`、`Database startup self-check failed`
+  - `164cc8695`、`8efbb4fac`（AionUi）：BUG-060/066/073 七节档案、A 类状态回填与台账
+- 版本：根 `package.json` → `2.2.2-fork.26`（提交 `83012ae07`）
+- 安装包：`D:\AionUi\.build\pack-out-p1100\AionUi-2.2.2-fork.26-win-x64.exe` 193,128,849 B
+- sha256：`845d55762e90f30c78829160b887798fca3bf785ce330461232c871b1f4f1928`
+- 打包内 aioncore：`9e7dc1759a2cbfd03c108b145ea55709ad2401f5ca0db908660b043af72791a6`（100,506,112 B；bundle p189 由 HEAD `8eca7738` 重建：cargo 3m38s、0 warning；`--version` 输出 0.2.2；managed-resources 沿用 p188，node 24.11.0）
+- 迁移：45 个迁移文件（`ls crates/aionui-db/migrations/*.sql | wc -l`），本包无新增迁移
+- 包内验证（实际输出）：`agy prompt is too long for a single command line` ×1、`Database WAL checkpointed at startup` ×3、`Database startup self-check failed` ×1、`removed member's in-flight work terminalized via session reconcile` ×4；latest.yml / 主程序 FileVersion / asar `package.json` 均 `2.2.2-fork.26`
+- 构建说明：安装包用 WMI 脱离回合的 cmd→node 进程构建，日志 `%TEMP%/aionui-fork26-nsis.log` 含 `✅ Build completed!`，完成标记 `aionui-fork26-nsis.exit` = `exit=0`，耗时 332s；前端构建 warning 3（fork.25 同为 3）
+- App：本轮未在构建前另存 `D:\AionUi\App` 快照（未核对 diff）；构建流程未包含任何对 App 的写入操作
 
 ### 00:03 正式包 2.2.2-fork.25（BUG-088 + BUG-089 + P5-277）
 
