@@ -75,6 +75,7 @@
 | BUG-011 | 队友回合被截断，长任务失败                                                 | 见 ISSUES [#bug-011](./ISSUES.md#bug-011) | 后端            | fixed                                            | —                 |
 | BUG-012 | CLI 报 `unrecognized_model: deepseek-flash[1m]`                            | 见 ISSUES [#bug-012](./ISSUES.md#bug-012) | 引擎（wontfix） | wontfix                                          | —                 |
 | BUG-032 | aionrs 安全核查：项目级 hooks 可致任意命令执行、项目配置可关闭审批、CLI 凭 | 见 ISSUES [#bug-032](./ISSUES.md#bug-032) | 引擎            | verified                                         | —                 |
+| BUG-088 | agent 已 idle 但 UI 仍显示处理中（计时增长）                               | 待查（记录时未诊断）                      | —               | open                                             | 见 #bug-088       |
 
 ## 说明
 

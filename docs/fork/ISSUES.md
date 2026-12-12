@@ -122,6 +122,7 @@
 | BUG-085 | 缺陷 | 清空 teammate 上下文后 UI 仍显示旧上下文占用（seed 把旧 usage 灌回新会话）                      | 中     | fixed（单测验证，真机待验）                                    | 用户 2026-12-12 14:49 实测：team_clear_agent_context 返回 completed，session_id e81078d1→6e19a8a5（后端会话已重建），但 06:49:34Z 日志 `compact: seeded context usage from persisted runtime state percent=Some(78)`，DB `context_usage={used:777783,size:1000000}` 未清除。 [详情](#bug-085)                                                                                                                                                     |
 | BUG-086 | 缺陷 | 成员工具执行期间团队状态显示 idle（右侧成员圆点灰、左侧团队图标不转圈）                         | 中     | fixed（单测验证，真机待验）                                    | P5-247 只读定位：团队状态只在 `crates/aionui-team/src/scheduler/state.rs:7-20` 写入；16:13 实测 `team_members` status=idle，同期 cargo/rustc 16:13:01、会话 8bc0fec8 16:13:02 进度 text；该工具执行在 CLI-initiated orphan turn（08:12:49 `background stream: CLI-initiated turn started claimed:false`，turn_023fecf3 08:13:03 Finish）中，不走团队调度器。 [详情](#bug-086)                                                                     |
 | BUG-087 | 缺陷 | 微信文件发送仅文本出站、入站媒体被丢弃（上游 #4331，评估待排期）                                | 中     | 已评估待排期                                                   | 上游 #4331（与 BUG-055 同源；P5-260 评估）：出站只发 text（`weixin/plugin.rs:155-166`、`api.rs:183-219`），入站纯媒体被丢（`plugin.rs:341-343,365`），`UnifiedOutgoingMessage` 媒体字段全仓无 `Some` 构造；AionCore 无 ilink 媒体实现（`getuploadurl` 等三字段零命中）。结论：可做，需 ilink 媒体链路 + aes/md-5，7–8 文件/15–20 测试，协议无官方文档，风险中高。 [详情](#bug-087)                                                                |
+| BUG-088 | 缺陷 | agent 已 idle 但 UI 仍显示「正在处理中…」且计时持续增长                                         | 中     | open                                                           | 2026-12-12 观察：会话 811124ce 回合 20:48:55 已 Finish/claim released/batch terminal/slot quiescent，DB `session_status=idle`；UI 仍显示「正在处理中…（137 分 14 秒）」且计时增长；12:49–14:16 无 `/run-state` 请求。判定 (b)：回合已结束、前端未清 running；具体漏清分支待定位。 [详情](#bug-088)                                                                                                                                                |
 
 <a id="bug-001"></a>
 
@@ -2142,6 +2143,56 @@ BUG-050（状态可见性，已修）、BUG-046（steer 入队时机）、REQ-02
 **关联**
 
 BUG-055（同一上游 #4331 原始入册）、BUG-056（飞书 post 富文本入站丢弃，同类渠道媒体缺口）。
+
+<a id="bug-088"></a>
+
+### BUG-088 agent 已 idle 但 UI 仍显示「正在处理中…」且计时持续增长
+
+**现象**
+
+- 用户截图（2026-12-12 约 23:0x，Lead 提供）：诊断工程师会话底部显示「正在处理中…（137 分 14 秒）」，持续时间持续增长。
+- 同期 `team_members` 该 slot 为 `idle`；DB 会话 811124ce 最新消息 20:48:54（text）、`acp_session.session_status=idle`、`last_active_at 20:48:55`。
+- Lead 另一会话 176417eb（23:11:45 turn 开始、23:11:48 首可见输出、23:11:51 tool_call；DB idle）UI 显示「正在处理中……已排队 1 条」。
+
+**证据（只读）**
+
+- AionCore 日志（UTC；本地 +8）：
+  - `12:48:29.134Z feedback.runtime.turn_start` turn_85eaf216（conv 811124ce）。
+  - `12:48:55.182Z feedback.runtime.turn_terminal event_type=Finish elapsed_ms=26049 error_code=None`。
+  - `12:48:55.186Z conversation runtime turn claim released`。
+  - 同段 `team work batch terminal` → `team.agentStatusChanged status=idle` → `team work slot quiescent`（slot 01a26468-7fdc-7ac2-8d8d-0e3a1353915c）。
+  - `12:48:55.389Z message lifecycle echo phase=Completed`。
+- DB：`session_status=idle`、last_active 20:48:55（Lead 核实）。
+- API 调用（12:49:00–14:16:00Z）：811124ce 的 messages/slash-commands/config-options 有请求，但**没有** `/api/teams/{id}/run-state` 请求；全天 run-state 请求在 12:02:03Z 之后直接跳到 14:16:03Z。
+- 代码：
+  - 后端终态：`terminalize_batch` 置 `slot.active=None` 并 `publish_slot_work_snapshot`（`crates/aionui-team/src/work_coordinator/coordinator.rs:976-1002`）；快照 idle 判定在 `work_coordinator/snapshot.rs:118-160`；`get_run_state` 从内存 snapshot 返回（`crates/aionui-team/src/service.rs:2328-2355`）。
+  - 前端团队路径：`buildTeamSendRuntime` 的 `loading` 由 `isTeamWorkProcessing(work)` 决定（`packages/desktop/src/renderer/pages/team/components/teamSendRuntime.ts:188-203`）；`slotWork` 来自 `useTeamRunView`。其孤儿对账 `hasOrphanedProcessingWork` 在 `state.activeRun` 存在时直接 false（`hooks/useTeamRunView.ts:96-111`），对账 effect 500ms 后跑一次、失败重试（`:281-300`）。
+  - 前端非团队路径：`useAcpMessage` 在 `finish` 事件清 running/aiProcessing（`platforms/acp/useAcpMessage.ts:385-390`）；hydration 若读到 `is_processing=true` 会置 running 并恢复计时（`:664-672`），此后无周期性复核。
+  - 计时：`ThoughtDisplay` 用 `startedAtMs` 每秒 `Date.now()-startedAtMs`（`components/chat/ThoughtDisplay.tsx:58-110,140-150`）；团队 `startedAtMs=work.active_turn_started_at_ms`（`teamSendRuntime.ts:203`）。
+
+**判定 (a)/(b)**
+
+- (a) 回合真实未结束：**否**。Finish、claim released、batch terminal、slot quiescent、DB idle 均在 20:48:55 完成，之后无该会话 turn 日志（直到 23:12 的新回合）。
+- (b) 回合已结束、前端未清 running：**是（主结论）**。UI 计时从 20:48 起累计，后端已 idle。
+- 具体漏清分支（推断，未定）：
+  1. 团队路径：`slotWorkChanged` 帧丢失 + `activeRun` 残留非终态 → `hasOrphanedProcessingWork` 不触发，`useTeamRunView` 不再 reconcile；与「停滞区间无 `/run-state` 请求」一致。
+  2. 非团队路径：视图在回合运行中打开（hydration 置 running），但 `finish` 帧未到达 → 无周期性复核；同样符合「无 run-state 请求」。
+  - 现有证据无法区分两者：需 renderer console（`[Renderer:teamRunView]` / `[RequestTrace]`）或复现时观察 `/run-state` 是否被调用。
+
+**影响**
+
+- 用户误以为会话仍在执行，无法判断何时可发消息；计时无上限增长。
+
+**修复方向（不实现）**
+
+1. 前端加有界自愈：running/loading 时若后端 `is_processing=false` 或 `get_run_state` 无 active work，清状态并 `endConversationTurn`（团队/非团队各一处）。
+2. 团队 `useTeamRunView` 的孤儿对账不要因 `activeRun` 存在而跳过；对活跃 slot 做低频 reconcile（如 30s）直到清空。
+3. 检查 run-less batch 是否缺少可清 slotWork 的 run 事件；`slotWorkChanged` 后端已发（debug 日志），但前端没有断线补帧。
+4. 复盘 `finish` 帧丢失场景（WS 重连/订阅时序）。
+
+**与 BUG-076 的关系**
+
+- BUG-076 是 release claim 前等后台排空；本次 claim 与 Finish 同一秒释放、无后台等待日志，故不支持 BUG-076 相关（推断）。
 
 ## 二、已完成（fixed / verified / wontfix）
 
