@@ -58,6 +58,7 @@
 | BUG-051 | buildWithBuilder 单测在 EPERM 时删除真实 out/ 且不恢复备份                 | 见 ISSUES [#bug-051](./ISSUES.md#bug-051) | 测试            | fixed                                            | —                 |
 | BUG-052 | aionrs 压缩后用量指示器不下降（协议 Usage 只含 input/output/ca             | 见详述                                    | 后端            | fixed（待真机验证）                              | ./bugs/BUG-052.md |
 | BUG-061 | 团队 agent 30 分钟后僵尸：进程活、注册表空、Stop 无效（上游 #4374）        | 见详述                                    | 后端            | fixed（单测验证，真机待验）                      | ./bugs/BUG-061.md |
+| BUG-076 | ACP turn 提前释放致 empty_response（direct-Session 已修；上游 #4399）      | 见详述                                    | 后端            | fixed（单测验证，真机待验）                      | ./bugs/BUG-076.md |
 | BUG-082 | 团队内切模型后下一轮仍用旧模型（agy SetModel 空操作；上游 #4392）          | 见详述                                    | 后端            | fixed（单测验证，真机待验）                      | ./bugs/BUG-082.md |
 | BUG-062 | 高频 ensure 期间 TeamMcpRebuild 杀掉运行中回合（上游 #4352）               | 见详述                                    | 后端            | fixed（单测验证，真机待验）                      | ./bugs/BUG-062.md |
 | BUG-059 | 删团队后成员进程成孤儿（上游 #4250）                                       | 见详述                                    | 后端            | fixed（单测验证，真机待验）                      | ./bugs/BUG-059.md |
