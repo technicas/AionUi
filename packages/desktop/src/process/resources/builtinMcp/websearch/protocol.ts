@@ -92,6 +92,20 @@ export function createProtocolServer(options: { name: string; version: string; t
           return { jsonrpc: '2.0', id, result: toolCallResult(await tool.call(params.arguments ?? {})) }
         } catch (error) {
           const messageText = error instanceof Error ? error.message : String(error)
+          // Domain errors carry a stable code; return them as tool results so the
+          // agent can react to the code (retry, change query, stop) instead of a
+          // generic JSON-RPC failure. Other errors stay protocol-level.
+          const code = (error as { code?: unknown })?.code
+          if (typeof code === 'string') {
+            return {
+              jsonrpc: '2.0',
+              id,
+              result: {
+                content: [{ type: 'text', text: JSON.stringify({ error: { code, message: messageText } }) }],
+                isError: true,
+              },
+            }
+          }
           return { jsonrpc: '2.0', id, error: { code: -32603, message: messageText } }
         }
       }

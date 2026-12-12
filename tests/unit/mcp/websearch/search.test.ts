@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { parseBingHtml, parseSearxngJson } from '../../../../packages/desktop/src/process/resources/builtinMcp/websearch/search'
+import { parseBingHtml, parseSearxngJson, searchWeb } from '../../../../packages/desktop/src/process/resources/builtinMcp/websearch/search'
 
 const fixture = (name: string): string => readFileSync(join(__dirname, 'fixtures', name), 'utf8')
 
@@ -29,5 +29,45 @@ describe('web_search parsers', () => {
   it('returns an empty list for empty input', () => {
     expect(parseBingHtml('')).toEqual([])
     expect(parseSearxngJson('{}')).toEqual([])
+  })
+})
+
+describe('searchWeb degraded chain', () => {
+  it('falls back to Bing when SearXNG returns no results', async () => {
+    const fetchImpl = (async (input: string | URL) => {
+      const url = String(input)
+      if (url.includes('searx.example')) return new Response('{"results":[]}')
+      return new Response(fixture('bing.html'))
+    }) as typeof fetch
+    const results = await searchWeb(
+      { query: 'rtx 5060 ti' },
+      {
+        fetchImpl,
+        env: { AIONUI_WEBSEARCH_SEARXNG_URL: 'https://searx.example/search' },
+        retries: 1,
+      }
+    )
+    expect(results[0].engine).toBe('bing')
+  })
+
+  it('retries a failed request', async () => {
+    let calls = 0
+    const fetchImpl = (async () => {
+      calls += 1
+      if (calls === 1) throw new Error('network')
+      return new Response(fixture('bing.html'))
+    }) as typeof fetch
+    const results = await searchWeb({ query: 'rtx' }, { fetchImpl, env: {}, retries: 2 })
+    expect(results.length).toBeGreaterThan(0)
+    expect(calls).toBe(2)
+  })
+
+  it('raises search_unavailable when every backend fails', async () => {
+    const fetchImpl = (async () => {
+      throw new Error('down')
+    }) as typeof fetch
+    await expect(searchWeb({ query: 'x' }, { fetchImpl, env: {}, retries: 1 })).rejects.toMatchObject({
+      code: 'search_unavailable',
+    })
   })
 })

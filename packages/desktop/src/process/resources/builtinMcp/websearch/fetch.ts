@@ -1,9 +1,12 @@
 /**
  * `web_fetch`: download a public page, strip chrome and scripts, return
- * readable text with citation metadata. SSRF guard rejects local and private
- * targets; blocked (captcha/login) pages are reported, never mined.
+ * readable text with citation metadata. The SSRF guard rejects local, private
+ * and link-local targets — including IPv4-mapped IPv6, hostnames that resolve
+ * to private addresses, and redirect chains that land on one. Blocked
+ * (captcha/login) pages are reported, never mined.
  */
 
+import { promises as dns } from 'node:dns'
 import type { FetchResult } from '../websearchServer'
 
 export interface FetchArgs {
@@ -16,6 +19,7 @@ export interface FetchDeps {
   timeoutMs?: number
   maxBytes?: number
   now?: () => Date
+  lookupImpl?: (hostname: string) => Promise<Array<{ address: string; family: number }>>
 }
 
 export class FetchError extends Error {
@@ -32,6 +36,7 @@ const BROWSER_UA =
 const DEFAULT_TIMEOUT_MS = 20_000
 const DEFAULT_MAX_BYTES = 5 * 1024 * 1024
 const DEFAULT_MAX_TOKENS = 16_000
+const MAX_REDIRECTS = 5
 const CHARS_PER_TOKEN = 4
 const BLOCK_MARKERS = [
   'captcha',
@@ -41,6 +46,7 @@ const BLOCK_MARKERS = [
   'enable javascript and cookies',
   'sign in to continue',
 ]
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 
 function isPrivateIpv4(hostname: string): boolean {
   const parts = hostname.split('.').map((part) => Number(part))
@@ -55,6 +61,29 @@ function isPrivateIpv4(hostname: string): boolean {
   return false
 }
 
+function stripBrackets(host: string): string {
+  return host.replace(/^\[/, '').replace(/\]$/, '')
+}
+
+function isPrivateAddress(hostname: string): boolean {
+  const host = stripBrackets(hostname).toLowerCase()
+  if (host === '::1' || host === '0:0:0:0:0:0:0:1') return true
+  // IPv4-mapped IPv6: WHATWG normalizes `::ffff:127.0.0.1` to `::ffff:7f00:1`.
+  // Reject every mapped form outright — public IPv4-mapped URLs are vanishingly
+  // rare and the safe failure is to refuse.
+  if (host.startsWith('::ffff:') || host.startsWith('0:0:0:0:0:ffff:')) return true
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(host)
+  if (mapped) return isPrivateIpv4(mapped[1])
+  // IPv6 unique-local (fc00::/7) and link-local (fe80::/10)
+  if (host.startsWith('fc') || host.startsWith('fd')) return true
+  if (/^fe[89ab]/.test(host)) return true
+  return isPrivateIpv4(host)
+}
+
+function isIpLiteral(host: string): boolean {
+  return /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(':')
+}
+
 export function assertSafeUrl(rawUrl: string): void {
   let parsed: URL
   try {
@@ -65,12 +94,30 @@ export function assertSafeUrl(rawUrl: string): void {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new FetchError('fetch_failed', `refusing non-http url: ${parsed.protocol}`)
   }
-  const host = parsed.hostname.toLowerCase()
-  if (host === 'localhost' || host === '::1' || host === '[::1]' || host === '0.0.0.0') {
-    throw new FetchError('fetch_failed', `refusing local host: ${host}`)
+  const host = stripBrackets(parsed.hostname).toLowerCase()
+  if (host === 'localhost' || host === '0.0.0.0' || isPrivateAddress(host)) {
+    throw new FetchError('fetch_failed', `refusing local or private host: ${host}`)
   }
-  if (isPrivateIpv4(host)) {
-    throw new FetchError('fetch_failed', `refusing private address: ${host}`)
+}
+
+async function assertSafeUrlResolved(
+  rawUrl: string,
+  lookupImpl: (hostname: string) => Promise<Array<{ address: string; family: number }>>
+): Promise<void> {
+  assertSafeUrl(rawUrl)
+  const host = stripBrackets(new URL(rawUrl).hostname).toLowerCase()
+  if (isIpLiteral(host)) return
+  let addresses: Array<{ address: string; family: number }>
+  try {
+    addresses = await lookupImpl(host)
+  } catch {
+    throw new FetchError('fetch_failed', `dns lookup failed: ${host}`)
+  }
+  if (addresses.length === 0) {
+    throw new FetchError('fetch_failed', `dns lookup returned no addresses: ${host}`)
+  }
+  if (addresses.some((entry) => isPrivateAddress(entry.address))) {
+    throw new FetchError('fetch_failed', `refusing host that resolves to a private address: ${host}`)
   }
 }
 
@@ -99,25 +146,38 @@ function toReadableText(html: string): string {
 }
 
 export async function fetchPage(args: FetchArgs, deps: FetchDeps = {}): Promise<FetchResult> {
-  assertSafeUrl(args.url)
   const fetchImpl = deps.fetchImpl ?? fetch
+  const lookupImpl = deps.lookupImpl ?? ((hostname: string) => dns.lookup(hostname, { all: true }))
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const maxBytes = deps.maxBytes ?? DEFAULT_MAX_BYTES
   const now = deps.now ?? (() => new Date())
   const maxTokens = Math.min(Math.max(args.max_tokens ?? DEFAULT_MAX_TOKENS, 500), 32_000)
 
-  let response: Response
-  try {
-    response = await fetchImpl(args.url, {
-      headers: { 'user-agent': BROWSER_UA, accept: 'text/html,application/xhtml+xml,text/plain' },
-      signal: AbortSignal.timeout(timeoutMs),
-      redirect: 'follow',
-    })
-  } catch (error) {
-    throw new FetchError('fetch_failed', error instanceof Error ? error.message : String(error))
+  let currentUrl = args.url
+  let response: Response | undefined
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    await assertSafeUrlResolved(currentUrl, lookupImpl)
+    try {
+      response = await fetchImpl(currentUrl, {
+        headers: { 'user-agent': BROWSER_UA, accept: 'text/html,application/xhtml+xml,text/plain' },
+        signal: AbortSignal.timeout(timeoutMs),
+        redirect: 'manual',
+      })
+    } catch (error) {
+      throw new FetchError('fetch_failed', error instanceof Error ? error.message : String(error))
+    }
+    if (!REDIRECT_STATUSES.has(response.status)) break
+    const location = response.headers.get('location')
+    if (!location) throw new FetchError('fetch_failed', `redirect without location from ${currentUrl}`)
+    currentUrl = new URL(location, currentUrl).toString()
+    response = undefined
+  }
+  if (!response) {
+    throw new FetchError('fetch_failed', `too many redirects (more than ${MAX_REDIRECTS})`)
   }
 
-  if (!response.ok) {
+  const isBlockStatus = response.status === 401 || response.status === 403 || response.status === 429
+  if (!response.ok && !isBlockStatus) {
     throw new FetchError('fetch_failed', `HTTP ${response.status}`)
   }
 
@@ -129,20 +189,23 @@ export async function fetchPage(args: FetchArgs, deps: FetchDeps = {}): Promise<
   const title = extractTitle(body)
   const text = toReadableText(body)
   const lower = text.toLowerCase()
-  if (text.length < 400 && BLOCK_MARKERS.some((marker) => lower.includes(marker))) {
+  if ((isBlockStatus || text.length < 400) && BLOCK_MARKERS.some((marker) => lower.includes(marker))) {
     throw new FetchError('blocked_page', 'the page requires a captcha or sign-in')
   }
+  if (isBlockStatus) {
+    throw new FetchError('fetch_failed', `HTTP ${response.status}`)
+  }
 
-  const engine = new URL(args.url).hostname
+  const engine = new URL(currentUrl).hostname
   const fetchedAt = now().toISOString()
   const truncated = text.slice(0, maxTokens * CHARS_PER_TOKEN)
 
   return {
     title,
-    url: args.url,
+    url: currentUrl,
     text: truncated,
     fetched_at: fetchedAt,
     engine,
-    citation: { title, url: args.url, fetched_at: fetchedAt, engine },
+    citation: { title, url: currentUrl, fetched_at: fetchedAt, engine },
   }
 }

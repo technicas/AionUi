@@ -18,7 +18,7 @@ import {
 import { BUILTIN_IMAGE_GEN_NAME, type IMcpServer, type IProvider } from '@/common/config/storage';
 import { getBuiltinMcpScriptPath, type ProcessConfig as ProcessConfigType } from './initStorage';
 import { migrateAssistantsToBackend } from './migrateAssistants';
-import { buildBuiltinWebsearchServer } from './builtinWebsearchServer';
+import { buildBuiltinWebsearchServer, reconcileBuiltinWebsearchTransport } from './builtinWebsearchServer';
 
 type ConfigFile = typeof ProcessConfigType;
 type MigrationStepResult = boolean;
@@ -440,28 +440,23 @@ async function ensureBootstrapMcpServersInDb(configFile: ConfigFile): Promise<vo
   }
 
   // Same self-heal as the browser record: the packaged script lives at an
-  // absolute path that changes when the app moves or is reinstalled.
+  // absolute path that changes when the app moves or is reinstalled. Only the
+  // script path is repaired; command, extra args and env stay user-editable.
   const existingWebsearchServer = existing.find((server) => server.name === BUILTIN_WEBSEARCH_MCP_NAME);
   let websearchServerUpdated = false;
-  if (existingWebsearchServer) {
-    const websearchTransportChanged = !isSameStdioTransport(
+  if (existingWebsearchServer && existingWebsearchServer.transport.type === 'stdio') {
+    const reconciled = reconcileBuiltinWebsearchTransport(
       existingWebsearchServer.transport,
-      websearchServer.transport
+      getBuiltinMcpScriptPath(BUILTIN_WEBSEARCH_SCRIPT)
     );
-    const websearchJsonChanged = existingWebsearchServer.original_json !== websearchServer.original_json;
-    if (websearchTransportChanged || websearchJsonChanged) {
+    if (reconciled) {
       console.info(
-        '[Migration] websearch MCP path drifted, server id: %s, transport changed: %s, json changed: %s',
-        existingWebsearchServer.id,
-        websearchTransportChanged ? 'yes' : 'no',
-        websearchJsonChanged ? 'yes' : 'no'
+        '[Migration] websearch MCP script path drifted, repairing args[0], server id: %s',
+        existingWebsearchServer.id
       );
       await mcpService.updateServer.invoke({
         id: existingWebsearchServer.id,
-        data: {
-          transport: websearchServer.transport,
-          original_json: websearchServer.original_json,
-        },
+        data: reconciled,
       });
       websearchServerUpdated = true;
     }

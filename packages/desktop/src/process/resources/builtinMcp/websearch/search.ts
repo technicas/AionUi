@@ -21,6 +21,7 @@ export interface SearchDeps {
 }
 
 export class SearchUnavailableError extends Error {
+  readonly code = 'search_unavailable'
   constructor(message: string) {
     super(message)
     this.name = 'SearchUnavailableError'

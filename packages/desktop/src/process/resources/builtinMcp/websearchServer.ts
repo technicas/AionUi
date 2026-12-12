@@ -99,9 +99,13 @@ export function withBudget(handlers: WebsearchHandlers): WebsearchHandlers {
   const seen = new SeenQueries()
   return {
     search: async (args) => {
+      // Duplicate check first: a repeat must not spend budget, and a failed
+      // search must not poison the query for the rest of the window.
+      seen.checkDuplicate(args.query, { site: args.site, freshness: args.freshness })
       budget.takeSearch()
-      seen.checkAndRecord(args.query)
-      return handlers.search(args)
+      const result = await handlers.search(args)
+      seen.record(args.query, { site: args.site, freshness: args.freshness })
+      return result
     },
     fetch: async (args) => {
       budget.takeFetch()

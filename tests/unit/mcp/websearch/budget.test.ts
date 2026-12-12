@@ -73,4 +73,26 @@ describe('budgeted handlers', () => {
     await budgeted.search({ query: 'RTX 5060 Ti' })
     await expect(budgeted.search({ query: 'rtx 5060 ti' })).rejects.toMatchObject({ code: 'duplicate_query' })
   })
+
+  it('does not record a query whose search failed', async () => {
+    let attempts = 0
+    const budgeted = withBudget({
+      ...handlers,
+      search: async () => {
+        attempts += 1
+        if (attempts === 1) throw new Error('transient network failure')
+        return []
+      },
+    })
+    await expect(budgeted.search({ query: 'same query' })).rejects.toThrow('transient')
+    await expect(budgeted.search({ query: 'same query' })).resolves.toEqual([])
+  })
+
+  it('treats site and freshness variants as different queries', () => {
+    const seen = new SeenQueries()
+    seen.record('rtx 5060 ti', { site: 'nvidia.com' })
+    expect(seen.seen('rtx 5060 ti', { site: 'nvidia.com' })).toBe(true)
+    expect(seen.seen('rtx 5060 ti', { site: 'tomshardware.com' })).toBe(false)
+    expect(seen.seen('rtx 5060 ti')).toBe(false)
+  })
 })

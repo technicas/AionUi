@@ -59,25 +59,51 @@ function normalizeQuery(query: string): string {
   return query.trim().toLowerCase().replace(/\s+/g, ' ')
 }
 
+export interface SeenQueryOptions {
+  site?: string
+  freshness?: string
+}
+
+function queryKey(query: string, options?: SeenQueryOptions): string {
+  return [normalizeQuery(query), options?.site ?? '', options?.freshness ?? ''].join('\u0001')
+}
+
 /**
- * Duplicate-query guard. Entries persist for the MCP connection's lifetime:
- * a long session that re-asks the same question is still a loop worth stopping.
+ * Duplicate-query guard. Entries live for the 10-minute budget window and the
+ * key includes site/freshness so a refined search is not mistaken for a repeat.
+ * A query is recorded only after a successful search.
  */
 export class SeenQueries {
-  private readonly seenKeys = new Set<string>()
+  private readonly seenAt = new Map<string, number>()
 
-  seen(query: string): boolean {
-    return this.seenKeys.has(normalizeQuery(query))
+  constructor(private readonly now: () => number = Date.now) {}
+
+  private sweep(): void {
+    const at = this.now()
+    for (const [key, recordedAt] of this.seenAt) {
+      if (at - recordedAt >= WINDOW_MS) this.seenAt.delete(key)
+    }
   }
 
-  record(query: string): void {
-    this.seenKeys.add(normalizeQuery(query))
+  seen(query: string, options?: SeenQueryOptions): boolean {
+    this.sweep()
+    return this.seenAt.has(queryKey(query, options))
   }
 
-  checkAndRecord(query: string): void {
-    if (this.seen(query)) {
+  record(query: string, options?: SeenQueryOptions): void {
+    this.sweep()
+    this.seenAt.set(queryKey(query, options), this.now())
+  }
+
+  /** Throw duplicate_query if already seen; do not record. */
+  checkDuplicate(query: string, options?: SeenQueryOptions): void {
+    if (this.seen(query, options)) {
       throw new BudgetError('duplicate_query', `this query was already searched: ${normalizeQuery(query)}`)
     }
-    this.record(query)
+  }
+
+  checkAndRecord(query: string, options?: SeenQueryOptions): void {
+    this.checkDuplicate(query, options)
+    this.record(query, options)
   }
 }

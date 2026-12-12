@@ -83,6 +83,8 @@ const GuidPage: React.FC = () => {
   const [guidEnabledSkills, setGuidEnabledSkills] = useState<string[] | undefined>(undefined);
   const [availableMcpServers, setAvailableMcpServers] = useState<IMcpServer[]>([]);
   const [guidSelectedMcpServerIds, setGuidSelectedMcpServerIds] = useState<string[] | undefined>(undefined);
+  /** Set when the user toggles an MCP server, so defaults never re-add one they removed. */
+  const manualMcpSelectionRef = useRef(false);
 
   useEffect(() => {
     ipcBridge.fs.listAvailableSkills
@@ -125,6 +127,7 @@ const GuidPage: React.FC = () => {
   }, []);
 
   const handleToggleMcpServer = useCallback((serverId: string) => {
+    manualMcpSelectionRef.current = true;
     setGuidSelectedMcpServerIds((prev) => {
       const current = prev ?? [];
       return current.includes(serverId) ? current.filter((id) => id !== serverId) : [...current, serverId];
@@ -457,6 +460,7 @@ const GuidPage: React.FC = () => {
         }
       }
       const websearchMountSwitch = (await getClientBusinessSetting('tools.websearchDefaultMount')) ?? true;
+      manualMcpSelectionRef.current = false;
       setGuidSelectedMcpServerIds(
         applyDefaultWebsearchMount(resolvedDefaults.mcpIds, {
           backend: effectiveBackend,
@@ -477,13 +481,37 @@ const GuidPage: React.FC = () => {
     agentSelection.setSelectedAcpModel,
     agentSelection.setSelectedMode,
     agentSelection.setSelectedThoughtLevelValue,
-    availableMcpServers,
     modelSelection.modelList,
     modelSelection.resetCurrentModel,
     modelSelection.setCurrentModel,
     selectedAssistantId,
     selectedAssistantDetail,
   ]);
+
+  // The MCP catalog can arrive after the assistant defaults were applied. Add
+  // the default websearch row once the catalog is available, and never fight a
+  // user who unticked it.
+  useEffect(() => {
+    if (manualMcpSelectionRef.current) return;
+    let cancelled = false;
+    void getClientBusinessSetting('tools.websearchDefaultMount')
+      .then((value) => {
+        if (cancelled) return;
+        setGuidSelectedMcpServerIds((prev) =>
+          applyDefaultWebsearchMount(prev, {
+            backend: agentSelection.selectedAssistantBackend,
+            servers: availableMcpServers,
+            switchOn: value ?? true,
+          })
+        );
+      })
+      .catch(() => {
+        /* settings read failure keeps the existing selection */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [availableMcpServers, agentSelection.selectedAssistantBackend]);
 
   const setGuidSelectedMode = useCallback(
     (mode: React.SetStateAction<string>) => {
