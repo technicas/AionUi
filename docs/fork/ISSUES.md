@@ -122,7 +122,7 @@
 | BUG-085 | 缺陷 | 清空 teammate 上下文后 UI 仍显示旧上下文占用（seed 把旧 usage 灌回新会话）                      | 中     | fixed（单测验证，真机待验）                                    | 用户 2026-12-12 14:49 实测：team_clear_agent_context 返回 completed，session_id e81078d1→6e19a8a5（后端会话已重建），但 06:49:34Z 日志 `compact: seeded context usage from persisted runtime state percent=Some(78)`，DB `context_usage={used:777783,size:1000000}` 未清除。 [详情](#bug-085)                                                                                                                                                     |
 | BUG-086 | 缺陷 | 成员工具执行期间团队状态显示 idle（右侧成员圆点灰、左侧团队图标不转圈）                         | 中     | fixed（单测验证，真机待验）                                    | P5-247 只读定位：团队状态只在 `crates/aionui-team/src/scheduler/state.rs:7-20` 写入；16:13 实测 `team_members` status=idle，同期 cargo/rustc 16:13:01、会话 8bc0fec8 16:13:02 进度 text；该工具执行在 CLI-initiated orphan turn（08:12:49 `background stream: CLI-initiated turn started claimed:false`，turn_023fecf3 08:13:03 Finish）中，不走团队调度器。 [详情](#bug-086)                                                                     |
 | BUG-087 | 缺陷 | 微信文件发送仅文本出站、入站媒体被丢弃（上游 #4331，评估待排期）                                | 中     | 已评估待排期                                                   | 上游 #4331（与 BUG-055 同源；P5-260 评估）：出站只发 text（`weixin/plugin.rs:155-166`、`api.rs:183-219`），入站纯媒体被丢（`plugin.rs:341-343,365`），`UnifiedOutgoingMessage` 媒体字段全仓无 `Some` 构造；AionCore 无 ilink 媒体实现（`getuploadurl` 等三字段零命中）。结论：可做，需 ilink 媒体链路 + aes/md-5，7–8 文件/15–20 测试，协议无官方文档，风险中高。 [详情](#bug-087)                                                                |
-| BUG-088 | 缺陷 | agent 已 idle 但 UI 仍显示「正在处理中…」且计时持续增长                                         | 中     | open                                                           | 2026-12-12 观察：会话 811124ce 回合 20:48:55 已 Finish/claim released/batch terminal/slot quiescent，DB `session_status=idle`；UI 仍显示「正在处理中…（137 分 14 秒）」且计时增长；12:49–14:16 无 `/run-state` 请求。判定 (b)：回合已结束、前端未清 running；具体漏清分支待定位。 [详情](#bug-088)                                                                                                                                                |
+| BUG-088 | 缺陷 | agent 已 idle 但 UI 仍显示「正在处理中…」且计时持续增长                                         | 中     | fixed（单测验证，真机待验）                                    | P5-271 记录；2026-12-12 会话 811124ce 回合 20:48:55 已 Finish/claim released/batch terminal/slot quiescent，DB idle，UI 仍「正在处理中…（137 分 14 秒）」。P5-272 修复 `9642bb2d2`：残留 run 抑制（teamSendRuntime）、团队对账去 activeRun 短路 + 30s 心跳（useTeamRunView）、非团队 30s is_processing 复核（useAcpMessage）；单测 142 passed（Lead 实跑）；真机未复验。 [详情](#bug-088)                                                         |
 
 <a id="bug-001"></a>
 
@@ -2183,16 +2183,21 @@ BUG-055（同一上游 #4331 原始入册）、BUG-056（飞书 post 富文本�
 
 - 用户误以为会话仍在执行，无法判断何时可发消息；计时无上限增长。
 
-**修复方向（不实现）**
+**修复（AionUi `9642bb2d2`）**
 
-1. 前端加有界自愈：running/loading 时若后端 `is_processing=false` 或 `get_run_state` 无 active work，清状态并 `endConversationTurn`（团队/非团队各一处）。
-2. 团队 `useTeamRunView` 的孤儿对账不要因 `activeRun` 存在而跳过；对活跃 slot 做低频 reconcile（如 30s）直到清空。
-3. 检查 run-less batch 是否缺少可清 slotWork 的 run 事件；`slotWorkChanged` 后端已发（debug 日志），但前端没有断线补帧。
-4. 复盘 `finish` 帧丢失场景（WS 重连/订阅时序）。
+1. 残留 run 抑制：`isResidualWorkFromSupersededRun`（`teamSendRuntime.ts:107-114`）判定 slot work 的 `team_run_id` 与当前 `activeRun.team_run_id` 不一致时，`loading=false`、`queuedCount=0`、`statusText=undefined`、`startedAtMs=null`（`:206-221`，`sessionStopped` 除外）。
+2. 团队对账去短路：`hasProcessingSlotWork` 不再因 `activeRun` 为真而返回 false（`useTeamRunView.ts:106-118`）；有 activeRun 走 30s 心跳（`ACTIVE_RUN_RECONCILE_MS`，`:29`），无 activeRun 走 500ms 孤儿对账（`:310-331`）。
+3. 非团队周期复核：`RUNNING_RECHECK_MS=30_000`（`useAcpMessage.ts:97`），running 期间每 30s 读 `getConversationOrNull`，`is_processing=false` 即清 running/aiProcessing 并 `markTurnEnded()`（`:717-752`）。
 
-**与 BUG-076 的关系**
+**验证**
+
+- 单测 6 files +265/-15：`teamSendRuntime.test.ts`、`useTeamRunView.dom.test.tsx`、`useAcpMessage.dom.test.ts` 覆盖三条路径；GREEN 142 passed（Lead 实跑记录，本次回填未重跑）。
+- 原始 137 分钟现场未复现；30s 为方向性复核间隔，最坏会多显示约 30s。
+
+**与 BUG-076 / BUG-089 的关系**
 
 - BUG-076 是 release claim 前等后台排空；本次 claim 与 Finish 同一秒释放、无后台等待日志，故不支持 BUG-076 相关（推断）。
+- BUG-089（P5-273 定位中）：/compact 被 aioncore 重启中断且无重试，属另一条 turn 终态缺陷，待入册。
 
 ## 二、已完成（fixed / verified / wontfix）
 
