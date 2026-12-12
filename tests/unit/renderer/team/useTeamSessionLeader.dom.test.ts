@@ -49,7 +49,7 @@ vi.mock('@/renderer/pages/team/utils/removeTeamAssistantWithCronCleanup', () => 
 }));
 
 import { useTeamSession } from '@/renderer/pages/team/hooks/useTeamSession';
-import { isLeaderSwapConflict } from '@/renderer/pages/team/hooks/teamLeaderErrors';
+import { classifyLeaderSwapError, isLeaderSwapConflict } from '@/renderer/pages/team/hooks/teamLeaderErrors';
 import { BackendHttpError } from '@/common/adapter/httpBridge';
 
 const team = {
@@ -61,13 +61,15 @@ const team = {
   ],
 } as unknown as TTeam;
 
-const conflict = () =>
+const errorResponse = (status: number, code: string) =>
   new BackendHttpError({
     method: 'PATCH',
     path: '/api/teams/team-1/agents/worker/role',
-    status: 409,
-    body: { success: false, error: 'busy', code: 'TEAM_RUN_ACTIVE' },
+    status,
+    body: { success: false, error: code, code },
   });
+
+const conflict = () => errorResponse(409, 'TEAM_RUN_ACTIVE');
 
 describe('useTeamSession.setLeader (#4269)', () => {
   beforeEach(() => {
@@ -102,5 +104,37 @@ describe('useTeamSession.setLeader (#4269)', () => {
   it('classifies conflict responses as the busy case', () => {
     expect(isLeaderSwapConflict(conflict())).toBe(true);
     expect(isLeaderSwapConflict(new Error('network'))).toBe(false);
+  });
+
+  it('classifies the backend error codes used by #4269', () => {
+    // Backend (AionCore ae1bb7f7): 409 TEAM_MEMBER_BUSY / TEAM_MEMBER_REMOVING.
+    expect(classifyLeaderSwapError(errorResponse(409, 'TEAM_MEMBER_BUSY'))).toBe('busy');
+    expect(classifyLeaderSwapError(errorResponse(409, 'TEAM_MEMBER_REMOVING'))).toBe('busy');
+    // 400 TEAM_ALREADY_LEADER gets its own message instead of the generic failure.
+    expect(classifyLeaderSwapError(errorResponse(400, 'TEAM_ALREADY_LEADER'))).toBe('alreadyLeader');
+    expect(classifyLeaderSwapError(errorResponse(404, 'NOT_FOUND'))).toBe('failed');
+    expect(classifyLeaderSwapError(new Error('network'))).toBe('failed');
+  });
+
+  it('does not refetch when the member is already the leader', async () => {
+    mocks.setAgentRoleInvoke.mockRejectedValue(errorResponse(400, 'TEAM_ALREADY_LEADER'));
+    const { result } = renderHook(() => useTeamSession(team, 'ready'));
+
+    await act(async () => {
+      await expect(result.current.setLeader('worker')).rejects.toMatchObject({ code: 'TEAM_ALREADY_LEADER' });
+    });
+
+    expect(mocks.mutateTeam).not.toHaveBeenCalled();
+  });
+
+  it('does not refetch when the member is busy or being removed', async () => {
+    mocks.setAgentRoleInvoke.mockRejectedValue(errorResponse(409, 'TEAM_MEMBER_BUSY'));
+    const { result } = renderHook(() => useTeamSession(team, 'ready'));
+
+    await act(async () => {
+      await expect(result.current.setLeader('worker')).rejects.toMatchObject({ status: 409 });
+    });
+
+    expect(mocks.mutateTeam).not.toHaveBeenCalled();
   });
 });

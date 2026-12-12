@@ -83,6 +83,7 @@
   },
   "setLeader": "设为 Leader",
   "setLeaderBusy": "团队运行中，结束后再切换 Leader",
+  "setLeaderAlreadyLeader": "该成员已是 Leader",
   "setLeaderSuccess": "已更换 Leader",
   "setLeaderFailed": "更换 Leader 失败",
   "currentLeader": "当前 Leader",

@@ -48,7 +48,7 @@ import { setCurrentProject } from '@/renderer/pages/conversation/explorer/curren
 import { setCurrentConversation } from '@/renderer/pages/conversation/explorer/currentConversationStore';
 import { getSnapshotConversationProjectId } from '@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync';
 import { isBackendHttpError } from '@/common/adapter/httpBridge';
-import { isLeaderSwapConflict } from './hooks/teamLeaderErrors';
+import { classifyLeaderSwapError } from './hooks/teamLeaderErrors';
 
 type Props = {
   team: TTeam;
@@ -1031,10 +1031,13 @@ const TeamPage: React.FC<Props> = ({ team }) => {
         await setLeader(slot_id);
         Message.success(t('team.setLeaderSuccess', { defaultValue: 'Leader changed' }));
       } catch (error) {
+        const kind = classifyLeaderSwapError(error);
         Message.error(
-          isLeaderSwapConflict(error)
-            ? t('team.setLeaderBusy', { defaultValue: 'Team is running; try again when it is idle' })
-            : t('team.setLeaderFailed', { defaultValue: 'Failed to change the leader' })
+          kind === 'alreadyLeader'
+            ? t('team.setLeaderAlreadyLeader', { defaultValue: 'This member is already the leader' })
+            : kind === 'busy'
+              ? t('team.setLeaderBusy', { defaultValue: 'Team is running; try again when it is idle' })
+              : t('team.setLeaderFailed', { defaultValue: 'Failed to change the leader' })
         );
       }
     },

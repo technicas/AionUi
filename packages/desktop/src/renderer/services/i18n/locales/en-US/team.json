@@ -83,6 +83,7 @@
   },
   "setLeader": "Make leader",
   "setLeaderBusy": "Team is running; try again when it is idle",
+  "setLeaderAlreadyLeader": "This member is already the leader",
   "setLeaderSuccess": "Leader changed",
   "setLeaderFailed": "Failed to change the leader",
   "currentLeader": "Current leader",

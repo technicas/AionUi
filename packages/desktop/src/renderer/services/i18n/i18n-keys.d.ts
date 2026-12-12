@@ -2906,6 +2906,7 @@ export type I18nKey =
   | 'team.rulesStatus.pending'
   | 'team.sendBox.placeholder'
   | 'team.setLeader'
+  | 'team.setLeaderAlreadyLeader'
   | 'team.setLeaderBusy'
   | 'team.setLeaderFailed'
   | 'team.setLeaderSuccess'
