@@ -63,7 +63,7 @@ export const BoundAssistantStack: React.FC<{ assistants: Assistant[]; max?: numb
         {shown.map((assistant, index) => (
           <div
             key={assistant.id}
-            className='overflow-hidden rounded-full border-2 border-solid border-bg-2'
+            className='overflow-hidden rounded-full border-2px border-solid border-2'
             style={{ marginInlineStart: index === 0 ? 0 : -7, zIndex: shown.length - index }}
           >
             <AssistantAvatar assistant={assistant} size={22} />
@@ -71,7 +71,7 @@ export const BoundAssistantStack: React.FC<{ assistants: Assistant[]; max?: numb
         ))}
         {overflow > 0 && (
           <div
-            className='flex items-center justify-center rounded-full border-2 border-solid border-bg-2 bg-fill-3 text-9px font-600 text-t-secondary'
+            className='flex items-center justify-center rounded-full border-2px border-solid border-2 bg-fill-3 text-9px font-600 text-t-secondary'
             style={{ width: 22, height: 22, marginInlineStart: -7 }}
           >
             +{overflow}

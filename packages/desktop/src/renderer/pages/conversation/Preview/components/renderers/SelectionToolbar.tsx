@@ -93,7 +93,7 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({ selectedText, selec
 
   return (
     <div ref={refs.setFloating} style={{ ...floatingStyles, zIndex: 99999 }}>
-      <div className='flex items-center gap-12px px-12px py-8px bg-[var(--color-bg-2)] rd-8px shadow-lg border-1 border-solid border-[var(--color-border-2)]'>
+      <div className='flex items-center gap-12px px-12px py-8px bg-[var(--color-bg-2)] rd-8px shadow-lg border-1px border-solid border-[var(--color-border-2)]'>
         <span className={itemClassName} onMouseDown={handleAddToChat}>
           {t('preview.addToChat')}
         </span>
