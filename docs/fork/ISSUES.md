@@ -55,7 +55,7 @@
 | BUG-029 | 缺陷 | capability::cli_process 两条 cwd 用例并发运行高概率失败（taskkill 竞态）                        | 低     | fixed                                                          | 根因不是并发顺序，而是 kill 已退出进程返回非零被映射为 Err；`33e2e0cb` 改为缺失进程视为成功（128 / 本地化 stderr / tasklist 兜底，`stderr_monitor.rs:62-122`）；P5-207：5 轮并发 14 passed + 全量 lib 1031 passed。 [详情](#bug-029)                                                                                                                                                                                                              |
 | REQ-021 | 需求 | 上下文占用达 60% 时提示模型择机压缩、75% 强制兜底                                               | 高     | fixed（核心路径已验证，MT-027 待验）                           | 用户需求：长会话上下文过长时自动压缩。实现：AionCore abc0d573/0109819a 新增 60% 提示与 75% 强制；a7fb2120 修「保底… [详情](#req-021)                                                                                                                                                                                                                                                                                                              |
 | REQ-022 | 需求 | 团队 Agent 向 Lead 汇报时可选是否发送 Windows 系统通知，默认关闭                                | 中     | fixed（AionUi 731292f6+80ae9e2，待出包目验）                   | 用户实测（2026-12-08）：团队里每个 teammate 回合结束都会弹 Windows 通知；团队场景下用户主要跟 Lead 交流，teammate 向… [详情](#req-022)                                                                                                                                                                                                                                                                                                            |
-| REQ-023 | 需求 | 主动压缩咨询：≥60% 时每回合停顿后由软件询问模型是否压缩（占用每涨 1% 问一次）                   | 高     | fixed                                                          | AionCore `36c4d02f`：不可见咨询回合（`crates/aionui-ai-agent/src/compact_policy.rs`，默认 60% 起始、1% 步长、NO_COMPACT 解析、should_consult 单测）；旧「每回合提示注入」已删除（源码无 `[AionCore]` 注入文本）。真机咨询链路见 BUG-041 QA 7/7。 [详情](#req-023)                                                                                                                                                                                 |
+| REQ-023 | 需求 | 主动压缩咨询：≥60% 时每回合停顿后由软件询问模型是否压缩（默认每回合问）                         | 高     | fixed                                                          | AionCore `36c4d02f` 实现不可见咨询回合（`compact_policy.rs`）；P5-277 `6723aec4` 改为 ≥60% **每回合**询问（`step_percent` 默认 0，非 0 可节流；60% 下限与 75% 强制不变）；旧「每回合提示注入」已删除；真机链路见 BUG-041 QA 7/7。 [详情](#req-023)                                                                                                                                                                                                |
 | BUG-030 | 缺陷 | aionui-file 两条目录树用例在 Windows 必失败（相对路径分隔符断言）                               | 低     | fixed                                                          | `33e2e0cb`：断言改为 `Path` 比较（`service.rs:1100-1104`），仍验证相对路径结构；P5-207 通过。对外 `relative_path` 契约是否要求正斜杠未核实，若需要另立需求。 [详情](#bug-030)                                                                                                                                                                                                                                                                     |
 | BUG-031 | 缺陷 | aionui-team 集成测试 3 条在 Windows 必失败（临时工作区路径断言写死 /）                          | 低     | fixed                                                          | `33e2e0cb`：断言改 `Path` components / `ends_with`（`session_service_integration.rs:3153-3160`）；P5-207 通过。 [详情](#bug-031)                                                                                                                                                                                                                                                                                                                  |
 | BUG-033 | 缺陷 | Markdown 表格列宽不自适应，长文本列被压得过窄                                                   | 中     | fixed（待打包实测）                                            | 预览面板中每列硬设 120px 下限，6 列时长文本的摘要列被压窄、靠换行撑高；同文件在其他 MD 编辑器列宽更合理。 [详情](#bug-033)                                                                                                                                                                                                                                                                                                                        |
@@ -530,7 +530,7 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 
 <a id="req-023"></a>
 
-### REQ-023 主动压缩咨询：≥60% 时每回合停顿后由软件询问模型是否压缩（占用每涨 1% 问一次）
+### REQ-023 主动压缩咨询：≥60% 时每回合停顿后由软件询问模型是否压缩（默认每回合问）
 
 **证据 / 根因**
 
@@ -546,6 +546,14 @@ PR604 已合，会话可建、消息正常；下一步试 ACK `{"toast":{"type":
 - 旧提示已删除：当前源码 grep `[AionCore]` 注入文本为空（本次核实）。
 - 真机链路：见 BUG-041（评估回合拿到模型真实回答，fork.6 双证 7/7）。
 - 状态：fixed（机制已实现；是否每次真机走到 60% 阈值按 BUG-041 验证记录，不标 verified）。
+
+**2026-12-12 行为调整（P5-277）**
+
+- 旧：占用 ≥60% 起，占用每涨 1% 才再问一次；模型回 `NO_COMPACT` 后，同一档位不再问，下一次要等占用涨到 N+1。
+- 新：占用 ≥60% 时，**每个回合 terminal 后都询问**；`AIONUI_COMPACT_CONSULT_STEP_PERCENT` 默认 `0`（每回合），`0` 是合法值；非 0 仍按增长步长节流。60% 下限与 75% 强制兜底不变；`last_consult_percent` 降为仅日志用途。
+- 关联：AionCore `6723aec4`「feat(compact): consult on every terminal after the start threshold」（2 files +50/−34；`compact_policy.rs` 默认 `step_percent=0`、允许 0，新增 `consult_asks_every_terminal_by_default` / `zero_consult_step_means_ask_every_terminal` 单测）；AionUi `5a9a4b430`（`FEATURES.md` 与 `features/compaction-consult.md` 已同步）。
+- 验证：`cargo test -p aionui-ai-agent` 1061 passed / 0 failed；fmt exit 0；clippy `-D warnings` exit 0（P5-277 实跑记录，本次台账未重跑）。
+- 状态：fixed（行为已实现；真机每回合咨询频率未复验）。
 
 <a id="bug-030"></a>
 
