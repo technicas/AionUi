@@ -78,6 +78,10 @@
 | BUG-088 | agent 已 idle 但 UI 仍显示处理中（计时增长）                               | 前端三处漏清：残留 run 未抑制、对账被 activeRun 短路、无周期复核；修复：残留抑制+30s 心跳+30s 复核；复发：Finish 后 30s 仍处理中、活跃 slot 无 30s run-state | 前端            | fixed（单测验证，真机待验）                      | 见 #bug-088       |
 | BUG-089 | /compact 在 aioncore 重启中丢失且无重试（60–70% 未生效）                   | 见 #bug-089；修复：pending_compact 持久化 + 启动重排一次、latch 按效应、静默重试≤2                                                                           | 后端            | fixed（单测验证，真机待验）                      | ./bugs/BUG-089.md |
 
+| BUG-060 | 移除成员后在途 batch 不终态、run 永久 Running（上游 #4279） | 见 #bug-060；修复：移除路径默认调用 cancel_work_for_removed_slot（开关默认开）；复发：移除后 run 仍 Running、缺终态化日志 | 后端 | fixed（单测验证，真机待验） | ./bugs/BUG-060.md |
+| BUG-066 | Antigravity 超长 prompt 作 argv 导致 spawn 失败（上游 #4294） | 见 #bug-066；修复：30000 单元预检 + ArgvTooLong 可操作错误，不截断；复发：仍报系统 spawn 错误而非 `agy prompt is too long` | 后端 | fixed（单测验证，真机待验） | ./bugs/BUG-066.md |
+| BUG-073 | Windows 重启后数据看似丢失、WAL 视图不一致（上游 #4339） | 见 #bug-073；修复：启动 quick/integrity_check + wal_checkpoint + 损坏备份；复发：无自检日志、数据再丢失 | 后端 | fixed（单测验证，真机待验） | ./bugs/BUG-073.md |
+
 ## 说明
 
 - 状态列沿用 ISSUES.md（含 `fixed（待真机验证）` 等限定词）。
