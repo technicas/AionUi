@@ -61,10 +61,17 @@ export function getStartOnBootStatus(): IStartOnBootStatus {
   }
 
   const settings = getLoginItemSettings();
-  const enabled =
-    process.platform === 'win32'
-      ? Boolean(settings.openAtLogin || settings.executableWillLaunchAtLogin)
-      : Boolean(settings.openAtLogin);
+  /**
+   * 只认 `openAtLogin`。不要把 `executableWillLaunchAtLogin` OR 进来：Electron 文档写明后者
+   * 忽略 `args`，只要该可执行文件以**任意**参数随登录启动就为 true。我们管理的是
+   * `--start-on-boot` 这一条，OR 会让关闭后开关又弹回开启（上游 #4281）。
+   *
+   * Only `openAtLogin` counts. Do not OR in `executableWillLaunchAtLogin`: Electron documents
+   * that it ignores `args` and is true when the executable would launch at login with ANY
+   * arguments. We manage the `--start-on-boot` entry specifically, so OR-ing it made the
+   * toggle bounce back on after disabling (upstream #4281).
+   */
+  const enabled = Boolean(settings.openAtLogin);
 
   return {
     supported: true,
@@ -85,7 +92,16 @@ export function setStartOnBootEnabled(enabled: boolean): IStartOnBootStatus {
     ...(process.platform === 'win32'
       ? {
           args: getStartOnBootWindowsArgs(),
-          enabled: true,
+          /**
+           * Windows 的 `enabled` 改的是 startup-approved 注册表键，默认 true；把它固定成
+           * `enabled: true` 会让「关闭」也保留一个已批准但 openAtLogin=false 的条目，读回时
+           * 状态不干净。这里跟随开关值，关闭时显式写 false（上游 #4281）。
+           *
+           * On Windows `enabled` flips the startup-approved registry key and defaults to
+           * true; hard-coding `enabled: true` left a stale approved entry after disabling.
+           * Mirror the toggle so turning off writes false explicitly (upstream #4281).
+           */
+          enabled,
         }
       : {}),
   });
