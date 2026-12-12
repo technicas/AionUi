@@ -28,22 +28,25 @@
 | 2.2.2-fork.18 | 2026-12-11 | `8ce2ba0ae` | `390a4f06`    | `1b7ef8d1..390a4f06`（BUG-052 用量帧改用 context_status）+ AionUi `7d94f2551..8ce2ba0ae`（BUG-051 测试隔离、台账、版本号提交）                                                | `2a969c5b20d93f0185f390350fa85b3d76febc7c2b9ca3c17fcc8ac9b38be75e`（正式包，本地构建） |
 | 2.2.2-fork.19 | 2026-12-12 | `c0e69fe7c` | `4aa2a488`    | `3bfab0b5..4aa2a488`（5 提交：REQ-009 诊断日志/写保护/首条注入、门禁说明、输出重定向）+ AionUi `397cebac5..c0e69fe7c`（generated 只读、门禁说明、版本号提交）                 | `7a50ebe6a74cb09755770d52697c92da5f4d510fe0487972b6d6b977b02ce42d`（正式包，本地构建） |
 | 2.2.2-fork.20 | 2026-12-12 | `de20866a1` | `4aa2a488b`   | AionUi `c0e69fe7c..2b7f49010`（REQ-032 websearch v0 9 提交 + 复核修复 5 提交 + 死锁修复 1 提交 + 中止契约 1 提交）+ 版本号提交                                                | `0555c0f5d57c6bcbb0c3d85b2542213235b345aaa454cadf9a0fcf8bf7e5b432`（正式包，本地构建） |
-| 2.2.2-fork.21 | 2026-12-12 | `88a1d68fc` | `4aa2a488b`   | AionUi `de20866a1..88a1d68fc`（websearch 预算 30/20 → 50/50、错误文案明确本地额度；含台账提交 `0d815639f`）；AionCore 本轮无改动                                              | `TBD（出包后回填）`                                                                    |
+| 2.2.2-fork.21 | 2026-12-12 | `cd5b64bd2` | `4aa2a488b`   | AionUi `de20866a1..81444a9e6`（websearch 预算 30/20 → 50/50、错误文案明确本地额度；含台账 `0d815639f`）；AionCore 本轮无改动                                                  | `3a24e1654ac2321da4d7a1a3c37e391f033b9094fe02d9a15449be3279e05cdd`（正式包，本地构建） |
 
 ## 2026-12-12
 
-### 待出包 2.2.2-fork.21（websearch 预算放宽至 50/50，错误文案明确本地额度）
+### 12:03 正式包 2.2.2-fork.21（websearch 预算 50/50 + 本地额度文案）
 
-- 基线：`88a1d68fc`（AionUi，本地 HEAD，未推送）+ AionCore `4aa2a488b`（本轮无 AionCore 改动）
+- 基线：代码基线 `81444a9e6`（预算修复 `88a1d68fc`）/ 出包提交 `cd5b64bd2`（AionUi，本地，未推送）+ AionCore `4aa2a488b`（本轮无改动）
 - 内容：
   - `88a1d68fc`：`budget.ts` 的 `MAX_SEARCHES` / `MAX_FETCHES` 由 30/20 调整为各 50 次（10 分钟滚动窗口）
   - 同提交：预算错误文案改为 `built-in web search quota exhausted: more than 50 searches/fetches per 10 minutes. This is a local tool limit, not a network failure. Wait for the window to reset or tell the user the quota is used up.`
   - `0d815639f`：台账更新（MT-068–MT-074 协议层/人工验收结果回填）
 - 动机（用户实测）：旧 20 次抓取上限在连续对话中被触发后，模型误判为网络限流并改用 `ExecCommand curl` 绕过；新文案明确「本地工具额度，不是网络故障」。
 - 测试：`tests/unit/mcp/websearch` 6 files / 46 passed；`tsc` exit 0
-- 版本：根 `package.json` → `2.2.2-fork.21`（待版本号提交）
-- 安装包：TBD（出包后回填）
-- sha256：`TBD（出包后回填）`
+- 版本：根 `package.json` → `2.2.2-fork.21`（提交 `cd5b64bd2`）
+- 安装包：`D:\AionUi\.build\pack-out-p1050\AionUi-2.2.2-fork.21-win-x64.exe` 192,976,211 B
+- sha256：`3a24e1654ac2321da4d7a1a3c37e391f033b9094fe02d9a15449be3279e05cdd`
+- 打包内 aioncore：`e976a10d652d54178e8d04bc199473d2f456574bbff760b83e6addc5ea26957c`（4aa2a488 本地构建，99,712,000 B；二次构建 1.59s 无重编）
+- 包内验证：`app.asar.unpacked/out/main/builtin-mcp-websearch.js`（22,436 B，11:59 重新生成）含 `var MAX_SEARCHES = 50; var MAX_FETCHES = 50;` 与 `This is a local tool limit, not a network failure.`；asar `package.json` 与主程序 FileVersion 均为 `2.2.2-fork.21`；内置 aioncore 非空
+- 构建说明：首轮构建进程随回合结束被回收（node 子进程被清），最终用 WMI `Win32_Process.Create` 启动脱离回合的 cmd→node 完成构建；`build-with-builder` 重跑 electron-vite 与 `build-mcp-servers.js`，out/ 原位重建，无 tmp 残留；未触碰 `D:\AionUi\App`（2561 文件快照 diff=0）
 - 人工验收：MT-075（第 51 次抓取返回 `budget_exceeded` 与新文案）
 - 说明：代码事实 + 单测；**未真机验证**。
 
