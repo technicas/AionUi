@@ -1630,6 +1630,7 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 证据等级：事实（修复代码与测试已核对）；上游现象（删团队后孤儿、手杀后重启、Hermes shell 挂 420s）**本地未复现**，仅见上游描述转述（doc-center `01-oa-dev/reports/2026-12-12-aionui-upstream-issues-analysis.md:226`）
 - 优先级：高
 - 状态：fixed（删除孤儿部分：单测验证，真机待验；AionCore `951a822f`）；环境变量部分结论见下，shell 缺变量另归 BUG-065/#4267
+- 当前状态（P5-288 审计）：已 fixed（`951a822f` 删团队进程回收；Hermes 环境变量部分见 BUG-065 `f805debf`），无需动作。
 - 修复：`remove_team` 全程持每团队成员锁 `add_agent_locks`，与 `ensure_session` 串行；`delete_team_conversation` 失败时 warn + 兜底 `kill_and_wait(TeamDeleted)`；逐成员删除后 sweep 再杀仍在 manager 的成员任务；teardown 3s 超时改为可观测 warn。
 - 环境变量结论：ACP/Hermes 成员预热走 `ensure_runtime_agent` → `apply_conversation_runtime_context`，固定注入 `AIONUI_USER_ID` / `AIONUI_CONVERSATION_ID` / `AIONUI_HELPER_BIN` / `AIONUI_BASE_URL` / `AIONUI_RUNTIME_TOKEN`；`team_capabilities.rs:26` 的 CLI 契约不要求 `SLOT_ID`/`AGENT_ID`，故未新增。若 Hermes shell 仍缺变量，属子进程继承问题（与 #4267 = BUG-065 同源），本修复不覆盖。
 - 测试：RED `remove_team_serializes_with_a_concurrent_ensure`（`service.rs:3856`）、`remove_team_kills_a_runtime_that_reappeared_during_teardown`（`:3918`）；回归 `remove_team_terminates_every_member_runtime`（`:3889`）、`ensure_after_remove_does_not_rebuild_members`（`:3954`）；集成 `d115_remove_team_kills_every_agent_process` 仍绿；aionui-team lib 546 + 集成 274 passed（提交记录，本次回填未重跑）。
@@ -1702,6 +1703,7 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 证据等级：推断（版本关系；未复现）
 - 优先级：中
 - 状态：open
+- 当前状态（P5-288 审计）：C 类，缺一次真实升级复现 + 安装器/DB 迁移日志。
 - 建议动作：复现一次升级，核对 userData/DB 迁移与保留。
 
 <a id="bug-065"></a>
@@ -1742,6 +1744,7 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 证据等级：推断（未复现）
 - 优先级：中
 - 状态：open
+- 当前状态（P5-288 审计）：C 类，缺团队 stdio 秒败日志（当前 snapshot 路径 `team_conversation_adapters.rs:635-677` 未能证明修复）。
 - 建议动作：核对 team spawn MCP 合并与队员进程中的 stdio 传输。
 
 <a id="bug-068"></a>
@@ -1754,6 +1757,7 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 证据等级：推断（fork 自建包是否复用同一产物未验证）
 - 优先级：中
 - 状态：open
+- 当前状态（P5-288 审计）：C 类，缺打包 npm 文件数与 `npx --version` 冒烟证据。
 - 建议动作：打包后校验 npm 文件数与 `npx --version` 冒烟。
 
 <a id="bug-069"></a>
@@ -1766,6 +1770,7 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 证据等级：事实（字符串不在 AionCore）+ 推断（aionrs 侧根因）
 - 优先级：中
 - 状态：open
+- 当前状态（P5-288 审计）：C 类，在 aionrs/CLI 侧；缺 aionrs 版本与现场日志（AionCore/AionUi grep `Cache full miss` 0 命中）。
 - 建议动作：在 aionrs 侧定位 TTL/cache 事件与最终文本投放。
 
 <a id="bug-070"></a>
@@ -1778,6 +1783,7 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 证据等级：推断（未复现）
 - 优先级：中
 - 状态：open
+- 当前状态（P5-288 审计）：C 类，记忆键在 CLI 侧；缺真机复现。
 - 建议动作：复现并检查 allow-always 记忆键覆盖范围。
 
 <a id="bug-071"></a>
@@ -1790,6 +1796,7 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 证据等级：推断（未复现）
 - 优先级：中
 - 状态：open
+- 当前状态（P5-288 审计）：C 类，缺成员挂起时的投递日志。
 - 建议动作：查投递确认与重试状态机，统一可见输出/工具/投递状态。
 
 <a id="bug-072"></a>
@@ -1827,6 +1834,7 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 证据等级：推断（未复现）
 - 优先级：中
 - 状态：open
+- 当前状态（P5-288 审计）：C 类，缺 Qoder/ACP 复现（成员级 ready 握手在 `service.rs:2229` 等）。
 - 建议动作：核对成员级就绪与 queued 重试策略。
 
 <a id="bug-075"></a>
@@ -1839,6 +1847,7 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 证据等级：推断（未复现）
 - 优先级：中
 - 状态：open
+- 当前状态（P5-288 审计）：C 类，缺网格复现；代码侧已有 tab 待审角标（`TeamTabs.tsx:185`）。
 - 建议动作：网格列内渲染权限卡，或提供全局待审批托盘/可点角标。
 
 <a id="bug-076"></a>
@@ -1868,6 +1877,7 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 证据等级：推断（未复现）
 - 优先级：低
 - 状态：open
+- 当前状态（P5-291 审计）：链路已核实正确，非本仓缺陷。前端 `model_settings[model].image_input`（`modelCapabilities.ts:75-96`）→ DB → `factory/aionrs.rs:145,496-517` → `:155` compat_overrides → `manager/aionrs/agent.rs:149-156` 显式值短路 catalog，`:162` 日志 `image_input_source=provider_settings`；aionrs 从不内联发图（`manager/aionrs/content.rs:6-28` 只发文本 + `[Attached files]` 路径），Enabled 的效应是 ViewImage 工具可用。剩余嫌疑：模型未调 ViewImage，或 `use_model` 键与前端保存键不一致（未验证）。需现场 `image_input_source=provider_settings` 日志与模型工具调用记录；未真机复现。
 - 建议动作：核对 capability override 是否传到 image_input resolver。
 
 <a id="bug-078"></a>
@@ -1880,6 +1890,7 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 证据等级：事实（部分）
 - 优先级：低
 - 状态：open
+- 当前状态（P5-288 审计）：C 类，`antigravity_hook.rs:101-119` 已加引号/JSON 转义；缺 Windows verbatim 真机。
 - 建议动作：Windows 真机验证 hooks.json 生成与转义。
 
 <a id="bug-079"></a>
@@ -1892,6 +1903,7 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 证据等级：推断（未复现）
 - 优先级：低
 - 状态：open
+- 当前状态（P5-288 审计）：C 类，`shell_env.rs:214-218` 已有 scoop shims，`spawn.rs` 支持 `.ps1`；缺 Pi+scoop 探测日志。
 - 建议动作：探测识别 scoop shim/包装器，或允许用户手选路径。
 
 <a id="bug-080"></a>
@@ -2155,6 +2167,8 @@ BUG-050（状态可见性，已修）、BUG-046（steer 入队时机）、REQ-02
 **状态**
 
 已评估待排期（2026-12-12 Lead 决定排期，不立即修）。本次无代码改动。
+
+- 当前状态（P5-288 审计）：B 类未修。出站 `weixin/plugin.rs:155-166` 只发 text；入站 `:341-346` 丢纯媒体；待依赖审批（aes/md-5）与真机。
 
 与 BUG-055 的关系：[BUG-055](#bug-055) 是同一上游 issue #4331 的原始入册（同样指向 `weixin/plugin.rs:155-166`）；本条承载 P5-260 评估结论并作为主条目；BUG-055 已标 `duplicate` 并保留原始证据。
 
