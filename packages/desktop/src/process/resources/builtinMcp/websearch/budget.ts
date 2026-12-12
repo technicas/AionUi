@@ -19,8 +19,20 @@ export class BudgetError extends Error {
 }
 
 const WINDOW_MS = 10 * 60 * 1000;
-const MAX_SEARCHES = 30;
-const MAX_FETCHES = 20;
+// A user asking five live questions can burn through fetches quickly; the old
+// 30/20 caps tripped on normal use and the model misread the error as network
+// throttling. The quota is a local guard against runaway loops, not a remote
+// rate limit, so it is deliberately generous.
+const MAX_SEARCHES = 50;
+const MAX_FETCHES = 50;
+
+function quotaMessage(kind: 'searches' | 'fetches', limit: number): string {
+  return (
+    `built-in web search quota exhausted: more than ${limit} ${kind} per ${WINDOW_MS / 60000} minutes. ` +
+    'This is a local tool limit, not a network failure. ' +
+    'Wait for the window to reset or tell the user the quota is used up.'
+  );
+}
 
 function sweep(entries: number[], now: number): number[] {
   return entries.filter((at) => now - at < WINDOW_MS);
@@ -69,7 +81,7 @@ export function createBudget(now: () => number = Date.now): Budget {
       const at = now();
       searches = sweep(searches, at);
       if (searches.length >= MAX_SEARCHES) {
-        throw new BudgetError('budget_exceeded', `more than ${MAX_SEARCHES} searches in ${WINDOW_MS / 60000} minutes`);
+        throw new BudgetError('budget_exceeded', quotaMessage('searches', MAX_SEARCHES));
       }
       searches.push(at);
     },
@@ -77,7 +89,7 @@ export function createBudget(now: () => number = Date.now): Budget {
       const at = now();
       fetches = sweep(fetches, at);
       if (fetches.length >= MAX_FETCHES) {
-        throw new BudgetError('budget_exceeded', `more than ${MAX_FETCHES} fetches in ${WINDOW_MS / 60000} minutes`);
+        throw new BudgetError('budget_exceeded', quotaMessage('fetches', MAX_FETCHES));
       }
       fetches.push(at);
     },

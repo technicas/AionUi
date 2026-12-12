@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BudgetError,
   createBudget,
   createSemaphore,
   SeenQueries,
 } from '../../../../packages/desktop/src/process/resources/builtinMcp/websearch/budget';
+import type { BudgetError } from '../../../../packages/desktop/src/process/resources/builtinMcp/websearch/budget';
 import { withBudget } from '../../../../packages/desktop/src/process/resources/builtinMcp/websearchServer';
 
 function fakeClock(start = 1_000_000) {
@@ -13,27 +13,47 @@ function fakeClock(start = 1_000_000) {
 }
 
 describe('search/fetch budget', () => {
-  it('allows 30 searches per window and rejects the 31st', () => {
+  it('allows 50 searches in the window', () => {
     const budget = createBudget(fakeClock().now);
-    for (let i = 0; i < 30; i += 1) budget.takeSearch();
-    expect(() => budget.takeSearch()).toThrow(BudgetError);
+    for (let i = 0; i < 50; i += 1) budget.takeSearch();
+  });
+
+  it('rejects the 51st search with a quota message', () => {
+    const budget = createBudget(fakeClock().now);
+    for (let i = 0; i < 50; i += 1) budget.takeSearch();
     try {
       budget.takeSearch();
+      throw new Error('expected budget_exceeded');
     } catch (error) {
       expect((error as BudgetError).code).toBe('budget_exceeded');
+      const message = (error as Error).message;
+      expect(message).toContain('local tool limit');
+      expect(message).toContain('not a network failure');
     }
   });
 
-  it('allows 20 fetches per window and rejects the 21st', () => {
+  it('allows 50 fetches and rejects the 51st', () => {
     const budget = createBudget(fakeClock().now);
-    for (let i = 0; i < 20; i += 1) budget.takeFetch();
-    expect(() => budget.takeFetch()).toThrow(BudgetError);
+    for (let i = 0; i < 50; i += 1) budget.takeFetch();
+    try {
+      budget.takeFetch();
+      throw new Error('expected budget_exceeded');
+    } catch (error) {
+      expect((error as BudgetError).code).toBe('budget_exceeded');
+      expect((error as Error).message).toContain('local tool limit');
+      expect((error as Error).message).toContain('not a network failure');
+    }
+  });
+
+  it('does not regress the old 20-fetch limit', () => {
+    const budget = createBudget(fakeClock().now);
+    for (let i = 0; i < 21; i += 1) budget.takeFetch();
   });
 
   it('resets after the 10 minute window', () => {
     const clock = fakeClock();
     const budget = createBudget(clock.now);
-    for (let i = 0; i < 30; i += 1) budget.takeSearch();
+    for (let i = 0; i < 50; i += 1) budget.takeSearch();
     clock.advance(10 * 60 * 1000 + 1);
     expect(() => budget.takeSearch()).not.toThrow();
   });
