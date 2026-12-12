@@ -76,7 +76,7 @@
 | BUG-012 | CLI 报 `unrecognized_model: deepseek-flash[1m]`                            | 见 ISSUES [#bug-012](./ISSUES.md#bug-012)                                                                                                                    | 引擎（wontfix） | wontfix                                          | —                 |
 | BUG-032 | aionrs 安全核查：项目级 hooks 可致任意命令执行、项目配置可关闭审批、CLI 凭 | 见 ISSUES [#bug-032](./ISSUES.md#bug-032)                                                                                                                    | 引擎            | verified                                         | —                 |
 | BUG-088 | agent 已 idle 但 UI 仍显示处理中（计时增长）                               | 前端三处漏清：残留 run 未抑制、对账被 activeRun 短路、无周期复核；修复：残留抑制+30s 心跳+30s 复核；复发：Finish 后 30s 仍处理中、活跃 slot 无 30s run-state | 前端            | fixed（单测验证，真机待验）                      | 见 #bug-088       |
-| BUG-089 | /compact 在 aioncore 重启中丢失且无重试（60–70% 未生效）                   | 见 #bug-089                                                                                                                                                  | 后端            | open（修复中）                                   | 见 #bug-089       |
+| BUG-089 | /compact 在 aioncore 重启中丢失且无重试（60–70% 未生效）                   | 见 #bug-089；修复：pending_compact 持久化 + 启动重排一次、latch 按效应、静默重试≤2                                                                           | 后端            | fixed（单测验证，真机待验）                      | ./bugs/BUG-089.md |
 
 ## 说明
 
