@@ -1,7 +1,8 @@
 import { ipcBridge } from '@/common';
 import type { ITeamRunEvent, TeamRunStatus, TTeam } from '@/common/types/team/teamTypes';
 import { removeStack } from '@/renderer/utils/common';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { teamHasWorkingMember } from '@/renderer/pages/team/hooks/teamListPolling';
 
 const ACTIVE_RUN_STATUSES = new Set<TeamRunStatus>(['accepted', 'running', 'cancelling']);
 const TERMINAL_RUN_STATUSES = new Set<TeamRunStatus>(['completed', 'cancelled', 'failed']);
@@ -156,5 +157,13 @@ export function useSiderTeamRunning(teams: TTeam[]): (team_id: string) => boolea
     }
   }, [reconcileTeam, teamSignature]);
 
-  return useCallback((team_id: string) => (activeRunIdsByTeam.get(team_id)?.size ?? 0) > 0, [activeRunIdsByTeam]);
+  // BUG-086: orphan turns produce no run events; the team-list snapshot's
+  // effective member status is the only signal, and the adaptive poll refreshes
+  // it. Treat a working snapshot member as running too.
+  const workingTeamIds = useMemo(() => new Set(teams.filter(teamHasWorkingMember).map((team) => team.id)), [teams]);
+
+  return useCallback(
+    (team_id: string) => (activeRunIdsByTeam.get(team_id)?.size ?? 0) > 0 || workingTeamIds.has(team_id),
+    [activeRunIdsByTeam, workingTeamIds]
+  );
 }

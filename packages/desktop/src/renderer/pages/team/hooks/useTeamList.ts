@@ -4,6 +4,7 @@ import { useAuth } from '@renderer/hooks/context/AuthContext';
 import type { TTeam } from '@/common/types/team/teamTypes';
 import { useCallback, useEffect } from 'react';
 import useSWR from 'swr';
+import { teamHasWorkingMember, useAdaptiveTeamListPolling } from './teamListPolling';
 import { getConversationOrNull } from '@/renderer/pages/conversation/utils/conversationCache';
 import { removeTeamWithCronCleanup } from '../utils/removeTeamAssistantWithCronCleanup';
 import { pruneOrphanTeamStorage } from '../utils/teamStorage';
@@ -16,6 +17,11 @@ export function useTeamList() {
     revalidateOnFocus: false,
   });
   const teams = data ?? [];
+  // BUG-086: orphan turns never emit a team broadcast, so refresh the snapshot
+  // on a timer — slow while idle, fast while someone is working.
+  const hasWorkingMember = teams.some(teamHasWorkingMember);
+  const revalidateTeamList = useCallback(() => mutate(), [mutate]);
+  useAdaptiveTeamListPolling(hasWorkingMember, revalidateTeamList);
 
   // Refresh list when backend creates/removes a team (e.g. via MCP)
   useEffect(() => {

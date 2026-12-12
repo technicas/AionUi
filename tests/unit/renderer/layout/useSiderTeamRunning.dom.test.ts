@@ -138,6 +138,35 @@ describe('useSiderTeamRunning', () => {
     Object.keys(bridgeMocks.unsubscribes).forEach((key) => delete bridgeMocks.unsubscribes[key]);
   });
 
+  it('treats a working member in the team snapshot as running', async () => {
+    const idle = team('team-1');
+    const { result, rerender } = renderHook(({ teams }) => useSiderTeamRunning(teams), {
+      initialProps: { teams: [idle] },
+    });
+    await flushInitialReconcile();
+    expect(result.current('team-1')).toBe(false);
+
+    rerender({
+      teams: [
+        {
+          ...idle,
+          assistants: [
+            {
+              slot_id: 'slot-1',
+              conversation_id: 'conv-1',
+              role: 'teammate',
+              assistant_backend: 'claude',
+              assistant_name: 'Member',
+              status: 'active',
+            },
+          ],
+        } as TTeam,
+      ],
+    });
+
+    expect(result.current('team-1')).toBe(true);
+  });
+
   it.each(ACTIVE_CASES)('shows a team as running for %s events', async (channel, status) => {
     const { result } = renderHook(() => useSiderTeamRunning([team('team-1')]));
     await flushInitialReconcile();
