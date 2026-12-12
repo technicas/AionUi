@@ -1,0 +1,19 @@
+{
+  "results": [
+    {
+      "title": "RTX 5060 Ti 16GB review",
+      "url": "https://example.org/rtx-5060-ti-review",
+      "content": "Blackwell mainstream card with 16GB GDDR7."
+    },
+    {
+      "title": "RTX 4070 Ti Super specs",
+      "url": "https://example.org/rtx-4070-ti-super",
+      "content": "16GB GDDR6X, 672 GB/s."
+    },
+    {
+      "title": "GPU comparison database",
+      "url": "https://example.org/gpu-db",
+      "content": "Relative performance tables."
+    }
+  ]
+}
