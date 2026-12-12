@@ -14,10 +14,10 @@
 2. **判断**：读取本回合的 `user_input_during_turn`（是否为 true）、`consult_in_flight` / `compact_in_flight`、`last_usage_percent()`、`last_consult_percent`，交给 `should_consult`（`crates/aionui-ai-agent/src/compact_policy.rs:124-144`）：
    - `!enabled || busy || user_queued` → false；
    - `percent < start_percent` → false；
-   - `last_asked` 存在时要求涨幅 ≥ `step_percent`。
+   - `step_percent=0`（默认，P5-277）时不看涨幅，每个 terminal 都问；`>0` 时才要求涨幅 ≥ `step_percent`。
 3. **调度**：通过 `consult_tx` 发出百分比（`session_agent.rs:360`），随后由咨询任务派发一个**不可见回合**（日志 `compact consult: invisible turn dispatched`，`session_agent.rs:969`）。
 4. **判定回答**：模型只允许回 `[COMPACT_NOW]` 或 `NO_COMPACT`（`COMPACT_CONSULT_PROMPT`，`compact_policy.rs:38`）；标记过滤器识别独立一行（`CompactMarkerFilter`）。
-5. **执行/记录**：批准 → 触发压缩（日志 `model approved compaction`）；拒绝/无明确回答 → 记录 `last_consult_percent`，等下一次涨幅 ≥1 再问（日志 `model declined` / `no clear answer`）。
+5. **执行/记录**：批准 → 触发压缩（日志 `model approved compaction`）；拒绝/无明确回答 → 记录 `last_consult_percent`（仅日志），下一回合结束仍会再问（日志 `model declined` / `no clear answer`）。
 6. **强制**：`should_force(percent, already_compacted)` 在 ≥75% 且未压缩过时为 true（`compact_policy.rs:179-181`）。
 
 > 已知行为：咨询回合本身被 `consult_turn` 抑制，其帧不送前端、不落库（`session_agent.rs:4288` 附近的 `if consult_turn { continue; }`）。
@@ -28,7 +28,7 @@
 | -------------------------------------- | ---- | ---------------------------------------------------------------------- |
 | `AIONUI_COMPACT_CONSULT_ENABLED`       | 开   | 显式关闭后永不咨询（`compact_policy.rs:72-79`）                        |
 | `AIONUI_COMPACT_CONSULT_START_PERCENT` | 60   | 咨询起点（`COMPACT_PROMPT_PERCENT`，`compact_policy.rs:16`）           |
-| `AIONUI_COMPACT_CONSULT_STEP_PERCENT`  | 1    | 上次询问后的最小涨幅                                                   |
+| `AIONUI_COMPACT_CONSULT_STEP_PERCENT`  | 0    | 上次询问后的最小涨幅；`0` = 每回合都问（P5-277，旧默认 1 已移除）      |
 | `AIONUI_COMPACT_CONSULT_TIMEOUT_SECS`  | 60   | 咨询回合超时（`COMPACT_CONSULT_TIMEOUT_SECS`，`compact_policy.rs:33`） |
 | 强制阈值                               | 75   | 代码常量，不可配（`COMPACT_FORCE_PERCENT`，`compact_policy.rs:20`）    |
 
@@ -53,7 +53,7 @@
 
 ## 6. 测试与验收
 
-- 单测：`compact_policy.rs` 的 `consult_starts_at_the_threshold_and_respects_growth_step`、`consult_requires_no_queued_user_message_and_no_compaction_in_flight`、`consult_step_is_configurable`、`consult_config_parses_env_values_with_defaults_and_clamps`。
+- 单测：`compact_policy.rs` 的 `consult_asks_every_terminal_by_default`、`consult_requires_no_queued_user_message_and_no_compaction_in_flight`、`consult_step_is_configurable`、`zero_consult_step_means_ask_every_terminal`、`consult_config_parses_env_values_with_defaults_and_clamps`；`session_agent.rs` 的 `consult_is_asked_on_every_terminal_at_the_same_level`。
 - `session_agent.rs` 咨询相关测试（`maybe_consult_on_terminal`，`:8223` 起）。
 - 人工验收：MT 条目待补（目前无独立 MT；真机表现为「压缩后用量下降」，见 BUG-045/BUG-052 的 MT-065）。
 
