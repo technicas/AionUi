@@ -101,7 +101,7 @@
 | BUG-064 | 缺陷 | 升级重装后 MCP/模型配置丢失（上游 #652）                                                        | 中     | open                                                           | 上游 #652；未定位（安装器/升级路径未核对）；推断（版本关系；未复现）；建议：复现一次升级，核对 userData/DB 迁移与保留。 [详情](#bug-064)                                                                                                                                                                                                                                                                                                                                                                                           |
 | BUG-065 | 缺陷 | 会话内 client terminal 不带 AIONUI\_\*，$AIONUI_HELPER_BIN 为空（上游 #4267）                   | 中     | fixed（单测验证，真机待验）                                    | 上游 #4267；P5-268 修复 `f805debf`：terminal spawn 修复前只写 `params.env`、不继承 agent 的 `AIONUI_*`；现 `TerminalRegistry` 保存 `inherited_env`（`terminal.rs:96,114-123`），spawn 先注入继承值再写显式 env（`:167-174`），`conversation_runtime_env` 只保留 5 个变量并过滤 provider 密钥（`types.rs:113-130`）；接线 `acp.rs:190`、`agent.rs:282`；ai-agent lib 1055 passed（Lead 实跑）；真机 config 未验。 [详情](#bug-065)                                                                                                  |
 | BUG-066 | 缺陷 | Antigravity 把整段 prompt 作为 argv，超 32767 字符 spawn 失败（上游 #4294）                     | 中     | fixed（单测验证，真机待验）                                    | 上游 #4294；`7faa11b1`：`argv.rs` `ARGV_LENGTH_LIMIT=30000`、`ArgvTooLong`、`ensure_argv_fits`，`conn.rs:706` spawn 前校验并映射 `BackendError::Transport`；不截断；625 passed（Lead 实跑）；agy stdin 契约未验证。 [详情](#bug-066)                                                                                                                                                                                                                                                                                               |
-| BUG-067 | 缺陷 | 团队会话 MCP auto 默认不注入；工具调用 2-3ms 秒败（上游 #4307）                                 | 中     | open                                                           | 上游 #4307；P5-302 只读定位：`auto` 首次绑定在无偏好行时返回空集（`service.rs:6194-6207`，HEAD `109d882e`），未回退 `default_mcp_ids`；团队调用点 `service.rs:5736-5740` 同一路径；内置 MCP 仅在被选中时注入（`service.rs:5763-5782`）。stdio 启动先于 attach、未见竞态（`provisioning.rs:556,668-711`）；2–3ms 秒败更像成员侧 stdio 拉起失败。P5-303 修复中。 [详情](#bug-067)                                                                                                                                                    |
+| BUG-067 | 缺陷 | 团队会话 MCP auto 默认不注入；工具调用 2-3ms 秒败（上游 #4307）                                 | 中     | fixed（单测验证，团队端到端未复验）                            | 上游 #4307；P5-303 修复 `53d17885`：`auto` 无偏好行时回退 `default_mcp_ids`，显式空 `Some("[]")` 仍为空，`fixed` 不变；普通会话与团队 attach 共用 `resolve_effective_assistant_mcp_ids`（`service.rs:6202-6216`，调用点 `:1796`/`:5736`）。新增 4 条 auto/fixed 用例，conversation 12 passed（Lead 实跑，本次回填未重跑）；团队端到端未复验。 [详情](#bug-067)                                                                                                                                                                     |
 | BUG-068 | 缺陷 | Windows 自带 npm 11.6.1 残缺，所有 npx agent 启动失败（上游 #4310）                             | 中     | open                                                           | 上游 #4310；未定位（打包 managed node 产物未核对）；推断（fork 自建包是否复用同一产物未验证）；建议：打包后校验 npm 文件数与 `npx --version` 冒烟。 [详情](#bug-068)                                                                                                                                                                                                                                                                                                                                                               |
 | BUG-069 | 缺陷 | 最终回复不显示，仅显示 Cache full miss: TtlExpiry（上游 #4314）                                 | 中     | open                                                           | 上游 #4314；AionCore 源码无该字符串（事实）；来自 aionrs；v0.2.16 是否已修未验证；事实（字符串不在 AionCore）+ 推断（aionrs 侧根因）；建议：在 aionrs 侧定位 TTL/cache 事件与最终文本投放。 [详情](#bug-069)                                                                                                                                                                                                                                                                                                                       |
 | BUG-070 | 缺陷 | Windows 团队模式 Allow Always 对 team_read_messages 反复弹窗（上游 #4316）                      | 中     | open                                                           | 上游 #4316；未定位（allow-always 持久化键是否含 MCP 工具与会话维度未核对）；推断（未复现）；建议：复现并检查 allow-always 记忆键覆盖范围。 [详情](#bug-070)                                                                                                                                                                                                                                                                                                                                                                        |
@@ -1746,13 +1746,16 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 
 - 上游编号：#4307
 - 问题：auto 模式助手在团队会话只注入团队 MCP，用户 MCP 未带上；stdio 工具秒败。
-- 本地位置：`crates/aionui-conversation/src/service.rs:6194-6207`（HEAD `109d882e`，`resolve_effective_assistant_mcp_ids`）；团队调用点 `service.rs:5736-5740`（adapter `team_conversation_adapters.rs:655-676`）
-- 证据等级：事实（代码已核对）；「2–3ms 秒败」现场未复现
+- 本地位置：`crates/aionui-conversation/src/service.rs:6202-6216`（HEAD `53d17885`，`resolve_effective_assistant_mcp_ids`）；普通会话首次绑定调用点 `service.rs:1796`；团队 attach 调用点 `service.rs:5736`（adapter `team_conversation_adapters.rs:655-676`）
+- 证据等级：事实（修复代码与测试已核对）；「2–3ms 秒败」现场未复现
 - 优先级：中
-- 状态：open（P5-303 修复中）
-- 当前状态（P5-302 只读核对）：`auto` 的首次绑定解析在无偏好行时返回空 `Vec`，未回退 `default_mcp_ids`；`fixed` 才使用定义里的默认值。内置 MCP 仅当其 id 在 `selected_ids` 中才注入（`service.rs:5763-5782`），唯一过滤是团队 MCP 自身（`:6209-6211`）。TeamSession MCP 在 attach 前启动，`team_mcp_stdio_config` 在 warmup 前写入（`provisioning.rs:556,668-711`），未发现代码层 stdio 启动竞态；秒败更像成员侧 stdio 子进程拉起失败。
+- 状态：fixed（单测验证，团队端到端未复验；AionCore `53d17885`）
+- 修复（P5-303，`53d17885`）：`auto` 模式在没有偏好行（`last_mcp_ids` 为 `None`）时回退到助手的 `default_mcp_ids`；显式空偏好 `Some("[]")` 仍解析为空集（表示「一个都不要」）；`fixed` 始终使用 `default_mcp_ids`。普通会话首绑与团队 provision 共用同一函数，原先普通路径手写分支已删除（`service.rs:1789-1797`）。
+- 测试：新增 `auto_without_a_preference_falls_back_to_the_default_mcp_ids`、`auto_with_a_preference_keeps_the_user_choice`、`auto_with_an_explicitly_empty_preference_stays_empty`、`fixed_mode_still_ignores_a_stale_preference`（`service.rs:6583-6605`）；conversation 12 passed、clippy/fmt exit 0（Lead 实跑，本次回填未重跑）。
+- 复发判据：新建团队成员在 auto 模式下 `mcp_server_ids` 为空；或 `auto_without_a_preference_falls_back_to_the_default_mcp_ids` 失效。
+- 当前状态（P5-302 只读核对，供追溯）：修复前 `auto` 的首次绑定解析在无偏好行时返回空 `Vec`，未回退 `default_mcp_ids`；`fixed` 才使用定义里的默认值。内置 MCP 仅当其 id 在 `selected_ids` 中才注入（`service.rs:5763-5782`），唯一过滤是团队 MCP 自身（`:6209-6211`）。TeamSession MCP 在 attach 前启动，`team_mcp_stdio_config` 在 warmup 前写入（`provisioning.rs:556,668-711`），未发现代码层 stdio 启动竞态；秒败更像成员侧 stdio 子进程拉起失败。
 - 需补真机证据：成员会话 `extra` 中的 MCP 字段、失败时 MCP stdio 子进程 stderr、`aionui_team::mcp` 初始化/transport 日志、原始工具调用错误。
-- 建议动作：P5-303 修复后回归「新建团队 + auto 助手」应带上 `default_mcp_ids`；再复现秒败取上述日志。
+- 建议动作：回归「新建团队 + auto 助手」应带上 `default_mcp_ids`；再复现 2–3ms 秒败取上述日志。
 
 <a id="bug-068"></a>
 
@@ -1898,8 +1901,8 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 证据等级：事实（生成逻辑与新增测试已核对）；真机未验
 - 优先级：低
 - 状态：open（补测已补，Windows 真机待验）
-- 当前状态（P5-294/P5-301）：生成层未发现确定性转义缺陷。`109d882e` 新增 4 条 round-trip 测试：Windows 盘符含空格（`C:\Program Files\...`）、中文安装路径、verbatim 盘符、verbatim UNC；同时在格式化边界剥离 `\\?\`/`\\?\UNC\` 前缀，因为 cmd.exe 不能启动带 verbatim 前缀的程序路径。测试只证明生成的 JSON 与命令行符合预期，不等于 agy 在 Windows 真机执行成功。
-- 复发判据：Windows 上 hooks.json 的 command 含 `\\?\` 前缀、路径被空格截断，或 agy 工具调用仍 exit 1 且 hook 路径与实际安装路径不一致。
+- 当前状态（P5-294/P5-301）：生成层未发现确定性转义缺陷。**测试缺口已于 `109d882e` 补齐**：新增 4 条 round-trip 测试——Windows 盘符含空格（`C:\Program Files\...`）、中文安装路径、verbatim 盘符、verbatim UNC；同时在格式化边界剥离 `\\?\`/`\\?\UNC\` 前缀（设备路径保留），因为 cmd.exe 不能启动带 verbatim 前缀的程序路径（`antigravity_hook.rs:122-143`）。测试只证明生成的 JSON 与命令行符合预期，不等于 agy 在 Windows 真机执行成功。
+- 复发判据：hooks.json 生成出现 `\\?\` 前缀；或 Windows 空格路径下 hook 不启动（agy 工具调用仍 exit 1 且 hook 路径与实际安装路径不一致）。
 - 需补真机证据：实际 hooks.json 原文、agy 版本、hook 进程 stderr。
 - 建议动作：Windows 真机用含空格/中文安装路径跑一次 Antigravity 工具调用，确认 hook 执行。
 
