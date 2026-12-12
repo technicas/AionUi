@@ -30,8 +30,28 @@
 | 2.2.2-fork.20 | 2026-12-12 | `de20866a1` | `4aa2a488b`   | AionUi `c0e69fe7c..2b7f49010`（REQ-032 websearch v0 9 提交 + 复核修复 5 提交 + 死锁修复 1 提交 + 中止契约 1 提交）+ 版本号提交                                                | `0555c0f5d57c6bcbb0c3d85b2542213235b345aaa454cadf9a0fcf8bf7e5b432`（正式包，本地构建） |
 | 2.2.2-fork.21 | 2026-12-12 | `cd5b64bd2` | `4aa2a488b`   | AionUi `de20866a1..81444a9e6`（websearch 预算 30/20 → 50/50、错误文案明确本地额度；含台账 `0d815639f`）；AionCore 本轮无改动                                                  | `3a24e1654ac2321da4d7a1a3c37e391f033b9094fe02d9a15449be3279e05cdd`（正式包，本地构建） |
 | 2.2.2-fork.22 | 2026-12-12 | `c55c94de4` | `3e42f455`    | AionUi `173c73922..6291a0f4f`（BUG-084 相对链接/裸文档名、BUG-083/085 台账与档案、BUGFIXES/FEATURES 索引）+ 版本号提交；AionCore `4aa2a488..3e42f455`（9 提交）               | `e5b48f5c9d0e07b5ac97931dfb11097cdb9aba7b83d00e39e611dbefbf1cc230`（正式包，本地构建） |
+| 2.2.2-fork.23 | 2026-12-12 | `d46f9356f` | `951a822f`    | AionUi `6ecc552a1..1dd77000a`（BUG-086 自适应轮询、BUG-062/086/059/081 档案、通知格式）+ 版本号提交；AionCore `3e42f455..951a822f`（3 提交：BUG-086/062、teardown 串行化）    | `3d023a790edc37fa2c6a87472edd3203304ddf098bcbaedaab58da19c0d02053`（正式包，本地构建） |
 
 ## 2026-12-12
+
+### 19:18 正式包 2.2.2-fork.23（BUG-086/059/062 + BUG-081 归档）
+
+- 基线：代码基线 `1dd77000a` / 出包提交 `d46f9356f`（AionUi，本地，未推送）+ AionCore `951a822f`（本地，未推送）
+- 内容：
+  - AionCore `3e42f455..951a822f`（3 个提交）：BUG-086 会话回合进行中按 working 上报（`47f86f97`）；BUG-062 回合运行中不重建成员运行时，并记录 `team member runtime reconciliation skipped: conversation turn is active`（`24594144`）；团队移除串行化并清理其存活期内的运行时，`team removal: member runtime re-appeared during teardown; killing it`（`951a822f`）
+  - AionUi `3ebcfb193`：BUG-086 侧栏团队列表在 orphan turn 期间自适应轮询（idle 30s / working 3s）
+  - `aba214e49`、`bd4308e15`、`9f7b5a68a`、`1dd77000a`：出包通知格式固化（AGENTS 第 18 条）、BUG-086/062 修复档案、BUG-059 档案与 BUG-081 静默恢复核对
+- 版本：根 `package.json` → `2.2.2-fork.23`（提交 `d46f9356f`）
+- 安装包：`D:\AionUi\.build\pack-out-p1070\AionUi-2.2.2-fork.23-win-x64.exe` 193,012,051 B
+- sha256：`3d023a790edc37fa2c6a87472edd3203304ddf098bcbaedaab58da19c0d02053`
+- 打包内 aioncore：`a64a6004e396f009c048df30ae843ab5d3ff31c30f424f8120c982f5b21d8691`（99,883,520 B；bundle p186 由 HEAD `951a822f` 重建：cargo 85s、0 warning；managed-resources 沿用 node 24.11.0）
+- 迁移：045 为最新（45 个迁移文件），本包无新增迁移
+- 包内验证（实际输出）：
+  - `builtin-mcp-websearch.js`：`MAX_SEARCHES = 50` ×1、`MAX_FETCHES = 50` ×1、`local tool limit` ×1（回归）
+  - `aioncore.exe`（`grep -a`）：`agent status changed` ×4、`TeamMcpRebuild` ×4、`team member runtime reconciliation skipped: conversation turn is active` ×3、`stale member runtime cleanup skipped: conversation turn is active` ×4、`team removal: member runtime re-appeared during teardown; killing it` ×2
+  - 前端：`TEAM_LIST_WORKING_POLL_MS` 在 `app.asar` 0 命中（renderer minify 压缩常量名，判据改为时间链）：`3ebcfb193` 已确认为基线 `1dd77000a` 的祖先（`git merge-base --is-ancestor` 通过），`out/renderer/index.html` 构建于 19:14:18，`app.asar` 打包于 19:15:15
+- 构建说明：安装包用 WMI 脱离回合的 cmd→node 进程构建，日志 `%TEMP%/aionui-fork23-nsis.log` 含 `✅ Build completed!`；完成标记 `aionui-fork23-nsis.exit` 记录 `exit=0`（改用以 `> file echo` 的写法后成功）
+- App：本轮未在构建前另存 `D:\AionUi\App` 快照（未核对 diff），构建流程未包含任何对 App 的写入操作；该项为交付证据缺口
 
 ### 16:37 正式包 2.2.2-fork.22（AionCore 重建 + BUG-083/084/085 修复）
 
