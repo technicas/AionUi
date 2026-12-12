@@ -50,6 +50,7 @@
   "copyRelativePathUnavailable": "无法确定项目根，不能生成相对路径",
   "openLocation": "在资源管理器中打开",
   "openLocationFailed": "无法打开所在目录",
+  "relativeLinkUnresolved": "该链接指向本地文件，但当前无法确定其所在目录，无法打开。",
   "readOnlyLabel": "只读预览",
   "pathLabel": "路径",
   "missingFile": {

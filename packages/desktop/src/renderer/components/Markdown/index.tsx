@@ -15,7 +15,7 @@ import 'katex/dist/katex.min.css';
 import { isElectronDesktop, openExternalUrl } from '@/renderer/utils/platform';
 import { parseHttpUrl } from '@/renderer/utils/url';
 import { useOptionalPreviewContext } from '@/renderer/pages/conversation/Preview/context/PreviewContext';
-import { Dropdown, Menu } from '@arco-design/web-react';
+import { Dropdown, Menu, Message } from '@arco-design/web-react';
 import classNames from 'classnames';
 import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,7 +35,7 @@ import {
   MarkdownTd,
   rehypeHeadingIds,
 } from './markdownComponents';
-import { resolveLocalFileLinkPath, resolveLocalFileLinkReference } from './markdownUtils';
+import { classifyMarkdownLink, resolveLocalFileLinkPath } from './markdownUtils';
 import type { LocalFileLinkReference } from './markdownUtils';
 
 const isLocalFilePath = (src: string): boolean => {
@@ -189,19 +189,37 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
         a: ({ node: _node, ...rest }: Record<string, unknown>) => {
           const anchorProps = rest as React.AnchorHTMLAttributes<HTMLAnchorElement>;
           const rawHref = typeof anchorProps.href === 'string' ? anchorProps.href : '';
-          const localFileReference = resolveLocalFileLinkReference(rawHref);
-          if (localFileReference) {
+          // BUG-084: relative paths resolve against the conversation workspace;
+          // anything still unresolved is refused visibly instead of being handed
+          // to Electron's default window-open path (which produced a blank window).
+          const target = classifyMarkdownLink(rawHref, workspace);
+          if (target.kind === 'local') {
             return (
-              <LocalFileLink reference={localFileReference} onOpen={onLocalFileLink}>
+              <LocalFileLink reference={target.reference} onOpen={onLocalFileLink}>
                 {anchorProps.children}
               </LocalFileLink>
             );
           }
-          const anchor = rawHref.startsWith('#') ? (
-            <a {...anchorProps} href={anchorProps.href} onClick={handleLinkClick} />
-          ) : (
-            <a {...anchorProps} href={anchorProps.href} target='_blank' rel='noreferrer' onClick={handleLinkClick} />
-          );
+          const anchor =
+            target.kind === 'anchor' ? (
+              <a {...anchorProps} href={anchorProps.href} onClick={handleLinkClick} />
+            ) : target.kind === 'unresolved-relative' ? (
+              <a
+                {...anchorProps}
+                href={anchorProps.href}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  Message.warning(
+                    t('preview.relativeLinkUnresolved', {
+                      defaultValue: 'This link points at a local file the app cannot locate from here.',
+                    })
+                  );
+                }}
+              />
+            ) : (
+              <a {...anchorProps} href={anchorProps.href} target='_blank' rel='noreferrer' onClick={handleLinkClick} />
+            );
           if (!isElectronDesktop() || !isHttpUrl(rawHref)) return anchor;
           return (
             <Dropdown

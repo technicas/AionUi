@@ -10,6 +10,7 @@ import React from 'react';
 
 const previewMocks = vi.hoisted(() => ({
   openPreview: vi.fn(),
+  messageWarning: vi.fn(),
 }));
 const copyTextMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
@@ -100,6 +101,7 @@ vi.mock('@arco-design/web-react', () => ({
   ),
   Message: {
     error: vi.fn(),
+    warning: previewMocks.messageWarning,
   },
   Tooltip: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
 }));
@@ -122,6 +124,7 @@ const fileMetadata = (path: string) => ({
 describe('MarkdownViewer', () => {
   beforeEach(() => {
     previewMocks.openPreview.mockClear();
+    previewMocks.messageWarning.mockClear();
     copyTextMock.mockClear();
     vi.mocked(ipcBridge.fs.getFileMetadata.invoke).mockReset();
     vi.mocked(ipcBridge.fs.getImageBase64.invoke).mockReset();
@@ -176,6 +179,33 @@ describe('MarkdownViewer', () => {
       file: { kind: 'local', path: filePath },
       encoding: 'dataurl',
     });
+  });
+
+  it('opens relative markdown links in preview, resolved against the document directory', async () => {
+    vi.mocked(ipcBridge.fs.readContent.invoke).mockResolvedValue('# Websearch');
+
+    render(<MarkdownViewer content='[web](./features/websearch.md)' file_path='/repo/docs/fork/FEATURES.md' />);
+
+    expect(screen.queryByRole('link', { name: 'web' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'web' }));
+
+    await waitFor(() => {
+      expect(previewMocks.openPreview).toHaveBeenCalledWith(
+        '# Websearch',
+        'markdown',
+        expect.objectContaining({ file_path: '/repo/docs/fork/features/websearch.md' }),
+        { replace: true }
+      );
+    });
+  });
+
+  it('never opens a blank window for a relative link without a document directory', () => {
+    render(<MarkdownViewer content='[doc](AGENTS.md)' />);
+
+    const link = screen.getByRole('link', { name: 'doc' });
+    expect(link).not.toHaveAttribute('target');
+    fireEvent.click(link);
+    expect(previewMocks.messageWarning).toHaveBeenCalled();
   });
 
   it('opens hash range local file links at the start line in preview mode', async () => {

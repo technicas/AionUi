@@ -15,7 +15,9 @@ import {
   MarkdownTd,
   SANITIZED_HTML_REHYPE_PLUGINS,
 } from '@/renderer/components/Markdown/markdownComponents';
-import { resolveLocalFileLinkReference } from '@/renderer/components/Markdown/markdownUtils';
+import { classifyMarkdownLink } from '@/renderer/components/Markdown/markdownUtils';
+import { Message } from '@arco-design/web-react';
+import { useTranslation } from 'react-i18next';
 import { useTextSelection } from '@/renderer/hooks/ui/useTextSelection';
 import 'katex/dist/katex.min.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -282,6 +284,7 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
 }) => {
   const internalContainerRef = useRef<HTMLDivElement>(null);
   const containerRef = externalContainerRef || internalContainerRef; // 使用外部 ref 或内部 ref / Use external ref or internal ref
+  const { t } = useTranslation();
   const handleLocalFileLink = useLocalFilePreview(workspace);
 
   // BUG-035: in-document anchors (`#bug-022`) are navigation, not external
@@ -340,7 +343,8 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
       ),
       a({ href, children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
         const rawHref = typeof href === 'string' ? href : '';
-        if (rawHref.startsWith('#')) {
+        const target = classifyMarkdownLink(rawHref, baseDir);
+        if (target.kind === 'anchor') {
           return (
             <a
               href={href}
@@ -355,12 +359,33 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
             </a>
           );
         }
-        const localFileReference = resolveLocalFileLinkReference(rawHref);
-        if (localFileReference) {
+        if (target.kind === 'local') {
           return (
-            <LocalFileLink reference={localFileReference} onOpen={handleLocalFileLink}>
+            <LocalFileLink reference={target.reference} onOpen={handleLocalFileLink}>
               {children}
             </LocalFileLink>
+          );
+        }
+        if (target.kind === 'unresolved-relative') {
+          // BUG-084: a relative link with no resolvable document directory used
+          // to fall through to target="_blank", which Electron turned into a
+          // blank BrowserWindow. Refuse visibly instead of opening a window.
+          return (
+            <a
+              href={href}
+              {...props}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                Message.warning(
+                  t('preview.relativeLinkUnresolved', {
+                    defaultValue: 'This link points at a local file the app cannot locate from here.',
+                  })
+                );
+              }}
+            >
+              {children}
+            </a>
           );
         }
         return (
@@ -377,7 +402,7 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
       table: MarkdownTable,
       td: MarkdownTd,
     }),
-    [handleLocalFileLink, scrollToHash, baseDir, workspace, fileRef]
+    [handleLocalFileLink, scrollToHash, baseDir, workspace, fileRef, t]
   );
 
   return (

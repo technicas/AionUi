@@ -50,6 +50,7 @@
   "copyRelativePathUnavailable": "No project root available to resolve a relative path",
   "openLocation": "Show in folder",
   "openLocationFailed": "Failed to open containing folder",
+  "relativeLinkUnresolved": "This link points at a local file the app cannot locate from here.",
   "readOnlyLabel": "Read-only preview",
   "pathLabel": "Path",
   "missingFile": {

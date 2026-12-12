@@ -216,6 +216,75 @@ export const resolveLocalFileLinkPath = (rawHref: string, resolvedHref?: string)
   return resolveLocalFileLinkReference(rawHref, resolvedHref)?.filePath ?? null;
 };
 
+const ABSOLUTE_SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+
+/**
+ * Resolve a document-relative href against the containing directory.
+ *
+ * `./features/x.md`, `AGENTS.md` and `../up.md` all become absolute paths so the
+ * existing local-file classifier can accept them. Returns null for hrefs that
+ * are already absolute, carry a scheme, or have no base directory.
+ */
+export function resolveRelativeLocalHref(rawHref: string, baseDir?: string): string | null {
+  const href = (rawHref || '').trim();
+  if (!href || !baseDir) return null;
+  if (href.startsWith('/') || href.startsWith('\\') || href.startsWith('//')) return null;
+  if (ABSOLUTE_SCHEME_RE.test(href)) return null;
+
+  const base = baseDir.replace(/\\/g, '/').replace(/\/+$/, '');
+  if (!base) return null;
+
+  const segments = base.split('/');
+  for (const segment of href.split('/')) {
+    if (!segment || segment === '.') continue;
+    if (segment === '..') {
+      if (segments.length > 1) segments.pop();
+      continue;
+    }
+    segments.push(segment);
+  }
+  const joined = segments.join('/');
+  return joined && joined !== base ? joined : null;
+}
+
+export type MarkdownLinkTarget =
+  | { kind: 'anchor'; href: string }
+  | { kind: 'external'; href: string }
+  | { kind: 'local'; reference: LocalFileLinkReference }
+  | { kind: 'unresolved-relative'; href: string };
+
+/**
+ * Classify a Markdown link so renderers never hand a local path to Electron's
+ * default window-open path (BUG-084: a relative href rendered as
+ * `<a target="_blank">` made Electron spawn a blank BrowserWindow).
+ *
+ * Order matters: in-document anchors, explicit local references, external
+ * schemes, then document-relative local paths. A relative href with no base
+ * directory (or an invalid file: URL) stays "unresolved" — callers must show a
+ * message instead of opening a window.
+ */
+export function classifyMarkdownLink(rawHref: string, baseDir?: string): MarkdownLinkTarget {
+  const href = (rawHref || '').trim();
+  if (!href) return { kind: 'unresolved-relative', href };
+  if (href.startsWith('#')) return { kind: 'anchor', href };
+  if (href.startsWith('//')) return { kind: 'external', href };
+
+  const direct = resolveLocalFileLinkReference(href);
+  if (direct) return { kind: 'local', reference: direct };
+
+  // file: that the classifier rejected is a malformed/local path, never a URL
+  // worth opening in a window.
+  if (/^file:/i.test(href)) return { kind: 'unresolved-relative', href };
+  if (ABSOLUTE_SCHEME_RE.test(href) || href.startsWith('/') || href.startsWith('\\')) {
+    return { kind: 'external', href };
+  }
+
+  const resolved = resolveRelativeLocalHref(href, baseDir);
+  const relativeReference = resolved ? resolveLocalFileLinkReference(resolved) : null;
+  if (relativeReference) return { kind: 'local', reference: relativeReference };
+  return { kind: 'unresolved-relative', href };
+}
+
 export const toLocalFileHref = (filePath: string): string => {
   const normalized = filePath.replace(/\\/g, '/');
   const withScheme = /^[A-Za-z]:\//.test(normalized) ? `file:///${normalized}` : `file://${normalized}`;

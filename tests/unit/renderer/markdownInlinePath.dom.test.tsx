@@ -151,6 +151,19 @@ describe('MarkdownView inline path wiring', () => {
     await waitFor(() => expect(openExternalMock).toHaveBeenCalledWith('https://example.com/a'));
   });
 
+  it('resolves a markdown relative link against the workspace instead of opening a window', async () => {
+    const onOpen = vi.fn();
+    render(
+      <MarkdownView workspace='/ws' onLocalFileLink={onOpen}>
+        {'[doc](./features/websearch.md)'}
+      </MarkdownView>
+    );
+
+    expect(screen.queryByRole('link', { name: 'doc' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'doc' }));
+    await waitFor(() => expect(onOpen).toHaveBeenCalledWith('/ws/features/websearch.md', expect.anything()));
+  });
+
   it('offers the system browser for a markdown link on right click', async () => {
     render(<MarkdownView onLocalFileLink={vi.fn()}>{'[docs](https://example.com/docs)'}</MarkdownView>);
 
