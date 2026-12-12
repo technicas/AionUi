@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BudgetError,
   createBudget,
+  createSemaphore,
   SeenQueries,
 } from '../../../../packages/desktop/src/process/resources/builtinMcp/websearch/budget';
 import { withBudget } from '../../../../packages/desktop/src/process/resources/builtinMcp/websearchServer';
@@ -134,5 +135,63 @@ describe('concurrency cap', () => {
 
     await Promise.all(Array.from({ length: 6 }, (_, index) => budgeted.search({ query: `q${index}` })));
     expect(maxActive).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('semaphore slot handoff', () => {
+  const withTimeout = <T>(promise: Promise<T>, label: string): Promise<T> =>
+    Promise.race([
+      promise,
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`TIMEOUT: ${label}`)), 500)),
+    ]);
+
+  it('completes multiple rounds of over-capacity bursts without hanging', async () => {
+    const semaphore = createSemaphore(3);
+    let active = 0;
+    let peak = 0;
+    const runRound = (round: number) =>
+      withTimeout(
+        Promise.all(
+          Array.from({ length: 6 }, async () => {
+            const release = await semaphore.acquire();
+            active += 1;
+            peak = Math.max(peak, active);
+            await new Promise((resolve) => setTimeout(resolve, 5));
+            active -= 1;
+            release();
+          })
+        ),
+        `round ${round}`
+      );
+
+    await runRound(1);
+    await runRound(2);
+    await runRound(3);
+
+    expect(peak).toBeLessThanOrEqual(3);
+    const release = await withTimeout(semaphore.acquire(), 'post-burst acquire');
+    release();
+  });
+
+  it('serves two rounds of concurrent budgeted searches', async () => {
+    const budgeted = withBudget({
+      search: async () => [],
+      fetch: async () => ({
+        title: '',
+        url: '',
+        text: '',
+        fetched_at: '',
+        engine: '',
+        citation: { title: '', url: '', fetched_at: '', engine: '' },
+      }),
+    });
+    const run = (prefix: string) =>
+      withTimeout(
+        Promise.all(Array.from({ length: 6 }, (_, index) => budgeted.search({ query: `${prefix}-${index}` }))),
+        `${prefix} burst`
+      );
+
+    await run('round-one');
+    await run('round-two');
   });
 });

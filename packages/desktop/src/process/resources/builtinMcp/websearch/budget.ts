@@ -35,10 +35,15 @@ export interface Budget {
 export function createSemaphore(max: number): { acquire: () => Promise<() => void> } {
   let active = 0;
   const waiters: Array<() => void> = [];
+  // Slot accounting: a handoff is ONE increment, done here where the slot is
+  // reserved before waking the waiter. The waiter branch below must not add a
+  // second one — doing so leaks one slot per handoff, and since withBudget
+  // builds this semaphore once per process, active climbs to `max` with no real
+  // holders and every later acquire waits forever (P5-221).
   const release = (): void => {
     active -= 1;
     if (waiters.length > 0 && active < max) {
-      active += 1;
+      active += 1; // reserve for the waiter we are about to wake
       waiters.shift()?.();
     }
   };
@@ -49,7 +54,7 @@ export function createSemaphore(max: number): { acquire: () => Promise<() => voi
         return release;
       }
       await new Promise<void>((resolve) => waiters.push(resolve));
-      active += 1;
+      // The releasing side already reserved this slot; no increment here.
       return release;
     },
   };
