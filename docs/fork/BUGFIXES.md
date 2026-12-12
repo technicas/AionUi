@@ -81,6 +81,7 @@
 | BUG-060 | 移除成员后在途 batch 不终态、run 永久 Running（上游 #4279） | 见 #bug-060；修复：移除路径默认调用 cancel_work_for_removed_slot（开关默认开）；复发：移除后 run 仍 Running、缺终态化日志 | 后端 | fixed（单测验证，真机待验） | ./bugs/BUG-060.md |
 | BUG-066 | Antigravity 超长 prompt 作 argv 导致 spawn 失败（上游 #4294） | 见 #bug-066；修复：30000 单元预检 + ArgvTooLong 可操作错误，不截断；复发：仍报系统 spawn 错误而非 `agy prompt is too long` | 后端 | fixed（单测验证，真机待验） | ./bugs/BUG-066.md |
 | BUG-073 | Windows 重启后数据看似丢失、WAL 视图不一致（上游 #4339） | 见 #bug-073；修复：启动 quick/integrity_check + wal_checkpoint + 损坏备份；复发：无自检日志、数据再丢失 | 后端 | fixed（单测验证，真机待验） | ./bugs/BUG-073.md |
+| BUG-080 | aionui-browser CDP bridge 先回 setAutoAttach 再发 attachedToTarget，MCP 看到 0 页（上游 #4344） | 见 #bug-080；修复：`emitBeforeReply` + `buildOutboundFrames`，浏览器级 setAutoAttach 先 emit 后 reply；复发：`list_pages` 仍空/No page selected，或 bridge 帧序回到 reply 先行 | 前端 | fixed（单测验证，真机待验） | — |
 
 ## 说明
 
