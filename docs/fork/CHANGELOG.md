@@ -33,7 +33,7 @@
 
 ### 11:41 正式包 2.2.2-fork.20（REQ-032 内置联网搜索 MCP + 复核/死锁/中止契约修复）
 
-- 基线：代码基线 `2b7f49010` / 出包提交 `de20866a1`（AionUi，本地，未推送）+ AionCore `4aa2a488`
+- 基线：代码基线 `2b7f49010` / 出包提交 `de20866a1`（AionUi，本地，未推送）+ AionCore `4aa2a488b`
 - 内容：
   - REQ-032 websearch v0：`b29aeba39..d63503288`（9 个提交）——内置 MCP `aionui-websearch`，`web_search`/`web_fetch`，后端降级链（自建 SearXNG → Bing HTML → DDG/Jina 可选），预算/并发/SSRF/untrusted 标注
   - 交叉复核修复（P5-220，7 项 Important）：`163eb7600` / `3a28e5e6e` / `ae0b76d0f` / `3cedcb99d` / `f1590b32f`
