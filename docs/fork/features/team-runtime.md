@@ -1,0 +1,75 @@
+# 团队运行态（Team Runtime）
+
+关联：REQ-025 / REQ-026 / REQ-029 / REQ-030，BUG-040 / BUG-046 / BUG-047 / BUG-048 / BUG-050，以及 2026-12-12 上游入册的团队类 BUG-054–BUG-082。设计文档：doc-center `01-oa-dev/plans/2026-12-12-aionui-team-runtime-reconciliation-design.md`。代码事实截至本地 HEAD（2026-12-12 读取）。
+
+## 1. 解决什么问题、用户如何感知
+
+- 多个 agent（Lead + teammates）在同一个团队里并行工作：Lead 拆解与派活，teammate 执行并回报。
+- 用户感知：团队页每列一个成员、实时状态圆点、消息/任务板；成员忙碌时可插队（steer），一轮结束后结果可见。
+
+## 2. 完整工作流程
+
+1. **建团队/加成员**：`aionui-team` 创建 team + 每个 slot 的会话与运行时；成员 runtime 先 attach（`service.rs` 的 `ensure_session_inner` / member_runtimes）。
+2. **派活**：Lead 通过 `team_send_message` 写入目标 slot 的 mailbox；事件循环取信并调用 `AgentTurnExecutionPort::run_agent_turn`（`aionui-app/src/router/team_conversation_adapters.rs:63-140`），最终走 `ConversationService::run_agent_turn`——与普通会话同一套 Session/ACP 运行时。
+3. **执行中插队**：teammate 回合运行中收到 mailbox 批次 → `try_steer_turn`（`team_conversation_adapters.rs:159-170`）→ `ConversationService::try_steer_team_turn`（`crates/aionui-conversation/src/service.rs:3980-4012`）→ `agent.deliver_midturn`，CLI 侧显示 Steer。
+4. **状态**：执行开始/结束更新 slot 状态并广播 `team.agentStatusChanged`（`crates/aionui-team/src/events.rs:70-78`；`scheduler/state.rs:8-20`）；REST `GET /api/teams/{id}` 也会带成员 status。
+5. **回合结束**：terminal → 团队任务板 promote/完成；成员回到 idle。
+6. **删除成员/团队**：杀进程 + 释放 runtime；`AIONUI_TEAM_REMOVE_SLOT_RECONCILE=1` 时先终态化在途 batch（默认关，`crates/aionui-common/src/feature_flags.rs:75-80`）。
+
+## 3. 配置项、默认值、优先级
+
+| 配置                                | 默认                         | 说明                                                                                       |
+| ----------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `AIONUI_TEAM_REMOVE_SLOT_RECONCILE` | 关                           | 移除 slot 前对账在途 batch（上游 #4279 修复开关）                                          |
+| 团队空闲回收                        | 30 分钟                      | AionCore idle scanner（`solo_timeout_secs=1800` / `team_timeout_secs=1800`，启动日志可见） |
+| 成员权限                            | 合成助手硬编码 `auto`        | `spawn_support.rs:866`、`:1283`（BUG-057/上游 #4356，open）                                |
+| steer 回执等待                      | 由 conversation runtime 决定 | `SteerAckKind`（`service.rs:412-424`）                                                     |
+
+无按角色的阈值配置；团队规模/列数由前端 REQ-014 控制。
+
+## 4. 失败与降级路径
+
+- 目标 runtime 未就绪 → 有界等待/排队，失败时回 `TEAM_RUNTIME_NOT_READY`（上游 #4343 仍 open）。
+- teammate 忙 → mailbox 批次尝试 steer；CLI 拒绝（回合已结束）→ 回退为开新回合。
+- 成员被移除时若有在途 batch → 默认行为直接杀进程；开启 reconcile 后先终态化（`slot_removed` 分类，`work_coordinator/coordinator.rs:1546`）。
+- 团队 MCP rebuild → `kill_and_wait(reason=TeamMcpRebuild)`（`crates/aionui-team/src/provisioning.rs:566`）；高频 ensure 可能误杀运行中回合（上游 #4352，open）。
+- 邮箱并发读写 → 当前 `sqlite_team.rs:197-199` 用 deferred 事务，可能 `database is locked`（BUG-054，open）。
+
+## 5. 可观测性（日志关键字）
+
+- `team steer committed` / `team steer lifecycle echo received` / `claude dispatch(Steer)`
+- `background stream watcher started`（每个会话一条）
+- `team.agentStatusChanged` 事件（WS）
+- `conversation runtime turn claimed` / `turn claim released`
+- `TeamMcpRebuild`（成员被杀原因）
+- `slot_removed`（对账分类）
+
+## 6. 测试与验收
+
+- 单测/集成：`crates/aionui-team` 的 session/service/work_coordinator 测试；`aionui-app` 的团队 e2e。
+- 人工验收：MT-? 待补（团队状态圆点见 BUG-050 的已验证结论；无独立团队 MT）。
+- 2026-12-12 上游分析里团队类 B 级问题已入册 BUG-054–BUG-082，均未真机验证。
+
+## 7. 代码地图
+
+| 位置                                                                | 作用                            |
+| ------------------------------------------------------------------- | ------------------------------- |
+| `crates/aionui-team/src/service.rs`                                 | 团队创建/会话/成员/send_message |
+| `crates/aionui-team/src/event_loop.rs`                              | 取信、执行、状态切换            |
+| `crates/aionui-team/src/scheduler/state.rs:8-20`                    | `set_status` + 广播             |
+| `crates/aionui-team/src/events.rs:70-78`                            | `team.agentStatusChanged`       |
+| `crates/aionui-app/src/router/team_conversation_adapters.rs:63-170` | run_agent_turn / try_steer_turn |
+| `crates/aionui-conversation/src/service.rs:3980-4012`               | 团队 steer 落地                 |
+| `crates/aionui-team/src/service/spawn_support.rs:860-870,1283`      | 合成助手权限默认值              |
+| `crates/aionui-team/src/work_coordinator/coordinator.rs:1546`       | `slot_removed` 分类             |
+| `crates/aionui-team/src/provisioning.rs:566`                        | TeamMcpRebuild kill             |
+| `crates/aionui-ai-agent/src/manager/process_registry.rs`            | agent 进程注册表                |
+| `crates/aionui-db/src/repository/sqlite_team.rs:197-199`            | 邮箱并发事务（BUG-054）         |
+
+## 8. 已知限制与未验证场景
+
+- BUG-054（邮箱并发 database is locked）、BUG-055/056（渠道非文本，见 channel 文档）、BUG-057 及上游团队类 16 条（BUG-059–BUG-082 中团队项）均为 **open**，未修复。
+- 团队删除不级联清理成员会话/进程（上游 #4250，已入册 BUG-059），未验证。
+- 进程↔注册表一致性、30 分钟僵尸、Codex 子线程归因等（BUG-062/071/072 等）仅上游描述，本地未复现。
+- `AIONUI_TEAM_REMOVE_SLOT_RECONCILE` 默认关，开启后的行为有单测（`service.rs:4094` 附近）但未真机验证。
+- 团队页权限审批在网格视图不可见（上游 #4357，BUG-078），未修。
