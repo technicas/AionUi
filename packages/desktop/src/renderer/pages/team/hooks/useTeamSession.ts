@@ -200,5 +200,15 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
     [team, mutateTeam]
   );
 
-  return { statusMap, membershipMutationBusy, addAssistant, renameAssistant, removeAssistant, mutateTeam };
+  const setLeader = useCallback(
+    async (slot_id: string) => {
+      // No optimistic update: the backend rejects active runs and the list
+      // snapshot is the only source of truth for `role` (#4269).
+      await ipcBridge.team.setAgentRole.invoke({ team_id: team.id, slot_id, role: 'leader' });
+      await mutateTeam();
+    },
+    [team.id, mutateTeam]
+  );
+
+  return { statusMap, membershipMutationBusy, addAssistant, renameAssistant, removeAssistant, setLeader, mutateTeam };
 }

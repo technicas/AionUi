@@ -2379,6 +2379,11 @@ export const team = {
     (p) => `/api/teams/${p.team_id}/agents/${p.slot_id}/name`,
     (p) => ({ name: p.new_name })
   ),
+  /** Promote a member to leader (#4269). The backend rejects active runs with 409. */
+  setAgentRole: httpPatch<void, { team_id: string; slot_id: string; role: 'leader' }>(
+    (p) => `/api/teams/${p.team_id}/agents/${p.slot_id}/role`,
+    (p) => ({ role: p.role })
+  ),
   updateAgentModel: httpPatch<void, { team_id: string; slot_id: string; model_id: string }>(
     (p) => `/api/teams/${p.team_id}/agents/${p.slot_id}/model`,
     (p) => ({ model_id: p.model_id })

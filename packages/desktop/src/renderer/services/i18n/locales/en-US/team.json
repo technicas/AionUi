@@ -81,6 +81,11 @@
     "confirmContent": "Remove this member from the team?",
     "confirmContentActive": "This member is working. Remove it anyway? Its current work will be interrupted."
   },
+  "setLeader": "Make leader",
+  "setLeaderBusy": "Team is running; try again when it is idle",
+  "setLeaderSuccess": "Leader changed",
+  "setLeaderFailed": "Failed to change the leader",
+  "currentLeader": "Current leader",
   "emptyState": {
     "subtitle": "Describe your goal and I'll get the team working on it",
     "suggestions": {

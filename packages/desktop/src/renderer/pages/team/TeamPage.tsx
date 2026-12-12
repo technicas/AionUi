@@ -48,6 +48,7 @@ import { setCurrentProject } from '@/renderer/pages/conversation/explorer/curren
 import { setCurrentConversation } from '@/renderer/pages/conversation/explorer/currentConversationStore';
 import { getSnapshotConversationProjectId } from '@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync';
 import { isBackendHttpError } from '@/common/adapter/httpBridge';
+import { isLeaderSwapConflict } from './hooks/teamLeaderErrors';
 
 type Props = {
   team: TTeam;
@@ -982,7 +983,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
 const TeamPage: React.FC<Props> = ({ team }) => {
   const { t } = useTranslation();
   const { phase: warmupPhase, runtimeStatus: warmupRuntimeStatus, retry: retryWarmup } = useTeamWarmup(team.id);
-  const { statusMap, membershipMutationBusy, addAssistant, renameAssistant, removeAssistant, mutateTeam } =
+  const { statusMap, membershipMutationBusy, addAssistant, renameAssistant, removeAssistant, setLeader, mutateTeam } =
     useTeamSession(team, warmupPhase);
   const { user } = useAuth();
   const { mutate: globalMutate } = useSWRConfig();
@@ -1017,6 +1018,29 @@ const TeamPage: React.FC<Props> = ({ team }) => {
     [membershipMutationBusy, statusMap, removeAssistant, t]
   );
 
+  /**
+   * 换 Leader（#4269）。不做乐观更新：成功后用 mutateTeam 拉回权威 role；409 表示团队
+   * 正在跑，明确提示且保持原 Leader。
+   *
+   * Swap the leader (#4269). No optimistic update — mutateTeam refetches the authoritative
+   * role after success; a 409 means an active run and leaves the current leader untouched.
+   */
+  const handleSetLeader = useCallback(
+    async (slot_id: string) => {
+      try {
+        await setLeader(slot_id);
+        Message.success(t('team.setLeaderSuccess', { defaultValue: 'Leader changed' }));
+      } catch (error) {
+        Message.error(
+          isLeaderSwapConflict(error)
+            ? t('team.setLeaderBusy', { defaultValue: 'Team is running; try again when it is idle' })
+            : t('team.setLeaderFailed', { defaultValue: 'Failed to change the leader' })
+        );
+      }
+    },
+    [setLeader, t]
+  );
+
   const handleRenameTeam = useCallback(
     async (new_name: string): Promise<boolean> => {
       try {
@@ -1041,6 +1065,7 @@ const TeamPage: React.FC<Props> = ({ team }) => {
       addAssistant={addAssistant}
       renameAssistant={renameAssistant}
       removeAssistant={handleRemoveAssistantWithConfirm}
+      setLeader={handleSetLeader}
       membershipMutationBusy={membershipMutationBusy}
     >
       <TeamPageContent

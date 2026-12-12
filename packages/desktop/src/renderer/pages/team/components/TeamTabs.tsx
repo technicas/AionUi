@@ -36,6 +36,11 @@ type TeamTabViewProps = {
   onSwitch: (slot_id: string) => void;
   onRename?: (slot_id: string, new_name: string) => void;
   onRemove?: (slot_id: string) => void;
+  /** Promote this member to leader (#4269); never passed for the leader itself. */
+  onSetLeader?: (slot_id: string) => void;
+  /** Warmup or an active run blocks the swap; the button stays visible but inert. */
+  setLeaderDisabled?: boolean;
+  setLeaderDisabledReason?: string;
 };
 
 const TeamTabView: React.FC<TeamTabViewProps> = ({
@@ -55,6 +60,9 @@ const TeamTabView: React.FC<TeamTabViewProps> = ({
   onSwitch,
   onRename,
   onRemove,
+  onSetLeader,
+  setLeaderDisabled = false,
+  setLeaderDisabledReason,
 }) => {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
@@ -121,6 +129,7 @@ const TeamTabView: React.FC<TeamTabViewProps> = ({
       data-testid={`team-tab-${slot_id}`}
       data-team-tab-role={isLeader ? 'leader' : 'teammate'}
       data-active={isActive ? 'true' : 'false'}
+      title={isLeader ? t('team.currentLeader', { defaultValue: 'Current leader' }) : undefined}
       className='relative flex items-center gap-6px ps-6px pe-10px h-34px max-w-220px cursor-pointer rounded-999px border border-solid transition-colors duration-150 shrink-0 bg-[color:var(--bg-2)]'
       style={{
         ['--mc' as string]: color,
@@ -228,6 +237,33 @@ const TeamTabView: React.FC<TeamTabViewProps> = ({
           <Edit theme='outline' size='13' fill='currentColor' />
         </span>
       )}
+      {showHoverActions && !isLeader && onSetLeader && (
+        <span
+          data-testid={`team-tab-set-leader-${slot_id}`}
+          aria-label={t('team.setLeader', { defaultValue: 'Make leader' })}
+          aria-disabled={setLeaderDisabled || undefined}
+          title={setLeaderDisabled ? setLeaderDisabledReason : t('team.setLeader', { defaultValue: 'Make leader' })}
+          className={`shrink-0 flex items-center justify-center w-20px h-20px rounded-6px transition-colors duration-150 ${
+            setLeaderDisabled
+              ? 'opacity-40 cursor-not-allowed text-[color:var(--text-secondary)]'
+              : 'text-[color:var(--text-secondary)] hover:bg-[color:var(--bg-3)] hover:text-[color:var(--warning)]'
+          }`}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!setLeaderDisabled) onSetLeader(slot_id);
+          }}
+        >
+          {/* 与 TeamAgentIdentity 的 crown 同形，缩小到操作按钮尺寸。 */}
+          <svg width='13' height='13' viewBox='0 0 16 16' fill='none' aria-hidden='true' className='block'>
+            <path
+              d='M2.3 13L1.2 4.7L4.8 6.5L8 2.1L11.2 6.5L14.8 4.7L13.7 13H2.3Z'
+              strokeWidth='1.25'
+              strokeLinejoin='round'
+              style={{ fill: 'var(--warning)', stroke: 'currentColor' }}
+            />
+          </svg>
+        </span>
+      )}
       {showHoverActions && !isLeader && onRemove && (
         <span
           data-testid={`team-tab-remove-${slot_id}`}
@@ -275,6 +311,7 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
     switchTab,
     renameAssistant,
     removeAssistant,
+    setLeader,
     reorderAssistants,
     addAssistant,
     colorOf,
@@ -283,6 +320,13 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
   // 就全部放开。后端对增删改成员本身有并发锁保证串行，前端不需要再叠一层忙碌禁用
   // （否则删完一个成员，后端重建剩余成员时又会把胶囊锁住，出现「删一个卡一下」的怪体验）。
   const memberOpsDisabled = warmingUp;
+  // 活动 run 期间后端拒绝换 Leader（409），前端先禁用并解释原因。
+  // An active run makes the backend reject the swap (409); disable with a reason first.
+  const anyMemberWorking = useMemo(
+    () => assistants.some((assistant) => (statusMap.get(assistant.slot_id)?.status ?? assistant.status) === 'active'),
+    [assistants, statusMap]
+  );
+  const setLeaderDisabled = memberOpsDisabled || anyMemberWorking;
   const tabsContainerRef = useRef<HTMLDivElement>(null);
   const [showLeftFade, setShowLeftFade] = useState(false);
   const [showRightFade, setShowRightFade] = useState(false);
@@ -382,6 +426,13 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
                       renameAssistant && !memberOpsDisabled ? (sid, name) => void renameAssistant(sid, name) : undefined
                     }
                     onRemove={removeAssistant && !memberOpsDisabled ? (sid) => void removeAssistant(sid) : undefined}
+                    onSetLeader={setLeader ? (sid) => void setLeader(sid) : undefined}
+                    setLeaderDisabled={setLeaderDisabled}
+                    setLeaderDisabledReason={
+                      setLeaderDisabled
+                        ? t('team.setLeaderBusy', { defaultValue: 'Team is running; try again when it is idle' })
+                        : undefined
+                    }
                   />
                 );
               })}

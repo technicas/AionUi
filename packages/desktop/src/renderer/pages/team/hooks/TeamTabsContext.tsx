@@ -22,6 +22,7 @@ export type TeamTabsContextValue = {
   switchTab: (slot_id: string) => void;
   renameAssistant?: (slot_id: string, new_name: string) => Promise<void>;
   removeAssistant?: (slot_id: string) => void;
+  setLeader?: (slot_id: string) => Promise<void>;
   addAssistant?: (assistant: TeamAssistantInput) => Promise<TeamAssistant>;
   membershipMutationBusy: boolean;
   reorderAssistants: (fromSlotId: string, toSlotId: string) => void;
@@ -61,6 +62,7 @@ export const TeamTabsProvider: React.FC<{
   team_id: string;
   renameAssistant?: (slot_id: string, new_name: string) => Promise<void>;
   removeAssistant?: (slot_id: string) => void;
+  setLeader?: (slot_id: string) => Promise<void>;
   addAssistant?: (assistant: TeamAssistantInput) => Promise<TeamAssistant>;
   membershipMutationBusy?: boolean;
 }> = ({
@@ -71,6 +73,7 @@ export const TeamTabsProvider: React.FC<{
   team_id,
   renameAssistant,
   removeAssistant,
+  setLeader,
   addAssistant,
   membershipMutationBusy = false,
 }) => {
@@ -164,6 +167,7 @@ export const TeamTabsProvider: React.FC<{
       switchTab,
       renameAssistant: renameAssistant ? handleRenameAssistant : undefined,
       removeAssistant,
+      setLeader,
       addAssistant,
       membershipMutationBusy,
       reorderAssistants,
@@ -179,6 +183,7 @@ export const TeamTabsProvider: React.FC<{
       renameAssistant,
       handleRenameAssistant,
       removeAssistant,
+      setLeader,
       addAssistant,
       membershipMutationBusy,
       reorderAssistants,

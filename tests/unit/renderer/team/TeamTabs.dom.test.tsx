@@ -22,6 +22,7 @@ import type { AssistantRulesStatus } from '@/renderer/pages/team/hooks/useTeamAs
 import { TeamTabsProvider } from '@/renderer/pages/team/hooks/TeamTabsContext';
 
 const renameAssistantMock = vi.fn();
+const setLeaderMock = vi.fn().mockResolvedValue(undefined);
 
 const assistants: TeamAssistant[] = [
   {
@@ -42,14 +43,15 @@ const assistants: TeamAssistant[] = [
   },
 ];
 
-const renderTabs = (warmingUp: boolean, rulesStatusBySlot?: Map<string, AssistantRulesStatus>) =>
+const renderTabs = (warmingUp: boolean, rulesStatusBySlot?: Map<string, AssistantRulesStatus>, statusMap = new Map()) =>
   render(
     <TeamTabsProvider
       assistants={assistants}
-      statusMap={new Map()}
+      statusMap={statusMap}
       defaultActiveSlotId='lead-slot'
       team_id='team-1'
       renameAssistant={renameAssistantMock}
+      setLeader={setLeaderMock}
     >
       <TeamTabs warmingUp={warmingUp} rulesStatusBySlot={rulesStatusBySlot} />
     </TeamTabsProvider>
@@ -58,6 +60,7 @@ const renderTabs = (warmingUp: boolean, rulesStatusBySlot?: Map<string, Assistan
 describe('TeamTabs', () => {
   beforeEach(() => {
     renameAssistantMock.mockReset();
+    setLeaderMock.mockReset().mockResolvedValue(undefined);
     localStorage.clear();
   });
 
@@ -119,5 +122,43 @@ describe('TeamTabs', () => {
 
     expect(screen.getByTestId('team-tab-lead-slot')).toHaveAttribute('data-active', 'true');
     expect(screen.getByTestId('team-tab-worker-slot')).toHaveAttribute('data-active', 'false');
+  });
+
+  describe('promote to leader (#4269)', () => {
+    it('shows the action on teammates only, never on the leader pill', () => {
+      renderTabs(false);
+
+      fireEvent.mouseEnter(screen.getByTestId('team-tab-worker-slot'));
+      expect(screen.getByTestId('team-tab-set-leader-worker-slot')).toBeInTheDocument();
+
+      fireEvent.mouseEnter(screen.getByTestId('team-tab-lead-slot'));
+      expect(screen.queryByTestId('team-tab-set-leader-lead-slot')).not.toBeInTheDocument();
+      expect(screen.getByTestId('team-tab-lead-slot')).toHaveAttribute('title', 'Current leader');
+    });
+
+    it('disables the action with a reason while a member is working', () => {
+      const statusMap = new Map([['worker-slot', { slot_id: 'worker-slot', status: 'active' as const }]]);
+      renderTabs(false, undefined, statusMap);
+
+      const tab = screen.getByTestId('team-tab-worker-slot');
+      fireEvent.mouseEnter(tab);
+      const button = screen.getByTestId('team-tab-set-leader-worker-slot');
+
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAttribute('title', 'Team is running; try again when it is idle');
+
+      fireEvent.click(button);
+      expect(setLeaderMock).not.toHaveBeenCalled();
+    });
+
+    it('calls the promote handler once when the team is idle', () => {
+      renderTabs(false);
+
+      fireEvent.mouseEnter(screen.getByTestId('team-tab-worker-slot'));
+      fireEvent.click(screen.getByTestId('team-tab-set-leader-worker-slot'));
+
+      expect(setLeaderMock).toHaveBeenCalledTimes(1);
+      expect(setLeaderMock).toHaveBeenCalledWith('worker-slot');
+    });
   });
 });
