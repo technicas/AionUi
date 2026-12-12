@@ -70,9 +70,10 @@
 ## 8. 已知限制与未验证场景
 
 - 仅 **aionrs** 默认挂载；claude/codex 由用户手动选择（内置搜索仍可用）。
-- 内置 MCP 行（`builtin=true`）不会被 `selected_mcp_server_ids` 选中（AionCore `service.rs:5656` 过滤），因此播种必须是非 builtin 行；软删行复活问题待 AionCore `batch_import` 修复（REQ-032 Minor 13）。
+- 内置 MCP 行（`builtin=true`）不会被 `selected_mcp_server_ids` 选中（AionCore `service.rs:5656` 过滤），因此播种必须是非 builtin 行。
+- 软删复活已修：AionCore `7d0722ae` 让 `batch_import` 默认跳过软删行，并提供 `resurrect_deleted` 开关显式复活；前端 `tools.websearchSeeded` 保留为双保险（`resurrect_deleted` 语义/默认值待核对）。
 - `max_results` schema 允许 10、设计写 ≤5；`max_tokens` 允许 32000、设计写 16000（REQ-032 Minor 2/3）。
 - 未校验 `content-type`；HTML 实体解码有限；Bing `ck/a` 跳转 URL 未解码（REQ-032 Minor 1/8/9）。
 - DNS rebinding TOCTOU 为设计已知风险（REQ-032 Minor 10）。
 - 「官方 SearXNG 实例 + JSON 开启」的部署模板未提供；公共实例实测多不可用（见设计文档实测表）。
-- MT-068–MT-075 均为 pending（截至 2026-12-12 台账），未写「已验证」。
+- 人工验收状态（以 MANUAL-TESTS.md 为准）：MT-068/069/071/072/073/074/075 passed；MT-070 blocked（需 GUI 删除 MCP 行 + 重启 + 校验 DB，未操作运行中应用）。

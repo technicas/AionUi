@@ -14,16 +14,16 @@
 3. **执行中插队**：teammate 回合运行中收到 mailbox 批次 → `try_steer_turn`（`team_conversation_adapters.rs:159-170`）→ `ConversationService::try_steer_team_turn`（`crates/aionui-conversation/src/service.rs:3980-4012`）→ `agent.deliver_midturn`，CLI 侧显示 Steer。
 4. **状态**：执行开始/结束更新 slot 状态并广播 `team.agentStatusChanged`（`crates/aionui-team/src/events.rs:70-78`；`scheduler/state.rs:8-20`）；REST `GET /api/teams/{id}` 也会带成员 status。
 5. **回合结束**：terminal → 团队任务板 promote/完成；成员回到 idle。
-6. **删除成员/团队**：杀进程 + 释放 runtime；`AIONUI_TEAM_REMOVE_SLOT_RECONCILE=1` 时先终态化在途 batch（默认关，`crates/aionui-common/src/feature_flags.rs:75-80`）。
+6. **删除成员/团队**：杀进程 + 释放 runtime；移除 slot 前的对账开关仍在 P5-237 实现中（开关名待 P5-237 完成后核对，当前不要按已存在配置使用）。
 
 ## 3. 配置项、默认值、优先级
 
-| 配置                                | 默认                         | 说明                                                                                       |
-| ----------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------ |
-| `AIONUI_TEAM_REMOVE_SLOT_RECONCILE` | 关                           | 移除 slot 前对账在途 batch（上游 #4279 修复开关）                                          |
-| 团队空闲回收                        | 30 分钟                      | AionCore idle scanner（`solo_timeout_secs=1800` / `team_timeout_secs=1800`，启动日志可见） |
-| 成员权限                            | 合成助手硬编码 `auto`        | `spawn_support.rs:866`、`:1283`（BUG-057/上游 #4356，open）                                |
-| steer 回执等待                      | 由 conversation runtime 决定 | `SteerAckKind`（`service.rs:412-424`）                                                     |
+| 配置                 | 默认                         | 说明                                                                                       |
+| -------------------- | ---------------------------- | ------------------------------------------------------------------------------------------ |
+| 移除 slot 前对账开关 | 待 P5-237                    | 开关名与默认值待 P5-237 完成后核对；当前候选见 `feature_flags.rs:75-80`（未定稿）          |
+| 团队空闲回收         | 30 分钟                      | AionCore idle scanner（`solo_timeout_secs=1800` / `team_timeout_secs=1800`，启动日志可见） |
+| 成员权限             | 合成助手硬编码 `auto`        | `spawn_support.rs:866`、`:1283`（BUG-057/上游 #4356，open）                                |
+| steer 回执等待       | 由 conversation runtime 决定 | `SteerAckKind`（`service.rs:412-424`）                                                     |
 
 无按角色的阈值配置；团队规模/列数由前端 REQ-014 控制。
 
@@ -71,5 +71,5 @@
 - BUG-054（邮箱并发 database is locked）、BUG-055/056（渠道非文本，见 channel 文档）、BUG-057 及上游团队类 16 条（BUG-059–BUG-082 中团队项）均为 **open**，未修复。
 - 团队删除不级联清理成员会话/进程（上游 #4250，已入册 BUG-059），未验证。
 - 进程↔注册表一致性、30 分钟僵尸、Codex 子线程归因等（BUG-062/071/072 等）仅上游描述，本地未复现。
-- `AIONUI_TEAM_REMOVE_SLOT_RECONCILE` 默认关，开启后的行为有单测（`service.rs:4094` 附近）但未真机验证。
+- 移除 slot 对账开关仍在 P5-237 实现中，开关名/默认值未定稿（待 P5-237 完成后核对）；代码里当前候选名与单测在 `feature_flags.rs:75-80`、`service.rs:4094` 附近，不代表已发布。
 - 团队页权限审批在网格视图不可见（上游 #4357，BUG-078），未修。
