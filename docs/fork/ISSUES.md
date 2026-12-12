@@ -120,6 +120,7 @@
 | BUG-083 | 缺陷 | steer 已在本回合消费仍挡住 60% 压缩咨询（`user_input_during_turn` 语义偏差）                    | 中     | fixed（单测验证，真机待验）                                    | P5-238 诊断 + P5-240 修复 AionCore `6b5260d7`（lifecycle pending 计数替代 `user_input_during_turn`，`compact_policy.rs` 增加 skip 原因日志）；RED 2 条失败（`left:1 right:0` / `consultation was not dispatched`），GREEN `aionui-ai-agent --lib` 1044 passed；真机未复验。 [详情](#bug-083)                                                                                                                                                      |
 | BUG-084 | 缺陷 | 聊天内点击 Markdown 相对链接弹出空白 AionUi 窗口（不预览、不调系统程序）                        | 中     | fixed（单测验证，真机待验）                                    | 相对链接未被本地分类器识别（`normalizeLocalFileHrefToPath` 只认 file:/绝对路径），落入 `<a target=_blank>`；全仓无 setWindowOpenHandler，Electron 默认为新 URL 开 BrowserWindow → 白屏。`5edbd7837` 新增 `classifyMarkdownLink` 按文档目录解析并改走应用内预览/明确提示。 [详情](#bug-084)                                                                                                                                                        |
 | BUG-085 | 缺陷 | 清空 teammate 上下文后 UI 仍显示旧上下文占用（seed 把旧 usage 灌回新会话）                      | 中     | open（仅记录）                                                 | 用户 2026-12-12 14:49 实测：team_clear_agent_context 返回 completed，session_id e81078d1→6e19a8a5（后端会话已重建），但 06:49:34Z 日志 `compact: seeded context usage from persisted runtime state percent=Some(78)`，DB `context_usage={used:777783,size:1000000}` 未清除。 [详情](#bug-085)                                                                                                                                                     |
+| BUG-086 | 缺陷 | 成员工具执行期间团队状态显示 idle（右侧成员圆点灰、左侧团队图标不转圈）                         | 中     | open（已定位，排下一批）                                       | P5-247 只读定位：团队状态只在 `crates/aionui-team/src/scheduler/state.rs:7-20` 写入；16:13 实测 `team_members` status=idle，同期 cargo/rustc 16:13:01、会话 8bc0fec8 16:13:02 进度 text；该工具执行在 CLI-initiated orphan turn（08:12:49 `background stream: CLI-initiated turn started claimed:false`，turn_023fecf3 08:13:03 Finish）中，不走团队调度器。 [详情](#bug-086)                                                                     |
 
 <a id="bug-001"></a>
 
@@ -2025,6 +2026,53 @@ open（仅记录）。修复方式与验证待实现后回填。
 **关联**
 
 REQ-021（占用提示）、BUG-045 / BUG-052（usage 快照语义）、BUG-083（同一会话的咨询门问题）。
+
+<a id="bug-086"></a>
+
+### BUG-086 成员工具执行期间状态显示 idle
+
+**现象（用户实测，2026-12-12 16:13）**
+
+1. 右侧团队页成员状态圆点显示灰色（idle），但成员实际在跑 cargo/rustc 工具；会话在 16:13:02 刚发出进度 text「RED 已取证…正在跑测试验证」，随后仍在等工具结果。
+2. 左侧团队列表「AionUi开发团队」的图标在成员忙碌时**不再转圈**；用户确认两者是同一问题——都取 `team.agentStatusChanged`。
+
+**复现步骤**
+
+1. 给 teammate 派一个会跑长命令的任务（cargo test / 长编译）；
+2. 在工具执行期间观察右侧成员圆点与左侧团队图标；
+3. 观察后端：`team_members` 返回该 slot `status: "idle"`，而系统中存在该成员启动的编译进程。
+
+**证据（P5-247 只读定位）**
+
+1. `crates/aionui-team/src/scheduler/state.rs:7-20` 是团队状态的唯一写入点（写 slot + 广播 `team.agentStatusChanged`）；conversation 层没有任何 `set_status` 调用。
+2. 事件循环转换点：批次开始 `event_loop.rs:199` → Working；正常回合结束 → `finalize_turn` → `mark_idle`（`state.rs:46`）→ Idle；steer 折入后立即 Idle（`:357`，本次未触发，当日 0 条 steer 日志）；skip/取消/失败分支见 `:393/:413/:426/:432/:501`。
+3. 16:13 现场：08:12:47Z `workflow progress card settled` → 08:12:49Z `session-pump: content after settled terminal — CLI-initiated turn begins（ToolCall）`、`background stream: CLI-initiated turn started ... claimed:false`、turn_023fecf3 开始 → 08:13:03Z Finish；cargo/rustc 创建于 16:13:01 本地（08:13:01Z），正落在该 orphan 回合内，团队调度器全程不知情。
+4. 前端无责：`useTeamSession.ts:42-70` 只在快照有 `status_from_backend` 时覆盖并合并 WS 事件；`teamMapper.ts:61-75` 把 idle 映射为 idle，后端说 idle 就显示灰色/不转圈。
+
+**影响面**
+
+- Lead 误判成员空闲 → 重复派工、误判卡死、任务板状态与真实进度不一致；左侧团队图标失去“正在工作”的提示作用。
+
+**根因**
+
+- 团队状态建模的是「mailbox 批次/团队回合的生命周期」，不是「会话级 agent 活动」。CLI 自发 continuation（orphan turn）与回合结束后的后台 workflow/工具没有同步到 team scheduler，状态停在上一批次结束时的 Idle。
+- 次要代码缺陷（事实、本次未触发）：steer 分支 `event_loop.rs:357` 把批次折进**仍在运行**的回合后立即置 Idle；若该回合随后继续跑长工具，也会出现“忙碌却 idle”。
+- BUG-050 修的是可见性/传输（REST status + WS 事件 + 前端 re-seed），不是本次的语义缺口。
+
+**修复方向（不实现，排下一批）**
+
+1. `background_stream` 的 orphan turn Start/Finish 为团队绑定会话同步状态：started→Working、finished 且无活跃回合→Idle（需要把 team scheduler 端口注入 conversation 层）。
+2. 或团队状态查询/广播合并会话 runtime：`active_turn_id_for(conv)` 存在即视为 Working（REST `get_team` 与 WS 统一口径）。
+3. 修 steer 分支：折入后不要立即 Idle，等被折入回合的 terminal 再置 Idle。
+4. 观测：状态变更目前只有 debug 日志（`state.rs:18`），建议提到 info 并带原因（batch_start / steer / orphan_start / turn_end）。
+
+**状态**
+
+open（已定位，排下一批；修复未实现）。
+
+**关联**
+
+BUG-050（状态可见性，已修）、BUG-046（steer 入队时机）、REQ-023/REQ-026（团队受理与运行态）。上游无对应 issue。
 
 ## 二、已完成（fixed / verified / wontfix）
 

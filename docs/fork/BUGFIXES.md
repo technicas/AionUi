@@ -13,6 +13,7 @@
 | BUG-083 | 团队 teammate 占用超过 60% 后从不触发压缩咨询（steer 已在本回合消费仍挡住） | `user_input_during_turn` 语义偏差；P5-240 改为 lifecycle pending 计数（AionCore `6b5260d7`）                                                                              | 后端（会话 agent）    | fixed（单测验证，真机待验） | [./bugs/BUG-083.md](./bugs/BUG-083.md) |
 | BUG-084 | 聊天内点击 Markdown 相对链接弹出空白 AionUi 窗口；裸文件名不可点/不可右键   | 相对 href 未被本地分类器接受，落入 target=\_blank；无 setWindowOpenHandler，Electron 开空白 BrowserWindow（`5edbd7837`）；裸文件名新增存在性探测与右键定位（`362e663f3`） | 前端（Markdown 渲染） | fixed（单测验证，真机待验） | [./bugs/BUG-084.md](./bugs/BUG-084.md) |
 | BUG-085 | 清空 teammate 上下文后 UI 仍显示旧占用                                      | clear 未清除持久化 `context_usage`，seed 无新会话判断，旧值被灌回                                                                                                         | 后端                  | open                        | —                                      |
+| BUG-086 | 成员工具执行期间团队状态显示 idle（圆点灰/团队图标不转圈）                  | 团队状态只跟踪 mailbox 批次；orphan turn 与回合后后台任务不在调度器视野（P5-247）                                                                                         | 后端（团队/会话）     | open（已定位，排下一批）    | —                                      |
 
 ## 已修复
 
