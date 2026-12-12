@@ -34,6 +34,7 @@
 - teammate 忙 → mailbox 批次尝试 steer；CLI 拒绝（回合已结束）→ 回退为开新回合。
 - 成员被移除时若有在途 batch → 默认行为直接杀进程；开启 reconcile 后先终态化（`slot_removed` 分类，`work_coordinator/coordinator.rs:1546`）。
 - 团队 MCP rebuild → `kill_and_wait(reason=TeamMcpRebuild)`（`crates/aionui-team/src/provisioning.rs:560-567`）；BUG-062 已修（`24594144`）：reserve 跳过 Running、attach kill 前二次校验、cleanup 跳过活跃回合，显式 restart 保留原行为（单测验证，真机待验）。
+- 成员/会话切模型（agy）→ BUG-082 已修（`9a7b5f0e`）：`SetModel` 写入 live `model_override` 并 emit `ConfigChanged`，`effective_model()` 优先 override，下一回合 spawn 的 `--model` 生效（单测验证，真机待验；只影响 agy，claude/codex 不变）。
 - 空闲回收后进程幸存（kill 失败/未确认退出）→ BUG-061 已修（`1558d9fc`）：`kill` 失败重新注册 task；idle scanner 每轮按活跃会话对账旧 JSON 注册表，按进程 start time 身份门控后 kill 孤儿，失败保留行重试；消息超时「无 lead / lead 即卡住 slot」补 warn（单测验证，真机待验）。
 - 团队删除 → BUG-059 已修（`951a822f`）：`remove_team` 全程持成员锁与 ensure 串行；会话删除失败兜底 `TeamDeleted` kill；删后 sweep 再杀仍注册的成员；teardown 3s 超时记 warn（单测验证，真机待验）。在飞 attach 的最后窗口（attach 在取锁前 spawn）理论仍可能漏。
 - 邮箱并发读写 → 当前 `sqlite_team.rs:197-199` 用 deferred 事务，可能 `database is locked`（BUG-054，open）。
@@ -50,6 +51,8 @@
 - `team removal: member conversation delete failed; forcing a process kill`（删除失败兜底）
 - `team removal: member runtime re-appeared during teardown; killing it`（删后 sweep 命中）
 - `team teardown: member kills exceeded 3s`（kill 超时）
+- `session-pump: backend event`（debug；切换模型后应看到 `event=ConfigChanged`，生产 info 级不可见）
+- `antigravity: requested model is not one agy reported; falling back to agy's default`（warn，切到 agy 未上报模型时回退）
 - `orphan agent process reap completed`（每轮回收统计 killed/pruned/kept）
 - `reaped orphan agent process (identity-confirmed, no live task)`（孤儿已杀）
 - `agent kill failed; task re-registered so the live process stays reachable` / `ACP kill did not confirm process exit`（kill 失败兜底）
@@ -78,13 +81,15 @@
 | `crates/aionui-team/src/work_coordinator/coordinator.rs:1546`       | `slot_removed` 分类                                          |
 | `crates/aionui-team/src/provisioning.rs:560-567`                    | TeamMcpRebuild kill                                          |
 | `crates/aionui-ai-agent/src/manager/process_registry.rs:148-225`    | agent 进程注册表 + 孤儿对账/身份门控回收（BUG-061）          |
+| `crates/aionui-session/src/backend/antigravity/conn.rs:635-666`     | agy live model override / `effective_model()`（BUG-082）     |
 | `crates/aionui-db/src/repository/sqlite_team.rs:197-199`            | 邮箱并发事务（BUG-054）                                      |
 
 ## 8. 已知限制与未验证场景
 
-- BUG-054（邮箱并发 database is locked）、BUG-055/056（渠道非文本，见 channel 文档）、BUG-057 及上游团队类其余项（BUG-059–BUG-082 中团队项，BUG-059/061/062 已修除外）均为 **open**，未修复。
+- BUG-054（邮箱并发 database is locked）、BUG-055/056（渠道非文本，见 channel 文档）、BUG-057 及上游团队类其余项（BUG-059–BUG-082 中团队项，BUG-059/061/062/082 已修除外）均为 **open**，未修复。
 - BUG-059 已修（`951a822f`，单测验证，真机待验）：删团队不再因并发 ensure 窗口、会话删除失败或删后重现的 runtime 留下孤儿；在飞 attach 最后窗口、sweep 对注册表可见性的依赖、3s kill 超时不重试仍属已知限制。
 - 环境变量：成员运行期固定注入 5 个 `AIONUI_*` 变量（`types.rs:55-96`），CLI 契约不要求 `SLOT_ID/AGENT_ID`（`team_capabilities.rs:26`）；Hermes shell 缺变量若真机存在，按 BUG-065/#4267 的子进程继承问题跟踪。
+- BUG-082 已修（`9a7b5f0e`，单测验证，真机待验）：agy 切模型在下一回合 spawn 生效；真机未复验，切到 agy 未上报的模型会回退默认，其它 backend 未审计。
 - BUG-061 已修（`1558d9fc`，单测验证，真机待验）：空闲回收不再因 kill 失败丢失 task 记录，idle scanner 每轮回收身份匹配的孤儿进程；真实 30 分钟僵尸未端到端复现，身份缺失/为 0 时只 prune 不 kill，未注册进程不在回收范围。
 - Codex 子线程归因等（BUG-071/072 等）仅上游描述，本地未复现。
 - BUG-062 已修但真机未验：若会话状态停在脏 Running（后端崩溃未写 Finished），该会话的 ensure 对账会被跳过，需手动 restart 才能重建。

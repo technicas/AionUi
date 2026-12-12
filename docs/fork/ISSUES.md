@@ -116,7 +116,7 @@
 | BUG-079 | 缺陷 | Pi 用 scoop shim 安装后被判定不可用（上游 #4329）                                               | 低     | open                                                           | 上游 #4329；未定位（agent 探测的 PATH/shim 解析未核对）；推断（未复现）；建议：探测识别 scoop shim/包装器，或允许用户手选路径。 [详情](#bug-079)                                                                                                                                                                                                                                                                                                  |
 | BUG-080 | 缺陷 | aionui-browser CDP bridge 先回 setAutoAttach 再发 attachedToTarget，MCP 看到 0 页（上游 #4344） | 低     | open                                                           | 上游 #4344；未定位（`cdpTargetProtocol.ts`/`cdpBridge.ts` 顺序未核对）；推断（未复现）；建议：按 CDP 规范先 emit `attachedToTarget` 再 reply。 [详情](#bug-080)                                                                                                                                                                                                                                                                                   |
 | BUG-081 | 缺陷 | ACP session/load 把全部历史以当前时间重复入库并刷屏（上游 #4383）                               | 低     | verified-clean（本地已静默，无代码改动）                       | 上游 #4383；本地核对已静默：旧 ACP `load_session` 持 `ReplaySuppressionGuard`（`protocol/acp.rs:309,589-605`），flag 期间跳过 UI 广播、保留元数据（`:680-693`）；直连 Session Resume 设 `pending_resume_sid`（`acp_conn.rs:785-799`），回放期间不 `emit`（`:1072-1090`），load 响应关闭窗口（`:1363-1368`）；测试实跑 1+3 passed（后端记录，未重跑）；剩余风险：CLI 若在 load 响应后才发回放帧会漏（未验证，不猜测）。 [详情](#bug-081)           |
-| BUG-082 | 缺陷 | 团队内切模型后下一轮仍用旧模型（上游 #4392）                                                    | 低     | open                                                           | 上游 #4392；未定位（模型切换是否落到底层 runtime 未核对）；推断（未复现）；建议：切换后校验 runtime_confirmed 与下一次 spawn 的实际模型。 [详情](#bug-082)                                                                                                                                                                                                                                                                                        |
+| BUG-082 | 缺陷 | 团队内切模型后下一轮仍用旧模型（上游 #4392）                                                    | 低     | fixed（单测验证，真机待验）                                    | 上游 #4392；P5-264 修复 `9a7b5f0e`：agy `SetModel` 修复前空操作却 advertise true（`conn.rs:156`、修复前 `:982-986`）；对话层乐观写 override 回读判 Observed（`session_agent.rs:1836,1859-1877`），spawn 仍用 build seed（`conn.rs:674`）。现 `effective_model()` 优先 live `model_override`，SetModel 写入并 emit `ConfigChanged`（`conn.rs:635-645,997-1020`）；session lib 617 passed（Lead 实跑）；只影响 agy；真机未验。 [详情](#bug-082)     |
 | BUG-083 | 缺陷 | steer 已在本回合消费仍挡住 60% 压缩咨询（`user_input_during_turn` 语义偏差）                    | 中     | fixed（单测验证，真机待验）                                    | P5-238 诊断 + P5-240 修复 AionCore `6b5260d7`（lifecycle pending 计数替代 `user_input_during_turn`，`compact_policy.rs` 增加 skip 原因日志）；RED 2 条失败（`left:1 right:0` / `consultation was not dispatched`），GREEN `aionui-ai-agent --lib` 1044 passed；真机未复验。 [详情](#bug-083)                                                                                                                                                      |
 | BUG-084 | 缺陷 | 聊天内点击 Markdown 相对链接弹出空白 AionUi 窗口（不预览、不调系统程序）                        | 中     | fixed（单测验证，真机待验）                                    | 相对链接未被本地分类器识别（`normalizeLocalFileHrefToPath` 只认 file:/绝对路径），落入 `<a target=_blank>`；全仓无 setWindowOpenHandler，Electron 默认为新 URL 开 BrowserWindow → 白屏。`5edbd7837` 新增 `classifyMarkdownLink` 按文档目录解析并改走应用内预览/明确提示。 [详情](#bug-084)                                                                                                                                                        |
 | BUG-085 | 缺陷 | 清空 teammate 上下文后 UI 仍显示旧上下文占用（seed 把旧 usage 灌回新会话）                      | 中     | fixed（单测验证，真机待验）                                    | 用户 2026-12-12 14:49 实测：team_clear_agent_context 返回 completed，session_id e81078d1→6e19a8a5（后端会话已重建），但 06:49:34Z 日志 `compact: seeded context usage from persisted runtime state percent=Some(78)`，DB `context_usage={used:777783,size:1000000}` 未清除。 [详情](#bug-085)                                                                                                                                                     |
@@ -1905,12 +1905,16 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 ### BUG-082 团队内切模型后下一轮仍用旧模型（上游 #4392）
 
 - 上游编号：#4392
-- 问题：UI/runtime_confirmed 显示新模型，下一轮 spawn 仍用旧模型。
-- 本地位置：未定位（模型切换是否落到底层 runtime 未核对）
-- 证据等级：推断（未复现）
+- 问题：UI/DB 显示已切模型，下一轮 agy spawn 仍用旧模型。
+- 本地位置：`crates/aionui-session/src/backend/antigravity/conn.rs:156`（advertise `set_model: true`）、修复前 `:982-986`（SetModel 空操作）、`:674`（spawn 用 `effective_model()`）、`:635-666`；对话层 `crates/aionui-ai-agent/src/session_agent.rs:1836,1859-1877`（乐观 override + 回读判 Observed）
+- 证据等级：事实（代码已逐处核对；测试结果见下）；真机未复现
 - 优先级：低
-- 状态：open
-- 建议动作：切换后校验 runtime_confirmed 与下一次 spawn 的实际模型。
+- 状态：fixed（单测验证，真机待验；AionCore `9a7b5f0e`）
+- 修复：新增 live `model_override`（`:317-325`）；`effective_model()` 优先 override（`:635-645`）；`SetModel` 写入并 emit `ConfigChanged{model}`（`:997-1020`）；`capabilities().current_model` 改用 `effective_model()`（`:1048`）。只改 agy，claude/codex 不变。
+- 测试：`set_model_applies_to_the_next_turn_spawn`（`:2091`）、`set_model_does_not_mutate_the_build_time_seed`（`:2124`）；`aionui-session --lib` 617 passed（Lead 实跑，本次回填未重跑）。
+- 复发判据：切模型后下一回合 agy argv 的 `--model` 仍是旧值；或 debug 日志 `session-pump: backend event` 无 `event=ConfigChanged`（生产 info 级不可见）。
+- 已知限制：单测未直接断言真实 argv；切到 agy 未上报的模型会 warn 并回退默认；只改 agy，其它 backend 未审计。
+- 详述：[bugs/BUG-082.md](./bugs/BUG-082.md)。
 
 <a id="bug-083"></a>
 
