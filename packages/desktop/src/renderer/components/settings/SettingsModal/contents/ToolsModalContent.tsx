@@ -278,6 +278,7 @@ const ToolsModalContent: React.FC = () => {
   const { mcpServers, extensionMcpServers, saveMcpServers, setMcpServers, isMcpServersLoading } = useMcpServers();
   const builtinImageGenServer = useMemo(() => mcpServers.find(isBuiltinImageGenServer), [mcpServers]);
   const isImageGenerationServerLoading = isMcpServersLoading && !builtinImageGenServer;
+  const [websearchDefaultMount, setWebsearchDefaultMount] = useState(true);
 
   const imageGenerationModelList = useMemo(() => {
     if (!data) return [];
@@ -296,6 +297,10 @@ const ToolsModalContent: React.FC = () => {
         if (storedModel) {
           setImageGenerationModel(storedModel);
         }
+        const storedWebsearchMount = await getClientBusinessSetting('tools.websearchDefaultMount');
+        if (typeof storedWebsearchMount === 'boolean') {
+          setWebsearchDefaultMount(storedWebsearchMount);
+        }
       } catch (error) {
         console.error('Failed to load tools config:', error);
       }
@@ -303,6 +308,18 @@ const ToolsModalContent: React.FC = () => {
 
     void loadConfigs();
   }, []);
+
+  const handleWebsearchDefaultMountToggle = useCallback(
+    async (checked: boolean) => {
+      setWebsearchDefaultMount(checked);
+      try {
+        await setClientBusinessSetting('tools.websearchDefaultMount', checked);
+      } catch (error) {
+        console.error('Failed to save websearch default mount setting:', error);
+      }
+    },
+    []
+  );
 
   // Sync image generation model config to the built-in MCP server's transport.env
   const syncMcpServerEnv = useCallback(
@@ -506,6 +523,16 @@ const ToolsModalContent: React.FC = () => {
                   isPageMode={isPageMode}
                 />
               </AionScrollArea>
+            </div>
+          </div>
+          {/* 联网搜索 */}
+          <div className='px-[12px] md:px-[32px] py-[24px] bg-2 rd-12px md:rd-16px border border-border-2'>
+            <div className='flex items-center justify-between gap-16px'>
+              <div>
+                <span className='text-14px text-t-primary'>{t('settings.websearchDefaultMount')}</span>
+                <div className='text-12px text-t-secondary mt-4px'>{t('settings.websearchDefaultMountHint')}</div>
+              </div>
+              <Switch checked={websearchDefaultMount} onChange={handleWebsearchDefaultMountToggle} />
             </div>
           </div>
           {/* 图像生成 */}

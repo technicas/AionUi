@@ -34,7 +34,8 @@ export interface McpTool {
   name: string
   description: string
   inputSchema: Record<string, unknown>
-  call: (args: unknown) => Promise<McpToolResult>
+  // The returned value is JSON-serialized into the MCP text content block.
+  call: (args: unknown) => Promise<unknown>
 }
 
 export interface McpServerLike {

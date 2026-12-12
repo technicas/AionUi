@@ -652,6 +652,8 @@
   "channels.mediaSendFailed": "Failed to send {{name}}",
   "channels.mediaPathNotAllowed": "Couldn't send {{name}} because the file is outside the allowed send directories",
   "appearancePanel": "Appearance",
+  "websearchDefaultMount": "Default web search in new aionrs conversations",
+  "websearchDefaultMountHint": "Automatically enables the built-in keyless web search for new aionrs chats. Turn off to keep it manual.",
   "imageGeneration": "Image Generation",
   "imageGenerationToggle": "Enable image generation tool",
   "imageGenerationDescription": "Choose which configured image-capable model the tool should use by default.",

@@ -29,6 +29,8 @@ import { useGuidSend } from './hooks/useGuidSend';
 import { useTypewriterPlaceholder } from './hooks/useTypewriterPlaceholder';
 import { ensureBackendMcpCatalog } from '@/renderer/hooks/mcp/catalog';
 import { resolveGuidAssistantDefaults } from './utils/assistantDefaults';
+import { applyDefaultWebsearchMount } from '@/common/config/websearchDefaultMount';
+import { getClientBusinessSetting } from '@/renderer/services/clientBusinessSettings';
 import SpeechInputButton from '@/renderer/components/chat/SpeechInputButton';
 import { chatFileRefPath, uploadFileRef } from '@/common/types/chatFile';
 import { useOpenFileSelector } from '@/renderer/hooks/file/useOpenFileSelector';
@@ -454,7 +456,14 @@ const GuidPage: React.FC = () => {
           agentSelection.setSelectedThoughtLevelValue(fallbackThoughtLevel, { persistPreference: false });
         }
       }
-      setGuidSelectedMcpServerIds(resolvedDefaults.mcpIds);
+      const websearchMountSwitch = (await getClientBusinessSetting('tools.websearchDefaultMount')) ?? true;
+      setGuidSelectedMcpServerIds(
+        applyDefaultWebsearchMount(resolvedDefaults.mcpIds, {
+          backend: effectiveBackend,
+          servers: availableMcpServers,
+          switchOn: websearchMountSwitch,
+        })
+      );
     };
 
     void applyAssistantDefaults().catch((error) => {
@@ -468,6 +477,7 @@ const GuidPage: React.FC = () => {
     agentSelection.setSelectedAcpModel,
     agentSelection.setSelectedMode,
     agentSelection.setSelectedThoughtLevelValue,
+    availableMcpServers,
     modelSelection.modelList,
     modelSelection.resetCurrentModel,
     modelSelection.setCurrentModel,
