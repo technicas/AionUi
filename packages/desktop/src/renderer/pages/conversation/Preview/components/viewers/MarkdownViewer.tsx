@@ -16,6 +16,9 @@ import {
   SANITIZED_HTML_REHYPE_PLUGINS,
 } from '@/renderer/components/Markdown/markdownComponents';
 import { classifyMarkdownLink } from '@/renderer/components/Markdown/markdownUtils';
+import BareDocFileLink from '@/renderer/components/Markdown/BareDocFileLink';
+import { BARE_DOC_LINK_TITLE } from '@/renderer/components/Markdown/bareDocFileRemark';
+import { revealPathInFolder } from '@/renderer/utils/revealInFolder';
 import { Message } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
 import { useTextSelection } from '@/renderer/hooks/ui/useTextSelection';
@@ -343,6 +346,22 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
       ),
       a({ href, children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
         const rawHref = typeof href === 'string' ? href : '';
+        // BUG-084 follow-up: bare document filenames from prose are clickable
+        // only when the document/workspace directory actually contains them.
+        if (props.title === BARE_DOC_LINK_TITLE) {
+          const name = String(children ?? '').trim() || rawHref.replace(/^\.\//, '');
+          const bases = [baseDir, workspace].filter((value): value is string => Boolean(value));
+          const candidates = bases.map((value) => `${value.replace(/[\\/]+$/, '')}/${name}`);
+          if (candidates.length === 0) return <>{name}</>;
+          return (
+            <BareDocFileLink
+              name={name}
+              candidates={candidates}
+              onOpen={handleLocalFileLink}
+              onReveal={(path) => void revealPathInFolder(path)}
+            />
+          );
+        }
         const target = classifyMarkdownLink(rawHref, baseDir);
         if (target.kind === 'anchor') {
           return (
@@ -361,7 +380,11 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
         }
         if (target.kind === 'local') {
           return (
-            <LocalFileLink reference={target.reference} onOpen={handleLocalFileLink}>
+            <LocalFileLink
+              reference={target.reference}
+              onOpen={handleLocalFileLink}
+              onReveal={(path) => void revealPathInFolder(path)}
+            >
               {children}
             </LocalFileLink>
           );

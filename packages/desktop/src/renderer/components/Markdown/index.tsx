@@ -36,6 +36,10 @@ import {
   rehypeHeadingIds,
 } from './markdownComponents';
 import { classifyMarkdownLink, resolveLocalFileLinkPath } from './markdownUtils';
+import BareDocFileLink from './BareDocFileLink';
+import { BARE_DOC_LINK_TITLE } from './bareDocFileRemark';
+import { buildBareFilenameCandidates } from './inlinePathDetection';
+import { revealPathInFolder } from '@/renderer/utils/revealInFolder';
 import type { LocalFileLinkReference } from './markdownUtils';
 
 const isLocalFilePath = (src: string): boolean => {
@@ -189,13 +193,32 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
         a: ({ node: _node, ...rest }: Record<string, unknown>) => {
           const anchorProps = rest as React.AnchorHTMLAttributes<HTMLAnchorElement>;
           const rawHref = typeof anchorProps.href === 'string' ? anchorProps.href : '';
+          // BUG-084 follow-up: a bare document filename from prose becomes
+          // clickable only when it exists under the workspace (or a sibling repo
+          // root). Missing names stay plain text.
+          if (anchorProps.title === BARE_DOC_LINK_TITLE) {
+            const name = String(anchorProps.children ?? rawHref.replace(/^\.\//, ''));
+            if (!workspace) return <>{name}</>;
+            return (
+              <BareDocFileLink
+                name={name}
+                candidates={buildBareFilenameCandidates(name, workspace)}
+                onOpen={onLocalFileLink}
+                onReveal={(path) => void revealPathInFolder(path)}
+              />
+            );
+          }
           // BUG-084: relative paths resolve against the conversation workspace;
           // anything still unresolved is refused visibly instead of being handed
           // to Electron's default window-open path (which produced a blank window).
           const target = classifyMarkdownLink(rawHref, workspace);
           if (target.kind === 'local') {
             return (
-              <LocalFileLink reference={target.reference} onOpen={onLocalFileLink}>
+              <LocalFileLink
+                reference={target.reference}
+                onOpen={onLocalFileLink}
+                onReveal={(path) => void revealPathInFolder(path)}
+              >
                 {anchorProps.children}
               </LocalFileLink>
             );

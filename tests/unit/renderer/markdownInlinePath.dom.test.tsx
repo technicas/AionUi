@@ -151,6 +151,33 @@ describe('MarkdownView inline path wiring', () => {
     await waitFor(() => expect(openExternalMock).toHaveBeenCalledWith('https://example.com/a'));
   });
 
+  it('turns an existing bare doc filename into a clickable local link', async () => {
+    const onOpen = vi.fn();
+    pathExistsMock.mockImplementation(async ({ path }: { path: string }) => path === '/ws/FEATURES.md');
+    render(
+      <MarkdownView workspace='/ws' onLocalFileLink={onOpen}>
+        {'See FEATURES.md for the list.'}
+      </MarkdownView>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'FEATURES.md' }));
+    await waitFor(() => expect(onOpen).toHaveBeenCalledWith('/ws/FEATURES.md', expect.anything()));
+  });
+
+  it('leaves a missing bare filename and non-doc words as plain text', async () => {
+    pathExistsMock.mockResolvedValue(false);
+    render(
+      <MarkdownView workspace='/ws' onLocalFileLink={vi.fn()}>
+        {'See NOTES.md and CHANGELOG here.'}
+      </MarkdownView>
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole('button', { name: 'NOTES.md' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'CHANGELOG' })).not.toBeInTheDocument();
+    expect(screen.getByText(/NOTES\.md/)).toBeInTheDocument();
+  });
+
   it('resolves a markdown relative link against the workspace instead of opening a window', async () => {
     const onOpen = vi.fn();
     render(

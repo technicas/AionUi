@@ -10,6 +10,7 @@ import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import remarkBreaks from 'remark-breaks';
+import { remarkBareDocFileLinks } from './bareDocFileRemark';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 
@@ -18,7 +19,7 @@ import remarkMath from 'remark-math';
  * `$...$` / `$$...$$` math, and hard line breaks. Kept as a single module-level
  * constant so all renderers stay in sync and React sees a stable reference.
  */
-export const MARKDOWN_REMARK_PLUGINS = [remarkGfm, remarkMath, remarkBreaks];
+export const MARKDOWN_REMARK_PLUGINS = [remarkGfm, remarkMath, remarkBreaks, remarkBareDocFileLinks];
 
 /**
  * Rehype pipeline for surfaces that render raw HTML embedded in semi-trusted

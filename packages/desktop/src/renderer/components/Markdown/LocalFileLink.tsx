@@ -5,7 +5,7 @@
  */
 
 import React, { useCallback } from 'react';
-import { Button, Message, Tooltip } from '@arco-design/web-react';
+import { Button, Dropdown, Menu, Message, Tooltip } from '@arco-design/web-react';
 import { Copy } from '@icon-park/react';
 import { iconColors } from '@/renderer/styles/colors';
 import { copyText } from '@/renderer/utils/ui/clipboard';
@@ -16,9 +16,11 @@ type LocalFileLinkProps = {
   reference: LocalFileLinkReference;
   children?: React.ReactNode;
   onOpen?: (path: string, reference?: LocalFileLinkReference) => void | Promise<void>;
+  /** BUG-084: right-click "show in folder" for document-relative links. */
+  onReveal?: (path: string) => void;
 };
 
-const LocalFileLink: React.FC<LocalFileLinkProps> = ({ reference, children, onOpen }) => {
+const LocalFileLink: React.FC<LocalFileLinkProps> = ({ reference, children, onOpen, onReveal }) => {
   const { t } = useTranslation();
   const { filePath, line, rawReference } = reference;
   const fallbackLabel = filePath.split(/[\\/]/).pop() || filePath;
@@ -66,7 +68,7 @@ const LocalFileLink: React.FC<LocalFileLinkProps> = ({ reference, children, onOp
     </span>
   );
 
-  return (
+  const contentNode = (
     <span
       className='inline-flex items-center gap-2px max-w-full align-baseline'
       data-local-file-path={filePath}
@@ -97,6 +99,26 @@ const LocalFileLink: React.FC<LocalFileLinkProps> = ({ reference, children, onOp
         />
       </Tooltip>
     </span>
+  );
+
+  if (!onReveal) return contentNode;
+
+  return (
+    <Dropdown
+      trigger='contextMenu'
+      droplist={
+        <Menu
+          onClickMenuItem={(key: string, event: { stopPropagation?: () => void }) => {
+            event?.stopPropagation?.();
+            if (key === 'reveal') onReveal(filePath);
+          }}
+        >
+          <Menu.Item key='reveal'>{t('preview.openLocation', { defaultValue: 'Show in folder' })}</Menu.Item>
+        </Menu>
+      }
+    >
+      {contentNode}
+    </Dropdown>
   );
 };
 

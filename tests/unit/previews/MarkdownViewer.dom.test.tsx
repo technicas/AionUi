@@ -11,6 +11,8 @@ import React from 'react';
 const previewMocks = vi.hoisted(() => ({
   openPreview: vi.fn(),
   messageWarning: vi.fn(),
+  revealLocal: vi.fn(),
+  pathExists: vi.fn(),
 }));
 const copyTextMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
@@ -24,6 +26,11 @@ vi.mock('@/common', () => ({
       // ChatFileRef content endpoints — local file links open via a Local ref.
       getContentMetadata: { invoke: vi.fn() },
       readContent: { invoke: vi.fn() },
+      pathExists: { invoke: previewMocks.pathExists },
+    },
+    shell: {
+      revealInFolderLocal: { invoke: previewMocks.revealLocal },
+      showItemInFolder: { invoke: vi.fn() },
     },
   },
 }));
@@ -48,6 +55,7 @@ vi.mock('@/renderer/hooks/chat/useTypingAnimation', () => ({
 }));
 
 vi.mock('@/renderer/utils/platform', () => ({
+  isElectronDesktop: () => true,
   openExternalUrl: vi.fn(),
 }));
 
@@ -88,23 +96,45 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-vi.mock('@arco-design/web-react', () => ({
-  Button: ({
+vi.mock('@arco-design/web-react', () => {
+  const MenuContext = React.createContext<(key: string) => void>(() => undefined);
+  const MenuItem = ({ children }: { children?: React.ReactNode }) => {
+    const onClick = React.useContext(MenuContext);
+    return <div onClick={() => onClick('reveal')}>{children}</div>;
+  };
+  const Menu = ({
     children,
-    icon,
-    ...props
-  }: React.ButtonHTMLAttributes<HTMLButtonElement> & { icon?: React.ReactNode }) => (
-    <button type='button' {...props}>
-      {icon}
-      {children}
-    </button>
-  ),
-  Message: {
-    error: vi.fn(),
-    warning: previewMocks.messageWarning,
-  },
-  Tooltip: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
-}));
+    onClickMenuItem,
+  }: {
+    children?: React.ReactNode;
+    onClickMenuItem?: (key: string) => void;
+  }) => <MenuContext.Provider value={onClickMenuItem ?? (() => undefined)}>{children}</MenuContext.Provider>;
+  Menu.Item = MenuItem;
+  return {
+    Button: ({
+      children,
+      icon,
+      ...props
+    }: React.ButtonHTMLAttributes<HTMLButtonElement> & { icon?: React.ReactNode }) => (
+      <button type='button' {...props}>
+        {icon}
+        {children}
+      </button>
+    ),
+    Dropdown: ({ children, droplist }: { children?: React.ReactNode; droplist?: React.ReactNode }) => (
+      <>
+        {children}
+        {droplist}
+      </>
+    ),
+    Menu,
+    Message: {
+      error: vi.fn(),
+      warning: previewMocks.messageWarning,
+    },
+    Tooltip: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+  };
+});
 
 vi.mock('@icon-park/react', () => ({
   Copy: () => <span data-testid='copy-icon' />,
@@ -125,6 +155,9 @@ describe('MarkdownViewer', () => {
   beforeEach(() => {
     previewMocks.openPreview.mockClear();
     previewMocks.messageWarning.mockClear();
+    previewMocks.revealLocal.mockClear();
+    previewMocks.pathExists.mockReset();
+    previewMocks.pathExists.mockResolvedValue(false);
     copyTextMock.mockClear();
     vi.mocked(ipcBridge.fs.getFileMetadata.invoke).mockReset();
     vi.mocked(ipcBridge.fs.getImageBase64.invoke).mockReset();
@@ -197,6 +230,49 @@ describe('MarkdownViewer', () => {
         { replace: true }
       );
     });
+  });
+
+  it('turns an existing bare document filename into a preview link', async () => {
+    previewMocks.pathExists.mockImplementation(
+      async ({ path }: { path: string }) => path === '/repo/docs/fork/websearch.md'
+    );
+    vi.mocked(ipcBridge.fs.readContent.invoke).mockResolvedValue('# Websearch');
+
+    render(<MarkdownViewer content='see websearch.md for details' file_path='/repo/docs/fork/FEATURES.md' />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'websearch.md' }));
+    await waitFor(() =>
+      expect(previewMocks.openPreview).toHaveBeenCalledWith(
+        '# Websearch',
+        'markdown',
+        expect.objectContaining({ file_path: '/repo/docs/fork/websearch.md' }),
+        { replace: true }
+      )
+    );
+  });
+
+  it('leaves a missing bare document filename as plain text', async () => {
+    previewMocks.pathExists.mockResolvedValue(false);
+    render(<MarkdownViewer content='see NOTES.md for details' file_path='/repo/docs/fork/FEATURES.md' />);
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole('button', { name: 'NOTES.md' })).not.toBeInTheDocument();
+    expect(screen.getByText(/NOTES\.md/)).toBeInTheDocument();
+  });
+
+  it('offers show-in-folder on right click for a relative document link', async () => {
+    vi.mocked(ipcBridge.fs.getContentMetadata.invoke).mockResolvedValue(
+      fileMetadata('/repo/docs/fork/features/websearch.md')
+    );
+    vi.mocked(ipcBridge.fs.readContent.invoke).mockResolvedValue('body');
+
+    render(<MarkdownViewer content='[web](./features/websearch.md)' file_path='/repo/docs/fork/FEATURES.md' />);
+
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'web' }));
+    fireEvent.click(await screen.findByText('Show in folder'));
+    await waitFor(() =>
+      expect(previewMocks.revealLocal).toHaveBeenCalledWith({ path: '/repo/docs/fork/features/websearch.md' })
+    );
   });
 
   it('never opens a blank window for a relative link without a document directory', () => {
