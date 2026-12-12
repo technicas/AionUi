@@ -29,8 +29,28 @@
 | 2.2.2-fork.19 | 2026-12-12 | `c0e69fe7c` | `4aa2a488`    | `3bfab0b5..4aa2a488`（5 提交：REQ-009 诊断日志/写保护/首条注入、门禁说明、输出重定向）+ AionUi `397cebac5..c0e69fe7c`（generated 只读、门禁说明、版本号提交）                 | `7a50ebe6a74cb09755770d52697c92da5f4d510fe0487972b6d6b977b02ce42d`（正式包，本地构建） |
 | 2.2.2-fork.20 | 2026-12-12 | `de20866a1` | `4aa2a488b`   | AionUi `c0e69fe7c..2b7f49010`（REQ-032 websearch v0 9 提交 + 复核修复 5 提交 + 死锁修复 1 提交 + 中止契约 1 提交）+ 版本号提交                                                | `0555c0f5d57c6bcbb0c3d85b2542213235b345aaa454cadf9a0fcf8bf7e5b432`（正式包，本地构建） |
 | 2.2.2-fork.21 | 2026-12-12 | `cd5b64bd2` | `4aa2a488b`   | AionUi `de20866a1..81444a9e6`（websearch 预算 30/20 → 50/50、错误文案明确本地额度；含台账 `0d815639f`）；AionCore 本轮无改动                                                  | `3a24e1654ac2321da4d7a1a3c37e391f033b9094fe02d9a15449be3279e05cdd`（正式包，本地构建） |
+| 2.2.2-fork.22 | 2026-12-12 | `c55c94de4` | `3e42f455`    | AionUi `173c73922..6291a0f4f`（BUG-084 相对链接/裸文档名、BUG-083/085 台账与档案、BUGFIXES/FEATURES 索引）+ 版本号提交；AionCore `4aa2a488..3e42f455`（9 提交）               | `e5b48f5c9d0e07b5ac97931dfb11097cdb9aba7b83d00e39e611dbefbf1cc230`（正式包，本地构建） |
 
 ## 2026-12-12
+
+### 16:37 正式包 2.2.2-fork.22（AionCore 重建 + BUG-083/084/085 修复）
+
+- 基线：代码基线 `6291a0f4f` / 出包提交 `c55c94de4`（AionUi，本地，未推送）+ AionCore `3e42f455`（本地，未推送）
+- 内容：
+  - AionCore `4aa2a488..3e42f455`（9 个提交）：BUG-083 压缩咨询在 steer 同回合消费后才发起（`6b5260d7`）、BUG-085 清空锚点时一并删除持久化 usage 快照（`3e42f455`）、codex turn 终态归属（上游 #4338）、team 移除成员在飞任务终结（#4279）、claude `.cmd` 首条规则开关（#4296）、team 固定权限默认继承（#4356）、Lark post 富文本渲染、mailbox 写锁前置（#4359）、MCP 批量导入不复活软删行
+  - AionUi `5edbd7837` + `362e663f3`：BUG-084 相对链接按文档目录解析，缺失时提示 `preview.relativeLinkUnresolved`；已存在的裸文档名可点击（`BareDocFileLink`）
+  - `9e37943b9`、`d45683119`、`dad1966f6`、`6748c46dc`、`89b022adc`、`51c2721e9`、`bafe63a4d`、`9c54a0dcf`、`2670d93f2`、`a3865ff85`、`6291a0f4f`：fork.21 验收、上游 open issues 入册、FEATURES/BUGFIXES 索引、BUG-083/084/085/086 台账
+- 版本：根 `package.json` → `2.2.2-fork.22`（提交 `c55c94de4`）
+- 安装包：`D:\AionUi\.build\pack-out-p1060\AionUi-2.2.2-fork.22-win-x64.exe` 193,005,866 B
+- sha256：`e5b48f5c9d0e07b5ac97931dfb11097cdb9aba7b83d00e39e611dbefbf1cc230`
+- 打包内 aioncore：`7d7ca4e1806541e88a8bc1d0d4d0162e344c9925ddd10123590247ae75618a15`（99,796,480 B；bundle p185 由 HEAD `3e42f455` 重建：cargo 3m12s、0 warning；managed-resources 沿用 node 24.11.0）
+- 迁移：045 为最新（45 个迁移文件），本包无新增迁移
+- 三项新代码验证（包内实测）：
+  - `app.asar.unpacked/out/main/builtin-mcp-websearch.js`：`MAX_SEARCHES = 50` ×1、`MAX_FETCHES = 50` ×1、`local tool limit` ×1
+  - `bundled-aioncore/win32-x64/aioncore.exe`：`compact consult: skipped` ×1（`grep -a`；本机 Git Bash 无 `strings`）
+  - `app.asar`：`relativeLinkUnresolved` ×9、asar `package.json` 与主程序 FileVersion 均为 `2.2.2-fork.22`
+- 构建说明：AionCore 由本地源码重建；安装包用 WMI 脱离回合的 cmd→node 进程构建，日志 `%TEMP%/aionui-fork22-nsis.log` 含 `✅ Build completed!`；完成标记文件因 cmd `0>` 重定向语义写空，构建成功以日志与产物验证为准
+- App：本次未写入 `D:\AionUi\App`；本轮未另存 fork.22 前快照，与 fork.21 快照相比有 16 行差异，属用户自行更新 App（非构建写入）
 
 ### 12:03 正式包 2.2.2-fork.21（websearch 预算 50/50 + 本地额度文案）
 
