@@ -31,6 +31,8 @@
 3. 产物名、内置 aioncore 版本、CHANGELOG、MANUAL-TESTS 四处版本信息一致。
 4. 出包后把 N、日期、两仓 HEAD、产物 sha256 写入映射表。
 
+> 出包通知格式见 `AGENTS.md` 第 18 条：`update-app.cmd` 必须写成行内代码（或纯文本），不得放进 fenced code block（代码块不参与路径识别，用户点不开）。
+
 ## 版本映射表
 
 | 版本          | 日期       | AionUi HEAD | AionCore HEAD | 安装包 sha256                                                                          |

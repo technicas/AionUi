@@ -23,6 +23,24 @@ This repository is a self-maintained fork. Before starting any fork work:
 15. **No push outside milestones**: do not run `just push` and do not push to GitHub unless the user/Lead explicitly declares a milestone. Outside milestones, commit locally only; builds and release packages must be produced from local source (`git` working tree / local commits), never by pulling or waiting for a remote push. **A milestone allows exactly one full gate run per repository.** Once the gate has pushed, do not start another full gate in the same milestone — not even to validate a follow-up gate-script, test-only, or docs-only commit. Keep such commits local and let the next milestone's gate validate them. Start the gate only after the user/Lead announces a milestone, and stop once that repository's push completes.
 16. **Feature manual stays current**: when a REQ is marked `fixed` in `docs/fork/ISSUES.md`, update its entry in [`docs/fork/FEATURES.md`](docs/fork/FEATURES.md) and, for a core feature, the matching `docs/fork/features/<slug>.md` detail (trigger/defaults, config, code map, limitations). The diagnosing engineer checks this while doing ledger tasks; a fixed REQ with no matching FEATURES row/detail blocks that ledger task from being reported complete.
 17. **Bug archive stays current**: when fixing a BUG, add root cause / fix approach / relapse criteria to [`docs/fork/BUGFIXES.md`](docs/fork/BUGFIXES.md); for an important defect also create `docs/fork/bugs/BUG-<n>.md` with the seven sections (symptom / repro / root cause / fix / verification / relapse criteria / related). Relapse criteria must name log keywords or observable metrics that actually exist. The diagnosing engineer checks this during ledger tasks; a fixed BUG with no archive row/detail blocks that ledger task from being reported complete.
+18. **Release notice format**: after every release build, report in exactly this shape, newest version first. `update-app.cmd` must stay inline code (or plain text) — never inside a fenced code block, because fenced blocks do not participate in path detection and the user cannot click it.
+
+    ```text
+    ## <version> 已就绪
+
+    **更新**：双击 `D:\AionUi\update-app.cmd`
+
+    **安装包**：`<absolute path>`
+
+    **sha256**：`<sha256>`
+
+    **本版修复**：
+    - <3–5 条，每条一句>
+
+    **未推送**：AionUi <N> 个、AionCore <M> 个
+    ```
+
+    All fields must come from actual verification — never invent a sha256 or claim "verified". When AionCore has no changes, write `AionCore 0 个` or omit it.
 
 ## Code Conventions
 
