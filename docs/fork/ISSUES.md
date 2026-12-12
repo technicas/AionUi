@@ -137,6 +137,7 @@
 | BUG-100 | 缺陷 | 内存占用高、后台 CLI/aionrs 不退出（上游 #333）                                                 | 中     | fixed（单测验证，真机待验）                                    | 上游 #333；P5-317 定位：`collect_idle` 只回收 `AgentType::Acp`，aionrs（引擎+每会话 MCP managers）与 Antigravity 任务永不被空闲回收。修复 `4b4ec5a1`：回收类型扩为 `Acp \| Aionrs \| Antigravity`，仍要求 Finished/仅 warmup、超过阈值、无 live background、无 active lease；Running 仍受保护。 [详情](#bug-100)                                                                                                                                                                                                                   |
 | BUG-101 | 缺陷 | 发送键不可配置（上游 #3668）                                                                    | 低     | fixed（单测验证）                                              | 上游 #3668；修复 `f183f7970`：新增 `chat.sendKey: 'enter' \| 'ctrlEnter'`（默认 `enter` 保持原行为），`useChatSendKey` 读配置，`useCompositionInput` 按设置决定 Enter 发送或换行，触屏/移动端固定 Enter 换行、按钮发送；系统设置页提供选项。 [详情](#bug-101)                                                                                                                                                                                                                                                                      |
 | BUG-102 | 缺陷 | 聊天搜索已有入口但命中面过宽、无 FTS/过滤（上游 #4283）                                         | 中     | fixed（单测/门禁通过，真机未验）                               | 上游 #4283；P5-326 评估：`GET /api/messages/search` 原为 `LIKE '%kw%'` 全扫、无 FTS5、无会话/类型/隐藏过滤、关键词无上限。修复 AionCore `1402e2bf`：query 增加 `conversation_id`/`types`（CSV）/`include_hidden`，默认只查 `text/user/assistant` 且排除 hidden，关键词 >200 字符返回 400，COUNT 与分页共用 WHERE，user 隔离不变；新增 t9_8–t9_11 四条测试。未做：FTS5、真实库耗时、前端联调（默认过滤自动生效）。 [详情](#bug-102)                                                                                                 |
+| BUG-103 | 缺陷 | 工具结果里的图片不显示（截图/图表/生成文件）                                                    | 中     | fixed（单测验证，真机 CLI 未验）                               | 工具 image content 在两条通道被丢：ACP `map_tool_call_content` 只保留 Text；直连 `acp_conn` 解出 Image 但 `session_agent::tool_result_text` 只拼 Text。修复 AionCore `5c7c934a`：新增 `ToolImageStore` 落盘 `<workspace>/.aionui/tool-images/`（png/jpeg/webp/gif、≤10 MiB、不覆盖），ACP 写 `raw_output.image`、直连写 `ToolCallEventData.image`，失败降级 `[image: mime, n bytes]`；前端 `ed1b0f6a7` 直连卡片按 workspace 内路径渲染 `FilePreview`。未做：按会话 TTL 清理、真实图片帧抓包。 [详情](#bug-103)                     |
 
 <a id="bug-001"></a>
 
@@ -2449,6 +2450,20 @@ BUG-055（同一上游 #4331 原始入册）、BUG-056（飞书 post 富文本�
 - 复发判据：默认搜索再次出现 hidden/工具/thinking/plan 行；`types=acp_tool_call` 等显式类型无效；>200 字符未返回 400 `keyword must be at most 200 characters`；`conversation_id` 指定后仍跨会话；`total` 与 `items` 过滤不一致；`include_hidden=true` 后 hidden 仍被排除。
 - 未做：FTS5/trigram 迁移、真实库耗时基线、前端联调（本次前端无需改动，默认过滤自动生效）。会话内搜索仍为前端全量加载后过滤。
 - 关联：BUG-096（同轮审计，附件性能）；P5-326 评估报告；详述 [bugs/BUG-102.md](./bugs/BUG-102.md)。
+
+### BUG-103 工具结果里的图片不显示（截图/图表/生成文件）
+
+- 上游编号：无（AionCore/AionUi 内部；关联 #4287 Computer Use 评估）
+- 现象：工具返回截图、图表或生成文件时，工具卡片只有文字/步骤，没有缩略图。
+- 复现：任何返回 image content 的工具（截图/图片 Read/图表）；修复前 ACP 映射层丢 image，直连 `tool_result_text` 丢 image。
+- 根因：ACP `crates/aionui-ai-agent/src/protocol/events/translate.rs::map_tool_call_content` 只保留 `ContentBlock::Text`；直连 `acp_conn.rs::parse_acp_tool_content` 虽解出 `ToolResultContent::Image`，但 `session_agent.rs::tool_result_text` 只拼 Text；前端只按路径渲染（`getAcpImagePath`），普通 `tool_call` 卡片无图片分支。
+- 修复：
+  - AionCore `5c7c934a`：新增 `crates/aionui-ai-agent/src/tool_images.rs`（`ToolImageStore`，落盘 `<workspace>/.aionui/tool-images/tool-<ms>[-N].<ext>`，MIME 限 png/jpeg/webp/gif，空/超 10 MiB/写失败返回 None，不覆盖，不记字节）；ACP 遇到 `ContentBlock::Image` 落盘并写 `raw_output.image={path,mime_type,source:"tool_result"}`（多图只第一张）；直连把 `ToolResultContent::Image` 落盘并写 `ToolCallEventData.image`（新 `ToolResultImage` 类型）；均降级为 `[image: <mime>, <n> bytes]` 文本占位。
+  - AionUi `ed1b0f6a7`：`IMessageToolCall.content.image`、`normalizeToolCall.imagePath`、`MessageToolCall.tsx` 对 workspace 内路径挂 `FilePreview` 缩略图，workspace 外显示文本路径（不请求 `/api/fs/image-base64`）。ACP 卡片无需改，`getAcpImagePath` 已读 `rawOutput.image.path`。
+- 验证：`tool_images.rs` 落盘/不覆盖/拒绝无效类型或超限；`translate.rs` 落盘并暴露 path、无法落盘时文本占位；直连 `tool_result_text` 图片用例；前端 `MessageToolCallImage.dom.test.tsx`。本次回填未重跑，真机 CLI 未验。
+- 复发判据：工具图片无缩略图且事件无 `raw_output.image.path`/`ToolCallEventData.image.path`；有 `image` 但路径不在 workspace `.aionui/tool-images/` 或目录无对应文件；受支持图片却出现 `[image: ...]` 占位；直连卡片对 workspace 外路径挂载 `FilePreview` 并发起图片请求。
+- 未做：按会话删除的 TTL 清理；真实 CLI 图片帧抓包与真机验证。
+- 关联：BUG-098（生成图片文本标记路径）、#4287（Computer Use 预览评估）；详述 [bugs/BUG-103.md](./bugs/BUG-103.md)。
 
 ## 二、已完成（fixed / verified / wontfix）
 

@@ -96,6 +96,8 @@
 | BUG-101 | 发送键不可配置（上游 #3668） | 见 #bug-101；修复：新增 `chat.sendKey`（默认 enter），`useCompositionInput` 支持 Ctrl/Cmd+Enter 发送，触屏固定 Enter 换行（`f183f7970`）；复发：ctrlEnter 下 Enter 仍发送、设置重启丢失、触屏 Enter 发送 | 前端 | fixed（单测验证） | — |
 | BUG-102 | 聊天搜索命中面过宽、无 FTS/过滤（上游 #4283） | 见 #bug-102；修复：query 加 `conversation_id`/`types`（CSV）/`include_hidden`，默认 `text/user/assistant` 且排除 hidden，关键词 >200 字符 400，COUNT 与分页共用 WHERE（AionCore `1402e2bf`）；复发：默认结果出现 hidden/工具/thinking/plan 行、`types=acp_tool_call` 无效、超长关键词未 400、`conversation_id` 越界；未做 FTS5/真实库耗时/前端联调 | 后端 | fixed（单测/门禁通过，真机未验） | [./bugs/BUG-102.md](./bugs/BUG-102.md) |
 
+| BUG-103 | 工具结果里的图片不显示（截图/图表/生成文件） | 见 #bug-103；修复：AionCore `5c7c934a` 落盘 `<workspace>/.aionui/tool-images/`（png/jpeg/webp/gif、≤10 MiB、不覆盖），ACP 写 `raw_output.image`、直连写 `ToolCallEventData.image`，失败降级 `[image: mime, n bytes]`；前端 `ed1b0f6a7` 直连卡片按 workspace 内路径渲染 `FilePreview`；复发：工具图片无缩略图且事件无 `image.path`、落盘目录无文件、受支持图片却出现占位、workspace 外路径被挂载 `FilePreview`；未做 TTL 清理/真实帧抓包 | 前后端 | fixed（单测验证，真机 CLI 未验） | [./bugs/BUG-103.md](./bugs/BUG-103.md) |
+
 ## 说明
 
 - 状态列沿用 ISSUES.md（含 `fixed（待真机验证）` 等限定词）。
