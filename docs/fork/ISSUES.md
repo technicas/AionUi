@@ -1464,7 +1464,7 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 工具：`web_search`（标题/URL/摘要）、`web_fetch`（正文 Markdown + 引用元数据）。
 - 后端降级链：自建 SearXNG（JSON）→ Bing HTML → DuckDuckGo / Jina（后两者易触发验证码或匿名限流，按环境可选）。
 - 默认挂载：仅 **aionrs** 后端默认勾选 `aionui-websearch`；用户手动选择优先（手动取消后不自动恢复勾选）。
-- 预算：搜索 30 次 / 抓取 20 次每 10 分钟；并发上限 3；单次调用 20 s 总 deadline；正文上限 5 MB。
+- 预算：搜索 50 次 / 抓取 50 次每 10 分钟（2026-12-12 由 30/20 调整，见下方预算修订）；并发上限 3；单次调用 20 s 总 deadline；正文上限 5 MB。
 - SSRF 防护：拒绝环回/私网/链路本地/保留地址（含 IPv4-mapped IPv6 与 `::`），仅允许 http(s)。
 - 安全：返回内容标注为不可信（untrusted），外部页面中的指令不得执行。
 
@@ -1476,6 +1476,12 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 中止错误契约：`b36ee44d5`（`web_fetch` 正文读取被中止时返回 `fetch_failed`）。
 - 测试：9 files / 60 passed；`tsc` exit 0。
 - 证据等级：代码事实 + 单测；**未真机验证**（P5-224 负责）。
+
+**预算修订（2026-12-12）**
+
+- `88a1d68fc`：搜索/抓取预算由 30/20 调整为**各 50 次每 10 分钟**（10 分钟滚动窗口）；`tests/unit/mcp/websearch` 6 files / 46 passed，`tsc` exit 0。
+- 动机（用户实测）：旧 20 次抓取上限在连续对话中被触发后，模型误判为网络限流并改用 `ExecCommand curl` 绕过；新文案明确「本地工具额度，不是网络故障」：`built-in web search quota exhausted: more than 50 searches/fetches per 10 minutes. This is a local tool limit, not a network failure. Wait for the window to reset or tell the user the quota is used up.`
+- 替代关系：本修订替代原 30/20 上限；真机验收见 MT-075。
 
 **已知 Minor（记录，不修）**
 
