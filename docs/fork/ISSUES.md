@@ -89,7 +89,7 @@
 | REQ-031 | 需求 | 行内文件/目录路径右键菜单增加「复制路径」「复制相对路径」                                       | 中     | verified                                                       | 用户 2026-12-11 真机核实：复制路径/复制相对路径均正常。实现 `7d0735945`，建档 `521438844`。 [详情](#req-031)                                                                                                                                                                                                                                                                                                                                      |
 | REQ-032 | 需求 | 内置联网搜索 MCP（websearch v0）：`web_search` / `web_fetch` + 后端降级链                       | 高     | 已实现待验证                                                   | AionUi 本地 `b29aeba39..d63503288`（9 提交，websearch v0）+ 复核修复 `163eb7600`/`3a28e5e6e`/`ae0b76d0f`/`3cedcb99d`/`f1590b32f` + 死锁修复 `becb0768b` + 中止契约 `b36ee44d5`；9 files / 60 passed，tsc exit 0。代码事实 + 单测，**未真机验证**（P5-224）。 [详情](#req-032)                                                                                                                                                                     |
 | BUG-054 | 缺陷 | 团队邮箱 read_unread_and_mark 并发 database is locked（上游 #4359）                             | 高     | open                                                           | 上游 #4359；`crates/aionui-db/src/repository/sqlite_team.rs:197-199`（注释写 BEGIN IMMEDIATE，实际 `self.pool.begin()`）；事实（代码位置与上游根因一致；未复现）；建议：改为显式 `BEGIN IMMEDIATE`，补并发读取测试。 [详情](#bug-054)                                                                                                                                                                                                             |
-| BUG-055 | 缺陷 | 微信渠道把文件发送协议当纯文本发出（上游 #4331）                                                | 高     | open                                                           | 上游 #4331；`crates/aionui-channel/src/plugins/weixin/plugin.rs:155-166`（只取 `message.text`，无媒体上传）；事实（代码已核对；未复现）；建议：补媒体上传与文件消息发送。 [详情](#bug-055)                                                                                                                                                                                                                                                        |
+| BUG-055 | 缺陷 | 微信渠道把文件发送协议当纯文本发出（上游 #4331，已并入 BUG-087）                                | 高     | duplicate                                                      | 重复条目，主条目见 [BUG-087](#bug-087)。上游 #4331；`crates/aionui-channel/src/plugins/weixin/plugin.rs:155-166`（只取 `message.text`，无媒体上传）；事实（代码已核对；未复现）；建议：补媒体上传与文件消息发送。 [详情](#bug-055)                                                                                                                                                                                                                |
 | BUG-056 | 缺陷 | 飞书语音转文字（post 富文本）被丢弃（上游 #4362）                                               | 高     | open                                                           | 上游 #4362；`crates/aionui-channel/src/plugins/lark/plugin.rs:904-910`（无 post 分支，回退 `[Unsupported message type: post]`）；事实（代码已核对；未复现）；建议：解析 post 节点提取纯文本；文件消息允许空文本 + 附件。 [详情](#bug-056)                                                                                                                                                                                                         |
 | BUG-057 | 缺陷 | 团队成员忽略助手固定权限，默认 YOLO/Full Access（上游 #4356）                                   | 高     | open                                                           | 上游 #4356；`crates/aionui-team/src/service/spawn_support.rs:866,1153`（合成助手硬编码 `default_permission_mode: "auto"`）；事实（部分）：硬编码已核对；自定义助手是否另有覆盖路径未核对；建议：继承助手固定权限；建团队时明确选择权限。 [详情](#bug-057)                                                                                                                                                                                         |
 | BUG-058 | 缺陷 | Windows claude.cmd 只把助手规则首行传给 Claude（上游 #4296）                                    | 高     | open                                                           | 上游 #4296；`crates/aionui-ai-agent/src/session_agent.rs:2644-2653`（.cmd 经 cmd.exe）；REQ-009 开关在 `feature_flags.rs:33-39` 但默认关闭；事实（调用路径已核对）；默认路径是否截断为推断；建议：默认启用首条消息注入，或改 stdin/文件传规则。 [详情](#bug-058)                                                                                                                                                                                  |
@@ -1562,14 +1562,16 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 
 <a id="bug-055"></a>
 
-### BUG-055 微信渠道把文件发送协议当纯文本发出（上游 #4331）
+### BUG-055 微信渠道把文件发送协议当纯文本发出（上游 #4331，已并入 BUG-087）
+
+> 重复条目，主条目见 [BUG-087](#bug-087)。
 
 - 上游编号：#4331
 - 问题：微信渠道文件消息被当纯文本发送，附件丢失。
 - 本地位置：`crates/aionui-channel/src/plugins/weixin/plugin.rs:155-166`（只取 `message.text`，无媒体上传）
 - 证据等级：事实（代码已核对；未复现）
 - 优先级：高（Top5）
-- 状态：open
+- 状态：duplicate
 - 建议动作：补媒体上传与文件消息发送。
 
 <a id="bug-056"></a>
@@ -2119,7 +2121,7 @@ BUG-050（状态可见性，已修）、BUG-046（steer 入队时机）、REQ-02
 
 已评估待排期（2026-12-12 Lead 决定排期，不立即修）。本次无代码改动。
 
-与 BUG-055 的关系：BUG-055 是同一上游 issue #4331 的原始入册（同样指向 `weixin/plugin.rs:155-166`）；本条承载 P5-260 评估结论。建议后续以本条为排期主条目并合并 BUG-055，本次未改 BUG-055。
+与 BUG-055 的关系：[BUG-055](#bug-055) 是同一上游 issue #4331 的原始入册（同样指向 `weixin/plugin.rs:155-166`）；本条承载 P5-260 评估结论并作为主条目；BUG-055 已标 `duplicate` 并保留原始证据。
 
 **关联**
 
