@@ -31,8 +31,25 @@
 | 2.2.2-fork.21 | 2026-12-12 | `cd5b64bd2` | `4aa2a488b`   | AionUi `de20866a1..81444a9e6`（websearch 预算 30/20 → 50/50、错误文案明确本地额度；含台账 `0d815639f`）；AionCore 本轮无改动                                                  | `3a24e1654ac2321da4d7a1a3c37e391f033b9094fe02d9a15449be3279e05cdd`（正式包，本地构建） |
 | 2.2.2-fork.22 | 2026-12-12 | `c55c94de4` | `3e42f455`    | AionUi `173c73922..6291a0f4f`（BUG-084 相对链接/裸文档名、BUG-083/085 台账与档案、BUGFIXES/FEATURES 索引）+ 版本号提交；AionCore `4aa2a488..3e42f455`（9 提交）               | `e5b48f5c9d0e07b5ac97931dfb11097cdb9aba7b83d00e39e611dbefbf1cc230`（正式包，本地构建） |
 | 2.2.2-fork.23 | 2026-12-12 | `d46f9356f` | `951a822f`    | AionUi `6ecc552a1..1dd77000a`（BUG-086 自适应轮询、BUG-062/086/059/081 档案、通知格式）+ 版本号提交；AionCore `3e42f455..951a822f`（3 提交：BUG-086/062、teardown 串行化）    | `3d023a790edc37fa2c6a87472edd3203304ddf098bcbaedaab58da19c0d02053`（正式包，本地构建） |
+| 2.2.2-fork.24 | 2026-12-12 | `96a7fd4e9` | `f805debf`    | AionUi `70394cad5..552ba1a06`（6 个台账提交：BUG-061/065/076/082 档案、BUG-087/055 入册）+ 版本号提交；AionCore `951a822f..f805debf`（4 提交：BUG-076/082/061/065）           | `d65342733353de29c0a82d6182bfcad4228e58a43dac73ff165fbd6911dcd1a8`（正式包，本地构建） |
 
 ## 2026-12-12
+
+### 20:53 正式包 2.2.2-fork.24（BUG-076/082/061/065 + 台账）
+
+- 基线：打包工作树代码基线 `552ba1a06` / 出包提交 `96a7fd4e9`（AionUi，本地，未推送）+ AionCore `f805debf`（本地，未推送）
+- 内容：
+  - AionCore `951a822f..f805debf`（4 个提交）：BUG-076 后台任务存活时保持 turn claim（新日志 `turn claim held: live background tasks outlive the prompt's Finish`，`dac6543f`）；BUG-082 antigravity 运行期切模型次回合生效（`9a7b5f0e`）；BUG-061 idle 扫描回收孤儿 agent 进程（`1558d9fc`）；BUG-065 客户端托管终端继承会话运行期环境（`f805debf`）
+  - AionUi `7f07c56bc`、`f511f6e5c`、`b71b10ee8`、`552ba1a06`、`49c21c6ae`、`f79b38ad4`：BUG-061/082/076/065 修复档案、BUG-087（微信文件发送评估）与 BUG-055 并入
+- 版本：根 `package.json` → `2.2.2-fork.24`（提交 `96a7fd4e9`）
+- 安装包：`D:\AionUi\.build\pack-out-p1080\AionUi-2.2.2-fork.24-win-x64.exe` 193,023,336 B
+- sha256：`d65342733353de29c0a82d6182bfcad4228e58a43dac73ff165fbd6911dcd1a8`
+- 打包内 aioncore：`180193b538243f1897b316a971d9331e016f1caa9365cb4100cba10df46a80f9`（99,885,568 B；bundle p187 由 HEAD `f805debf` 重建：cargo 2m27s、0 warning；managed-resources 沿用 p186，node 24.11.0）
+- 迁移：045 为最新（45 个迁移文件），本包无新增迁移
+- 包内验证（实际输出）：`turn claim held: live background tasks` ×6、`agent status changed` ×4、`team removal: member runtime re-appeared` ×2、`stale member runtime cleanup skipped` ×4；`builtin-mcp-websearch.js` 含 `MAX_SEARCHES = 50` / `MAX_FETCHES = 50` / `local tool limit` 各 ×1；latest.yml / 主程序 FileVersion / asar `package.json` 均 `2.2.2-fork.24`
+- 构建说明：安装包用 WMI 脱离回合的 cmd→node 进程构建，日志 `%TEMP%/aionui-fork24-nsis.log` 含 `✅ Build completed!`，完成标记 `aionui-fork24-nsis.exit` = `exit=0`
+- 构建期间说明：另一会话在跑 `cargo test -p aionui-ai-agent --lib`（rustup 工具链、非本目标目录），按要求未终止；另有 docs-only 提交 `6f4491fdb` 于 20:48:49（打包开始后）落在 bump 之上，不改变本包内容（无代码文件变更）
+- App：本轮未在构建前另存 `D:\AionUi\App` 快照（未核对 diff）；构建流程未包含任何对 App 的写入操作
 
 ### 19:18 正式包 2.2.2-fork.23（BUG-086/059/062 + BUG-081 归档）
 
