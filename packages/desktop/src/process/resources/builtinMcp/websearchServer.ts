@@ -7,6 +7,7 @@
  */
 
 import { createProtocolServer, type McpTool, type ProtocolServer } from './websearch/protocol'
+import { BudgetError, createBudget, SeenQueries } from './websearch/budget'
 
 export interface SearchResult {
   title: string
@@ -88,3 +89,25 @@ export function createWebsearchServer(handlers: WebsearchHandlers): ProtocolServ
 
   return createProtocolServer({ name: 'aionui-websearch', version: '0.1.0', tools })
 }
+
+/**
+ * Wrap handlers with the per-connection budget and duplicate-query guard.
+ * Budget errors surface as MCP tool errors with a stable code.
+ */
+export function withBudget(handlers: WebsearchHandlers): WebsearchHandlers {
+  const budget = createBudget()
+  const seen = new SeenQueries()
+  return {
+    search: async (args) => {
+      budget.takeSearch()
+      seen.checkAndRecord(args.query)
+      return handlers.search(args)
+    },
+    fetch: async (args) => {
+      budget.takeFetch()
+      return handlers.fetch(args)
+    },
+  }
+}
+
+export { BudgetError }
