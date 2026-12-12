@@ -119,6 +119,7 @@
 | BUG-082 | 缺陷 | 团队内切模型后下一轮仍用旧模型（上游 #4392）                                                    | 低     | open                                                           | 上游 #4392；未定位（模型切换是否落到底层 runtime 未核对）；推断（未复现）；建议：切换后校验 runtime_confirmed 与下一次 spawn 的实际模型。 [详情](#bug-082)                                                                                                                                                                                                                                                                                        |
 | BUG-083 | 缺陷 | steer 已在本回合消费仍挡住 60% 压缩咨询（`user_input_during_turn` 语义偏差）                    | 中     | open（修复 P5-240 进行中）                                     | P5-238 只读诊断：8bc0fec8 的 6/6 回合均有 mid-turn steer，steer 在同回合 Completed 后仍被当作 `user_queued`；`session_agent.rs:1246-1250,344-352`、`compact_policy.rs:131-133`（代码事实 + 日志，未复现修复）。 [详情](#bug-083)                                                                                                                                                                                                                  |
 | BUG-084 | 缺陷 | 聊天内点击 Markdown 相对链接弹出空白 AionUi 窗口（不预览、不调系统程序）                        | 中     | open（仅记录，不排期）                                         | 用户 2026-12-12 实测：FEATURES.md 渲染内容中点击 `./features/compaction-consult.md`、`websearch.md`、`AGENTS.md` 均弹出白屏 AionUi 窗口（仅 Edit/View/Help）；根因未诊断，待查。 [详情](#bug-084)                                                                                                                                                                                                                                                 |
+| BUG-085 | 缺陷 | 清空 teammate 上下文后 UI 仍显示旧上下文占用（seed 把旧 usage 灌回新会话）                      | 中     | open（仅记录）                                                 | 用户 2026-12-12 14:49 实测：team_clear_agent_context 返回 completed，session_id e81078d1→6e19a8a5（后端会话已重建），但 06:49:34Z 日志 `compact: seeded context usage from persisted runtime state percent=Some(78)`，DB `context_usage={used:777783,size:1000000}` 未清除。 [详情](#bug-085)                                                                                                                                                     |
 
 <a id="bug-001"></a>
 
@@ -1956,6 +1957,47 @@ open（仅记录，不排期）。修复方式与验证留空。
 **关联**
 
 REQ-012 / REQ-017 / REQ-031（路径交互系列）；上游无对应 issue。
+
+<a id="bug-085"></a>
+
+### BUG-085 清空 teammate 上下文后 usage 仍被旧值 seed
+
+**现象（用户实测，2026-12-12 14:49）**
+
+- 对后端工程师会话 8bc0fec8 执行 `team_clear_agent_context`，返回 `reset completed`；
+- 后端会话确实重建：DB `acp_session.session_id` 从 `e81078d1-7640-4dd0-a7f0-b75a54b4f45d` 变为 `6e19a8a5-e623-44d7-99ec-7f2516dcb7d8`；
+- 但清空后 `acp_session.session_config.runtime.context_usage = {used:777783,size:1000000}`（77.8%），UI 仍显示 70%+，用户误以为没清成功。
+
+**复现步骤**
+
+1. 选一个高占用（≥70%）的 teammate 会话；
+2. 执行「清空上下文」（team_clear_agent_context / 团队成员上下文重置）；
+3. 观察会话重建（session_id 变化）后输入框旁的占用百分比仍为旧值。
+
+**根因（证据链，事实）**
+
+- 重置链路：`team member context reset requested` → `Killing agent task (reason=TeamContextReset)` → `team member context reset anchor cleared` → `team member runtime attach started`（日志 06:49:32）。
+- 新任务启动后 `seed_usage_from_persisted`（`crates/aionui-ai-agent/src/session_agent.rs:1134-1161`）从持久化 `runtime.context_usage` 读取 `used/size` 并 `record_usage`；日志 `2026-12-12T06:49:34.767979Z compact: seeded context usage from persisted runtime state percent=Some(78)`。
+- 即：清空流程没有清除 `session_config.runtime.context_usage`，seed 逻辑也没有「这是刚重建/清空的会话」判断，旧占用被原样灌回。
+- 未验证的替代解释：是否还有其他 UI 缓存来源（前端 extra 快照）也在显示旧值；当前证据链只覆盖后端 seed 这一条。
+
+**影响面**
+
+- 所有执行过上下文清空的 teammate 会话；用户会误判清空失败，进而重复操作或误以为压缩失效。
+
+**修复建议（待实现，未排期）**
+
+1. 清空流程（TeamContextReset）同时清除持久化 `session_config.runtime.context_usage`（以及 `last_token_usage`/`last_context_limit` 一类派生快照）；
+2. 或 seed 时判断会话刚重建（例如重置代次/时间戳），跳过旧快照，等第一轮 `UsageDelta` 再建立读数；
+3. 前端在清空后清掉本地 usage 缓存，避免旧帧残留。
+
+**状态**
+
+open（仅记录）。修复方式与验证待实现后回填。
+
+**关联**
+
+REQ-021（占用提示）、BUG-045 / BUG-052（usage 快照语义）、BUG-083（同一会话的咨询门问题）。
 
 ## 二、已完成（fixed / verified / wontfix）
 
