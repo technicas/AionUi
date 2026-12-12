@@ -9,7 +9,7 @@ import { migrateConfigStorage, migrateLegacyMcpConfigToDb, migrateProviders } fr
 import { httpRequest } from '@/common/adapter/httpBridge';
 import { mcpService } from '@/common/adapter/ipcBridge';
 import type { ImageGenerationModelSetting } from '@/common/config/clientSettings';
-import { BUILTIN_BROWSER_MCP_NAME } from '@/common/config/constants';
+import { BUILTIN_BROWSER_MCP_NAME, BUILTIN_WEBSEARCH_MCP_NAME } from '@/common/config/constants';
 import {
   removeImageGenerationEnvKeys,
   resolveImageGenerationMcpEnv,
@@ -18,6 +18,7 @@ import {
 import { BUILTIN_IMAGE_GEN_NAME, type IMcpServer, type IProvider } from '@/common/config/storage';
 import { getBuiltinMcpScriptPath, type ProcessConfig as ProcessConfigType } from './initStorage';
 import { migrateAssistantsToBackend } from './migrateAssistants';
+import { buildBuiltinWebsearchServer } from './builtinWebsearchServer';
 
 type ConfigFile = typeof ProcessConfigType;
 type MigrationStepResult = boolean;
@@ -38,6 +39,7 @@ const BUILTIN_CHROME_DEVTOOLS_NAME = 'chrome-devtools';
  * happens in the side preview panel where the user can watch it.
  */
 const BUILTIN_BROWSER_SCRIPT = 'builtin-mcp-browser';
+const BUILTIN_WEBSEARCH_SCRIPT = 'builtin-mcp-websearch';
 
 const LEGACY_BACKEND_CLIENT_PREFERENCE_KEYS = [
   'assistants',
@@ -309,7 +311,10 @@ async function ensureBootstrapMcpServersInDb(configFile: ConfigFile): Promise<vo
   logImageGenerationEnvResolution(imageEnvResolution, 'bootstrap');
   const imageServer = buildBuiltinImageGenerationServer(imageEnvResolution, imageConfig);
   const defaultServers = buildDefaultMcpServers();
-  const missing = [...defaultServers, imageServer].filter((server) => !existingByName.has(server.name));
+  const websearchServer = buildBuiltinWebsearchServer(getBuiltinMcpScriptPath(BUILTIN_WEBSEARCH_SCRIPT));
+  const missing = [...defaultServers, imageServer, websearchServer].filter(
+    (server) => !existingByName.has(server.name)
+  );
   let imageServerUpdated = false;
 
   if (missing.length > 0) {
@@ -434,11 +439,40 @@ async function ensureBootstrapMcpServersInDb(configFile: ConfigFile): Promise<vo
     }
   }
 
+  // Same self-heal as the browser record: the packaged script lives at an
+  // absolute path that changes when the app moves or is reinstalled.
+  const existingWebsearchServer = existing.find((server) => server.name === BUILTIN_WEBSEARCH_MCP_NAME);
+  let websearchServerUpdated = false;
+  if (existingWebsearchServer) {
+    const websearchTransportChanged = !isSameStdioTransport(
+      existingWebsearchServer.transport,
+      websearchServer.transport
+    );
+    const websearchJsonChanged = existingWebsearchServer.original_json !== websearchServer.original_json;
+    if (websearchTransportChanged || websearchJsonChanged) {
+      console.info(
+        '[Migration] websearch MCP path drifted, server id: %s, transport changed: %s, json changed: %s',
+        existingWebsearchServer.id,
+        websearchTransportChanged ? 'yes' : 'no',
+        websearchJsonChanged ? 'yes' : 'no'
+      );
+      await mcpService.updateServer.invoke({
+        id: existingWebsearchServer.id,
+        data: {
+          transport: websearchServer.transport,
+          original_json: websearchServer.original_json,
+        },
+      });
+      websearchServerUpdated = true;
+    }
+  }
+
   console.info(
-    '[Migration] MCP bootstrap completed, imported %d missing defaults, updated image server: %s, updated browser server: %s, image config source: %s, image enabled: %s',
+    '[Migration] MCP bootstrap completed, imported %d missing defaults, updated image server: %s, updated browser server: %s, updated websearch server: %s, image config source: %s, image enabled: %s',
     missing.length,
     imageServerUpdated ? 'yes' : 'no',
     browserServerUpdated ? 'yes' : 'no',
+    websearchServerUpdated ? 'yes' : 'no',
     imageConfigSource,
     imageConfig?.switch === true ? 'yes' : 'no'
   );

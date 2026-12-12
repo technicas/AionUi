@@ -47,6 +47,16 @@ export const BROWSER_SESSION_PARTITION = 'persist:aionui-browser';
  */
 export const BUILTIN_BROWSER_MCP_NAME = 'aionui-browser';
 
+/**
+ * 内置联网搜索 MCP。以 non-builtin 行注册：内置行会被会话快照过滤
+ * （crates/aionui-conversation/src/service.rs），而搜索需要被默认勾选。
+ *
+ * Built-in web search MCP. Registered as a non-builtin row because builtin
+ * rows are filtered out of conversation MCP snapshots, while search must be
+ * selectable by default.
+ */
+export const BUILTIN_WEBSEARCH_MCP_NAME = 'aionui-websearch';
+
 // ===== 文件处理相关常量 =====
 
 /** 临时文件时间戳分隔符 */
