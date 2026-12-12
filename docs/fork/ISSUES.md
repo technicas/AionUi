@@ -118,7 +118,7 @@
 | BUG-081 | 缺陷 | ACP session/load 把全部历史以当前时间重复入库并刷屏（上游 #4383）                               | 低     | open                                                           | 上游 #4383；未定位（session/load 回放是否走静默恢复未核对）；推断（未复现）；建议：load 期间只恢复上下文，不落库不追加 UI；按原始 id/时间去重。 [详情](#bug-081)                                                                                                                                                                                                                                                                                  |
 | BUG-082 | 缺陷 | 团队内切模型后下一轮仍用旧模型（上游 #4392）                                                    | 低     | open                                                           | 上游 #4392；未定位（模型切换是否落到底层 runtime 未核对）；推断（未复现）；建议：切换后校验 runtime_confirmed 与下一次 spawn 的实际模型。 [详情](#bug-082)                                                                                                                                                                                                                                                                                        |
 | BUG-083 | 缺陷 | steer 已在本回合消费仍挡住 60% 压缩咨询（`user_input_during_turn` 语义偏差）                    | 中     | fixed（单测验证，真机待验）                                    | P5-238 诊断 + P5-240 修复 AionCore `6b5260d7`（lifecycle pending 计数替代 `user_input_during_turn`，`compact_policy.rs` 增加 skip 原因日志）；RED 2 条失败（`left:1 right:0` / `consultation was not dispatched`），GREEN `aionui-ai-agent --lib` 1044 passed；真机未复验。 [详情](#bug-083)                                                                                                                                                      |
-| BUG-084 | 缺陷 | 聊天内点击 Markdown 相对链接弹出空白 AionUi 窗口（不预览、不调系统程序）                        | 中     | open（仅记录，不排期）                                         | 用户 2026-12-12 实测：FEATURES.md 渲染内容中点击 `./features/compaction-consult.md`、`websearch.md`、`AGENTS.md` 均弹出白屏 AionUi 窗口（仅 Edit/View/Help）；根因未诊断，待查。 [详情](#bug-084)                                                                                                                                                                                                                                                 |
+| BUG-084 | 缺陷 | 聊天内点击 Markdown 相对链接弹出空白 AionUi 窗口（不预览、不调系统程序）                        | 中     | fixed（单测验证，真机待验）                                    | 相对链接未被本地分类器识别（`normalizeLocalFileHrefToPath` 只认 file:/绝对路径），落入 `<a target=_blank>`；全仓无 setWindowOpenHandler，Electron 默认为新 URL 开 BrowserWindow → 白屏。`5edbd7837` 新增 `classifyMarkdownLink` 按文档目录解析并改走应用内预览/明确提示。 [详情](#bug-084)                                                                                                                                                        |
 | BUG-085 | 缺陷 | 清空 teammate 上下文后 UI 仍显示旧上下文占用（seed 把旧 usage 灌回新会话）                      | 中     | open（仅记录）                                                 | 用户 2026-12-12 14:49 实测：team_clear_agent_context 返回 completed，session_id e81078d1→6e19a8a5（后端会话已重建），但 06:49:34Z 日志 `compact: seeded context usage from persisted runtime state percent=Some(78)`，DB `context_usage={used:777783,size:1000000}` 未清除。 [详情](#bug-085)                                                                                                                                                     |
 
 <a id="bug-001"></a>
@@ -1942,17 +1942,44 @@ REQ-023（压缩咨询）、BUG-041（咨询 epoch 绑定）、BUG-046（steer �
 
 - 本地 Markdown/文件链接应在应用内预览，或交给系统默认程序打开；相对路径按**当前文档所在目录**解析（`docs/fork/`）。
 
-**疑点（待查，未验证）**
+**根因（代码事实，P5-245）**
 
-- 渲染层可能把相对路径当成外部 URL 交给 `shell.openExternal`；或主进程新建 `BrowserWindow` 时没有可加载的 URL（相对路径无法解析），被 Electron 自身接管成一个空白窗口。两种可能均未核对代码，不作结论。
+- 预览渲染 `MarkdownViewer.tsx` 的 `a()` 原先只调用 `resolveLocalFileLinkReference(rawHref)`；而 `markdownUtils.ts` 的 `normalizeLocalFileHrefToPath` 只接受 `file:`、盘符绝对路径与少数 POSIX 根，`./features/x.md`、`AGENTS.md`、`../x.md` 等纯相对路径一律返回 null。
+- 于是相对链接落入 `MarkdownViewer.tsx` 的兜底 `<a target="_blank">`。全仓 grep 无 `setWindowOpenHandler` / `will-navigate` 拦截，Electron 默认按渲染层基址（`file:///.../out/renderer/`）为新 URL 创建 BrowserWindow；该 URL 不存在 → 白屏窗口，只剩默认 Edit/View/Help 菜单。
+- 不是 `shell.openExternal` 把 file:// 交给系统导致：预览面板这支根本没有 onClick，链接直接由 Electron 的 window-open 默认路径接管。
 
-**影响面**
+**修复（`5edbd7837` + `362e663f3`）**
 
-- 所有在聊天渲染内容中出现的相对文件链接（不止 FEATURES.md）；绝对路径链接是否同样受影响未验证。
+- `markdownUtils.ts` 新增 `classifyMarkdownLink(rawHref, baseDir)`：锚点 / 外部（http/https/mailto/其他 scheme）/ 本地 / 未解析相对路径四类；新增 `resolveRelativeLocalHref` 按文档目录解析 `./`、`../` 与裸文件名（规范化路径段）。
+- `MarkdownViewer.tsx` 预览：本地 → `LocalFileLink`（应用内预览；文件缺失时打开 missingFile 预览页，属明确提示）；无 baseDir 的相对链接 → `preventDefault` + `Message.warning`（新增 i18n `preview.relativeLinkUnresolved`），不再 `target=_blank`。
+- 聊天 `Markdown/index.tsx`：相对路径以会话 workspace 为基准解析，同样走 `LocalFileLink`；未解析同样明确提示。
+- http/https/mailto/`#anchor` 行为不变。
+
+**裸文件名扩展（`362e663f3`）**
+
+- 用户追加实测：`FEATURES.md`、`BUGFIXES.md` 这类裸文件名在正文中只是普通文本，既不能点也不能右键定位。
+- 新增 remark 插件 `bareDocFileRemark.ts`：仅在正文文本节点识别已知文档扩展名（md/markdown/mdx/txt/rst/adoc/pdf/doc/docx/odt/rtf），跳过代码、已有链接、URL 与邮箱；生成带 `aionui-bare-file` 标记的相对链接。
+- 新增 `BareDocFileLink`：按文档目录（预览）或 workspace + 兄弟仓库根（聊天）逐个探测存在性；存在 → 正常 `LocalFileLink`（可点、可右键）；不存在 → 保持纯文本，不出现下划线。
+- `LocalFileLink` 新增可选右键菜单「在资源管理器中显示」，相对路径与裸文件名在两处渲染面都可用；复用 `revealPathInFolder`。
+
+**验证（单测）**
+
+- 新增 `tests/unit/renderer/markdownLinkTarget.test.ts`：http/https/mailto/协议相对 → external；`#x` → anchor；`./`、`../`、裸文件名 → local（按 baseDir 解析）；绝对路径 → local；无 baseDir → unresolved-relative。
+- `tests/unit/previews/MarkdownViewer.dom.test.tsx` 新增：相对 `.md` 链接不再渲染为 link，点击走预览并以文档目录解析路径；无 file_path 时不带 target 且给出 warning。
+- `tests/unit/renderer/markdownInlinePath.dom.test.tsx` 新增：聊天内相对链接按 workspace 解析并触发 onLocalFileLink。
+- `tests/unit/renderer/bareDocFileRemark.test.ts`（新增）：文档扩展名转换、无扩展名词、URL/邮箱/已有链接/inline code 不改写。
+- `MarkdownViewer.dom.test.tsx` / `markdownInlinePath.dom.test.tsx`：裸文件名存在时可点击并走预览、缺失时保持纯文本；右键「Show in folder」触发 reveal。
+- 结果：链路相关 28 files / 292 passed；`bun x tsc --noEmit` exit 0。
+
+**复发判据**
+
+- 任意 Markdown 渲染面点击相对文件链接出现新 AionUi 窗口/白屏；
+- 或 `classifyMarkdownLink` 对无 baseDir 的相对路径返回 `local`/`external` 而非 `unresolved-relative`；
+- 组件测试中相对链接重新出现 `target="_blank"`。
 
 **状态**
 
-open（仅记录，不排期）。修复方式与验证留空。
+fixed（单测验证，真机待验）。
 
 **关联**
 
