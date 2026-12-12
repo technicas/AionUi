@@ -5,10 +5,11 @@
  */
 
 import { Close } from '@icon-park/react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatByteSize } from '@/renderer/services/i18n/format';
 import { getFileExtension, getUploadedFileMetadata } from '@/renderer/services/FileService';
+import { scheduleImageBase64 } from '@/renderer/services/imageBase64Queue';
 import { ipcBridge } from '@/common';
 import { Image, Tooltip } from '@arco-design/web-react';
 import fileIcon from '@/renderer/assets/icons/file-icon.svg';
@@ -79,47 +80,74 @@ const FilePreview: React.FC<FilePreviewProps> = ({ path, onRemove, readonly = fa
           console.error('[FilePreview] Failed to get file metadata:', { path, error });
         });
     }
+  }, [path, size, i18n.language]);
 
-    // 如果是图片，获取图片的base64
-    // Retry when the file is not found yet (race condition: display message rendered
-    // before the backend finishes copying the pasted image to the workspace).
-    if (isImage) {
-      let cancelled = false;
-      let retryCount = 0;
-      let retryTimer: ReturnType<typeof setTimeout>;
+  /**
+   * 缩略图懒加载（上游 #4264 第二项）：只有 chip 接近视口（rootMargin 200px）才请求整图；
+   * 请求经 `scheduleImageBase64` 排队，同时最多 3 个。卸载或路径变化时断开观察器并 abort
+   * 排队项，避免组件已消失还发请求。data URL 没有可 revoke 的对象 URL；组件卸载后 state
+   * 自然释放，不做跨组件缓存（再次进入视口会重新请求，换取内存上限可控）。
+   *
+   * Lazy thumbnails (upstream #4264, part 2): request the full image only when the chip is
+   * near the viewport (200px rootMargin), queued behind a 3-in-flight gate. Unmount/path
+   * change disconnects the observer and aborts queued work. Data URLs have no object URL to
+   * revoke; state is released with the component and there is no cross-component cache, so
+   * scrolling back re-requests in exchange for a bounded memory footprint.
+   */
+  const containerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isImage) return undefined;
 
-      const loadImage = () => {
-        ipcBridge.fs.getImageBase64
-          .invoke({ path })
-          .then((base64) => {
-            if (cancelled) return;
-            if (!base64) {
-              setImageUrl('');
-              return;
-            }
-            if (base64.includes(IMAGE_NOT_FOUND_B64_MARKER) && retryCount < MAX_IMAGE_RETRIES) {
-              retryCount++;
-              retryTimer = setTimeout(loadImage, IMAGE_RETRY_DELAY_MS);
-            } else {
-              setImageUrl(base64);
-            }
-          })
-          .catch((error) => {
-            if (cancelled) return;
-            console.error('[FilePreview] Failed to load image:', { path, error });
-          });
-      };
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const controller = new AbortController();
+    let observer: IntersectionObserver | undefined;
 
+    const loadImage = (retryCount = 0) => {
+      if (cancelled || controller.signal.aborted) return;
+      scheduleImageBase64(() => ipcBridge.fs.getImageBase64.invoke({ path }), controller.signal)
+        .then((base64) => {
+          if (cancelled) return;
+          if (!base64) {
+            setImageUrl('');
+            return;
+          }
+          if (base64.includes(IMAGE_NOT_FOUND_B64_MARKER) && retryCount < MAX_IMAGE_RETRIES) {
+            // 只对已经进入视口的项重试；卸载/离开后取消。
+            retryTimer = setTimeout(() => loadImage(retryCount + 1), IMAGE_RETRY_DELAY_MS);
+          } else {
+            setImageUrl(base64);
+          }
+        })
+        .catch((error) => {
+          if (cancelled || controller.signal.aborted) return;
+          console.error('[FilePreview] Failed to load image:', { path, error });
+        });
+    };
+
+    const target = containerRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') {
       loadImage();
-
-      return () => {
-        cancelled = true;
-        clearTimeout(retryTimer);
-      };
+    } else {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            observer?.disconnect();
+            loadImage();
+          }
+        },
+        { rootMargin: '200px' }
+      );
+      observer.observe(target);
     }
 
-    return undefined;
-  }, [isImage, path, size, i18n.language]);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      observer?.disconnect();
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [isImage, path]);
 
   const handleRemove = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -145,7 +173,7 @@ const FilePreview: React.FC<FilePreviewProps> = ({ path, onRemove, readonly = fa
    */
   if (isImage) {
     return withHint(
-      <div className='relative inline-block'>
+      <div ref={containerRef} className='relative inline-block'>
         <div className='rd-8px overflow-hidden border-1px border-solid border-arco-2 bg-3'>
           <Image
             src={imageUrl}

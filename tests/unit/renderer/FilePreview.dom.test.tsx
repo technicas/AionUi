@@ -15,8 +15,8 @@
  */
 
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fsMocks = vi.hoisted(() => ({
   getFileMetadata: vi.fn(),
@@ -41,10 +41,78 @@ import { rememberUploadedFileMetadata } from '@/renderer/services/FileService';
 
 const DATA_URL = 'data:image/png;base64,AAAA';
 
+/**
+ * 可控的 IntersectionObserver 替身：默认在 observe 后异步回调「已可见」，需要验证懒加载
+ * 时把 `autoVisible` 置 false，再手动触发。
+ *
+ * Controllable IntersectionObserver: visible by default (async), or manual when the lazy
+ * tests need to keep the chip out of view first.
+ */
+class MockIntersectionObserver {
+  static autoVisible = true;
+  static instances: MockIntersectionObserver[] = [];
+  readonly callback: IntersectionObserverCallback;
+  readonly elements: Element[] = [];
+  disconnected = false;
+
+  constructor(callback: IntersectionObserverCallback) {
+    this.callback = callback;
+    MockIntersectionObserver.instances.push(this);
+  }
+
+  observe(element: Element) {
+    this.elements.push(element);
+    if (MockIntersectionObserver.autoVisible) {
+      setTimeout(() => {
+        if (!this.disconnected) this.trigger(true);
+      }, 0);
+    }
+  }
+
+  unobserve() {}
+
+  disconnect() {
+    this.disconnected = true;
+  }
+
+  takeRecords(): IntersectionObserverEntry[] {
+    return [];
+  }
+
+  trigger(isIntersecting: boolean) {
+    this.callback(
+      this.elements.map((target) => ({ isIntersecting, target }) as IntersectionObserverEntry),
+      this as unknown as IntersectionObserver
+    );
+  }
+}
+
+const makeAllVisible = () => {
+  act(() => {
+    for (const observer of MockIntersectionObserver.instances) {
+      if (!observer.disconnected) observer.trigger(true);
+    }
+  });
+};
+
+const flushTimers = async () => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+};
+
 describe('FilePreview — image thumbnail keeps aspect ratio (#4277)', () => {
   beforeEach(() => {
+    MockIntersectionObserver.autoVisible = true;
+    MockIntersectionObserver.instances = [];
+    vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
     fsMocks.getFileMetadata.mockReset().mockResolvedValue({ size: 2048 });
     fsMocks.getImageBase64.mockReset().mockResolvedValue(DATA_URL);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it('configures object-contain on the inner img, never object-cover', async () => {
@@ -142,5 +210,88 @@ describe('FilePreview — image thumbnail keeps aspect ratio (#4277)', () => {
     render(<FilePreview path='/tmp/unknown.pdf' onRemove={vi.fn()} />);
 
     await waitFor(() => expect(fsMocks.getFileMetadata).toHaveBeenCalledWith({ path: '/tmp/unknown.pdf' }));
+  });
+});
+
+/**
+ * 上游 #4264 第二项：图片缩略图懒加载 + 同时最多 3 个 base64 请求。
+ *
+ * Upstream #4264 part 2: thumbnails only request once near the viewport, at most three
+ * base64 requests in flight, and nothing is requested after unmount.
+ */
+describe('FilePreview — lazy image loading with a concurrency cap (#4264)', () => {
+  beforeEach(() => {
+    MockIntersectionObserver.autoVisible = true;
+    MockIntersectionObserver.instances = [];
+    vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
+    fsMocks.getFileMetadata.mockReset().mockResolvedValue({ size: 2048 });
+    fsMocks.getImageBase64.mockReset().mockResolvedValue(DATA_URL);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('does not request the image while the chip is out of view', async () => {
+    MockIntersectionObserver.autoVisible = false;
+    render(<FilePreview path='/tmp/off-screen.png' onRemove={vi.fn()} />);
+
+    await flushTimers();
+    expect(fsMocks.getImageBase64).not.toHaveBeenCalled();
+
+    makeAllVisible();
+    await waitFor(() => expect(fsMocks.getImageBase64).toHaveBeenCalledTimes(1));
+  });
+
+  it('caps in-flight image requests at three', async () => {
+    const pending: Array<(value: string) => void> = [];
+    fsMocks.getImageBase64.mockImplementation(() => new Promise<string>((resolve) => pending.push(resolve)));
+
+    render(
+      <>
+        {[1, 2, 3, 4, 5].map((index) => (
+          <FilePreview key={index} path={`/tmp/lazy-${index}.png`} onRemove={vi.fn()} />
+        ))}
+      </>
+    );
+
+    await flushTimers();
+    expect(fsMocks.getImageBase64).toHaveBeenCalledTimes(3);
+
+    pending[0](DATA_URL);
+    await flushTimers();
+    expect(fsMocks.getImageBase64).toHaveBeenCalledTimes(4);
+
+    pending[1](DATA_URL);
+    pending[2](DATA_URL);
+    await flushTimers();
+    expect(fsMocks.getImageBase64).toHaveBeenCalledTimes(5);
+
+    for (const resolve of pending) resolve(DATA_URL);
+    await flushTimers();
+  });
+
+  it('disconnects the observer and requests nothing after unmount', async () => {
+    MockIntersectionObserver.autoVisible = false;
+    const { unmount } = render(<FilePreview path='/tmp/unmounted.png' onRemove={vi.fn()} />);
+
+    await flushTimers();
+    unmount();
+
+    expect(MockIntersectionObserver.instances.length).toBeGreaterThan(0);
+    for (const observer of MockIntersectionObserver.instances) {
+      expect(observer.disconnected).toBe(true);
+    }
+
+    makeAllVisible();
+    await flushTimers();
+    expect(fsMocks.getImageBase64).not.toHaveBeenCalled();
+  });
+
+  it('never requests image data for non-image attachments', async () => {
+    render(<FilePreview path='/tmp/document.pdf' onRemove={vi.fn()} />);
+
+    await flushTimers();
+    expect(fsMocks.getImageBase64).not.toHaveBeenCalled();
   });
 });
