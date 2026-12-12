@@ -1,4 +1,5 @@
 import { ipcBridge } from '@/common';
+import { isBackendHttpError } from '@/common/adapter/httpBridge';
 import type { AssistantEditorViewModel, AssistantListItem } from './types';
 import { useManagedAgentRuntimeCatalog } from '@/renderer/hooks/agent/useManagedAgents';
 import { useModelProviderList } from '@/renderer/hooks/agent/useModelProviderList';
@@ -14,9 +15,9 @@ import type { AvailableBackend } from './types';
 import { filterAssistantEditorBackends } from './assistantUtils';
 import { AionInlineSearchInput } from '@/renderer/components/base';
 import { DROPDOWN_SEARCH_THRESHOLD } from '@/renderer/components/agent/runtimeSelectorOptions';
-import { Avatar, Select, Tag } from '@arco-design/web-react';
+import { Avatar, Message, Select, Tag } from '@arco-design/web-react';
 import { Info, Robot } from '@icon-park/react';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import IdentitySection from './editor/IdentitySection';
 import PromptsSection from './editor/PromptsSection';
@@ -26,6 +27,27 @@ import RulesSection from './editor/RulesSection';
 export type AssistantEditorSectionsProps = {
   editor: AssistantEditorViewModel;
   activeAssistant: AssistantListItem | null;
+};
+
+/**
+ * Map a staging upload failure to a readable message (413 size / 415 type / otherwise
+ * a generic failure). The backend rejects unsupported formats and oversized bodies.
+ *
+ * 把 staging 上传失败映射成可读提示：413 过大、415 格式不支持，其余给通用失败。
+ */
+const avatarUploadErrorMessage = (
+  error: unknown,
+  t: (key: string, options: { defaultValue: string }) => string
+): string => {
+  if (isBackendHttpError(error)) {
+    if (error.status === 413) {
+      return t('settings.assistantAvatarTooLarge', { defaultValue: 'The image is too large (max 2 MB).' });
+    }
+    if (error.status === 415) {
+      return t('settings.assistantAvatarUnsupportedType', { defaultValue: 'Use a PNG, JPEG, WebP or GIF image.' });
+    }
+  }
+  return t('settings.assistantAvatarUploadFailed', { defaultValue: 'Failed to upload the avatar' });
 };
 
 const AssistantEditorSections: React.FC<AssistantEditorSectionsProps> = ({ editor, activeAssistant }) => {
@@ -41,6 +63,23 @@ const AssistantEditorSections: React.FC<AssistantEditorSectionsProps> = ({ edito
   const [editingPromptDraft, setEditingPromptDraft] = useState('');
   const [skillsPopupVisible, setSkillsPopupVisible] = useState(false);
   const [mcpPopupVisible, setMcpPopupVisible] = useState(false);
+
+  /**
+   * 预览用 object URL：选图后立刻显示（不用等上传），替换/卸载时 revoke 释放。
+   * Object URL for the local preview: shown immediately, revoked on replace/unmount.
+   */
+  const avatarPreviewUrlRef = useRef<string | undefined>(undefined);
+  const replaceAvatarPreview = (url: string | undefined) => {
+    if (avatarPreviewUrlRef.current) URL.revokeObjectURL(avatarPreviewUrlRef.current);
+    avatarPreviewUrlRef.current = url;
+    setEditAvatarPreview(url);
+  };
+  useEffect(
+    () => () => {
+      if (avatarPreviewUrlRef.current) URL.revokeObjectURL(avatarPreviewUrlRef.current);
+    },
+    []
+  );
 
   const { isCreating, profile, agent, prompts, defaults, rules, skills, actions } = editor;
   const editName = profile.name;
@@ -229,18 +268,39 @@ const AssistantEditorSections: React.FC<AssistantEditorSectionsProps> = ({ edito
         filters: [
           {
             name: t('settings.assistantAvatarImageFiles', { defaultValue: 'Image files' }),
-            extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'],
+            // 与后端 staging 校验保持一致（SVG 不在允许列表）。/ Match the staging MIME allow-list.
+            extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'],
           },
         ],
       });
-      const nextAvatar = selectedFiles?.[0];
-      if (nextAvatar) {
-        const previewBase64 = await ipcBridge.fs.getImageBase64.invoke({ path: nextAvatar });
-        setEditAvatar(nextAvatar);
-        setEditAvatarPreview(previewBase64 || undefined);
+      const pickedPath = selectedFiles?.[0];
+      if (!pickedPath) return;
+
+      const previewBase64 = await ipcBridge.fs.getImageBase64.invoke({ path: pickedPath });
+      if (!previewBase64) throw new Error('Failed to read the picked image');
+
+      /**
+       * 先转成 Blob/File：预览用 object URL（WebUI/远程也能显示，且不用再读一次路径），
+       * 上传走 multipart。上传失败时回滚预览，avatar 字段保持原值（不写半成品）。
+       *
+       * Convert to a File first: the preview uses an object URL (works in WebUI/remote and
+       * avoids a second path read) and the upload is multipart. On failure the preview is
+       * rolled back and the avatar field keeps its previous value — nothing half-written.
+       */
+      const blob = await (await fetch(previewBase64)).blob();
+      const fileName = pickedPath.split(/[\\/]/).pop() || 'avatar.png';
+      const file = new File([blob], fileName, { type: blob.type || 'image/png' });
+
+      replaceAvatarPreview(URL.createObjectURL(file));
+      try {
+        await actions.uploadAvatar(file);
+      } catch (error) {
+        replaceAvatarPreview(undefined);
+        Message.error(avatarUploadErrorMessage(error, t));
       }
     } catch (error) {
       console.error('Failed to pick assistant avatar image:', error);
+      Message.error(t('settings.assistantAvatarUploadFailed', { defaultValue: 'Failed to upload the avatar' }));
     }
   };
   const editableSkillOptions = useMemo(() => {

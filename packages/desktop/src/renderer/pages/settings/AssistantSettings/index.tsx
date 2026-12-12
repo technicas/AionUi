@@ -179,6 +179,8 @@ const AssistantSettings: React.FC = () => {
       save: editor.handleSave,
       requestDelete: editor.handleDeleteClick,
       duplicate: (assistant) => void editor.handleDuplicate(assistant),
+      uploadAvatar: editor.uploadAvatar,
+      avatarUploading: editor.avatarUploading,
     },
   };
 
@@ -225,7 +227,7 @@ const AssistantSettings: React.FC = () => {
             <AssistantEditorPage
               editor={editorViewModel}
               activeAssistant={activeAssistant}
-              onBack={() => editor.setEditVisible(false)}
+              onBack={() => editor.handleCancelEdit()}
             />
           ) : (
             <AssistantHomeTabs

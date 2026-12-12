@@ -22,7 +22,7 @@ vi.mock('@/renderer/pages/settings/AssistantSettings/AssistantEditorSections', (
 }));
 
 describe('AssistantEditorPage', () => {
-  const createEditor = (): AssistantEditorViewModel => ({
+  const createEditor = (overrides: { avatarUploading?: boolean } = {}): AssistantEditorViewModel => ({
     isCreating: true,
     profile: {
       name: '',
@@ -69,6 +69,8 @@ describe('AssistantEditorPage', () => {
       save: vi.fn(),
       requestDelete: vi.fn(),
       duplicate: vi.fn(),
+      uploadAvatar: vi.fn(),
+      avatarUploading: overrides.avatarUploading ?? false,
     },
   });
 
@@ -160,5 +162,15 @@ describe('AssistantEditorPage', () => {
 
     expect(screen.queryByTestId('btn-delete-assistant')).not.toBeInTheDocument();
     expect(screen.getByTestId('btn-save-assistant')).not.toBeDisabled();
+  });
+
+  it('disables save while an avatar upload is in flight (#4265)', () => {
+    render(
+      <ConfigProvider>
+        <AssistantEditorPage editor={createEditor({ avatarUploading: true })} activeAssistant={null} onBack={vi.fn()} />
+      </ConfigProvider>
+    );
+
+    expect(screen.getByTestId('btn-save-assistant')).toBeDisabled();
   });
 });

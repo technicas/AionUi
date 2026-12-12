@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConfigProvider } from '@arco-design/web-react';
+import { ConfigProvider, Message } from '@arco-design/web-react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AssistantEditorSections from '@/renderer/pages/settings/AssistantSettings/AssistantEditorSections';
@@ -153,6 +153,8 @@ const createEditor = (overrides: Partial<AssistantEditorViewModel> = {}): Assist
       save: vi.fn(),
       requestDelete: vi.fn(),
       duplicate: vi.fn(),
+      uploadAvatar: vi.fn().mockResolvedValue(undefined),
+      avatarUploading: false,
     },
   };
 
@@ -191,7 +193,7 @@ describe('AssistantEditorSections', () => {
     mockResolvedLanguage = 'en-US';
     showOpenInvokeMock.mockReset();
     getImageBase64InvokeMock.mockReset();
-    getImageBase64InvokeMock.mockResolvedValue('data:image/png;base64,preview');
+    getImageBase64InvokeMock.mockResolvedValue('data:image/png;base64,iVBORw0KGgo=');
     mockUseModelProviderList.mockReturnValue({
       providers: [],
       getAvailableModels: () => [],
@@ -753,6 +755,11 @@ describe('AssistantEditorSections', () => {
   it('lets users pick an avatar image from the file dialog', async () => {
     const setEditAvatar = vi.fn();
     const setEditAvatarPreview = vi.fn();
+    const uploadAvatar = vi.fn().mockResolvedValue({
+      upload_id: 'u1',
+      url: '/api/assistant-avatars/u1',
+      expires_at: 0,
+    });
     showOpenInvokeMock.mockResolvedValue(['/tmp/avatar.png']);
 
     renderWithProviders(
@@ -767,6 +774,7 @@ describe('AssistantEditorSections', () => {
             description: 'desc',
             setDescription: vi.fn(),
           },
+          actions: { uploadAvatar, avatarUploading: false } as never,
           defaults: {
             mcps: { mode: 'auto', setMode: vi.fn(), availableServers: [], selectedIds: [], setSelectedIds: vi.fn() },
           },
@@ -779,10 +787,85 @@ describe('AssistantEditorSections', () => {
 
     expect(showOpenInvokeMock).toHaveBeenCalled();
     await waitFor(() => {
-      expect(setEditAvatar).toHaveBeenCalledWith('/tmp/avatar.png');
       expect(getImageBase64InvokeMock).toHaveBeenCalledWith({ path: '/tmp/avatar.png' });
-      expect(setEditAvatarPreview).toHaveBeenCalledWith('data:image/png;base64,preview');
+      expect(uploadAvatar).toHaveBeenCalledTimes(1);
     });
+
+    const uploadedFile = uploadAvatar.mock.calls[0][0] as File;
+    expect(uploadedFile).toBeInstanceOf(File);
+    expect(uploadedFile.name).toBe('avatar.png');
+    expect(uploadedFile.type).toBe('image/png');
+    // 预览用 object URL，不再把 data URL 塞进 preview 状态。
+    expect(setEditAvatarPreview).toHaveBeenCalledWith(expect.stringMatching(/^blob:/));
+    // 选图本身不写 avatar 字段；由 uploadAvatar 成功后回填 staging url。
+    expect(setEditAvatar).not.toHaveBeenCalled();
+  });
+
+  it('keeps the original avatar and shows an error when the upload is rejected', async () => {
+    const messageError = vi.spyOn(Message, 'error').mockImplementation(() => ({}) as never);
+    const { BackendHttpError } = await import('@/common/adapter/httpBridge');
+    const setEditAvatar = vi.fn();
+    const setEditAvatarPreview = vi.fn();
+    const uploadAvatar = vi.fn().mockRejectedValue(
+      new BackendHttpError({
+        method: 'POST',
+        path: '/api/assistant-avatars',
+        status: 413,
+        body: { success: false, error: 'too large', code: 'PAYLOAD_TOO_LARGE' },
+      })
+    );
+    showOpenInvokeMock.mockResolvedValue(['/tmp/avatar.png']);
+
+    renderWithProviders(
+      <AssistantEditorSections
+        editor={createEditor({
+          profile: {
+            avatar: '✍️',
+            setAvatar: setEditAvatar,
+            setAvatarPreview: setEditAvatarPreview,
+            name: 'Writer',
+            setName: vi.fn(),
+            description: 'desc',
+            setDescription: vi.fn(),
+          },
+          actions: { uploadAvatar, avatarUploading: false } as never,
+        })}
+        activeAssistant={null}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('btn-assistant-avatar-upload'));
+
+    await waitFor(() => expect(uploadAvatar).toHaveBeenCalledTimes(1));
+    // 失败回滚预览（第二个调用为 undefined），且不写 avatar。
+    await waitFor(() => expect(setEditAvatarPreview).toHaveBeenLastCalledWith(undefined));
+    expect(setEditAvatar).not.toHaveBeenCalled();
+    expect(messageError).toHaveBeenCalled();
+    messageError.mockRestore();
+  });
+
+  it('revokes the preview object URL on unmount', async () => {
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview-url');
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    showOpenInvokeMock.mockResolvedValue(['/tmp/avatar.png']);
+
+    const { unmount } = renderWithProviders(
+      <AssistantEditorSections
+        editor={createEditor({
+          actions: { uploadAvatar: vi.fn().mockResolvedValue(undefined), avatarUploading: false } as never,
+        })}
+        activeAssistant={null}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('btn-assistant-avatar-upload'));
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalled());
+
+    unmount();
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview-url');
+
+    createObjectURL.mockRestore();
+    revokeObjectURL.mockRestore();
   });
 
   it('keeps builtin default model and permission editable while showing prompts as read-only content', () => {

@@ -135,5 +135,9 @@ export type AssistantEditorViewModel = {
     save: () => void;
     requestDelete: () => void;
     duplicate: (assistant: AssistantListItem) => void;
+    /** Uploads the picked image to the avatar staging endpoint (#4265). */
+    uploadAvatar: (file: File) => Promise<unknown>;
+    /** True while an avatar upload is in flight; the save button must wait for it. */
+    avatarUploading: boolean;
   };
 };

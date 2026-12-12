@@ -60,7 +60,8 @@ const AssistantEditorPage: React.FC<AssistantEditorPageProps> = ({ editor, activ
             onClick={actions.save}
             data-testid='btn-save-assistant'
             className='!rounded-8px'
-            disabled={!canSave}
+            loading={actions.avatarUploading}
+            disabled={!canSave || actions.avatarUploading}
           >
             {isCreating ? t('common.create', { defaultValue: 'Create' }) : t('common.save', { defaultValue: 'Save' })}
           </Button>

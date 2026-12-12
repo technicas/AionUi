@@ -9,6 +9,7 @@ import type {
   SkillInfo,
 } from '@/renderer/pages/settings/AssistantSettings/types';
 import { ensureBackendMcpCatalog } from '@/renderer/hooks/mcp/catalog';
+import { useStagedAssistantAvatar } from '@/renderer/hooks/assistant/useStagedAssistantAvatar';
 import { getSkillImportErrorMessage } from '@/renderer/pages/settings/SkillsSettings/skillImportMessages';
 import { emitter } from '@/renderer/utils/emitter';
 import { assistantOrderAfterToggle, selectableAssistants } from '@/renderer/utils/model/assistantSelection';
@@ -87,6 +88,14 @@ export const useAssistantEditor = ({
   const loadedRulesRef = useRef('');
   const [editAvatar, setEditAvatar] = useState('');
   const [editAvatarPreview, setEditAvatarPreview] = useState<string | undefined>(undefined);
+  // 头像先上传 staging，保存时由后端消费为托管头像（#4265）。
+  // Avatars upload to staging first; save consumes them into managed storage (#4265).
+  const {
+    uploading: avatarUploading,
+    upload: uploadAvatar,
+    cancel: cancelStagedAvatar,
+    markConsumed: markAvatarConsumed,
+  } = useStagedAssistantAvatar(setEditAvatar);
   const [editAgent, setEditAgentState] = useState<string>('');
   const [editRecommendedPromptsText, setEditRecommendedPromptsText] = useState('');
   const [defaultModelMode, setDefaultModelMode] = useState<AssistantScalarDefaultMode>('auto');
@@ -469,6 +478,8 @@ export const useAssistantEditor = ({
           defaults,
         };
         const created = await ipcBridge.assistants.create.invoke(createRequest);
+        // Use the server's canonical avatar (managed route with ?v=) when present.
+        if (created?.avatar) setEditAvatar(created.avatar);
         await persistAssistantRules(created.id, editContext);
         loadedRulesRef.current = editContext;
 
@@ -522,7 +533,9 @@ export const useAssistantEditor = ({
             defaults,
           };
         }
-        await ipcBridge.assistants.update.invoke(updateRequest);
+        const updated = await ipcBridge.assistants.update.invoke(updateRequest);
+        // The backend consumed the staging url and returns the managed avatar route.
+        if (updated?.avatar) setEditAvatar(updated.avatar);
 
         if (!isBuiltinAssistant(activeAssistant)) {
           await persistAssistantRules(activeAssistant.id, editContext);
@@ -540,6 +553,9 @@ export const useAssistantEditor = ({
         );
       }
 
+      // Saved: the backend consumed the staging asset, so cancellation must not delete it.
+      markAvatarConsumed();
+      setEditAvatarPreview(undefined);
       setEditVisible(false);
       setPendingSkills([]);
     } catch (error) {
@@ -547,6 +563,16 @@ export const useAssistantEditor = ({
       message.error(t('common.failed', { defaultValue: 'Failed' }));
     }
   };
+
+  /**
+   * 关闭编辑器时清理未保存的 staging 上传（best-effort），再关闭。
+   * Drop an unsaved staging upload (best-effort) before closing the editor.
+   */
+  const handleCancelEdit = useCallback(() => {
+    cancelStagedAvatar();
+    setEditAvatarPreview(undefined);
+    setEditVisible(false);
+  }, [cancelStagedAvatar]);
 
   const handleDeleteClick = () => {
     if (!activeAssistant) return;
@@ -631,6 +657,9 @@ export const useAssistantEditor = ({
     setEditAvatar,
     editAvatarPreview,
     setEditAvatarPreview,
+    avatarUploading,
+    uploadAvatar,
+    handleCancelEdit,
     editAgent,
     setEditAgent,
     editRecommendedPromptsText,
