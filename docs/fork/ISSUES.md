@@ -120,7 +120,7 @@
 | BUG-083 | 缺陷 | steer 已在本回合消费仍挡住 60% 压缩咨询（`user_input_during_turn` 语义偏差）                    | 中     | fixed（单测验证，真机待验）                                    | P5-238 诊断 + P5-240 修复 AionCore `6b5260d7`（lifecycle pending 计数替代 `user_input_during_turn`，`compact_policy.rs` 增加 skip 原因日志）；RED 2 条失败（`left:1 right:0` / `consultation was not dispatched`），GREEN `aionui-ai-agent --lib` 1044 passed；真机未复验。 [详情](#bug-083)                                                                                                                                                      |
 | BUG-084 | 缺陷 | 聊天内点击 Markdown 相对链接弹出空白 AionUi 窗口（不预览、不调系统程序）                        | 中     | fixed（单测验证，真机待验）                                    | 相对链接未被本地分类器识别（`normalizeLocalFileHrefToPath` 只认 file:/绝对路径），落入 `<a target=_blank>`；全仓无 setWindowOpenHandler，Electron 默认为新 URL 开 BrowserWindow → 白屏。`5edbd7837` 新增 `classifyMarkdownLink` 按文档目录解析并改走应用内预览/明确提示。 [详情](#bug-084)                                                                                                                                                        |
 | BUG-085 | 缺陷 | 清空 teammate 上下文后 UI 仍显示旧上下文占用（seed 把旧 usage 灌回新会话）                      | 中     | fixed（单测验证，真机待验）                                    | 用户 2026-12-12 14:49 实测：team_clear_agent_context 返回 completed，session_id e81078d1→6e19a8a5（后端会话已重建），但 06:49:34Z 日志 `compact: seeded context usage from persisted runtime state percent=Some(78)`，DB `context_usage={used:777783,size:1000000}` 未清除。 [详情](#bug-085)                                                                                                                                                     |
-| BUG-086 | 缺陷 | 成员工具执行期间团队状态显示 idle（右侧成员圆点灰、左侧团队图标不转圈）                         | 中     | open（已定位，排下一批）                                       | P5-247 只读定位：团队状态只在 `crates/aionui-team/src/scheduler/state.rs:7-20` 写入；16:13 实测 `team_members` status=idle，同期 cargo/rustc 16:13:01、会话 8bc0fec8 16:13:02 进度 text；该工具执行在 CLI-initiated orphan turn（08:12:49 `background stream: CLI-initiated turn started claimed:false`，turn_023fecf3 08:13:03 Finish）中，不走团队调度器。 [详情](#bug-086)                                                                     |
+| BUG-086 | 缺陷 | 成员工具执行期间团队状态显示 idle（右侧成员圆点灰、左侧团队图标不转圈）                         | 中     | fixed（单测验证，真机待验）                                    | P5-247 只读定位：团队状态只在 `crates/aionui-team/src/scheduler/state.rs:7-20` 写入；16:13 实测 `team_members` status=idle，同期 cargo/rustc 16:13:01、会话 8bc0fec8 16:13:02 进度 text；该工具执行在 CLI-initiated orphan turn（08:12:49 `background stream: CLI-initiated turn started claimed:false`，turn_023fecf3 08:13:03 Finish）中，不走团队调度器。 [详情](#bug-086)                                                                     |
 
 <a id="bug-001"></a>
 
@@ -2068,7 +2068,7 @@ REQ-021（占用提示）、BUG-045 / BUG-052（usage 快照语义）、BUG-083�
 
 **状态**
 
-open（已定位，排下一批；修复未实现）。
+fixed（单测验证，真机待验）。修复提交：AionCore `47f86f97`「fix(team): report working while a conversation turn is active」——新增 `ActiveTurnProbe`（`ports.rs:212`，`TaskStatusProbe` 读 `IAgentTask::status()`），`effective_status`（`scheduler/state.rs:51-57`）在 stored=Idle 且会话 turn 活跃时投影 Working，`get_team`/`list_teams`（`response_builder.rs:56`）与 `agentStatusChanged` 广播出口都走合并；steer 折入后改 `spawn_idle_reconcile`（`state.rs:85-120`，250ms/上限 30min）；状态日志 info（`agent status changed` + stored/effective）。AionUi `3ebcfb193`：`teamListPolling.ts` 自适应轮询（空闲 30s、working 3s、后台跳过），左侧转圈数据源加成员 working 快照。RED 3 条失败；GREEN team 539+274 passed、前端 11 files/71 passed，clippy/tsc/lint/fmt 通过。真机未验证。详见 `docs/fork/bugs/BUG-086.md`。
 
 **关联**
 

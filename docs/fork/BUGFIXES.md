@@ -13,7 +13,7 @@
 | BUG-083 | 团队 teammate 占用超过 60% 后从不触发压缩咨询（steer 已在本回合消费仍挡住） | `user_input_during_turn` 语义偏差；P5-240 改为 lifecycle pending 计数（AionCore `6b5260d7`）                                                                              | 后端（会话 agent）    | fixed（单测验证，真机待验） | [./bugs/BUG-083.md](./bugs/BUG-083.md) |
 | BUG-084 | 聊天内点击 Markdown 相对链接弹出空白 AionUi 窗口；裸文件名不可点/不可右键   | 相对 href 未被本地分类器接受，落入 target=\_blank；无 setWindowOpenHandler，Electron 开空白 BrowserWindow（`5edbd7837`）；裸文件名新增存在性探测与右键定位（`362e663f3`） | 前端（Markdown 渲染） | fixed（单测验证，真机待验） | [./bugs/BUG-084.md](./bugs/BUG-084.md) |
 | BUG-085 | 清空 teammate 上下文后 UI 仍显示旧占用                                      | clear 未清持久化 `context_usage`；P5-246 改为与 resume 锚点同一条 UPDATE 原子清删（`3e42f455`）                                                                           | 后端                  | fixed（单测验证，真机待验） | [./bugs/BUG-085.md](./bugs/BUG-085.md) |
-| BUG-086 | 成员工具执行期间团队状态显示 idle（圆点灰/团队图标不转圈）                  | 团队状态只跟踪 mailbox 批次；orphan turn 与回合后后台任务不在调度器视野（P5-247）                                                                                         | 后端（团队/会话）     | open（已定位，排下一批）    | —                                      |
+| BUG-086 | 成员工具执行期间团队状态显示 idle（圆点灰/团队图标不转圈）                  | 团队状态只跟踪 mailbox 批次；P5-251 出口合并 ActiveTurnProbe（`47f86f97`）+ 前端自适应轮询（`3ebcfb193`）                                                                 | 后端 + 前端           | fixed（单测验证，真机待验） | [./bugs/BUG-086.md](./bugs/BUG-086.md) |
 
 ## 已修复
 
