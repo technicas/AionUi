@@ -109,16 +109,31 @@ const FilePreview: React.FC<FilePreviewProps> = ({ path, onRemove, readonly = fa
 
   const withHint = (chip: React.ReactElement) => (hint ? <Tooltip content={hint}>{chip}</Tooltip> : chip);
 
+  /**
+   * 缩略图必须保持原始比例（上游 #4277）：固定 60×60 外框不变，用 contain 让图片在框内
+   * 留边而不是被裁切；外框铺 bg-3，加载占位与留边同色，避免加载前后跳动。
+   *
+   * Arco 的 Image 把 className/style 落在 **wrapper div** 上，内层 <img> 固定是
+   * `arco-image-img`，所以用 UnoCSS 任意变体 `[&_img]:object-contain` 把 object-fit
+   * 打到内层 img 上。
+   *
+   * The thumbnail must preserve the source aspect ratio (upstream #4277): keep the
+   * 60×60 frame and use contain so wide/tall images letterbox instead of cropping; the
+   * frame gets bg-3 so placeholder and letterboxing share the same colour.
+   *
+   * Arco's Image applies className/style to its WRAPPER div and the inner <img> is always
+   * `arco-image-img`, hence the UnoCSS arbitrary variant targeting the child.
+   */
   if (isImage) {
     return withHint(
       <div className='relative inline-block'>
-        <div className='rd-8px overflow-hidden border-1 border-solid b-color-border-2'>
+        <div className='rd-8px overflow-hidden border-1 border-solid b-color-border-2 bg-3'>
           <Image
             src={imageUrl}
             alt={file_name}
             width={60}
             height={60}
-            className='object-cover cursor-pointer'
+            className='[&_img]:object-contain cursor-pointer'
             style={{ display: imageUrl ? 'block' : 'none' }}
             preview={Boolean(imageUrl)}
           />
