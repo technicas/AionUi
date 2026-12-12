@@ -117,6 +117,7 @@
 | BUG-080 | 缺陷 | aionui-browser CDP bridge 先回 setAutoAttach 再发 attachedToTarget，MCP 看到 0 页（上游 #4344） | 低     | open                                                           | 上游 #4344；未定位（`cdpTargetProtocol.ts`/`cdpBridge.ts` 顺序未核对）；推断（未复现）；建议：按 CDP 规范先 emit `attachedToTarget` 再 reply。 [详情](#bug-080)                                                                                                                                                                                                                                                                                   |
 | BUG-081 | 缺陷 | ACP session/load 把全部历史以当前时间重复入库并刷屏（上游 #4383）                               | 低     | open                                                           | 上游 #4383；未定位（session/load 回放是否走静默恢复未核对）；推断（未复现）；建议：load 期间只恢复上下文，不落库不追加 UI；按原始 id/时间去重。 [详情](#bug-081)                                                                                                                                                                                                                                                                                  |
 | BUG-082 | 缺陷 | 团队内切模型后下一轮仍用旧模型（上游 #4392）                                                    | 低     | open                                                           | 上游 #4392；未定位（模型切换是否落到底层 runtime 未核对）；推断（未复现）；建议：切换后校验 runtime_confirmed 与下一次 spawn 的实际模型。 [详情](#bug-082)                                                                                                                                                                                                                                                                                        |
+| BUG-083 | 缺陷 | steer 已在本回合消费仍挡住 60% 压缩咨询（`user_input_during_turn` 语义偏差）                    | 中     | open（修复 P5-240 进行中）                                     | P5-238 只读诊断：8bc0fec8 的 6/6 回合均有 mid-turn steer，steer 在同回合 Completed 后仍被当作 `user_queued`；`session_agent.rs:1246-1250,344-352`、`compact_policy.rs:131-133`（代码事实 + 日志，未复现修复）。 [详情](#bug-083)                                                                                                                                                                                                                  |
 
 <a id="bug-001"></a>
 
@@ -1890,6 +1891,34 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 - 优先级：低
 - 状态：open
 - 建议动作：切换后校验 runtime_confirmed 与下一次 spawn 的实际模型。
+
+<a id="bug-083"></a>
+
+### BUG-083 steer 已在本回合消费仍挡住 60% 压缩咨询（user_input_during_turn 语义偏差）
+
+**现象（P5-238 诊断，事实）**
+
+- 团队 teammate 会话 8bc0fec8（claude，占用 73.8%）从未触发压缩咨询；同日团队 Lead 176417eb 与另一 teammate 811124ce 均触发过。
+- 8bc0fec8 日志中 6/6 回合都有 `claude dispatch(Steer): mid-turn user frame written to stdin`；steer `c5a8e8ff…` 06:03:21 Queued → 06:03:33 Started → 06:07:37 Completed，紧邻该回合 terminal 06:07:37.545，即 steer 已在同回合内消费。
+
+**根因（代码事实）**
+
+- `deliver_midturn` 在 dispatch 前无条件置 `user_input_during_turn=true`（`crates/aionui-ai-agent/src/session_agent.rs:1246-1250`）；团队 steer 路径为 `team_conversation_adapters.rs:159-170` → `service.rs:3980-4012` → `deliver_midturn`。
+- 回合 terminal 时 `maybe_consult_on_terminal` 把该标志 `swap(false)` 当作 `user_queued`（`session_agent.rs:344-352`），`should_consult` 对 `user_queued` 直接 false（`compact_policy.rs:131-133`），且无日志。
+- 语义偏差：标志表示「本回合出现过 steer」，而 `user_queued` 应为「仍有未开始/未消费的下一轮消息」。
+
+**复现条件**
+
+- claude 后端、团队 teammate 会话；Lead 每回合内发送 steer；回合结束时占用 ≥60%。
+- percent 可用（P5-238：seed 33/49/55/57%，DB 73.8%）；无 consult/compact 派发，排除 in-flight；团队路径与 backend/role 跳过已排除（176417eb/811124ce 均可咨询）。
+
+**状态**
+
+open。修复由 P5-240 进行中；修复方式与验证待补（P5-240）。完整诊断与候选修复方向见 [BUGFIXES](../BUGFIXES.md) 与 `docs/fork/bugs/BUG-083.md`。
+
+**关联**
+
+REQ-023（压缩咨询）、BUG-041（咨询 epoch 绑定）、BUG-046（steer 入队时机）。
 
 ## 二、已完成（fixed / verified / wontfix）
 
