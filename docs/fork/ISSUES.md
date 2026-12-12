@@ -99,7 +99,7 @@
 | BUG-062 | 缺陷 | 刷新用量仪表盘触发 ensure 风暴，TeamMcpRebuild 杀掉运行中回合（上游 #4352）                     | 高     | fixed（单测验证，真机待验）                                    | 上游 #4352；P5-253 修复 `24594144`：reserve 跳过 Running、attach kill 前二次校验、cleanup 跳过活跃回合、显式 restart 走 `attach_member_runtime_restart`（`session.rs:2779-2843`、`service.rs:1681-1697,1883-1897,2787`；attach kill 在 `provisioning.rs:560-567`）；RED 2 条 + 回归 2 条，lib 542 + 集成 274 passed；「仪表盘触发 ensure」本地未证实；已知限制：脏 Running 阻塞自动重建，需手动 restart。 [详情](#bug-062)                        |
 | BUG-063 | 缺陷 | API 重试日志写入聊天历史，导致会话永久冻结（上游 #4259）                                        | 高     | open                                                           | 上游 #4259；AionCore 源码未找到 `Retrying (attempt` 字符串（事实）；疑在 aionrs/CLI 适配层；推断（未复现）；建议：重试状态只做临时 UI，禁止写入历史。 [详情](#bug-063)                                                                                                                                                                                                                                                                            |
 | BUG-064 | 缺陷 | 升级重装后 MCP/模型配置丢失（上游 #652）                                                        | 中     | open                                                           | 上游 #652；未定位（安装器/升级路径未核对）；推断（版本关系；未复现）；建议：复现一次升级，核对 userData/DB 迁移与保留。 [详情](#bug-064)                                                                                                                                                                                                                                                                                                          |
-| BUG-065 | 缺陷 | 会话内 client terminal 不带 AIONUI\_\*，$AIONUI_HELPER_BIN 为空（上游 #4267）                   | 中     | open                                                           | 上游 #4267；注入机制见 `crates/aionui-ai-agent/src/types.rs:55-89`；terminal 子进程继承未核对；事实（部分）；建议：终端进程继承同一运行期环境。 [详情](#bug-065)                                                                                                                                                                                                                                                                                  |
+| BUG-065 | 缺陷 | 会话内 client terminal 不带 AIONUI\_\*，$AIONUI_HELPER_BIN 为空（上游 #4267）                   | 中     | fixed（单测验证，真机待验）                                    | 上游 #4267；P5-268 修复 `f805debf`：terminal spawn 修复前只写 `params.env`、不继承 agent 的 `AIONUI_*`；现 `TerminalRegistry` 保存 `inherited_env`（`terminal.rs:96,114-123`），spawn 先注入继承值再写显式 env（`:167-174`），`conversation_runtime_env` 只保留 5 个变量并过滤 provider 密钥（`types.rs:113-130`）；接线 `acp.rs:190`、`agent.rs:282`；ai-agent lib 1055 passed（Lead 实跑）；真机 config 未验。 [详情](#bug-065)                 |
 | BUG-066 | 缺陷 | Antigravity 把整段 prompt 作为 argv，超 32767 字符 spawn 失败（上游 #4294）                     | 中     | open                                                           | 上游 #4294；未定位（未发现参数长度保护/分段逻辑）；事实（未找到保护逻辑）；agy stdin 支持为上游说明；建议：改 stdin/stream-json 或分段。 [详情](#bug-066)                                                                                                                                                                                                                                                                                         |
 | BUG-067 | 缺陷 | 团队会话 MCP auto 默认不注入；工具调用 2-3ms 秒败（上游 #4307）                                 | 中     | open                                                           | 上游 #4307；未定位（team spawn 的 MCP 合并与 stdio 生命周期未核对）；推断（未复现）；建议：核对 team spawn MCP 合并与队员进程中的 stdio 传输。 [详情](#bug-067)                                                                                                                                                                                                                                                                                   |
 | BUG-068 | 缺陷 | Windows 自带 npm 11.6.1 残缺，所有 npx agent 启动失败（上游 #4310）                             | 中     | open                                                           | 上游 #4310；未定位（打包 managed node 产物未核对）；推断（fork 自建包是否复用同一产物未验证）；建议：打包后校验 npm 文件数与 `npx --version` 冒烟。 [详情](#bug-068)                                                                                                                                                                                                                                                                              |
@@ -1699,11 +1699,14 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 
 - 上游编号：#4267
 - 问题：agent 进程有运行期环境变量，agent 代执行命令的终端进程没有，helper 路径空展开。
-- 本地位置：注入机制见 `crates/aionui-ai-agent/src/types.rs:55-89`；terminal 子进程继承未核对
-- 证据等级：事实（部分）
+- 本地位置：`crates/aionui-ai-agent/src/terminal.rs:96,114-123,167-174`（继承 env）；`types.rs:113-130`（5 变量白名单）；接线 `protocol/acp.rs:190`、`manager/acp/agent.rs:282`；修复前 spawn 只写 `params.env`
+- 证据等级：事实（修复代码、接线与测试已核对）；真实 `aioncore config` 本地未复现
 - 优先级：中
-- 状态：open
-- 建议动作：终端进程继承同一运行期环境。
+- 状态：fixed（单测验证，真机待验；AionCore `f805debf`）
+- 修复：`TerminalRegistry` 保存 `inherited_env`，`create` 先注入继承值再写 `params.env`（显式 env 优先）；`conversation_runtime_env` 只保留 5 个 `AIONUI_*` 并过滤 provider 密钥。
+- 测试：`terminal_inherits_the_conversation_runtime_env`（`terminal.rs:570`）、`terminal_create_env_overrides_the_inherited_runtime_env`（`:589`）、`conversation_runtime_env_filters_out_provider_secrets`（`types.rs:527`）；`aionui-ai-agent --lib` 1055 passed（Lead 实跑，本次回填未重跑）。
+- 已知限制：只覆盖 ACP client-hosted terminal；custom-agent probe 显式空 env；AionPro 下 RUNTIME_TOKEN 终端可用性未验证；新增运行期变量需同步白名单。
+- 详述：[bugs/BUG-065.md](./bugs/BUG-065.md)。
 
 <a id="bug-066"></a>
 
