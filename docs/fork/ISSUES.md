@@ -118,6 +118,7 @@
 | BUG-081 | 缺陷 | ACP session/load 把全部历史以当前时间重复入库并刷屏（上游 #4383）                               | 低     | open                                                           | 上游 #4383；未定位（session/load 回放是否走静默恢复未核对）；推断（未复现）；建议：load 期间只恢复上下文，不落库不追加 UI；按原始 id/时间去重。 [详情](#bug-081)                                                                                                                                                                                                                                                                                  |
 | BUG-082 | 缺陷 | 团队内切模型后下一轮仍用旧模型（上游 #4392）                                                    | 低     | open                                                           | 上游 #4392；未定位（模型切换是否落到底层 runtime 未核对）；推断（未复现）；建议：切换后校验 runtime_confirmed 与下一次 spawn 的实际模型。 [详情](#bug-082)                                                                                                                                                                                                                                                                                        |
 | BUG-083 | 缺陷 | steer 已在本回合消费仍挡住 60% 压缩咨询（`user_input_during_turn` 语义偏差）                    | 中     | open（修复 P5-240 进行中）                                     | P5-238 只读诊断：8bc0fec8 的 6/6 回合均有 mid-turn steer，steer 在同回合 Completed 后仍被当作 `user_queued`；`session_agent.rs:1246-1250,344-352`、`compact_policy.rs:131-133`（代码事实 + 日志，未复现修复）。 [详情](#bug-083)                                                                                                                                                                                                                  |
+| BUG-084 | 缺陷 | 聊天内点击 Markdown 相对链接弹出空白 AionUi 窗口（不预览、不调系统程序）                        | 中     | open（仅记录，不排期）                                         | 用户 2026-12-12 实测：FEATURES.md 渲染内容中点击 `./features/compaction-consult.md`、`websearch.md`、`AGENTS.md` 均弹出白屏 AionUi 窗口（仅 Edit/View/Help）；根因未诊断，待查。 [详情](#bug-084)                                                                                                                                                                                                                                                 |
 
 <a id="bug-001"></a>
 
@@ -1919,6 +1920,42 @@ open。修复由 P5-240 进行中；修复方式与验证待补（P5-240）。�
 **关联**
 
 REQ-023（压缩咨询）、BUG-041（咨询 epoch 绑定）、BUG-046（steer 入队时机）。
+
+<a id="bug-084"></a>
+
+### BUG-084 聊天内点击 Markdown 相对链接弹出空白 AionUi 窗口
+
+**现象（用户实测，2026-12-12）**
+
+- 在 AionUi 聊天中打开 `docs/fork/FEATURES.md` 的渲染内容，点击「详细说明」列里的 `./features/compaction-consult.md`、`websearch.md`，或正文里的 `AGENTS.md` 链接；
+- 结果：弹出新的 AionUi 窗口，白屏，只有标题栏与 Edit / View / Help 菜单，无内容；
+- 既不进行应用内预览，也不调用系统默认程序。
+
+**复现步骤**
+
+1. 在聊天里打开 `D:\AionUi\AionUi\docs\fork\FEATURES.md`（Markdown 渲染态）；
+2. 点击任意相对路径链接（如 `./features/websearch.md`）；
+3. 观察：新建 AionUi 窗口白屏。
+
+**期望行为**
+
+- 本地 Markdown/文件链接应在应用内预览，或交给系统默认程序打开；相对路径按**当前文档所在目录**解析（`docs/fork/`）。
+
+**疑点（待查，未验证）**
+
+- 渲染层可能把相对路径当成外部 URL 交给 `shell.openExternal`；或主进程新建 `BrowserWindow` 时没有可加载的 URL（相对路径无法解析），被 Electron 自身接管成一个空白窗口。两种可能均未核对代码，不作结论。
+
+**影响面**
+
+- 所有在聊天渲染内容中出现的相对文件链接（不止 FEATURES.md）；绝对路径链接是否同样受影响未验证。
+
+**状态**
+
+open（仅记录，不排期）。修复方式与验证留空。
+
+**关联**
+
+REQ-012 / REQ-017 / REQ-031（路径交互系列）；上游无对应 issue。
 
 ## 二、已完成（fixed / verified / wontfix）
 
