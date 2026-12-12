@@ -123,6 +123,7 @@
 | BUG-086 | 缺陷 | 成员工具执行期间团队状态显示 idle（右侧成员圆点灰、左侧团队图标不转圈）                         | 中     | fixed（单测验证，真机待验）                                    | P5-247 只读定位：团队状态只在 `crates/aionui-team/src/scheduler/state.rs:7-20` 写入；16:13 实测 `team_members` status=idle，同期 cargo/rustc 16:13:01、会话 8bc0fec8 16:13:02 进度 text；该工具执行在 CLI-initiated orphan turn（08:12:49 `background stream: CLI-initiated turn started claimed:false`，turn_023fecf3 08:13:03 Finish）中，不走团队调度器。 [详情](#bug-086)                                                                     |
 | BUG-087 | 缺陷 | 微信文件发送仅文本出站、入站媒体被丢弃（上游 #4331，评估待排期）                                | 中     | 已评估待排期                                                   | 上游 #4331（与 BUG-055 同源；P5-260 评估）：出站只发 text（`weixin/plugin.rs:155-166`、`api.rs:183-219`），入站纯媒体被丢（`plugin.rs:341-343,365`），`UnifiedOutgoingMessage` 媒体字段全仓无 `Some` 构造；AionCore 无 ilink 媒体实现（`getuploadurl` 等三字段零命中）。结论：可做，需 ilink 媒体链路 + aes/md-5，7–8 文件/15–20 测试，协议无官方文档，风险中高。 [详情](#bug-087)                                                                |
 | BUG-088 | 缺陷 | agent 已 idle 但 UI 仍显示「正在处理中…」且计时持续增长                                         | 中     | fixed（单测验证，真机待验）                                    | P5-271 记录；2026-12-12 会话 811124ce 回合 20:48:55 已 Finish/claim released/batch terminal/slot quiescent，DB idle，UI 仍「正在处理中…（137 分 14 秒）」。P5-272 修复 `9642bb2d2`：残留 run 抑制（teamSendRuntime）、团队对账去 activeRun 短路 + 30s 心跳（useTeamRunView）、非团队 30s is_processing 复核（useAcpMessage）；单测 142 passed（Lead 实跑）；真机未复验。 [详情](#bug-088)                                                         |
+| BUG-089 | 缺陷 | /compact 被 aioncore 重启中断且无重试（60–70% 压缩未生效）                                      | 中     | open（修复中）                                                 | P5-273 定位：2026-12-12 14:16:07 `/compact`（compact-1797084967745）仅 Queued→Started、无 Completed；14:16:19 aioncore 关闭、14:16:23 重启，旧进程带走 CLI。`compact_in_flight` 仅内存（`session_agent.rs:141,860`），`startup_recovery` 只关 stale message 不重排；`has_compacted` 调度即置位（`:327-333`）、仅 percent<75 复位（`:269-281`）→ 静默失败可抑制 `should_force`。全天 31 条仅 1 条缺失；重启原因未验证。 [详情](#bug-089)           |
 
 <a id="bug-001"></a>
 
@@ -2197,7 +2198,21 @@ BUG-055（同一上游 #4331 原始入册）、BUG-056（飞书 post 富文本�
 **与 BUG-076 / BUG-089 的关系**
 
 - BUG-076 是 release claim 前等后台排空；本次 claim 与 Finish 同一秒释放、无后台等待日志，故不支持 BUG-076 相关（推断）。
-- BUG-089（P5-273 定位中）：/compact 被 aioncore 重启中断且无重试，属另一条 turn 终态缺陷，待入册。
+- BUG-089 已入册：[#bug-089](#bug-089)。/compact 被 aioncore 重启中断且无重试，属另一条 turn 终态缺陷。
+
+<a id="bug-089"></a>
+
+### BUG-089 /compact 被 aioncore 重启中断且无重试（60–70% 压缩未生效）
+
+- 问题：模型已批准压缩、`/compact` 已 Started，但 aioncore 重启带走 CLI，压缩无 Completed、无重试；60–69% 的模型 decline 属设计内行为。
+- 本地位置：compact 直发 `IAgentTask::send_message`（`session_agent.rs:921-946`）；`compact_in_flight` 内存态（`:141,860`）；启动恢复只置 finish（`aionui-conversation/src/startup_recovery.rs:45-85`）；latch `has_compacted` 调度即置位（`:327-333`）、`record_usage` 仅 <75 复位（`:269-281`）、`should_force`（`compact_policy.rs:201-203`）。
+- 证据等级：事实（日志时间线与代码已核对）；重启原因未验证；修复未实现。
+- 优先级：中
+- 状态：open（P5-275 修复进行中）
+- 证据：14:16:07.745Z compact_now 批准 → 07.746 Queued → 07.955 Started（无 Completed）；14:16:19.849Z ws closed；14:16:23.031Z 新 aioncore startup；14:16:38.284Z seeded 69%。15:12:04 第二次批准正常 Completed（70→6）。全天 31 条 compact 仅此 1 条缺失，811124ce 9/9、84c6f3c8 2/2 正常。
+- 修复方向（不预写结果）：compact 在途状态持久化 + 启动有界去重重排；latch 按 Completed/usage 实际下降置位；补 compact 生命周期观测日志。
+- 复发判据：compact 有 Started 无 Completed 且同时段进程重启过；重启后 usage ≥60% 但无新的 compact 调度；usage ≥75% 长期无 `compact: scheduling` 日志。
+- 详述：[bugs/BUG-089.md](./bugs/BUG-089.md)。
 
 ## 二、已完成（fixed / verified / wontfix）
 
