@@ -127,9 +127,16 @@
 | BUG-090 | 缺陷 | 附件图片缩略图比例丢失（宽/高图被拉伸或裁切；上游 #4277）                                       | 低     | fixed（单测验证，真机视觉待验）                                | 上游 #4277；`bc5a7a404`：Arco `Image` 的 className/width/height 落在 wrapper（`Image/image.js:180-181`），内层 `<img>` 只带 `arco-image-img` 与宽高属性，原 `object-cover` 作用在 wrapper 上无效，内层按默认 `object-fit:fill` 变形；改用 `[&_img]:object-contain` 命中内层，外框加 `bg-3`。新增 `FilePreview.dom.test.tsx:43-108` 4 条（Lead 报告实跑，本次未重跑）。 [详情](#bug-090)                                                                                                                                            |
 | BUG-091 | 缺陷 | 开机启动关闭后开关弹回开启（上游 #4281）                                                        | 低     | fixed（单测验证，Windows 真机待验）                            | 上游 #4281；`289b16a8a`：`getStartOnBootStatus` 原用 `openAtLogin \|\| executableWillLaunchAtLogin`（后者忽略 args，任意参数随登录启动即为 true），且关闭时仍传 `enabled:true`；现只认 `openAtLogin`，Windows `enabled` 跟随开关（`applicationBridge.ts:64-68,92-104`）。新增 `startOnBoot.test.ts` 3 条（Lead 报告实跑，本次未重跑）。 [详情](#bug-091)                                                                                                                                                                           |
 | BUG-092 | 缺陷 | 权限选择器缺少 Claude auto 模式（上游 #3864）                                                   | 低     | fixed（单测验证；AionCore `6420a61e`）                         | 上游 #3864；旧逻辑因 `system.init` 不带 `supportsAutoMode` 而故意不 advertise auto，但 `claude --help` 2.1.337 的 `--permission-mode` 仍列 auto；现 picker 追加 `{id:"auto",name:"Auto",description:None}`（无批准来源，描述留空，`adapter/claude.rs:158-194`），spawn 白名单与转发不变；新增 2 条测试。 [详情](#bug-092)                                                                                                                                                                                                          |
-| BUG-093 | 缺陷 | 助手头像上传后不显示（保存本地路径、展示层拒绝；上游 #4265）                                    | 中     | open（断点已定位，未修）                                       | 上游 #4265；`AssistantEditorSections.tsx:239` 保存的是选中文件的本地绝对路径，`assistantUtils.ts:39` 对本地路径直接返回 undefined（`isLikelyLocalFilePath`，`assistantAvatar.ts:18-26`），头像回退默认图标；桌面端受限于渲染层可读路径，WebUI/远程不可访问。修复需上传字节换 URL，跨前后端，未排期。 [详情](#bug-093)                                                                                                                                                                                                              |
+| BUG-093 | 缺陷 | 助手头像上传后不显示（保存本地路径、展示层拒绝；上游 #4265）                                    | 中     | fixed（单测/E2E 覆盖；真机待验）                               | 上游 #4265；原断点：`AssistantEditorSections.tsx:239` 保存本地绝对路径，`assistantUtils.ts:39` 拒绝本地路径。修复：AionCore `fa41dc75` 新增 `POST /api/assistant-avatars`（magic bytes 判 PNG/JPEG/WebP/GIF、2 MiB 上限 413、按 user 分桶 staging、24h TTL），保存时校验归属并复制到托管头像目录、删除 staging；`03641245` 补路由 E2E；前端 `6820ab507` 改 staging 上传 + 失败回滚 + 取消清理。`resolveAvatarImageSrc` 仍拒绝本地路径，但保存值已是 `/api/assistant-avatars/...` 或托管 URL。 [详情](#bug-093)                     |
 | BUG-094 | 缺陷 | 自定义 Anthropic provider 无法附加 HTTP 头（上游 #4284）                                        | 中     | open（依赖 aionrs）                                            | 上游 #4284；AionCore 只透传 compat 的 max_tokens/openai_api_mode/api_path 等字段（`manager/aionrs/agent.rs:46-57,219-225`）；aionrs v0.2.16 `ProviderCompat` 无自定义头字段（`aion-config/src/compat.rs:12-59`），provider 头硬编码（`aion-providers/src/transport.rs:127-130`，`headers` 仅属于 MCP 配置 `config.rs:61-62`）。需 aionrs 先支持。 [详情](#bug-094)                                                                                                                                                                 |
 | BUG-095 | 缺陷 | `bg-bg-*`/`border-border-*` 不产 CSS，背景与边框静默失效                                        | 低     | fixed（静态替换；真机视觉未验）                                | 本仓 UI；color token 是 `base`+裸数字键 `1..10` 与 `b-*`（`uno.config.ts:30-56`），没有 `bg`/`border` 键，故 `bg-bg-*`/`border-border-*` 无 CSS。`a76825d9f` 替换 31 文件 66 处背景类，`b9ff530c3` 替换 42 文件边框/宽度类；残留 `rg "bg-bg-\|border-border-" packages/desktop/src` = 0（本次实跑）。 [详情](#bug-095)                                                                                                                                                                                                             |
+| BUG-096 | 缺陷 | 上传 50 个文档后界面卡死（上游 #4264）                                                          | 中     | fixed（单测验证，真机未复现）                                  | 上游 #4264；P5-311 定位：附件列表不虚拟化、每个 chip 各发 `/api/fs/metadata`、上传严格串行且完成前只转圈；无 O(n²)。修复 `688190b33`：`HorizontalFileList` 去掉 `children` 依赖改 ResizeObserver + MutationObserver，`FilePreview` 复用 `size`/上传缓存，`FileService` 4 并发上传逐个回填；`9e30d707f`：图片缩略图 IntersectionObserver 懒加载 + 并发 3 + 卸载/离屏 abort（`imageBase64Queue.ts`）。 [详情](#bug-096)                                                                                                              |
+| BUG-097 | 缺陷 | Kimi(ACP) TodoList 不渲染卡片、堆在 View Steps（上游 #4266）                                    | 低     | fixed（单测验证；ACP 帧未抓）                                  | 上游 #4266；P5-313 定位：ACP todo 以 tool call 到达，`map_tool_call_content` 无特判，`MessageList` 把 `acp_tool_call` 归入 `tool_summary`（View Steps）。修复 `3e1f7ede`：识别 `rawInput.todos`（回退 title 含 todo/set_todolist）→ 发 `Plan` 事件并记住 tool_call_id 抑制配对更新；Claude 直连特判不变。ACP 线上帧形状仍为推断（基于 Kimi 原生 wire）。 [详情](#bug-097)                                                                                                                                                          |
+| BUG-098 | 缺陷 | 生成的图片不在聊天中显示（上游 #4268）                                                          | 中     | fixed（单测验证，真机待验）                                    | 上游 #4268；P5-322 定位：内置图片生成 MCP 只回文本，ACP/Session 工具结果里的 image content 不产生可渲染路径，assistant 消息不解析附件标记。修复 `0570e9f83`：`imageGenCore` 追加 `[[AION_FILES]]` + 生成图片绝对路径，MCP 返回该文本；`fileMarker.parseAssistantImageMarker` 仅识别图片扩展，`MessageText` 在 assistant 消息解析并只渲染 workspace 内路径，workspace 外路径并回文本。 [详情](#bug-098)                                                                                                                             |
+| BUG-099 | 缺陷 | 创建团队后不能更换 Leader（上游 #4269）                                                         | 中     | fixed（单测验证，真机待验）                                    | 上游 #4269；P5-319 定位：Leader 是角色标记 + `lead_agent_id`，无更换写路径。修复 AionCore `ae1bb7f7`：`PATCH /api/teams/{id}/agents/{slot_id}/role`，`change_leader` 一次写 agents+lead_agent_id、同步内存 slot、重注入双方 role prompt、写 mailbox 通知，活动 run/attach 中拒绝（`TEAM_MEMBER_BUSY`/`TEAM_ALREADY_LEADER`/`TEAM_MEMBER_REMOVING`）；前端 `e29dd5035` 菜单与提权、`10109acab` 错误码分类。 [详情](#bug-099)                                                                                                        |
+| BUG-100 | 缺陷 | 内存占用高、后台 CLI/aionrs 不退出（上游 #333）                                                 | 中     | fixed（单测验证，真机待验）                                    | 上游 #333；P5-317 定位：`collect_idle` 只回收 `AgentType::Acp`，aionrs（引擎+每会话 MCP managers）与 Antigravity 任务永不被空闲回收。修复 `4b4ec5a1`：回收类型扩为 `Acp \| Aionrs \| Antigravity`，仍要求 Finished/仅 warmup、超过阈值、无 live background、无 active lease；Running 仍受保护。 [详情](#bug-100)                                                                                                                                                                                                                   |
+| BUG-101 | 缺陷 | 发送键不可配置（上游 #3668）                                                                    | 低     | fixed（单测验证）                                              | 上游 #3668；修复 `f183f7970`：新增 `chat.sendKey: 'enter' \| 'ctrlEnter'`（默认 `enter` 保持原行为），`useChatSendKey` 读配置，`useCompositionInput` 按设置决定 Enter 发送或换行，触屏/移动端固定 Enter 换行、按钮发送；系统设置页提供选项。 [详情](#bug-101)                                                                                                                                                                                                                                                                      |
+| BUG-102 | 缺陷 | 聊天搜索能力存在但缺 FTS/过滤（上游 #4283，P5-327 进行中）                                      | 中     | open（P5-327 进行中）                                          | 上游 #4283；P5-326 评估：跨会话 `GET /api/messages/search` 已存在但为 `LIKE '%kw%'` 全扫（`sqlite_conversation.rs:1303-1380`），无 FTS5、无 `conversation_id`/类型/隐藏过滤；会话内 Ctrl/Cmd+F 前端全量加载后过滤。缺口与最小方案见详情。 [详情](#bug-102)                                                                                                                                                                                                                                                                         |
 
 <a id="bug-001"></a>
 
@@ -2318,11 +2325,14 @@ BUG-055（同一上游 #4331 原始入册）、BUG-056（飞书 post 富文本�
   - 展示：`utils/model/assistantAvatar.ts:18-26` 的 `isLikelyLocalFilePath` 识别盘符路径、`/Users/`、`/home/` 等；`pages/settings/AssistantSettings/assistantUtils.ts:35-45` 的 `resolveAvatarImageSrc` 在 `:39` 对本地路径直接返回 `undefined`；`resolveAssistantAvatar`（`assistantAvatar.ts:28-40`）同样回退 fallback。
 - 证据等级：事实（代码链路与 file:line 已核对）；桌面 vs WebUI 差异未真机复现
 - 优先级：中
-- 状态：open（断点已定位，未修）
+- 状态：fixed（单测/E2E 覆盖；真机待验）
 - 根因：`avatar` 字段期望 URL 或后端资产路径，前端却持久化本地文件路径；展示层有意拒绝本地路径（避免渲染层/远程客户端读取本机文件）。桌面端即使路径可读也过不了展示层；WebUI/远程则连文件都不可达。
-- 修复方向（未排期，跨前后端）：选择后读取字节上传到助手资产存储，返回可访问 URL；或评估内联 data URL 的体积与 DB 迁移成本。仅改展示层放行本地路径会留下 WebUI/远程失效与安全面，不建议。
-- 复发判据：保存后助手记录里的 `avatar` 仍是 `C:\...`、`/Users/...`、`/home/...` 等本地绝对路径；`resolveAvatarImageSrc` 对该值返回 `undefined`；头像位置显示 fallback。
-- 需补观测：桌面与 WebUI 各上传一次，记录保存后的 `avatar` 值、网络请求与控制台错误。
+- 修复（2026-12-13）：
+  - AionCore `fa41dc75`：新增 `POST /api/assistant-avatars`（multipart `file`）——按 magic bytes 识别 PNG/JPEG/WebP/GIF，路由级 `DefaultBodyLimit` 2 MiB（超限 413），staging 落 `<data_dir>/assistant-avatar-uploads/users/<user>/`、24h TTL；`GET/DELETE /api/assistant-avatars/{id}` 预览/丢弃；保存助手时校验 staging 归属（跨用户 404），复制字节到托管头像目录并删除 staging。上传内容不写日志。
+  - AionCore `03641245`：`assistants_e2e.rs` 补上传/预览/鉴权/消费 E2E。
+  - 前端 `6820ab507`：`assistantAvatar.ts` staging 上传/删除客户端，`useStagedAssistantAvatar` 换图清理上一张、取消/关闭编辑器清理未消费 staging、保存成功后标记已消费；`AssistantEditorSections` 选择图片改为上传 staging 并把 avatar 字段设为返回 URL。
+- 复发判据：保存后的助手记录 `avatar` 仍为 `C:\...`/`/Users/...`/`/home/...` 本地绝对路径；或 staging 保存后仍能 `GET /api/assistant-avatars/{id}`（未被消费）；或跨用户读取同一 staging id 返回 200。
+- 需补观测：桌面与 WebUI 各上传一次（含 >2 MiB 与伪造扩展名文件），记录保存后的 `avatar` 值、413/404 响应、staging 目录是否清理。
 
 <a id="bug-094"></a>
 
@@ -2357,6 +2367,87 @@ BUG-055（同一上游 #4331 原始入册）、BUG-056（飞书 post 富文本�
 - 测试：未新增单测（纯类名替换，不改逻辑）；残留检查 `rg -n "bg-bg-|border-border-" packages/desktop/src` = 0（本次实跑）。
 - 复发判据：上述 grep 出现非零命中；或元素背景/边框与主题不符，且 DevTools 中该类没有 CSS 规则。
 - 真机验证点：浅色/深色主题各扫一遍设置页、团队页、预览面板，确认背景与边框可见且颜色正确。
+
+### BUG-096 上传 50 个文档后界面卡死（上游 #4264）
+
+- 上游编号：#4264
+- 现象：一次选择/拖入几十个文档后，附件区卡顿甚至长时间无响应；界面只剩上传转圈。
+- 复现：会话发送框一次添加 50 个文档（含大文件或图片更明显），观察 attach 后 chips 挂载与上传阶段。
+- 根因（P5-311 只读定位）：① 附件列表不虚拟化，`HorizontalFileList` 是全量 flex 容器；② 每个 `FilePreview` 挂载都发一次 `/api/fs/metadata`，图片还各拉整图 base64；③ `FileService.processDroppedFiles` 严格逐个 `await` 上传，全部完成才一次性回填，期间 UI 只转圈；未发现 O(n²) 的 setState/解析，渲染进程也不做 base64 读文件。
+- 修复：
+  - `688190b33`：`HorizontalFileList` 去掉 `children` 依赖，改 ResizeObserver + MutationObserver（只在结构变化时重算，并观察每个 child 尺寸）；`FilePreview` 新增 `size` prop 并复用上传缓存 `getUploadedFileMetadata`，已知大小不再请求 metadata；`FileService` 改为最多 4 个并发上传、逐个完成即回填（`UPLOAD_CONCURRENCY=4`，`runWithConcurrency`）。
+  - `9e30d707f`：新增 `imageBase64Queue.ts`（`IMAGE_BASE64_CONCURRENCY=3`），图片缩略图用 IntersectionObserver 懒加载，离屏/卸载时 abort，排队项取消后不再请求。
+- 验证：新增 `tests/unit/renderer/fileServiceConcurrency.dom.test.ts`、`horizontalFileList.dom.test.tsx`、`FilePreview.dom.test.tsx` 用例（提交内含）；本次回填未重跑测试，未真机复现 50 文件场景。
+- 复发判据：附件区一次挂载 >10 项时仍对每项发 `/api/fs/metadata`；上传日志/网络面板显示同一时刻只有 1 个 upload 且完成前无任何 chip；`HorizontalFileList` 的 effect 依赖重新出现 `children`；图片缩略图未进入视口就出现 `/api/fs/image-base64` 请求。
+- 关联：BUG-090（缩略图比例）、BUG-093（头像上传）；P5-311 定位报告。
+
+### BUG-097 Kimi(ACP) TodoList 不渲染卡片、堆在 View Steps（上游 #4266）
+
+- 上游编号：#4266
+- 现象：Kimi 的待办清单不显示为计划卡片，只作为普通工具步骤堆在 “View Steps”。
+- 复现：用 Kimi（ACP）触发一次会创建 todo 的任务，观察聊天区是否有 Plan 卡片、View Steps 是否残留 SetTodoList。
+- 根因（P5-313 只读定位）：ACP 把 todo 当作普通 `ToolCall` 发来（Kimi 原生 wire 为 `SetTodoList` + `rawInput.todos[{title,status}]`），而 ACP 翻译层没有 todo 特判；前端把非 diff 的 `acp_tool_call` 一律归入 `tool_summary`（View Steps）。只有 Claude 直连适配器把 `TodoWrite` 特判成 Plan。ACP 线上帧形状未抓包，属基于原生 wire 的推断。
+- 修复（`3e1f7ede`，AionCore）：`translate.rs` 新增 `session_notification_to_events_with_todo_ids` / `todo_plan_entries`：优先识别 `rawInput.todos`，回退 title 含 todo/set_todolist；命中后发 `AgentStreamEvent::Plan` 并记住 tool_call_id，抑制该调用的后续 `ToolCallUpdate`（含配对 tool_result），避免 View Steps 残留；状态映射到既有 snake_case plan 状态。Claude 直连特判不变。
+- 验证：提交内含 81 行 `mod.rs` 测试与 translate 测试；本次回填未重跑；**无真实 ACP 帧**，真机 Kimi 未验。
+- 复发判据：Kimi 回合的 `acp_tool_call` 里仍出现 title/`rawInput` 命中 todo 的 tool_call；或 Plan 事件已发但 View Steps 仍残留同一 `toolCallId`；或新 agent 的 todo 工具名/字段不匹配导致回退为工具卡。
+- 关联：BUG-078（ACP hooks 转义）；P5-313 定位报告。
+
+### BUG-098 生成的图片不在聊天中显示（上游 #4268）
+
+- 上游编号：#4268
+- 现象：图片生成成功后聊天里只看到路径/文字，没有缩略图。
+- 复现：用内置图片生成（`aionui_image_generation`）生成一张图，观察回复气泡是否有缩略图。
+- 根因（P5-322 只读定位）：内置图片生成 MCP 只返回文本；ACP/直连 Session 工具结果里的 image content 不产生可渲染路径（翻译层丢弃 / 前端只认 `rawOutput.image.path` 或 `saved_path`）；assistant 消息原本不解析 `[[AION_FILES]]`，裸路径也不会自动变图片。
+- 修复（`0570e9f83`，AionUi）：`imageGenCore.appendGeneratedImageMarker` 在生成成功时追加 `[[AION_FILES]]` + 图片绝对路径，内置 MCP 返回该文本；`fileMarker.parseAssistantImageMarker` 仅在 assistant 消息中解析该标记且只接受图片扩展（png/jpe?g/webp/gif）；`MessageText` 对 assistant 消息用该解析器，并用 `isPathInsideWorkspace` 只渲染 workspace 内的图片，workspace 外路径并回文本、不发起图片请求。
+- 验证：新增 `tests/unit/chat/imageGenMarker.test.ts`、`fileMarker.test.ts`、`messageText.dom.test.tsx` 用例（提交内含）；本次回填未重跑，未真机验证生成图。
+- 复发判据：生成成功但回复中没有 `[[AION_FILES]]` 块；或 assistant 回复里的图片路径在 workspace 内却没有缩略图；或 workspace 外路径触发了 `/api/fs/image-base64` 请求（应只显示文本）。
+- 关联：BUG-096（缩略图并发/懒加载）；P5-322 定位报告。
+
+### BUG-099 创建团队后不能更换 Leader（上游 #4269）
+
+- 上游编号：#4269
+- 现象：团队创建后无法把某个成员提升为 Leader；只能删团队重建。
+- 复现：创建含 ≥2 成员的团队，尝试把 teammate 设为 Leader——此前无入口。
+- 根因（P5-319 只读定位）：Leader 是角色标记（`TeamAgent.role` + `teams.lead_agent_id`），运行期按 `find_lead_slot_id()` 动态解析；缺一个写路径：无更换 API、scheduler 无改角色方法、前端无入口。`add_agent` 只允许 teammate、`remove_agent` 拒绝移除 Lead，恰好保持“唯一 Lead”不变量。
+- 修复：
+  - AionCore `ae1bb7f7`：新增 `PATCH /api/teams/{id}/agents/{slot_id}/role`（`{"role":"leader"}`）；`change_leader` 在成员锁内校验目标存在、非当前 Lead、非 Removing；活动 team run 或目标 Attaching 时拒绝（`TEAM_MEMBER_BUSY`），已是 Lead 返回 `TEAM_ALREADY_LEADER`；一次 `update_team` 同时写 `agents` 与 `lead_agent_id`，再 `session.set_leader` 交换内存角色、对双方 `require_role_prompt`、写 mailbox 系统通知，并广播两个变更成员。
+  - 前端 `e29dd5035`：成员 tab 菜单「设为 Leader」、提权流程与 i18n；`10109acab`：错误码分类（`TEAM_ALREADY_LEADER` → 已 Leader，409/`TEAM_MEMBER_BUSY`/`TEAM_MEMBER_REMOVING`/`TEAM_RUN_ACTIVE` → 忙，其他 → 失败）。
+- 验证：`ae1bb7f7` 含 `change_leader_promotes_the_target_and_demotes_the_old_lead` 等单测（校验响应、DB、live scheduler 三方一致）；前端含 `useTeamSessionLeader.dom.test.ts`、`TeamTabs.dom.test.tsx`；本次回填未重跑，真机未验。
+- 复发判据：换人后 `teams.lead_agent_id` 与 `agents[].role` 不一致；`find_lead_slot_id()` 仍返回旧 Leader；旧 Leader 仍能调用 spawn/interrupt/shutdown；换人后新 Leader 未收到 role prompt/mailbox 通知；活动 run 期间仍允许换人。
+- 关联：BUG-067（团队 MCP auto）；REQ-029 团队模板。
+
+### BUG-100 内存占用高、后台 CLI/aionrs 不退出（上游 #333）
+
+- 上游编号：#333
+- 现象：长时间使用后内存升到 2–3G，后台 CLI/MCP 子进程不退出。
+- 复现：连续使用多个会话（尤其 aionrs）后保持空闲 >30 分钟，观察任务表与进程。
+- 根因（P5-317 只读定位）：空闲扫描器 `collect_idle` 只回收 `AgentType::Acp`；aionrs（每会话持有 `Mutex<AgentEngine>` 与 `Vec<Arc<McpManager>>`）与 Antigravity 任务永不进入空闲列表，只能等会话删除/进程退出；Running 状态永久不回收、live background/active lease 也会无限期保护。
+- 修复（`4b4ec5a1`，AionCore）：`collect_idle` 的可回收类型扩为 `Acp | Aionrs | Antigravity`，其余条件不变（`status` 为 None/Finished、`idle_ms` 超阈值、无 live background、无 active lease）；Running 仍受保护。测试同步改名并新增 aionrs/Antigravity 回收、aionrs live background/lease 保护用例。
+- 验证：提交内 `task_manager.rs` 测试（`collect_idle_finds_finished_and_warmup_only_stale_managed_tasks` 等）；本次回填未重跑，未真机测内存/进程存活。
+- 复发判据：空闲 >30 分钟（默认阈值）后 `collect_idle` 日志中 aionrs/Antigravity 会话未被选中；或 `Idle kill: task removed from manager` 后对应 CLI/MCP 进程仍在；或 aionrs 会话的 MCP 子进程数随会话数线性增长且长期不降。
+- 关联：BUG-061（孤儿回收）、BUG-073（DB 自检）；P5-317 定位报告。
+
+### BUG-101 发送键不可配置（上游 #3668）
+
+- 上游编号：#3668
+- 现象：只能 Enter 发送，习惯 Ctrl/Cmd+Enter 的用户无法切换。
+- 复现：在输入框按 Ctrl+Enter——旧行为不发送。
+- 根因：发送判定硬编码为 Enter（Shift+Enter 换行），没有配置项。
+- 修复（`f183f7970`，AionUi）：新增配置键 `chat.sendKey: 'enter' | 'ctrlEnter'`（默认 `enter` 保持原行为）；`useChatSendKey` 读写配置（持久化失败保留内存值），`useCompositionInput` 按设置决定 Enter 发送或换行（`ctrlEnter` 时 Enter 换行、Ctrl/Cmd+Enter 发送）；触屏/移动端固定 Enter 换行、按钮发送；系统设置页新增选项与 i18n。
+- 验证：`tests/unit/renderer/useCompositionInput.dom.test.ts` 新增 138 行用例（提交内含）；本次回填未重跑，真机未验。
+- 复发判据：设置 `ctrlEnter` 后 Enter 仍发送（或 Ctrl+Enter 不发送）；刷新/重启后设置丢失；触屏设备 Enter 变成发送。
+- 关联：REQ-011（发送模式）；BUG-014（图片+文字队列）。
+
+### BUG-102 聊天搜索能力存在但缺 FTS/过滤（上游 #4283，P5-327 进行中）
+
+- 上游编号：#4283
+- 现象：会话内与跨会话搜索都已有入口，但大库下慢、命中面宽、会话内搜索把整段历史拉进渲染进程。
+- 复现：大消息量库中跨会话搜索关键词（观察 `/api/messages/search` 耗时）；或在长会话按 Ctrl/Cmd+F。
+- 根因（P5-326 只读评估）：跨会话 `GET /api/messages/search` 用 `m.content LIKE '%kw%'` + COUNT 双全扫（`crates/aionui-db/src/repository/sqlite_conversation.rs:1303-1380`），无 FTS5；`SearchMessagesQuery` 只有 keyword/page/page_size，无 `conversation_id`/类型/隐藏过滤；匹配的是 content JSON，工具参数/路径也会命中。会话内搜索由 `ConversationTitleMinimap` 通过 `loadAllConversationMessagesPaged` 全量加载后前端按问答文本过滤（`useMinimapPanel.ts`）。
+- 修复：**未修**，P5-327 进行中。
+- 验证：—
+- 复发判据：`/api/messages/search` 出现全表扫描（对照 FTS 方案前后耗时）；搜索结果包含 `hidden=1`、tool/thinking/plan 类型或工具 JSON 内的路径；会话内 Ctrl+F 触发对整段历史的分页拉取。
+- 关联：REQ-029（团队模板无直接关系）；P5-326 评估报告。
 
 ## 二、已完成（fixed / verified / wontfix）
 

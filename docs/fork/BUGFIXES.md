@@ -87,10 +87,17 @@
 | BUG-092 | 权限选择器缺少 Claude auto 模式（上游 #3864） | 见 #bug-092；修复：picker 追加 auto（描述留空），spawn 转发不变（AionCore `6420a61e`）；复发：picker 无 Auto 或参数无 `--permission-mode auto` | 后端（session） | fixed（单测验证） | — |
 | BUG-095 | `bg-bg-*`/`border-border-*` 不产 CSS，背景与边框静默失效 | 见 #bug-095；修复：替换为 `bg-*`/`border-*`/`border-arco-*`（`a76825d9f`+`b9ff530c3`）；复发：`rg "bg-bg-\|border-border-"` 非零命中 | 前端（样式） | fixed（静态替换，真机视觉未验） | — |
 | BUG-067 | 团队会话 MCP auto 默认不注入（上游 #4307） | 见 #bug-067；修复：`auto` 无偏好行时回退 `default_mcp_ids`，显式空偏好 `Some("[]")` 仍为空，`fixed` 不变，普通会话与团队 attach 共用同一解析函数（AionCore `53d17885`）；复发：新建团队成员 auto 下 `mcp_server_ids` 为空，或 `auto_without_a_preference_falls_back_to_the_default_mcp_ids` 失效 | 后端 | fixed（单测验证，团队端到端未复验） | — |
+| BUG-093 | 助手头像上传后不显示（上游 #4265） | 见 #bug-093；修复：AionCore `fa41dc75` staging 上传（magic bytes、2 MiB、按 user 分桶、24h TTL）+ 保存时消费为托管头像，`03641245` E2E；前端 `6820ab507` staging 上传/失败回滚/取消清理；复发：保存后 `avatar` 仍为本地绝对路径，或已消费的 staging 仍可 GET，或跨用户读同 id 返回 200 | 前后端 | fixed（单测/E2E 覆盖，真机待验） | — |
+| BUG-096 | 上传 50 个文档后界面卡死（上游 #4264） | 见 #bug-096；修复：`688190b33` 列表去 `children` 依赖改 ResizeObserver/MutationObserver、`FilePreview` 复用 size/上传缓存、上传 4 并发逐个回填；`9e30d707f` 图片 base64 懒加载 + 并发 3 + abort；复发：每项仍发 metadata、同一时刻仅 1 个上传且完成前无 chip、出现对 `children` 的 effect 依赖 | 前端 | fixed（单测验证，真机未复现） | — |
+| BUG-097 | Kimi TodoList 堆在 View Steps（上游 #4266） | 见 #bug-097；修复：ACP 翻译识别 `rawInput.todos`（回退 title 含 todo）→ 发 `Plan` 并抑制该 tool_call 的后续更新（AionCore `3e1f7ede`）；复发：todo 型 tool_call 仍进 `tool_summary`，或 Plan 已发但同 `toolCallId` 残留 | 后端 | fixed（单测验证；ACP 帧未抓） | — |
+| BUG-098 | 生成的图片不在聊天中显示（上游 #4268） | 见 #bug-098；修复：图片生成成功追加 `[[AION_FILES]]` + 绝对路径，assistant 消息解析该标记且只渲染 workspace 内图片（`0570e9f83`）；复发：生成成功无标记、workspace 内路径不出缩略图、workspace 外路径触发图片请求 | 前端 | fixed（单测验证，真机待验） | — |
+| BUG-099 | 不能更换团队 Leader（上游 #4269） | 见 #bug-099；修复：AionCore `ae1bb7f7` `PATCH .../role` + `change_leader` 双写 + 内存角色/role prompt/mailbox + 忙时拒绝；前端 `e29dd5035`/`10109acab` 菜单与错误码；复发：`lead_agent_id` 与 `agents[].role` 不一致、旧 Leader 仍持 Leader 权限、新 Leader 未收到 role prompt | 前后端 | fixed（单测验证，真机待验） | — |
+| BUG-100 | 内存高、后台 CLI/aionrs 不退出（上游 #333） | 见 #bug-100；修复：`collect_idle` 回收类型扩为 Acp/Aionrs/Antigravity（AionCore `4b4ec5a1`），保护条件不变；复发：空闲 >阈值后 aionrs/Antigravity 未被选中，或 kill 后进程仍在 | 后端 | fixed（单测验证，真机待验） | — |
+| BUG-101 | 发送键不可配置（上游 #3668） | 见 #bug-101；修复：新增 `chat.sendKey`（默认 enter），`useCompositionInput` 支持 Ctrl/Cmd+Enter 发送，触屏固定 Enter 换行（`f183f7970`）；复发：ctrlEnter 下 Enter 仍发送、设置重启丢失、触屏 Enter 发送 | 前端 | fixed（单测验证） | — |
 
 ## 说明
 
 - 状态列沿用 ISSUES.md（含 `fixed（待真机验证）` 等限定词）。
 - 无详述条目的「根因」列指向 ISSUES 对应锚点；如需展开，按维护规则补 `bugs/BUG-<n>.md`。
 - 上游新增、尚未修复的 BUG-054–BUG-082 不在本档案（见 ISSUES 的上游对照 G 节）。
-- 未修复但已评估：BUG-087（微信文件发送仅文本出站、入站媒体丢弃，上游 #4331，已评估待排期，见 ISSUES `#bug-087`）；BUG-093（头像上传断点已定位，未修，`#bug-093`）；BUG-094（自定义 Anthropic 头依赖 aionrs，`#bug-094`）；BUG-078（hooks 转义保持 open；测试缺口已于 `109d882e` 补齐，待 Windows 真机 agy 词法拆分验证）。
+- 未修复但已评估：BUG-087（微信文件发送仅文本出站、入站媒体丢弃，上游 #4331，已评估待排期，见 ISSUES `#bug-087`）；BUG-094（自定义 Anthropic 头依赖 aionrs，`#bug-094`）；BUG-078（hooks 转义保持 open；测试缺口已于 `109d882e` 补齐，待 Windows 真机 agy 词法拆分验证）；BUG-102（聊天搜索已有入口但缺 FTS/过滤，上游 #4283，P5-327 进行中，`#bug-102`）。
