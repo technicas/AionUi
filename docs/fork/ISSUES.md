@@ -88,13 +88,13 @@
 | BUG-053 | 缺陷 | aionrs Spawn 子代理绕过审批与工作区约束                                                         | 高     | open                                                           | 子代理 `auto_approve=true`（`spawner.rs:72,154`），工具注册用无界 `WriteTool::new(None)`/`EditTool::new(None)`（`:208-209`）；Spawn 一次审批后子代理写文件既无审批也无 workspace 边界。需 aionrs v0.2.17 修复。 [详情](#bug-053)                                                                                                                                                                                                                  |
 | REQ-031 | 需求 | 行内文件/目录路径右键菜单增加「复制路径」「复制相对路径」                                       | 中     | verified                                                       | 用户 2026-12-11 真机核实：复制路径/复制相对路径均正常。实现 `7d0735945`，建档 `521438844`。 [详情](#req-031)                                                                                                                                                                                                                                                                                                                                      |
 | REQ-032 | 需求 | 内置联网搜索 MCP（websearch v0）：`web_search` / `web_fetch` + 后端降级链                       | 高     | 已实现待验证                                                   | AionUi 本地 `b29aeba39..d63503288`（9 提交，websearch v0）+ 复核修复 `163eb7600`/`3a28e5e6e`/`ae0b76d0f`/`3cedcb99d`/`f1590b32f` + 死锁修复 `becb0768b` + 中止契约 `b36ee44d5`；9 files / 60 passed，tsc exit 0。代码事实 + 单测，**未真机验证**（P5-224）。 [详情](#req-032)                                                                                                                                                                     |
-| BUG-054 | 缺陷 | 团队邮箱 read_unread_and_mark 并发 database is locked（上游 #4359）                             | 高     | open                                                           | 上游 #4359；`crates/aionui-db/src/repository/sqlite_team.rs:197-199`（注释写 BEGIN IMMEDIATE，实际 `self.pool.begin()`）；事实（代码位置与上游根因一致；未复现）；建议：改为显式 `BEGIN IMMEDIATE`，补并发读取测试。 [详情](#bug-054)                                                                                                                                                                                                             |
+| BUG-054 | 缺陷 | 团队邮箱 read_unread_and_mark 并发 database is locked（上游 #4359）                             | 高     | fixed（单测验证，真机待验）                                    | 上游 #4359；`8ed4fecf`：`crates/aionui-db/src/repository/sqlite_team.rs:204` 显式 `BEGIN IMMEDIATE`（注释 `:197-203`），read+mark 原子；未真机复现并发。 [详情](#bug-054)                                                                                                                                                                                                                                                                         |
 | BUG-055 | 缺陷 | 微信渠道把文件发送协议当纯文本发出（上游 #4331，已并入 BUG-087）                                | 高     | duplicate                                                      | 重复条目，主条目见 [BUG-087](#bug-087)。上游 #4331；`crates/aionui-channel/src/plugins/weixin/plugin.rs:155-166`（只取 `message.text`，无媒体上传）；事实（代码已核对；未复现）；建议：补媒体上传与文件消息发送。 [详情](#bug-055)                                                                                                                                                                                                                |
-| BUG-056 | 缺陷 | 飞书语音转文字（post 富文本）被丢弃（上游 #4362）                                               | 高     | open                                                           | 上游 #4362；`crates/aionui-channel/src/plugins/lark/plugin.rs:904-910`（无 post 分支，回退 `[Unsupported message type: post]`）；事实（代码已核对；未复现）；建议：解析 post 节点提取纯文本；文件消息允许空文本 + 附件。 [详情](#bug-056)                                                                                                                                                                                                         |
-| BUG-057 | 缺陷 | 团队成员忽略助手固定权限，默认 YOLO/Full Access（上游 #4356）                                   | 高     | open                                                           | 上游 #4356；`crates/aionui-team/src/service/spawn_support.rs:866,1153`（合成助手硬编码 `default_permission_mode: "auto"`）；事实（部分）：硬编码已核对；自定义助手是否另有覆盖路径未核对；建议：继承助手固定权限；建团队时明确选择权限。 [详情](#bug-057)                                                                                                                                                                                         |
-| BUG-058 | 缺陷 | Windows claude.cmd 只把助手规则首行传给 Claude（上游 #4296）                                    | 高     | open                                                           | 上游 #4296；`crates/aionui-ai-agent/src/session_agent.rs:2644-2653`（.cmd 经 cmd.exe）；REQ-009 开关在 `feature_flags.rs:33-39` 但默认关闭；事实（调用路径已核对）；默认路径是否截断为推断；建议：默认启用首条消息注入，或改 stdin/文件传规则。 [详情](#bug-058)                                                                                                                                                                                  |
+| BUG-056 | 缺陷 | 飞书语音转文字（post 富文本）被丢弃（上游 #4362）                                               | 高     | fixed（单测验证，真机待验）                                    | 上游 #4362；`4ae258d5`：`crates/aionui-channel/src/plugins/lark/plugin.rs:931-940` 新增 `"post"` 分支，`post_to_plain_text:840`；测试 `extract_post_content_returns_plain_text:1157`；未真机复现。 [详情](#bug-056)                                                                                                                                                                                                                               |
+| BUG-057 | 缺陷 | 团队成员忽略助手固定权限，默认 YOLO/Full Access（上游 #4356）                                   | 高     | fixed（单测验证，真机待验）                                    | 上游 #4356；`2f807511`：`crates/aionui-team/src/provisioning.rs:252` `fixed_assistant_permission`，调用 `:691,727,824`；无 fixed 时保持 full-auto（对照测试）；真机未验。 [详情](#bug-057)                                                                                                                                                                                                                                                        |
+| BUG-058 | 缺陷 | Windows claude.cmd 只把助手规则首行传给 Claude（上游 #4296）                                    | 高     | fixed（单测验证，真机待验）                                    | 上游 #4296；`cf622a7b`：`crates/aionui-ai-agent/src/session_agent.rs:2826` 传 `cli_program`，`feature_flags.rs` 三态；Windows `.cmd` 默认启用首条注入；真机未验。 [详情](#bug-058)                                                                                                                                                                                                                                                                |
 | BUG-059 | 缺陷 | 删团队后成员 ACP 进程成孤儿；Hermes 队友缺 AIONUI\_\* 环境变量（上游 #4250）                    | 高     | fixed（单测验证，真机待验）                                    | 上游 #4250；P5-255 修复 `951a822f`：`remove_team` 全程持 `add_agent_locks`（`service.rs:885-892`）、删除失败兜底 kill（`:901-921`）、删后 sweep（`:924-940`）；RED 2 + 回归 2，lib 546 + 集成 274 passed（提交记录）；环境变量：5 个变量足够，`SLOT_ID/AGENT_ID` 非 CLI 契约要求（`team_capabilities.rs:26`），Hermes shell 缺变量另归 BUG-065/#4267。 [详情](#bug-059)                                                                           |
-| BUG-060 | 缺陷 | 成员执行中被移除后 run 永久 running（上游 #4279）                                               | 高     | open                                                           | 上游 #4279；`crates/aionui-team/src/work_coordinator/coordinator.rs:1546`（已有 `slot_removed` 分类）；移除路径是否调用未核对；事实（部分）；建议：移除槽位时终态化在途 batch（reason=slot_removed）并补用例。 [详情](#bug-060)                                                                                                                                                                                                                   |
+| BUG-060 | 缺陷 | 成员执行中被移除后 run 永久 running（上游 #4279）                                               | 高     | fixed（需开 AIONUI_TEAM_REMOVE_SLOT_RECONCILE；单测验证）      | 上游 #4279；`8c26777c`：`crates/aionui-team/src/service.rs:1124-1126` 移除路径调 `cancel_work_for_removed_slot`；受 `AIONUI_TEAM_REMOVE_SLOT_RECONCILE`（`feature_flags.rs:76-78`，默认关）控制；开启后生效，真机未验。 [详情](#bug-060)                                                                                                                                                                                                          |
 | BUG-061 | 缺陷 | 团队 agent 约 30 分钟后僵尸：进程活、注册表空、Stop 无效（上游 #4374）                          | 高     | fixed（单测验证，真机待验）                                    | 上游 #4374；P5-261 修复 `1558d9fc`：idle scanner 每轮按活跃会话对账旧注册表并回收身份匹配的孤儿（`process_registry.rs:148-225`）；根因是 `kill_and_wait` 先删内存记录、ACP kill 结果被 `let _=` 吞掉（`task_manager.rs:414`、修复前 `agent.rs:1691`）；现 kill 失败重注册 task、消息超时两分支补 warn（`session.rs:2426-2445`）；agent lib 1052 / team lib 546 passed（Lead 实跑，未重跑）；真机未复现。 [详情](#bug-061)                         |
 | BUG-062 | 缺陷 | 刷新用量仪表盘触发 ensure 风暴，TeamMcpRebuild 杀掉运行中回合（上游 #4352）                     | 高     | fixed（单测验证，真机待验）                                    | 上游 #4352；P5-253 修复 `24594144`：reserve 跳过 Running、attach kill 前二次校验、cleanup 跳过活跃回合、显式 restart 走 `attach_member_runtime_restart`（`session.rs:2779-2843`、`service.rs:1681-1697,1883-1897,2787`；attach kill 在 `provisioning.rs:560-567`）；RED 2 条 + 回归 2 条，lib 542 + 集成 274 passed；「仪表盘触发 ensure」本地未证实；已知限制：脏 Running 阻塞自动重建，需手动 restart。 [详情](#bug-062)                        |
 | BUG-063 | 缺陷 | API 重试日志写入聊天历史，导致会话永久冻结（上游 #4259）                                        | 高     | open                                                           | 上游 #4259；AionCore 源码未找到 `Retrying (attempt` 字符串（事实）；疑在 aionrs/CLI 适配层；推断（未复现）；建议：重试状态只做临时 UI，禁止写入历史。 [详情](#bug-063)                                                                                                                                                                                                                                                                            |
@@ -1564,11 +1564,11 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 
 - 上游编号：#4359
 - 问题：团队邮箱并发读取偶发 `database is locked`；上游给出根因与补丁。
-- 本地位置：`crates/aionui-db/src/repository/sqlite_team.rs:197-199`（注释写 BEGIN IMMEDIATE，实际 `self.pool.begin()`）
-- 证据等级：事实（代码位置与上游根因一致；未复现）
+- 本地位置：`crates/aionui-db/src/repository/sqlite_team.rs:197-204`（注释 + 显式 `BEGIN IMMEDIATE`）
+- 证据等级：事实（修复代码已核对；未真机复现）
 - 优先级：高（Top5）
-- 状态：open
-- 建议动作：改为显式 `BEGIN IMMEDIATE`，补并发读取测试。
+- 状态：fixed（单测验证，真机待验；AionCore `8ed4fecf`）
+- 修复：`read_unread_and_mark` 以 `BEGIN IMMEDIATE` 先拿写锁，再 SELECT→UPDATE，避免 deferred 事务升级失败（SQLITE_BUSY_SNAPSHOT）。
 
 <a id="bug-055"></a>
 
@@ -1590,11 +1590,11 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 
 - 上游编号：#4362
 - 问题：飞书 `post` 富文本/语音转写被当不支持类型，agent 只收到占位串。
-- 本地位置：`crates/aionui-channel/src/plugins/lark/plugin.rs:904-910`（无 post 分支，回退 `[Unsupported message type: post]`）
-- 证据等级：事实（代码已核对；未复现）
+- 本地位置：`crates/aionui-channel/src/plugins/lark/plugin.rs:931-940`（`"post"` 分支 + `post_to_plain_text:840`）
+- 证据等级：事实（修复代码与测试已核对；未真机复现）
 - 优先级：高（Top5）
-- 状态：open
-- 建议动作：解析 post 节点提取纯文本；文件消息允许空文本 + 附件。
+- 状态：fixed（单测验证，真机待验；AionCore `4ae258d5`）
+- 修复：post 内容解析为纯文本（title + 段落 text 节点），测试 `extract_post_content_returns_plain_text:1157`。
 
 <a id="bug-057"></a>
 
@@ -1602,11 +1602,11 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 
 - 上游编号：#4356
 - 问题：自定义助手设了固定权限，加入团队后仍以最宽松权限运行。
-- 本地位置：`crates/aionui-team/src/service/spawn_support.rs:866,1153`（合成助手硬编码 `default_permission_mode: "auto"`）
-- 证据等级：事实（部分）：硬编码已核对；自定义助手是否另有覆盖路径未核对
+- 本地位置：`crates/aionui-team/src/provisioning.rs:252`（`fixed_assistant_permission`），应用点 `:691,727,824`
+- 证据等级：事实（修复代码已核对；未真机复现）
 - 优先级：高（Top5）
-- 状态：open
-- 建议动作：继承助手固定权限；建团队时明确选择权限。
+- 状态：fixed（单测验证，真机待验；AionCore `2f807511`）
+- 修复：成员创建与两处 runtime-config 写入继承助手 fixed 权限；无 fixed 时保持后端 full-auto（对照测试）。
 
 <a id="bug-058"></a>
 
@@ -1614,11 +1614,11 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 
 - 上游编号：#4296
 - 问题：Windows 经 `cmd /c` 转发 `%*`，规则换行截断、后续参数丢失；超 8191 字符 handshake 失败。
-- 本地位置：`crates/aionui-ai-agent/src/session_agent.rs:2644-2653`（.cmd 经 cmd.exe）；REQ-009 开关在 `feature_flags.rs:33-39` 但默认关闭
-- 证据等级：事实（调用路径已核对）；默认路径是否截断为推断
+- 本地位置：`crates/aionui-ai-agent/src/session_agent.rs:2826`（传 `cli_program`）；`crates/aionui-common/src/feature_flags.rs` 三态解析
+- 证据等级：事实（修复代码已核对；真机未验）
 - 优先级：高（Top5）
-- 状态：open
-- 建议动作：默认启用首条消息注入，或改 stdin/文件传规则。
+- 状态：fixed（单测验证，真机待验；AionCore `cf622a7b`）
+- 修复：首条消息注入自动在 Windows `.cmd` shim 启用；env 可显式开关；不再默认关闭。
 
 <a id="bug-059"></a>
 
@@ -1642,11 +1642,11 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 
 - 上游编号：#4279
 - 问题：槽位所属会话被删后 batch 永不终态，`running_batch_count` 长期不归零。
-- 本地位置：`crates/aionui-team/src/work_coordinator/coordinator.rs:1546`（已有 `slot_removed` 分类）；移除路径是否调用未核对
-- 证据等级：事实（部分）
+- 本地位置：`crates/aionui-team/src/service.rs:1124-1126`（`cancel_work_for_removed_slot`）；开关 `feature_flags.rs:76-78`
+- 证据等级：事实（修复代码已核对；默认开关关闭，真机未验）
 - 优先级：高
-- 状态：open
-- 建议动作：移除槽位时终态化在途 batch（reason=slot_removed）并补用例。
+- 状态：fixed（需开 `AIONUI_TEAM_REMOVE_SLOT_RECONCILE`；单测验证；AionCore `8c26777c`）
+- 修复：API 移除路径在 kill 前调用 `cancel_work_for_removed_slot`，终态化在途 batch；开关默认关，保留历史行为可回退。
 
 <a id="bug-061"></a>
 
