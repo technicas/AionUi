@@ -14,7 +14,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { BUILTIN_IMAGE_GEN_ID, BUILTIN_IMAGE_GEN_NAME } from './constants';
-import { executeImageGeneration } from '@/common/chat/imageGenCore';
+import { appendGeneratedImageMarker, executeImageGeneration } from '@/common/chat/imageGenCore';
 import type { TProviderWithModel } from '@/common/config/storage';
 
 // Read provider config from environment variables
@@ -117,8 +117,14 @@ IMPORTANT: When user provides multiple images, ALWAYS pass ALL images to the ima
         };
       }
 
+      /**
+       * 除文本外追加 `[[AION_FILES]]` 标记，让聊天侧把生成图片渲染成缩略图（#4268）。
+       *
+       * Append the `[[AION_FILES]]` block so the chat renders the generated image as a
+       * thumbnail (#4268).
+       */
       return {
-        content: [{ type: 'text' as const, text: result.text }],
+        content: [{ type: 'text' as const, text: appendGeneratedImageMarker(result.text, result.imagePath) }],
       };
     }
   );

@@ -819,3 +819,57 @@ describe('MessageText fork entry point', () => {
     });
   });
 });
+
+/**
+ * #4268：内置图片生成 MCP 的结果带 `[[AION_FILES]]` 图片路径，助手消息也应渲染缩略图；
+ * workspace 外的路径只作为文本，不能触发图片请求。
+ *
+ * #4268: assistant replies carrying the image-generation `[[AION_FILES]]` block render
+ * thumbnails; out-of-workspace paths stay text and must not become previews.
+ */
+describe('MessageText generated images (#4268)', () => {
+  const renderAssistantMessage = (content: string) => {
+    const message: IMessageText = {
+      id: 'msg-generated',
+      msg_id: 'msg-generated',
+      conversation_id: 'conv-1',
+      type: 'text',
+      position: 'left',
+      createdAt: Date.now(),
+      content: { content },
+    };
+
+    render(
+      <ConversationProvider value={{ conversationId: 'conv-1', workspace: '/workspace/demo', type: 'acp' }}>
+        <MessageText message={message} />
+      </ConversationProvider>
+    );
+  };
+
+  beforeEach(() => {
+    mockFilePreview.mockClear();
+  });
+
+  it('renders an in-workspace generated image as a preview', () => {
+    renderAssistantMessage('Here is the image.\n\n[[AION_FILES]]\n/workspace/demo/generated/cat.png');
+
+    expect(mockFilePreview).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/workspace/demo/generated/cat.png' })
+    );
+    expect(screen.queryByText('[[AION_FILES]]')).not.toBeInTheDocument();
+  });
+
+  it('shows an out-of-workspace image as text without creating a preview', () => {
+    renderAssistantMessage('Saved.\n\n[[AION_FILES]]\n/tmp/elsewhere/cat.png');
+
+    expect(mockFilePreview).not.toHaveBeenCalled();
+    expect(screen.getByText(/\/tmp\/elsewhere\/cat\.png/)).toBeInTheDocument();
+  });
+
+  it('leaves ordinary assistant text unchanged', () => {
+    renderAssistantMessage('Just a normal answer.');
+
+    expect(mockFilePreview).not.toHaveBeenCalled();
+    expect(screen.getByText('Just a normal answer.')).toBeInTheDocument();
+  });
+});

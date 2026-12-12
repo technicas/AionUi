@@ -5,7 +5,12 @@
  */
 
 import type { IMessageText } from '@/common/chat/chatLib';
-import { parseFileMarker, resolveMessageFilePath } from './fileMarker';
+import {
+  isPathInsideWorkspace,
+  parseAssistantImageMarker,
+  parseFileMarker,
+  resolveMessageFilePath,
+} from './fileMarker';
 import SessionMentionAction from './SessionMentionAction';
 import { parseSessionMessageBlock, parseSessionsBlock } from './sessionMarkers';
 import { useConversationContextSafe } from '@/renderer/hooks/context/ConversationContext';
@@ -139,10 +144,36 @@ const MessageText: React.FC<{
   const senderName = message.content.senderName;
   const senderAgentType = message.content.senderAgentType;
   const senderConversationId = message.content.senderConversationId;
-  const { text, files } = useMemo(
-    () => parseFileMarker(contentToRender, isUserMessage),
+  const conversationContext = useConversationContextSafe();
+  const { text: markerText, files: markerFiles } = useMemo(
+    () => (isUserMessage ? parseFileMarker(contentToRender, true) : parseAssistantImageMarker(contentToRender)),
     [contentToRender, isUserMessage]
   );
+  /**
+   * 助手消息里的生成图片（#4268）只渲染 workspace 内的；workspace 外不请求图片数据，
+   * 把路径并回文本，按普通路径展示。
+   *
+   * Generated images in assistant messages (#4268) render only inside the workspace;
+   * out-of-workspace paths never trigger an image request and stay visible as text.
+   */
+  const resolvedMarkerFiles = useMemo(
+    () => markerFiles.map((file_path) => resolveMessageFilePath(file_path, conversationContext?.workspace)),
+    [markerFiles, conversationContext?.workspace]
+  );
+  const files = useMemo(
+    () =>
+      isUserMessage
+        ? resolvedMarkerFiles
+        : resolvedMarkerFiles.filter((file_path) => isPathInsideWorkspace(file_path, conversationContext?.workspace)),
+    [isUserMessage, resolvedMarkerFiles, conversationContext?.workspace]
+  );
+  const text = useMemo(() => {
+    if (isUserMessage) return markerText;
+    const outside = resolvedMarkerFiles.filter(
+      (file_path) => !isPathInsideWorkspace(file_path, conversationContext?.workspace)
+    );
+    return outside.length ? `${markerText}\n${outside.join('\n')}`.trim() : markerText;
+  }, [isUserMessage, markerText, resolvedMarkerFiles, conversationContext?.workspace]);
   // Cross-session markers. Both live on USER messages: the sender-side
   // `[[AION_SESSIONS]]` block is appended to the user's own message, and a
   // delivery is persisted as a user message too. Not parsing them would show
@@ -169,15 +200,12 @@ const MessageText: React.FC<{
     : visibleText;
   const { data, json } = useFormatContent(renderedText);
   const shouldRenderPlainText = isUserMessage || Boolean(contextResetNotice);
-  const conversationContext = useConversationContextSafe();
   const forkConversation = useForkConversation(conversationContext?.conversation_id);
   const layout = useLayoutContext();
   const isMobile = layout?.isMobile ?? false;
   const handleLocalFileLink = useLocalFilePreview(conversationContext?.workspace);
-  const resolvedFiles = useMemo(
-    () => files.map((file_path) => resolveMessageFilePath(file_path, conversationContext?.workspace)),
-    [conversationContext?.workspace, files]
-  );
+  // `files` above are already resolved against the workspace.
+  const resolvedFiles = files;
 
   // 过滤空内容，避免渲染空DOM
   if (!message.content.content || (typeof message.content.content === 'string' && !message.content.content.trim())) {

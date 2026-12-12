@@ -17,7 +17,13 @@ import type OpenAI from 'openai';
 import { ClientFactory, type RotatingClient } from '@/common/api/ClientFactory';
 import type { TProviderWithModel } from '@/common/config/storage';
 import type { UnifiedChatCompletionResponse } from '@/common/api/RotatingApiClient';
-import { IMAGE_EXTENSIONS, MIME_TYPE_MAP, MIME_TO_EXT_MAP, DEFAULT_IMAGE_EXTENSION } from '@/common/config/constants';
+import {
+  AIONUI_FILES_MARKER,
+  IMAGE_EXTENSIONS,
+  MIME_TYPE_MAP,
+  MIME_TO_EXT_MAP,
+  DEFAULT_IMAGE_EXTENSION,
+} from '@/common/config/constants';
 
 const API_TIMEOUT_MS = 120000; // 2 minutes for image generation API calls
 
@@ -206,6 +212,18 @@ export interface ImageGenResult {
   imagePath?: string;
   relativeImagePath?: string;
   error?: string;
+}
+
+/**
+ * Append the `[[AION_FILES]]` block that tells the chat UI to render the generated
+ * image (#4268). Same format as user attachments: marker on its own line, then one
+ * absolute path per line. No image → text unchanged.
+ *
+ * 追加 `[[AION_FILES]]` 标记，让聊天把生成图片渲染为缩略图（#4268）；无图片时原样返回。
+ */
+export function appendGeneratedImageMarker(text: string, imagePath?: string): string {
+  if (!imagePath) return text;
+  return `${text}\n\n${AIONUI_FILES_MARKER}\n${imagePath}`;
 }
 
 /**

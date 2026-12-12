@@ -110,6 +110,46 @@ export const parseFileMarker = (content: string, canParseFileMarker: boolean): P
   return { text, files };
 };
 
+const IMAGE_FILE_PATTERN = /\.(png|jpe?g|webp|gif)$/i;
+
+/**
+ * 助手消息里的 `[[AION_FILES]]`（#4268）：内置图片生成 MCP 会追加该标记列出生成的
+ * 图片路径。只把图片路径交给缩略图渲染；同块中的非图片路径仍作为文本保留，避免
+ * 助手消息的标记把普通路径吞掉。没有图片路径时原样返回，行为与旧消息一致。
+ *
+ * Assistant `[[AION_FILES]]` blocks (#4268): the built-in image-generation MCP appends
+ * one listing generated image paths. Only image paths become thumbnails; non-image
+ * paths in the same block stay visible as text. With no image paths the content is
+ * returned untouched, so old messages behave exactly as before.
+ */
+export const parseAssistantImageMarker = (content: string): ParsedFileMarker => {
+  const parsed = parseFileMarker(content, true);
+  if (!parsed.files.length) return { text: content, files: [] };
+
+  const images = parsed.files.filter((file_path) => IMAGE_FILE_PATTERN.test(file_path));
+  if (!images.length) return { text: content, files: [] };
+
+  const otherPaths = parsed.files.filter((file_path) => !IMAGE_FILE_PATTERN.test(file_path));
+  const text = otherPaths.length ? `${parsed.text}\n${otherPaths.join('\n')}`.trim() : parsed.text;
+  return { text, files: images };
+};
+
+/**
+ * 判断路径是否位于会话 workspace 内。后端 `/api/fs/image-base64` 有沙箱，workspace 外
+ * 的路径不应触发图片请求（#4268 要求显示为路径而不是图片）。
+ *
+ * Is the path inside the conversation workspace? `/api/fs/image-base64` is sandboxed, and
+ * out-of-workspace paths must not trigger image requests (#4268 shows them as text).
+ */
+export const isPathInsideWorkspace = (file_path: string, workspace?: string): boolean => {
+  if (!workspace) return false;
+  const normalize = (value: string) => value.replace(/\\/g, '/').replace(/\/+$/, '').replace(/\/+/g, '/').toLowerCase();
+  const root = normalize(workspace);
+  const target = normalize(file_path);
+  if (!root || !target) return false;
+  return target === root || target.startsWith(`${root}/`);
+};
+
 export const resolveMessageFilePath = (file_path: string, workspace?: string): string => {
   if (!file_path || isAbsoluteMessageFilePath(file_path) || !workspace) {
     return file_path;

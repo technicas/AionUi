@@ -4,7 +4,12 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { parseFileMarker, resolveMessageFilePath } from '@/renderer/pages/conversation/Messages/components/fileMarker';
+import {
+  parseAssistantImageMarker,
+  parseFileMarker,
+  isPathInsideWorkspace,
+  resolveMessageFilePath,
+} from '@/renderer/pages/conversation/Messages/components/fileMarker';
 
 const FILES = '[[AION_FILES]]';
 
@@ -91,5 +96,45 @@ describe('resolveMessageFilePath', () => {
 
   it('returns the path unchanged without a workspace', () => {
     expect(resolveMessageFilePath('src/a.rs')).toBe('src/a.rs');
+  });
+});
+
+describe('parseAssistantImageMarker (#4268)', () => {
+  it('splits generated image paths out of an assistant reply', () => {
+    const { text, files } = parseAssistantImageMarker(`Here you go.\n\n${FILES}\n/workspace/demo/cat.png`);
+    expect(text).toBe('Here you go.');
+    expect(files).toEqual(['/workspace/demo/cat.png']);
+  });
+
+  it('keeps non-image marker blocks verbatim', () => {
+    const content = `notes\n\n${FILES}\n/workspace/demo/report.pdf`;
+    expect(parseAssistantImageMarker(content)).toEqual({ text: content, files: [] });
+  });
+
+  it('keeps non-image paths from a mixed block visible as text', () => {
+    const { text, files } = parseAssistantImageMarker(
+      `done\n\n${FILES}\n/workspace/demo/cat.webp\n/workspace/demo/report.pdf`
+    );
+    expect(files).toEqual(['/workspace/demo/cat.webp']);
+    expect(text).toContain('/workspace/demo/report.pdf');
+    expect(text).not.toContain(FILES);
+  });
+
+  it('treats absence of the marker as unchanged content', () => {
+    expect(parseAssistantImageMarker('plain text')).toEqual({ text: 'plain text', files: [] });
+  });
+});
+
+describe('isPathInsideWorkspace (#4268)', () => {
+  it('accepts the workspace root and children, rejects siblings and outside paths', () => {
+    expect(isPathInsideWorkspace('/workspace/demo', '/workspace/demo')).toBe(true);
+    expect(isPathInsideWorkspace('/workspace/demo/a/cat.png', '/workspace/demo')).toBe(true);
+    expect(isPathInsideWorkspace('/workspace/demo-evil/cat.png', '/workspace/demo')).toBe(false);
+    expect(isPathInsideWorkspace('/tmp/cat.png', '/workspace/demo')).toBe(false);
+  });
+
+  it('normalises separators and rejects a missing workspace', () => {
+    expect(isPathInsideWorkspace('C:\\work\\demo\\a.png', 'C:\\work\\demo')).toBe(true);
+    expect(isPathInsideWorkspace('/workspace/demo/a.png', undefined)).toBe(false);
   });
 });
