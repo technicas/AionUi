@@ -94,10 +94,11 @@
 | BUG-099 | 不能更换团队 Leader（上游 #4269） | 见 #bug-099；修复：AionCore `ae1bb7f7` `PATCH .../role` + `change_leader` 双写 + 内存角色/role prompt/mailbox + 忙时拒绝；前端 `e29dd5035`/`10109acab` 菜单与错误码；复发：`lead_agent_id` 与 `agents[].role` 不一致、旧 Leader 仍持 Leader 权限、新 Leader 未收到 role prompt | 前后端 | fixed（单测验证，真机待验） | — |
 | BUG-100 | 内存高、后台 CLI/aionrs 不退出（上游 #333） | 见 #bug-100；修复：`collect_idle` 回收类型扩为 Acp/Aionrs/Antigravity（AionCore `4b4ec5a1`），保护条件不变；复发：空闲 >阈值后 aionrs/Antigravity 未被选中，或 kill 后进程仍在 | 后端 | fixed（单测验证，真机待验） | — |
 | BUG-101 | 发送键不可配置（上游 #3668） | 见 #bug-101；修复：新增 `chat.sendKey`（默认 enter），`useCompositionInput` 支持 Ctrl/Cmd+Enter 发送，触屏固定 Enter 换行（`f183f7970`）；复发：ctrlEnter 下 Enter 仍发送、设置重启丢失、触屏 Enter 发送 | 前端 | fixed（单测验证） | — |
+| BUG-102 | 聊天搜索命中面过宽、无 FTS/过滤（上游 #4283） | 见 #bug-102；修复：query 加 `conversation_id`/`types`（CSV）/`include_hidden`，默认 `text/user/assistant` 且排除 hidden，关键词 >200 字符 400，COUNT 与分页共用 WHERE（AionCore `1402e2bf`）；复发：默认结果出现 hidden/工具/thinking/plan 行、`types=acp_tool_call` 无效、超长关键词未 400、`conversation_id` 越界；未做 FTS5/真实库耗时/前端联调 | 后端 | fixed（单测/门禁通过，真机未验） | [./bugs/BUG-102.md](./bugs/BUG-102.md) |
 
 ## 说明
 
 - 状态列沿用 ISSUES.md（含 `fixed（待真机验证）` 等限定词）。
 - 无详述条目的「根因」列指向 ISSUES 对应锚点；如需展开，按维护规则补 `bugs/BUG-<n>.md`。
 - 上游新增、尚未修复的 BUG-054–BUG-082 不在本档案（见 ISSUES 的上游对照 G 节）。
-- 未修复但已评估：BUG-087（微信文件发送仅文本出站、入站媒体丢弃，上游 #4331，已评估待排期，见 ISSUES `#bug-087`）；BUG-094（自定义 Anthropic 头依赖 aionrs，`#bug-094`）；BUG-078（hooks 转义保持 open；测试缺口已于 `109d882e` 补齐，待 Windows 真机 agy 词法拆分验证）；BUG-102（聊天搜索已有入口但缺 FTS/过滤，上游 #4283，P5-327 进行中，`#bug-102`）。
+- 未修复但已评估：BUG-087（微信文件发送仅文本出站、入站媒体丢弃，上游 #4331，已评估待排期，见 ISSUES `#bug-087`）；BUG-094（自定义 Anthropic 头依赖 aionrs，`#bug-094`）；BUG-078（hooks 转义保持 open；测试缺口已于 `109d882e` 补齐，待 Windows 真机 agy 词法拆分验证）。

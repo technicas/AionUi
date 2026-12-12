@@ -136,7 +136,7 @@
 | BUG-099 | 缺陷 | 创建团队后不能更换 Leader（上游 #4269）                                                         | 中     | fixed（单测验证，真机待验）                                    | 上游 #4269；P5-319 定位：Leader 是角色标记 + `lead_agent_id`，无更换写路径。修复 AionCore `ae1bb7f7`：`PATCH /api/teams/{id}/agents/{slot_id}/role`，`change_leader` 一次写 agents+lead_agent_id、同步内存 slot、重注入双方 role prompt、写 mailbox 通知，活动 run/attach 中拒绝（`TEAM_MEMBER_BUSY`/`TEAM_ALREADY_LEADER`/`TEAM_MEMBER_REMOVING`）；前端 `e29dd5035` 菜单与提权、`10109acab` 错误码分类。 [详情](#bug-099)                                                                                                        |
 | BUG-100 | 缺陷 | 内存占用高、后台 CLI/aionrs 不退出（上游 #333）                                                 | 中     | fixed（单测验证，真机待验）                                    | 上游 #333；P5-317 定位：`collect_idle` 只回收 `AgentType::Acp`，aionrs（引擎+每会话 MCP managers）与 Antigravity 任务永不被空闲回收。修复 `4b4ec5a1`：回收类型扩为 `Acp \| Aionrs \| Antigravity`，仍要求 Finished/仅 warmup、超过阈值、无 live background、无 active lease；Running 仍受保护。 [详情](#bug-100)                                                                                                                                                                                                                   |
 | BUG-101 | 缺陷 | 发送键不可配置（上游 #3668）                                                                    | 低     | fixed（单测验证）                                              | 上游 #3668；修复 `f183f7970`：新增 `chat.sendKey: 'enter' \| 'ctrlEnter'`（默认 `enter` 保持原行为），`useChatSendKey` 读配置，`useCompositionInput` 按设置决定 Enter 发送或换行，触屏/移动端固定 Enter 换行、按钮发送；系统设置页提供选项。 [详情](#bug-101)                                                                                                                                                                                                                                                                      |
-| BUG-102 | 缺陷 | 聊天搜索能力存在但缺 FTS/过滤（上游 #4283，P5-327 进行中）                                      | 中     | open（P5-327 进行中）                                          | 上游 #4283；P5-326 评估：跨会话 `GET /api/messages/search` 已存在但为 `LIKE '%kw%'` 全扫（`sqlite_conversation.rs:1303-1380`），无 FTS5、无 `conversation_id`/类型/隐藏过滤；会话内 Ctrl/Cmd+F 前端全量加载后过滤。缺口与最小方案见详情。 [详情](#bug-102)                                                                                                                                                                                                                                                                         |
+| BUG-102 | 缺陷 | 聊天搜索已有入口但命中面过宽、无 FTS/过滤（上游 #4283）                                         | 中     | fixed（单测/门禁通过，真机未验）                               | 上游 #4283；P5-326 评估：`GET /api/messages/search` 原为 `LIKE '%kw%'` 全扫、无 FTS5、无会话/类型/隐藏过滤、关键词无上限。修复 AionCore `1402e2bf`：query 增加 `conversation_id`/`types`（CSV）/`include_hidden`，默认只查 `text/user/assistant` 且排除 hidden，关键词 >200 字符返回 400，COUNT 与分页共用 WHERE，user 隔离不变；新增 t9_8–t9_11 四条测试。未做：FTS5、真实库耗时、前端联调（默认过滤自动生效）。 [详情](#bug-102)                                                                                                 |
 
 <a id="bug-001"></a>
 
@@ -2438,16 +2438,17 @@ BUG-055（同一上游 #4331 原始入册）、BUG-056（飞书 post 富文本�
 - 复发判据：设置 `ctrlEnter` 后 Enter 仍发送（或 Ctrl+Enter 不发送）；刷新/重启后设置丢失；触屏设备 Enter 变成发送。
 - 关联：REQ-011（发送模式）；BUG-014（图片+文字队列）。
 
-### BUG-102 聊天搜索能力存在但缺 FTS/过滤（上游 #4283，P5-327 进行中）
+### BUG-102 聊天搜索已有入口但命中面过宽、无 FTS/过滤（上游 #4283）
 
 - 上游编号：#4283
 - 现象：会话内与跨会话搜索都已有入口，但大库下慢、命中面宽、会话内搜索把整段历史拉进渲染进程。
 - 复现：大消息量库中跨会话搜索关键词（观察 `/api/messages/search` 耗时）；或在长会话按 Ctrl/Cmd+F。
 - 根因（P5-326 只读评估）：跨会话 `GET /api/messages/search` 用 `m.content LIKE '%kw%'` + COUNT 双全扫（`crates/aionui-db/src/repository/sqlite_conversation.rs:1303-1380`），无 FTS5；`SearchMessagesQuery` 只有 keyword/page/page_size，无 `conversation_id`/类型/隐藏过滤；匹配的是 content JSON，工具参数/路径也会命中。会话内搜索由 `ConversationTitleMinimap` 通过 `loadAllConversationMessagesPaged` 全量加载后前端按问答文本过滤（`useMinimapPanel.ts`）。
-- 修复：**未修**，P5-327 进行中。
-- 验证：—
-- 复发判据：`/api/messages/search` 出现全表扫描（对照 FTS 方案前后耗时）；搜索结果包含 `hidden=1`、tool/thinking/plan 类型或工具 JSON 内的路径；会话内 Ctrl+F 触发对整段历史的分页拉取。
-- 关联：REQ-029（团队模板无直接关系）；P5-326 评估报告。
+- 修复（AionCore `1402e2bf`）：query 增加 `conversation_id`、`types`（逗号分隔，空值→None）、`include_hidden`（默认 false）；未传 `types` 时默认 `text/user/assistant`，显式传入可放开到 `tool_call`/`acp_tool_call`/`thinking`/`plan`；关键词按 `chars()` >200 返回 400 `keyword must be at most 200 characters`；仓储层新增 `SearchMessagesParams`，COUNT 与分页共用同一 WHERE（user 隔离 + LIKE + 可选会话 + `hidden=0` + `type IN (...)`）。
+- 验证：新增 `t9_8_default_search_drops_hidden_and_tool_rows`、`t9_9_explicit_types_include_tool_rows`、`t9_10_search_scopes_to_one_conversation`、`t9_11_overlong_keyword_is_rejected`；既有 `t9_7`（用户隔离）与 `t12_4`（SQL 注入）保持通过。conversation/db/api-types/cron 测试全绿、clippy/fmt 通过（Lead 实跑，本次回填未重跑）。真机未验。
+- 复发判据：默认搜索再次出现 hidden/工具/thinking/plan 行；`types=acp_tool_call` 等显式类型无效；>200 字符未返回 400 `keyword must be at most 200 characters`；`conversation_id` 指定后仍跨会话；`total` 与 `items` 过滤不一致；`include_hidden=true` 后 hidden 仍被排除。
+- 未做：FTS5/trigram 迁移、真实库耗时基线、前端联调（本次前端无需改动，默认过滤自动生效）。会话内搜索仍为前端全量加载后过滤。
+- 关联：BUG-096（同轮审计，附件性能）；P5-326 评估报告；详述 [bugs/BUG-102.md](./bugs/BUG-102.md)。
 
 ## 二、已完成（fixed / verified / wontfix）
 
