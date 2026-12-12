@@ -36,6 +36,14 @@ export type ConfigKeyMap = {
   'team.parallelColumns': number | undefined;
   /** Sending while the agent is busy: queue after the turn, or interject now. */
   'chat.sendMode': 'queue' | 'immediate' | undefined;
+  /**
+   * Which key sends a chat message.
+   *
+   * `enter` (default): Enter sends, Shift+Enter inserts a newline.
+   * `ctrlEnter`: Enter inserts a newline, Ctrl/Cmd+Enter sends.
+   * Touch-first devices ignore this and keep Enter as a newline.
+   */
+  'chat.sendKey': 'enter' | 'ctrlEnter' | undefined;
   'skillsMarket.enabled': boolean | undefined;
   'pet.enabled': boolean | undefined;
   'pet.size': number | undefined;

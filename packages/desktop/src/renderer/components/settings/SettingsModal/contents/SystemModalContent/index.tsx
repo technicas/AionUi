@@ -11,6 +11,7 @@ import AionScrollArea from '@/renderer/components/base/AionScrollArea';
 import FeedbackButton from '@/renderer/components/base/FeedbackButton';
 import LanguageSwitcher from '@/renderer/components/settings/LanguageSwitcher';
 import { useCrossSessionMessageEnabled } from '@/renderer/hooks/chat/useCrossSessionMessageEnabled';
+import { normalizeChatSendKey, useChatSendKey } from '@/renderer/hooks/chat/useChatSendKey';
 import { normalizeChatSendMode, useChatSendMode } from '@/renderer/hooks/chat/useChatSendMode';
 import {
   normalizeTeamParallelColumns,
@@ -63,6 +64,7 @@ const SystemModalContent: React.FC = () => {
   const [closeToTray, setCloseToTray] = useState(false);
   const [teamParallelColumns, setTeamParallelColumns] = useTeamParallelColumns();
   const [chatSendMode, setChatSendMode] = useChatSendMode();
+  const [chatSendKey, setChatSendKey] = useChatSendKey();
   const [gpuStatus, setGpuStatus] = useState<IGpuStatus | null>(null);
   const [notificationEnabled, setNotificationEnabled] = useState(true);
   const [cronNotificationEnabled, setCronNotificationEnabled] = useState(false);
@@ -493,6 +495,22 @@ const SystemModalContent: React.FC = () => {
           options={[
             { label: t('settings.chatSendModeQueue'), value: 'queue' },
             { label: t('settings.chatSendModeImmediate'), value: 'immediate' },
+          ]}
+        />
+      ),
+    },
+    {
+      key: 'chatSendKey',
+      label: t('settings.chatSendKey'),
+      description: t('settings.chatSendKeyDesc'),
+      component: (
+        <Select
+          value={chatSendKey}
+          onChange={(value) => setChatSendKey(normalizeChatSendKey(value))}
+          style={{ width: 180 }}
+          options={[
+            { label: t('settings.chatSendKeyEnter'), value: 'enter' },
+            { label: t('settings.chatSendKeyCtrlEnter'), value: 'ctrlEnter' },
           ]}
         />
       ),

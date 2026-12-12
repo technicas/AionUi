@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useChatSendKey } from './useChatSendKey';
 
 // Touch-first devices (phones, tablets) have no practical Shift+Enter on the
 // on-screen keyboard, so Enter must insert a newline there; the send button sends.
@@ -15,6 +16,9 @@ const isTouchPrimaryInput = (): boolean =>
 export const useCompositionInput = () => {
   const isComposing = useRef(false);
   const [isComposingState, setIsComposingState] = useState(false);
+  // 发送键配置（上游 #3668）：默认 enter 保持现状；ctrlEnter 需配合 Ctrl/Cmd。
+  // Configurable send key (upstream #3668); `enter` keeps the previous behaviour.
+  const [sendKey] = useChatSendKey();
 
   const compositionHandlers = {
     onCompositionStartCapture: () => {
@@ -33,11 +37,20 @@ export const useCompositionInput = () => {
       // the IME candidate, so the ref may already be false at this point.
       if (isComposing.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
       if (onKeyDownIntercept?.(e)) return;
-      if (e.key === 'Enter' && !e.shiftKey) {
-        if (isTouchPrimaryInput()) return;
-        e.preventDefault();
-        onEnterPress();
-      }
+      if (e.key !== 'Enter') return;
+      /**
+       * 触摸设备先于配置判断：软键盘没有可靠的 Shift/Ctrl，Enter 一律换行、按钮发送。
+       * 斜杠命令等拦截已在上面执行，所以菜单里的 Enter 接受逻辑不受影响。
+       *
+       * Touch-first wins over the setting: the on-screen keyboard has no reliable
+       * Shift/Ctrl, so Enter always inserts a newline and the send button sends. Menu
+       * intercepts ran above, so slash-command Enter acceptance is unaffected.
+       */
+      if (isTouchPrimaryInput()) return;
+      const shouldSend = sendKey === 'ctrlEnter' ? !e.shiftKey && Boolean(e.ctrlKey || e.metaKey) : !e.shiftKey;
+      if (!shouldSend) return;
+      e.preventDefault();
+      onEnterPress();
     };
   };
 

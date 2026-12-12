@@ -1433,6 +1433,10 @@
   "chatSendModeDesc": "Queue sends after the current turn. Inserting into the current turn works only when the agent supports it; otherwise the message is queued automatically.",
   "chatSendModeQueue": "Queue",
   "chatSendModeImmediate": "Insert into current turn",
+  "chatSendKey": "Send key",
+  "chatSendKeyDesc": "Which key sends a message. Shift+Enter always inserts a newline; on touch devices Enter inserts a newline and the send button sends.",
+  "chatSendKeyEnter": "Enter to send",
+  "chatSendKeyCtrlEnter": "Ctrl/Cmd+Enter to send",
   "crossSessionMessageDisabledBanner": "Cross-conversation messages are off, so the @@ conversation mention is unavailable.",
   "crossSessionMessageResume": "Turn back on",
   "crossSessionMessageUpdateFailed": "Failed to update the cross-conversation message setting"

@@ -1434,6 +1434,10 @@
   "chatSendModeDesc": "排队会等当前回合结束后发送；立即插入当前回合仅在 Agent 支持时可用，否则自动回退排队。",
   "chatSendModeQueue": "排队",
   "chatSendModeImmediate": "立即插入当前回合",
+  "chatSendKey": "发送快捷键",
+  "chatSendKeyDesc": "选择发送消息的快捷键。Shift+Enter 始终换行；触摸设备上 Enter 始终换行，由发送按钮发送。",
+  "chatSendKeyEnter": "Enter 发送",
+  "chatSendKeyCtrlEnter": "Ctrl/Cmd+Enter 发送",
   "crossSessionMessageDisabledBanner": "跨会话消息已关闭，输入框的 @@ 会话提及不可用。",
   "crossSessionMessageResume": "重新开启",
   "crossSessionMessageUpdateFailed": "跨会话消息设置更新失败"
