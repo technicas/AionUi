@@ -32,6 +32,27 @@
 | 2.2.2-fork.22 | 2026-12-12 | `c55c94de4` | `3e42f455`    | AionUi `173c73922..6291a0f4f`（BUG-084 相对链接/裸文档名、BUG-083/085 台账与档案、BUGFIXES/FEATURES 索引）+ 版本号提交；AionCore `4aa2a488..3e42f455`（9 提交）               | `e5b48f5c9d0e07b5ac97931dfb11097cdb9aba7b83d00e39e611dbefbf1cc230`（正式包，本地构建） |
 | 2.2.2-fork.23 | 2026-12-12 | `d46f9356f` | `951a822f`    | AionUi `6ecc552a1..1dd77000a`（BUG-086 自适应轮询、BUG-062/086/059/081 档案、通知格式）+ 版本号提交；AionCore `3e42f455..951a822f`（3 提交：BUG-086/062、teardown 串行化）    | `3d023a790edc37fa2c6a87472edd3203304ddf098bcbaedaab58da19c0d02053`（正式包，本地构建） |
 | 2.2.2-fork.24 | 2026-12-12 | `96a7fd4e9` | `f805debf`    | AionUi `70394cad5..552ba1a06`（6 个台账提交：BUG-061/065/076/082 档案、BUG-087/055 入册）+ 版本号提交；AionCore `951a822f..f805debf`（4 提交：BUG-076/082/061/065）           | `d65342733353de29c0a82d6182bfcad4228e58a43dac73ff165fbd6911dcd1a8`（正式包，本地构建） |
+| 2.2.2-fork.25 | 2026-12-13 | `a4d44414b` | `6723aec4`    | AionUi `96a7fd4e9..506060e1d`（11 提交：BUG-088 前端修复、BUG-088/089 档案、REQ-023/P5-277 台账）+ 版本号提交；AionCore `f805debf..6723aec4`（2 提交：BUG-089、P5-277）       | `b673065381de5a7127313c6a7161926b1d78f7eeace4a4af78fb2ad4faecbb7c`（正式包，本地构建） |
+
+## 2026-12-13
+
+### 00:03 正式包 2.2.2-fork.25（BUG-088 + BUG-089 + P5-277）
+
+- 基线：代码基线 `506060e1d` / 出包提交 `a4d44414b`（AionUi，本地，未推送）+ AionCore `6723aec4`（本地，未推送）
+- 内容：
+  - `d25bbadb`（AionCore）：BUG-089 `/compact` 进程重启后恢复一次被中断的压缩；latch 按生效置位，静默失败重试预算 2 次（`compact: re-scheduling a pending compaction from a previous process`、`compact: silent failure retry budget exhausted`、`compact: terminal without a usage drop`）
+  - `6723aec4`（AionCore）：P5-277 占用达到起始阈值（≥60%）后每个回合结束都询问压缩，step 默认 0
+  - `9642bb2d2`（AionUi）：BUG-088 漏掉回合终态后清理团队 30s 心跳与 ACP 30s 复核的残留 running/计时器
+  - `824e265e8`、`2d51ccbc0`、`9d597b80f`、`a5bfadd58`、`5a9a4b430`、`506060e1d`、`22c1841ad`：BUG-088/089 档案与 REQ-023 行为调整台账
+- 版本：根 `package.json` → `2.2.2-fork.25`（提交 `a4d44414b`）
+- 安装包：`D:\AionUi\.build\pack-out-p1090\AionUi-2.2.2-fork.25-win-x64.exe` 193,044,778 B
+- sha256：`b673065381de5a7127313c6a7161926b1d78f7eeace4a4af78fb2ad4faecbb7c`
+- 打包内 aioncore：`e2e0da7caee06900475007844105d15fdcb2355b96d3daa76a47ecc842708ea6`（100,064,256 B；bundle p188 由 HEAD `6723aec4` 重建：cargo 3m49s、0 warning；`--version` 输出 0.2.2；managed-resources 沿用 p187，node 24.11.0）
+- 迁移：45 个迁移文件（`ls crates/aionui-db/migrations/*.sql | wc -l`），本包无新增迁移
+- 包内验证（实际输出）：三条 compact 日志各 ×1；latest.yml / 主程序 FileVersion / asar `package.json` 均 `2.2.2-fork.25`
+- 前端 BUG-088 判据：`9642bb2d2` 经 `git merge-base --is-ancestor` 确认为出包提交祖先；`out/renderer/index.html` 构建于 23:58:33（提交时间 23:20:06 之后），`app.asar` 打包于 23:59:43
+- 构建说明：安装包用 WMI 脱离回合的 cmd→node 进程构建，日志 `%TEMP%/aionui-fork25-nsis.log` 含 `✅ Build completed!`，完成标记 `aionui-fork25-nsis.exit` = `exit=0`
+- App：本轮未在构建前另存 `D:\AionUi\App` 快照（未核对 diff）；构建流程未包含任何对 App 的写入操作
 
 ## 2026-12-12
 
