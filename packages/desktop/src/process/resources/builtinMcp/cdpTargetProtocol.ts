@@ -63,10 +63,33 @@ export type CdpDecision =
   | {
       kind: 'reply-and-emit';
       payload: Record<string, unknown>;
+      /**
+       * true 表示先发 emit 事件、再发 reply；缺省是 reply 先行。
+       *
+       * 只有浏览器级 Target.setAutoAttach 需要倒序：Chromium 在命令处理过程中就把
+       * attachedToTarget 发给对端，回包在其后（target_handler.cc 的
+       * SetAutoAttachInternal → AutoAttach → Session::Attach → frontend_->AttachedToTarget，
+       * sendSuccess 回调最后才执行）。puppeteer 的 TargetManager.initialize() 一收到回包就
+       * resolve，于是回包先行会让 puppeteer.connect() 在页面进入 attachedTargets 之前返回，
+       * chrome-devtools-mcp 紧接着拍的 pages 快照就是空的（上游 #4344）。
+       *
+       * true emits the events before the reply. Only the browser-level Target.setAutoAttach
+       * needs this inversion: Chromium dispatches attachedToTarget while handling the command
+       * (SetAutoAttachInternal → AutoAttach → Session::Attach → frontend_->AttachedToTarget)
+       * and only then invokes the success callback. puppeteer's TargetManager.initialize()
+       * resolves on the reply, so reply-first returns from puppeteer.connect() before the page
+       * is attached and chrome-devtools-mcp snapshots zero pages (upstream #4344).
+       */
+      emitBeforeReply?: boolean;
       emit: Array<{ method: string; params: Record<string, unknown> }>;
     }
   | { kind: 'forward' }
   | { kind: 'error'; message: string };
+
+/** 一条连接上按发送顺序排列的出站帧。/ Outbound frames in send order for one connection. */
+export type OutboundFrame =
+  | { kind: 'reply'; payload: Record<string, unknown> }
+  | { kind: 'event'; method: string; params: Record<string, unknown> };
 
 export const buildTargetInfo = (title: string, url: string): TargetInfo => ({
   targetId: SINGLE_TARGET_ID,
@@ -188,6 +211,8 @@ export const decideCdpCommand = (req: CdpRequest, getTargetInfo: () => TargetInf
       return {
         kind: 'reply-and-emit',
         payload: {},
+        // 先发事件再回包；理由见 CdpDecision.emitBeforeReply。/ Emit first; see above.
+        emitBeforeReply: true,
         emit: [
           {
             method: 'Target.attachedToTarget',
@@ -257,6 +282,74 @@ export const decideCdpCommand = (req: CdpRequest, getTargetInfo: () => TargetInf
     default:
       return { kind: 'forward' };
   }
+};
+
+/**
+ * 把本地应答决定展开成按发送顺序排列的出站帧，并在此维护「同一 sessionId 只宣布一次
+ * attachedToTarget」的约束。纯函数，便于单测钉住顺序（cdpBridge 在单测环境里拉不起来）。
+ *
+ * 顺序规则：默认 reply 先行；只有声明了 emitBeforeReply 的决定（浏览器级 setAutoAttach）
+ * 先发事件再回包，理由见 CdpDecision 上的注释。
+ *
+ * Expands a local decision into ordered outbound frames and enforces the
+ * "announce attachedToTarget at most once per sessionId" constraint here. Pure, so tests can
+ * pin the ordering (cdpBridge cannot load under the unit-test environment). Reply-first by
+ * default; emitBeforeReply inverts it for the browser-level setAutoAttach only.
+ */
+export const buildOutboundFrames = (
+  decision: Extract<CdpDecision, { kind: 'reply' | 'reply-and-emit' }>,
+  announcedSessions: Set<string>
+): OutboundFrame[] => {
+  const reply: OutboundFrame = { kind: 'reply', payload: decision.payload };
+  if (decision.kind === 'reply') return [reply];
+
+  const events: OutboundFrame[] = [];
+  for (const evt of decision.emit) {
+    /**
+     * 同一个 sessionId 只宣布一次 attachedToTarget —— 重复宣布会让 puppeteer 换掉
+     * 会话对象，把调用方手里的 handle 变成孤儿。
+     *
+     * puppeteer 的 Connection.onMessage 收到 attachedToTarget 时无条件
+     * `new CdpCDPSession(...)` 再 `#sessions.set(sessionId, session)`（cdp/Connection.js）。
+     * 它不检查这个 sessionId 是否已经存在，于是第二次宣布会用一个全新对象覆盖旧的，
+     * 而新对象带着一份空的 CallbackRegistry。
+     *
+     * 这正是致命之处：setAutoAttach 已经宣布过一次，attachToTarget 再宣布一次，
+     * 调用方（TargetManager / 任何持有 CDPSession 的代码）手上那个 handle 就指向了被
+     * 换掉的旧对象。它 send() 出去的命令 id 登记在旧 registry 里，回包却按 sessionId
+     * 被路由到新对象的 registry —— 那里查无此 id，resolve/reject 静默 return，
+     * Promise 永不 settle，最后以 protocolTimeout 的形式浮现。
+     *
+     * 真实 Chrome 不会重复宣布已附加的会话，所以这是本伪装层特有的问题。
+     *
+     * Announce attachedToTarget at most once per sessionId: re-announcing makes puppeteer
+     * swap out the session object and orphans handles the caller already holds.
+     *
+     * On attachedToTarget, puppeteer's Connection.onMessage unconditionally constructs a
+     * new CdpCDPSession and does `#sessions.set(sessionId, session)` — it never checks
+     * whether that sessionId already exists, so a second announcement replaces the old
+     * object with a fresh one carrying an EMPTY CallbackRegistry.
+     *
+     * That is the fatal part: setAutoAttach already announced once, so announcing again on
+     * attachToTarget leaves the caller holding the replaced object. Commands it sends
+     * register their id in the old registry, while replies are routed by sessionId into the
+     * new object's registry, which has no such id — resolve/reject silently returns and the
+     * promise never settles, surfacing later as a protocolTimeout.
+     *
+     * Real Chrome does not re-announce an already-attached session, so this is specific to
+     * this emulation layer.
+     */
+    if (evt.method === 'Target.attachedToTarget') {
+      const announcedId = (evt.params as { sessionId?: string }).sessionId;
+      if (typeof announcedId === 'string') {
+        if (announcedSessions.has(announcedId)) continue;
+        announcedSessions.add(announcedId);
+      }
+    }
+    events.push({ kind: 'event', method: evt.method, params: evt.params });
+  }
+
+  return decision.emitBeforeReply ? [...events, reply] : [reply, ...events];
 };
 
 /**

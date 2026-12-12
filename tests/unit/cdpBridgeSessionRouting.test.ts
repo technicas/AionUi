@@ -45,6 +45,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SINGLE_SESSION_ID,
   SINGLE_TARGET_ID,
+  buildOutboundFrames,
   buildTargetInfo,
   decideCdpCommand,
   isAcceptableSessionId,
@@ -225,5 +226,104 @@ describe('cdpBridge reply shape — sessionId must be echoed', () => {
      */
     const reply = buildErrorReply(1, 'nope', undefined);
     expect('sessionId' in reply).toBe(false);
+  });
+});
+
+/**
+ * 上游 #4344：浏览器级 setAutoAttach 必须**先**发 attachedToTarget、**后**回 reply。
+ *
+ * 依据链：
+ *  - Chromium `content/browser/devtools/protocol/target_handler.cc`：
+ *    `SetAutoAttachInternal` 把 `sendSuccess` 作为 callback 交给 `AddClient`，而 `AddClient`
+ *    会先对已有目标调用 `AutoAttach()` → `Session::Attach()`，后者同步执行
+ *    `frontend_->AttachedToTarget(...)`；callback 在那之后才跑。所以真实 Chrome 在
+ *    setAutoAttach 回包之前就已把 attachedToTarget 发出去。
+ *  - puppeteer 24.36.1 `cdp/TargetManager.js`：`initialize()` 只 `await send('Target.setAutoAttach')`
+ *    就置 `#initialAttachDone` 并 resolve `#initializeDeferred`；`browser.pages()` 读的是
+ *    `#attachedTargetsByTargetId`，只有 attachedToTarget 才会填充。回包先到 ⇒
+ *    `puppeteer.connect()` 提前返回，chrome-devtools-mcp 0.16.0 的 `McpContext.#init()`
+ *    立刻 `createPagesSnapshot()`，看到 0 页（"No page selected"）。
+ *
+ * Upstream #4344: the browser-level setAutoAttach must emit attachedToTarget BEFORE replying.
+ * Chromium's target_handler.cc dispatches AttachedToTarget inside Session::Attach() while
+ * handling the command and only then invokes the success callback; puppeteer's
+ * TargetManager.initialize() resolves as soon as the reply arrives, so a reply-first bridge
+ * leaves browser.pages() empty when chrome-devtools-mcp snapshots pages right after connect.
+ */
+const frameKinds = (frames: ReturnType<typeof buildOutboundFrames>) => frames.map((f) => f.kind);
+
+describe('cdpBridge outbound order — setAutoAttach emits before reply (#4344)', () => {
+  const browserLevelAutoAttach = () =>
+    decideCdpCommand(
+      { id: 1, method: 'Target.setAutoAttach', params: { autoAttach: true, flatten: true } },
+      targetInfo
+    );
+
+  it('emits attachedToTarget before the reply for the browser-level setAutoAttach', () => {
+    const decision = browserLevelAutoAttach();
+    expect(decision.kind).toBe('reply-and-emit');
+    if (decision.kind !== 'reply-and-emit') return;
+
+    const frames = buildOutboundFrames(decision, new Set<string>());
+    expect(frameKinds(frames)).toEqual(['event', 'reply']);
+    expect(frames[0]).toMatchObject({ kind: 'event', method: 'Target.attachedToTarget' });
+  });
+
+  it('keeps reply-first for every other reply-and-emit command', () => {
+    /**
+     * setDiscoverTargets 与 attachToTarget 的既有顺序不能动：puppeteer 靠 setDiscoverTargets
+     * 的回包继续初始化，attachToTarget 的 sessionId 也只在回包里。
+     *
+     * The other two reply-and-emit commands must keep reply-first: puppeteer continues its
+     * initialization on the setDiscoverTargets reply, and attachToTarget carries the
+     * sessionId only in its reply.
+     */
+    const discover = decideCdpCommand(
+      { id: 2, method: 'Target.setDiscoverTargets', params: { discover: true } },
+      targetInfo
+    );
+    expect(discover.kind).toBe('reply-and-emit');
+    if (discover.kind === 'reply-and-emit') {
+      expect(frameKinds(buildOutboundFrames(discover, new Set<string>()))).toEqual(['reply', 'event']);
+    }
+
+    const attach = decideCdpCommand(
+      { id: 3, method: 'Target.attachToTarget', params: { targetId: SINGLE_TARGET_ID } },
+      targetInfo
+    );
+    expect(attach.kind).toBe('reply-and-emit');
+    if (attach.kind === 'reply-and-emit') {
+      expect(frameKinds(buildOutboundFrames(attach, new Set<string>()))).toEqual(['reply', 'event']);
+    }
+
+    const plain = decideCdpCommand({ id: 4, method: 'Target.getTargets' }, targetInfo);
+    expect(plain.kind).toBe('reply');
+    if (plain.kind === 'reply') {
+      expect(frameKinds(buildOutboundFrames(plain, new Set<string>()))).toEqual(['reply']);
+    }
+  });
+
+  it('still suppresses the second attachedToTarget for an already-announced session', () => {
+    const announced = new Set<string>();
+    const frames: ReturnType<typeof buildOutboundFrames> = [];
+
+    const autoAttach = browserLevelAutoAttach();
+    if (autoAttach.kind === 'reply-and-emit') frames.push(...buildOutboundFrames(autoAttach, announced));
+
+    const attach = decideCdpCommand(
+      { id: 2, method: 'Target.attachToTarget', params: { targetId: SINGLE_TARGET_ID } },
+      targetInfo
+    );
+    if (attach.kind === 'reply-and-emit') frames.push(...buildOutboundFrames(attach, announced));
+
+    expect(frames.filter((f) => f.kind === 'event' && f.method === 'Target.attachedToTarget')).toHaveLength(1);
+    expect(frameKinds(frames)).toEqual(['event', 'reply', 'reply']);
+  });
+
+  it('announces again on a fresh connection, which has its own empty set', () => {
+    const decision = browserLevelAutoAttach();
+    if (decision.kind !== 'reply-and-emit') return;
+    const frames = buildOutboundFrames(decision, new Set<string>());
+    expect(frames.some((f) => f.kind === 'event' && f.method === 'Target.attachedToTarget')).toBe(true);
   });
 });

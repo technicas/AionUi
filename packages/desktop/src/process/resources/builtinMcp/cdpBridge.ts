@@ -25,6 +25,7 @@ import { webContents, type Debugger, type WebContents } from 'electron';
 import {
   SINGLE_SESSION_ID,
   buildListPayload,
+  buildOutboundFrames,
   buildTargetInfo,
   buildVersionPayload,
   decideCdpCommand,
@@ -208,51 +209,20 @@ const handleSocketMessage = async (ws: WebSocket, raw: string, announcedSessions
   }
 
   if (decision.kind === 'reply' || decision.kind === 'reply-and-emit') {
-    ws.send(JSON.stringify({ id, result: decision.payload, sessionId }));
-    if (decision.kind === 'reply-and-emit') {
-      for (const evt of decision.emit) {
-        /**
-         * 同一个 sessionId 只宣布一次 attachedToTarget —— 重复宣布会让 puppeteer 换掉
-         * 会话对象，把调用方手里的 handle 变成孤儿。
-         *
-         * puppeteer 的 Connection.onMessage 收到 attachedToTarget 时无条件
-         * `new CdpCDPSession(...)` 再 `#sessions.set(sessionId, session)`（cdp/Connection.js）。
-         * 它不检查这个 sessionId 是否已经存在，于是第二次宣布会用一个全新对象覆盖旧的，
-         * 而新对象带着一份空的 CallbackRegistry。
-         *
-         * 这正是致命之处：setAutoAttach 已经宣布过一次，attachToTarget 再宣布一次，
-         * 调用方（TargetManager / 任何持有 CDPSession 的代码）手上那个 handle 就指向了被
-         * 换掉的旧对象。它 send() 出去的命令 id 登记在旧 registry 里，回包却按 sessionId
-         * 被路由到新对象的 registry —— 那里查无此 id，resolve/reject 静默 return，
-         * Promise 永不 settle，最后以 protocolTimeout 的形式浮现。
-         *
-         * 真实 Chrome 不会重复宣布已附加的会话，所以这是本伪装层特有的问题。
-         *
-         * Announce attachedToTarget at most once per sessionId: re-announcing makes puppeteer
-         * swap out the session object and orphans handles the caller already holds.
-         *
-         * On attachedToTarget, puppeteer's Connection.onMessage unconditionally constructs a
-         * new CdpCDPSession and does `#sessions.set(sessionId, session)` — it never checks
-         * whether that sessionId already exists, so a second announcement replaces the old
-         * object with a fresh one carrying an EMPTY CallbackRegistry.
-         *
-         * That is the fatal part: setAutoAttach already announced once, so announcing again on
-         * attachToTarget leaves the caller holding the replaced object. Commands it sends
-         * register their id in the old registry, while replies are routed by sessionId into the
-         * new object's registry, which has no such id — resolve/reject silently returns and the
-         * promise never settles, surfacing later as a protocolTimeout.
-         *
-         * Real Chrome does not re-announce an already-attached session, so this is specific to
-         * this emulation layer.
-         */
-        if (evt.method === 'Target.attachedToTarget') {
-          const announcedId = (evt.params as { sessionId?: string }).sessionId;
-          if (typeof announcedId === 'string') {
-            if (announcedSessions.has(announcedId)) continue;
-            announcedSessions.add(announcedId);
-          }
-        }
-        ws.send(JSON.stringify({ method: evt.method, params: evt.params }));
+    /**
+     * 帧顺序与「同一 sessionId 只宣布一次 attachedToTarget」都在 buildOutboundFrames 里，
+     * 这里是纯序列化：默认 reply 先行，浏览器级 setAutoAttach 例外（上游 #4344，见
+     * CdpDecision.emitBeforeReply）。
+     *
+     * Ordering and the announce-once constraint live in buildOutboundFrames; this only
+     * serialises. Reply-first by default, the browser-level setAutoAttach excepted (upstream
+     * #4344, see CdpDecision.emitBeforeReply).
+     */
+    for (const frame of buildOutboundFrames(decision, announcedSessions)) {
+      if (frame.kind === 'reply') {
+        ws.send(JSON.stringify({ id, result: frame.payload, sessionId }));
+      } else {
+        ws.send(JSON.stringify({ method: frame.method, params: frame.params }));
       }
     }
     return;
