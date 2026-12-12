@@ -98,6 +98,18 @@ const isTeamWorkProcessing = (work?: ITeamSlotWork): boolean => {
   return work?.state === 'queued' && getTeamWorkQueuedCount(work) > 0;
 };
 
+/**
+ * BUG-088: slot work bound to a run the view no longer tracks is residual state
+ * from a superseded run (its terminal slot event was missed). It must not keep
+ * the spinner, the queued hint or the elapsed timer alive; the next run-state
+ * reconcile drops it from the source of truth.
+ */
+const isResidualWorkFromSupersededRun = (work: ITeamSlotWork | undefined, runView: TeamRunViewState): boolean => {
+  const activeRunId = runView.activeRun?.team_run_id;
+  const workRunId = work?.team_run_id;
+  return Boolean(activeRunId && workRunId && activeRunId !== workRunId);
+};
+
 export const buildTeamWorkStatusText = (
   work: ITeamSlotWork | undefined,
   format: TeamWorkStatusTextFormatters
@@ -191,16 +203,19 @@ export const buildTeamSendRuntime = ({
 }: BuildTeamSendRuntimeOptions): TeamSendBoxRuntime => {
   const work = runView.slotWorkBySlot[slot_id];
   const queuedCount = getTeamWorkQueuedCount(work);
+  const residualWork = isResidualWorkFromSupersededRun(work, runView);
   const fatalBlock = work?.blocked_reason ? FATAL_BLOCK_REASONS.has(work.blocked_reason) : false;
   // Stopped session: force the recoverable-stopped shape — keep the gate open
   // and suppress the spinner, overriding any residual fatal block or active work.
   const effectiveFatalBlock = sessionStopped ? false : fatalBlock;
-  const loading = sessionStopped ? false : !fatalBlock && isTeamWorkProcessing(work);
+  const loading = sessionStopped ? false : !fatalBlock && !residualWork && isTeamWorkProcessing(work);
   return {
     loading,
-    queuedCount,
-    statusText,
-    startedAtMs: work?.active_turn_started_at_ms ?? null,
+    // Residual state from a superseded run is not worth showing: the queued
+    // hint and the elapsed clock would describe a turn that already ended.
+    queuedCount: residualWork && !sessionStopped ? 0 : queuedCount,
+    statusText: residualWork && !sessionStopped ? undefined : statusText,
+    startedAtMs: residualWork ? null : (work?.active_turn_started_at_ms ?? null),
     runtimeGate: {
       hydrated: true,
       canSendMessage: !effectiveFatalBlock,

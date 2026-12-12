@@ -654,6 +654,82 @@ describe('useTeamRunView', () => {
     expect(result.current.state.sessionStopped).toBe(false);
   });
 
+  it('clears_a_stale_active_run_when_the_backend_reports_no_processing_work', async () => {
+    const { result, unmount } = renderHook(() => useTeamRunView('team-1', { activeRunReconcileIntervalMs: 1_000 }));
+    await waitFor(() => expect(teamEventMocks.invoke.getRunState).toHaveBeenCalled());
+    const idleWork = slotWork('lead', { state: 'idle', queued_background_count: 0 });
+    teamEventMocks.invoke.getRunState.mockResolvedValue({
+      session_generation: 'generation-1',
+      active_run: null,
+      slot_work: [idleWork],
+    });
+    vi.useFakeTimers();
+
+    try {
+      const runUpdated = teamEventMocks.handlers.runUpdated as TeamRunHandler;
+      act(() =>
+        runUpdated(
+          runEvent({
+            slot_work: [
+              slotWork('lead', {
+                state: 'running',
+                active_turn_id: 'turn-1',
+                active_turn_started_at_ms: 1_000,
+                team_run_id: 'run-1',
+              }),
+            ],
+          })
+        )
+      );
+
+      // An active run is not heartbeated at the orphan interval: no extra call yet.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+      });
+      expect(teamEventMocks.invoke.getRunState).toHaveBeenCalledTimes(1);
+
+      // The heartbeat snapshot proves the run already ended: clear both the run
+      // and the stale slot work so the spinner and timer stop.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(600);
+      });
+      expect(result.current.state.activeRun).toBeUndefined();
+      expect(result.current.state.slotWorkBySlot.lead).toEqual(idleWork);
+    } finally {
+      unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps_the_active_run_spinner_while_the_backend_still_reports_processing', async () => {
+    const { result, unmount } = renderHook(() => useTeamRunView('team-1', { activeRunReconcileIntervalMs: 1_000 }));
+    await waitFor(() => expect(teamEventMocks.invoke.getRunState).toHaveBeenCalled());
+    const running = runEvent({
+      slot_work: [slotWork('lead', { state: 'running', active_turn_id: 'turn-1', active_turn_started_at_ms: 1_000 })],
+    });
+    teamEventMocks.invoke.getRunState.mockResolvedValue({
+      session_generation: 'generation-1',
+      active_run: running,
+      slot_work: running.slot_work,
+    });
+    vi.useFakeTimers();
+
+    try {
+      const runUpdated = teamEventMocks.handlers.runUpdated as TeamRunHandler;
+      act(() => runUpdated(running));
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+
+      expect(result.current.state.activeRun).toEqual(running);
+      expect(result.current.state.slotWorkBySlot.lead?.state).toBe('running');
+    } finally {
+      unmount();
+      vi.useRealTimers();
+    }
+  });
+
   it('applied_active_run_event_self_heals_the_session_stopped_flag', () => {
     const { result } = renderHook(() => useTeamRunView('team-1'));
     const sessionStatus = teamEventMocks.handlers.sessionStatusChanged as SessionStatusHandler;

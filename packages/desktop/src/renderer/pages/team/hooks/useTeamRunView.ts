@@ -19,6 +19,14 @@ const TERMINAL_RUN_STATUSES = new Set<TeamRunStatus>(['completed', 'cancelled', 
 const TERMINAL_AGENT_STATUSES = new Set(['idle', 'completed', 'failed', 'dormant']);
 const ORPHAN_RECONCILE_DELAY_MS = 500;
 const AGENT_STATUS_RECONCILE_DELAY_MS = 250;
+/**
+ * BUG-088: an active run that already terminated on the backend (its terminal
+ * frame was missed) keeps the send box spinning forever, because a present
+ * `activeRun` used to short-circuit orphan reconciliation. While any slot still
+ * reports processing work, re-read the authoritative run-state at this low
+ * frequency even with an active run, so a stale run clears within one interval.
+ */
+export const ACTIVE_RUN_RECONCILE_MS = 30_000;
 
 export type TeamRunViewState = {
   activeRun?: TeamRunViewRun;
@@ -89,8 +97,14 @@ const mergeSlotWork = (
   ...indexSlotWork(incoming),
 });
 
-const hasOrphanedProcessingWork = (state: TeamRunViewState): boolean => {
-  if (state.activeRun || state.sessionStopped) return false;
+/**
+ * BUG-088: whether any slot still claims processing work. Deliberately ignores
+ * `activeRun` — a residual active run is exactly the state that must be
+ * reconciled away. A stopped session is excluded: the send box already
+ * suppresses its spinner and the backend reclaimed the session.
+ */
+const hasProcessingSlotWork = (state: TeamRunViewState): boolean => {
+  if (state.sessionStopped) return false;
   return Object.values(state.slotWorkBySlot).some(
     (work) =>
       work &&
@@ -103,7 +117,13 @@ const hasOrphanedProcessingWork = (state: TeamRunViewState): boolean => {
   );
 };
 
-export const useTeamRunView = (team_id: string) => {
+type UseTeamRunViewOptions = {
+  /** Test seam for the active-run heartbeat; production uses ACTIVE_RUN_RECONCILE_MS. */
+  activeRunReconcileIntervalMs?: number;
+};
+
+export const useTeamRunView = (team_id: string, options?: UseTeamRunViewOptions) => {
+  const activeRunReconcileIntervalMs = options?.activeRunReconcileIntervalMs ?? ACTIVE_RUN_RECONCILE_MS;
   const [state, setState] = useState<TeamRunViewState>(emptyState);
   const reconcileSeq = useRef(0);
   const liveEventVersion = useRef(0);
@@ -284,23 +304,31 @@ export const useTeamRunView = (team_id: string) => {
   // A terminal run can legitimately carry one last running slot snapshot while
   // run-less trailing work finishes. If its final slot event is missed, poll the
   // authoritative snapshot at a bounded interval until the orphaned busy shape
-  // clears. One timer per render avoids overlapping requests.
+  // clears. BUG-088: a *present* active run must not skip this — a missed
+  // terminal frame leaves a stale run whose spinner never clears — so an active
+  // run is re-checked at the low-frequency heartbeat instead of the orphan
+  // interval. One timer per render avoids overlapping requests.
   useEffect(() => {
-    if (!hasOrphanedProcessingWork(state)) return;
+    if (!hasProcessingSlotWork(state)) return;
+    const heartbeat = Boolean(state.activeRun);
+    const intervalMs = heartbeat ? activeRunReconcileIntervalMs : ORPHAN_RECONCILE_DELAY_MS;
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    const reconcileOrphan = async () => {
-      const reconciled = await reconcile('orphaned-slot-work');
-      if (!cancelled && reconciled !== 'applied') {
-        retryTimer = setTimeout(() => void reconcileOrphan(), ORPHAN_RECONCILE_DELAY_MS);
+    const reconcileWhileProcessing = async () => {
+      const reconciled = await reconcile(heartbeat ? 'active-run-heartbeat' : 'orphaned-slot-work');
+      if (cancelled) return;
+      if (reconciled !== 'applied') {
+        retryTimer = setTimeout(() => void reconcileWhileProcessing(), intervalMs);
       }
+      // An applied snapshot re-renders this effect, which reschedules the next
+      // check; only superseded/failed requests need an explicit retry.
     };
-    retryTimer = setTimeout(() => void reconcileOrphan(), ORPHAN_RECONCILE_DELAY_MS);
+    retryTimer = setTimeout(() => void reconcileWhileProcessing(), intervalMs);
     return () => {
       cancelled = true;
       if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [reconcile, state]);
+  }, [activeRunReconcileIntervalMs, reconcile, state]);
 
   useEffect(() => {
     let agentStatusReconcileTimer: ReturnType<typeof setTimeout> | undefined;

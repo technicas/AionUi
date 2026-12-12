@@ -184,6 +184,49 @@ describe('buildTeamSendRuntime', () => {
 
     expect(runtime.startedAtMs).toBeNull();
   });
+
+  it('drops residual processing work that belongs to a superseded run', () => {
+    // The tracked run moved on to run-2, but this slot still carries the
+    // previous run's running snapshot (its terminal slot event was missed).
+    const staleWork = work({
+      state: 'running',
+      queued_foreground_count: 1,
+      active_turn_id: 'turn-old',
+      active_turn_started_at_ms: 1_700_000_000_000,
+      team_run_id: 'run-0',
+    });
+    const staleView = view(staleWork);
+    const runtime = buildTeamSendRuntime({
+      slot_id: 'lead',
+      runView: {
+        ...staleView,
+        activeRun: { ...staleView.activeRun!, team_run_id: 'run-2' },
+      },
+      statusText: 'Processing… 1 queued',
+    });
+
+    expect(runtime.loading).toBe(false);
+    expect(runtime.startedAtMs).toBeNull();
+    expect(runtime.statusText).toBeUndefined();
+  });
+
+  it('keeps processing work for the tracked run', () => {
+    const slotWork = work({
+      state: 'running',
+      active_turn_id: 'turn-1',
+      active_turn_started_at_ms: 1_700_000_000_000,
+      team_run_id: 'run-1',
+    });
+    const runtime = buildTeamSendRuntime({
+      slot_id: 'lead',
+      runView: view(slotWork),
+      statusText: 'Processing…',
+    });
+
+    expect(runtime.loading).toBe(true);
+    expect(runtime.startedAtMs).toBe(1_700_000_000_000);
+    expect(runtime.statusText).toBe('Processing…');
+  });
 });
 
 describe('buildTeamWorkStatusText', () => {

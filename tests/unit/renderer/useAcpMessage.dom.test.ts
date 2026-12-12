@@ -655,6 +655,57 @@ describe('useAcpMessage', () => {
     expect(result.current.turnStartedAtMs).toBe(500_000);
     nowSpy2.mockRestore();
   });
+
+  it('clears a running turn when the backend recheck reports it idle', async () => {
+    // The finish frame was lost (e.g. a subscription gap), so the UI only has
+    // its hydration snapshot saying the turn is processing. The low-frequency
+    // recheck must notice the backend already went idle and clear the spinner.
+    vi.mocked(getConversationOrNull).mockResolvedValue({ runtime: { is_processing: true } } as never);
+    vi.useFakeTimers();
+
+    try {
+      const { result, unmount } = renderHook(() => useAcpMessage('conv-1'));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.hasHydratedRunningState).toBe(true);
+      expect(result.current.running).toBe(true);
+      expect(result.current.aiProcessing).toBe(true);
+
+      vi.mocked(getConversationOrNull).mockResolvedValue({ runtime: { is_processing: false } } as never);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+
+      expect(result.current.running).toBe(false);
+      expect(result.current.aiProcessing).toBe(false);
+      expect(result.current.turnStartedAtMs).toBeNull();
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps a running turn while the backend recheck still reports processing', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue({ runtime: { is_processing: true } } as never);
+    vi.useFakeTimers();
+
+    try {
+      const { result, unmount } = renderHook(() => useAcpMessage('conv-1'));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.running).toBe(true);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      expect(result.current.running).toBe(true);
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('tokenUsageFromAcpUsage', () => {

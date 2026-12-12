@@ -93,6 +93,9 @@ export function tokenUsageFromAcpUsage(data: {
 
 const slashCommandsInFlight = new Map<string, Promise<SlashCommandItem[]>>();
 
+/** Low-frequency backend recheck while the UI believes a turn is running (BUG-088). */
+const RUNNING_RECHECK_MS = 30_000;
+
 function fetchAcpSlashCommands(conversation_id: string): Promise<SlashCommandItem[]> {
   const existing = slashCommandsInFlight.get(conversation_id);
   if (existing) return existing;
@@ -713,6 +716,40 @@ export const useAcpMessage = (
       cancelled = true;
     };
   }, [conversation_id]);
+
+  // BUG-088: a missed terminal frame (dropped `finish`, subscription gap or a
+  // stale hydration snapshot) leaves `running` set forever. While running,
+  // re-read the backend processing state at a low frequency and clear the
+  // spinner/clock as soon as the turn has actually ended.
+  useEffect(() => {
+    if (!running) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const recheck = async () => {
+      let processing = true;
+      try {
+        processing = isConversationProcessing(await getConversationOrNull(conversation_id));
+      } catch {
+        // Snapshot unavailable: keep the current state and retry next tick.
+      }
+      if (cancelled || !runningRef.current) return;
+      if (!processing) {
+        turnFinishedRef.current = true;
+        setRunning(false);
+        runningRef.current = false;
+        setAiProcessing(false);
+        aiProcessingRef.current = false;
+        markTurnEnded();
+        return;
+      }
+      timer = setTimeout(() => void recheck(), RUNNING_RECHECK_MS);
+    };
+    timer = setTimeout(() => void recheck(), RUNNING_RECHECK_MS);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [conversation_id, markTurnEnded, running]);
 
   // Fetch slash commands via HTTP after runtime ensure completes.
   // WebSocket push of available_commands arrives during warmup when no
