@@ -7,65 +7,89 @@
  * same search.
  */
 
-export type BudgetCode = 'budget_exceeded' | 'duplicate_query'
+export type BudgetCode = 'budget_exceeded' | 'duplicate_query';
 
 export class BudgetError extends Error {
-  readonly code: BudgetCode
+  readonly code: BudgetCode;
   constructor(code: BudgetCode, message: string) {
-    super(message)
-    this.name = 'BudgetError'
-    this.code = code
+    super(message);
+    this.name = 'BudgetError';
+    this.code = code;
   }
 }
 
-const WINDOW_MS = 10 * 60 * 1000
-const MAX_SEARCHES = 30
-const MAX_FETCHES = 20
+const WINDOW_MS = 10 * 60 * 1000;
+const MAX_SEARCHES = 30;
+const MAX_FETCHES = 20;
 
 function sweep(entries: number[], now: number): number[] {
-  return entries.filter((at) => now - at < WINDOW_MS)
+  return entries.filter((at) => now - at < WINDOW_MS);
 }
 
 export interface Budget {
-  takeSearch: () => void
-  takeFetch: () => void
+  takeSearch: () => void;
+  takeFetch: () => void;
+}
+
+/** Caps how many tool calls a single MCP connection may run at once (design: 3). */
+export function createSemaphore(max: number): { acquire: () => Promise<() => void> } {
+  let active = 0;
+  const waiters: Array<() => void> = [];
+  const release = (): void => {
+    active -= 1;
+    if (waiters.length > 0 && active < max) {
+      active += 1;
+      waiters.shift()?.();
+    }
+  };
+  return {
+    acquire: async () => {
+      if (active < max) {
+        active += 1;
+        return release;
+      }
+      await new Promise<void>((resolve) => waiters.push(resolve));
+      active += 1;
+      return release;
+    },
+  };
 }
 
 export function createBudget(now: () => number = Date.now): Budget {
-  let searches: number[] = []
-  let fetches: number[] = []
+  let searches: number[] = [];
+  let fetches: number[] = [];
 
   return {
     takeSearch: () => {
-      const at = now()
-      searches = sweep(searches, at)
+      const at = now();
+      searches = sweep(searches, at);
       if (searches.length >= MAX_SEARCHES) {
-        throw new BudgetError('budget_exceeded', `more than ${MAX_SEARCHES} searches in ${WINDOW_MS / 60000} minutes`)
+        throw new BudgetError('budget_exceeded', `more than ${MAX_SEARCHES} searches in ${WINDOW_MS / 60000} minutes`);
       }
-      searches.push(at)
+      searches.push(at);
     },
     takeFetch: () => {
-      const at = now()
-      fetches = sweep(fetches, at)
+      const at = now();
+      fetches = sweep(fetches, at);
       if (fetches.length >= MAX_FETCHES) {
-        throw new BudgetError('budget_exceeded', `more than ${MAX_FETCHES} fetches in ${WINDOW_MS / 60000} minutes`)
+        throw new BudgetError('budget_exceeded', `more than ${MAX_FETCHES} fetches in ${WINDOW_MS / 60000} minutes`);
       }
-      fetches.push(at)
+      fetches.push(at);
     },
-  }
+  };
 }
 
 function normalizeQuery(query: string): string {
-  return query.trim().toLowerCase().replace(/\s+/g, ' ')
+  return query.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 export interface SeenQueryOptions {
-  site?: string
-  freshness?: string
+  site?: string;
+  freshness?: string;
 }
 
 function queryKey(query: string, options?: SeenQueryOptions): string {
-  return [normalizeQuery(query), options?.site ?? '', options?.freshness ?? ''].join('\u0001')
+  return [normalizeQuery(query), options?.site ?? '', options?.freshness ?? ''].join('\u0001');
 }
 
 /**
@@ -74,36 +98,36 @@ function queryKey(query: string, options?: SeenQueryOptions): string {
  * A query is recorded only after a successful search.
  */
 export class SeenQueries {
-  private readonly seenAt = new Map<string, number>()
+  private readonly seenAt = new Map<string, number>();
 
   constructor(private readonly now: () => number = Date.now) {}
 
   private sweep(): void {
-    const at = this.now()
+    const at = this.now();
     for (const [key, recordedAt] of this.seenAt) {
-      if (at - recordedAt >= WINDOW_MS) this.seenAt.delete(key)
+      if (at - recordedAt >= WINDOW_MS) this.seenAt.delete(key);
     }
   }
 
   seen(query: string, options?: SeenQueryOptions): boolean {
-    this.sweep()
-    return this.seenAt.has(queryKey(query, options))
+    this.sweep();
+    return this.seenAt.has(queryKey(query, options));
   }
 
   record(query: string, options?: SeenQueryOptions): void {
-    this.sweep()
-    this.seenAt.set(queryKey(query, options), this.now())
+    this.sweep();
+    this.seenAt.set(queryKey(query, options), this.now());
   }
 
   /** Throw duplicate_query if already seen; do not record. */
   checkDuplicate(query: string, options?: SeenQueryOptions): void {
     if (this.seen(query, options)) {
-      throw new BudgetError('duplicate_query', `this query was already searched: ${normalizeQuery(query)}`)
+      throw new BudgetError('duplicate_query', `this query was already searched: ${normalizeQuery(query)}`);
     }
   }
 
   checkAndRecord(query: string, options?: SeenQueryOptions): void {
-    this.checkDuplicate(query, options)
-    this.record(query, options)
+    this.checkDuplicate(query, options);
+    this.record(query, options);
   }
 }

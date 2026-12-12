@@ -1,59 +1,63 @@
-import { describe, expect, it } from 'vitest'
-import { BudgetError, createBudget, SeenQueries } from '../../../../packages/desktop/src/process/resources/builtinMcp/websearch/budget'
-import { withBudget } from '../../../../packages/desktop/src/process/resources/builtinMcp/websearchServer'
+import { describe, expect, it } from 'vitest';
+import {
+  BudgetError,
+  createBudget,
+  SeenQueries,
+} from '../../../../packages/desktop/src/process/resources/builtinMcp/websearch/budget';
+import { withBudget } from '../../../../packages/desktop/src/process/resources/builtinMcp/websearchServer';
 
 function fakeClock(start = 1_000_000) {
-  let now = start
-  return { now: () => now, advance: (ms: number) => (now += ms) }
+  let now = start;
+  return { now: () => now, advance: (ms: number) => (now += ms) };
 }
 
 describe('search/fetch budget', () => {
   it('allows 30 searches per window and rejects the 31st', () => {
-    const budget = createBudget(fakeClock().now)
-    for (let i = 0; i < 30; i += 1) budget.takeSearch()
-    expect(() => budget.takeSearch()).toThrow(BudgetError)
+    const budget = createBudget(fakeClock().now);
+    for (let i = 0; i < 30; i += 1) budget.takeSearch();
+    expect(() => budget.takeSearch()).toThrow(BudgetError);
     try {
-      budget.takeSearch()
+      budget.takeSearch();
     } catch (error) {
-      expect((error as BudgetError).code).toBe('budget_exceeded')
+      expect((error as BudgetError).code).toBe('budget_exceeded');
     }
-  })
+  });
 
   it('allows 20 fetches per window and rejects the 21st', () => {
-    const budget = createBudget(fakeClock().now)
-    for (let i = 0; i < 20; i += 1) budget.takeFetch()
-    expect(() => budget.takeFetch()).toThrow(BudgetError)
-  })
+    const budget = createBudget(fakeClock().now);
+    for (let i = 0; i < 20; i += 1) budget.takeFetch();
+    expect(() => budget.takeFetch()).toThrow(BudgetError);
+  });
 
   it('resets after the 10 minute window', () => {
-    const clock = fakeClock()
-    const budget = createBudget(clock.now)
-    for (let i = 0; i < 30; i += 1) budget.takeSearch()
-    clock.advance(10 * 60 * 1000 + 1)
-    expect(() => budget.takeSearch()).not.toThrow()
-  })
-})
+    const clock = fakeClock();
+    const budget = createBudget(clock.now);
+    for (let i = 0; i < 30; i += 1) budget.takeSearch();
+    clock.advance(10 * 60 * 1000 + 1);
+    expect(() => budget.takeSearch()).not.toThrow();
+  });
+});
 
 describe('seen queries', () => {
   it('detects a normalized duplicate', () => {
-    const seen = new SeenQueries()
-    expect(seen.seen('RTX 5060 Ti')).toBe(false)
-    seen.record('RTX 5060 Ti')
-    expect(seen.seen('rtx   5060 ti')).toBe(true)
+    const seen = new SeenQueries();
+    expect(seen.seen('RTX 5060 Ti')).toBe(false);
+    seen.record('RTX 5060 Ti');
+    expect(seen.seen('rtx   5060 ti')).toBe(true);
     try {
-      seen.checkAndRecord('rtx 5060 ti')
-      throw new Error('expected duplicate_query')
+      seen.checkAndRecord('rtx 5060 ti');
+      throw new Error('expected duplicate_query');
     } catch (error) {
-      expect((error as BudgetError).code).toBe('duplicate_query')
+      expect((error as BudgetError).code).toBe('duplicate_query');
     }
-  })
+  });
 
   it('distinct queries pass', () => {
-    const seen = new SeenQueries()
-    seen.record('rtx 5060 ti')
-    expect(seen.seen('rtx 4070 ti super')).toBe(false)
-  })
-})
+    const seen = new SeenQueries();
+    seen.record('rtx 5060 ti');
+    expect(seen.seen('rtx 4070 ti super')).toBe(false);
+  });
+});
 
 describe('budgeted handlers', () => {
   const handlers = {
@@ -66,33 +70,69 @@ describe('budgeted handlers', () => {
       engine: '',
       citation: { title: '', url: '', fetched_at: '', engine: '' },
     }),
-  }
+  };
 
   it('rejects a repeated query before calling the backend', async () => {
-    const budgeted = withBudget(handlers)
-    await budgeted.search({ query: 'RTX 5060 Ti' })
-    await expect(budgeted.search({ query: 'rtx 5060 ti' })).rejects.toMatchObject({ code: 'duplicate_query' })
-  })
+    const budgeted = withBudget(handlers);
+    await budgeted.search({ query: 'RTX 5060 Ti' });
+    await expect(budgeted.search({ query: 'rtx 5060 ti' })).rejects.toMatchObject({ code: 'duplicate_query' });
+  });
 
   it('does not record a query whose search failed', async () => {
-    let attempts = 0
+    let attempts = 0;
     const budgeted = withBudget({
       ...handlers,
       search: async () => {
-        attempts += 1
-        if (attempts === 1) throw new Error('transient network failure')
-        return []
+        attempts += 1;
+        if (attempts === 1) throw new Error('transient network failure');
+        return [];
       },
-    })
-    await expect(budgeted.search({ query: 'same query' })).rejects.toThrow('transient')
-    await expect(budgeted.search({ query: 'same query' })).resolves.toEqual([])
-  })
+    });
+    await expect(budgeted.search({ query: 'same query' })).rejects.toThrow('transient');
+    await expect(budgeted.search({ query: 'same query' })).resolves.toEqual([]);
+  });
 
   it('treats site and freshness variants as different queries', () => {
-    const seen = new SeenQueries()
-    seen.record('rtx 5060 ti', { site: 'nvidia.com' })
-    expect(seen.seen('rtx 5060 ti', { site: 'nvidia.com' })).toBe(true)
-    expect(seen.seen('rtx 5060 ti', { site: 'tomshardware.com' })).toBe(false)
-    expect(seen.seen('rtx 5060 ti')).toBe(false)
-  })
-})
+    const seen = new SeenQueries();
+    seen.record('rtx 5060 ti', { site: 'nvidia.com' });
+    expect(seen.seen('rtx 5060 ti', { site: 'nvidia.com' })).toBe(true);
+    expect(seen.seen('rtx 5060 ti', { site: 'tomshardware.com' })).toBe(false);
+    expect(seen.seen('rtx 5060 ti')).toBe(false);
+  });
+});
+
+describe('concurrency cap', () => {
+  it('never runs more than 3 tool calls at once', async () => {
+    let active = 0;
+    let maxActive = 0;
+    const gate = () =>
+      new Promise<void>((resolve) => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        setTimeout(() => {
+          active -= 1;
+          resolve();
+        }, 5);
+      });
+    const budgeted = withBudget({
+      search: async () => {
+        await gate();
+        return [];
+      },
+      fetch: async () => {
+        await gate();
+        return {
+          title: '',
+          url: '',
+          text: '',
+          fetched_at: '',
+          engine: '',
+          citation: { title: '', url: '', fetched_at: '', engine: '' },
+        };
+      },
+    });
+
+    await Promise.all(Array.from({ length: 6 }, (_, index) => budgeted.search({ query: `q${index}` })));
+    expect(maxActive).toBeLessThanOrEqual(3);
+  });
+});
