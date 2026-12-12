@@ -312,13 +312,21 @@ async function ensureBootstrapMcpServersInDb(configFile: ConfigFile): Promise<vo
   const imageServer = buildBuiltinImageGenerationServer(imageEnvResolution, imageConfig);
   const defaultServers = buildDefaultMcpServers();
   const websearchServer = buildBuiltinWebsearchServer(getBuiltinMcpScriptPath(BUILTIN_WEBSEARCH_SCRIPT));
-  const missing = [...defaultServers, imageServer, websearchServer].filter(
+  // Seed the websearch row exactly once. Soft-deleted rows are invisible to
+  // listServers, so a name-based "missing" check would resurrect a row the user
+  // deliberately removed; the marker records that the first seeding already
+  // happened. Path drift is still repaired below for an existing row.
+  const websearchSeeded = backendPrefs['tools.websearchSeeded'] === true;
+  const missing = [...defaultServers, imageServer, ...(websearchSeeded ? [] : [websearchServer])].filter(
     (server) => !existingByName.has(server.name)
   );
   let imageServerUpdated = false;
 
   if (missing.length > 0) {
     await mcpService.batchImportServers.invoke({ servers: missing });
+  }
+  if (!websearchSeeded) {
+    await httpRequest<void>('PUT', '/api/settings/client', { 'tools.websearchSeeded': true });
   }
 
   const existingChromeDevtools = existingByName.get(BUILTIN_CHROME_DEVTOOLS_NAME);

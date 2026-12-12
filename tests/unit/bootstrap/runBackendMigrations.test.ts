@@ -216,3 +216,41 @@ describe('runBackendMigrations', () => {
     );
   });
 });
+
+describe('websearch seeding is one-shot', () => {
+  const importedNames = () =>
+    batchImportServersMock.mock.calls.flatMap(([payload]) =>
+      ((payload as { servers?: Array<{ name: string }> }).servers ?? []).map((server) => server.name)
+    );
+
+  it('seeds the websearch row on the first run and records the marker', async () => {
+    listServersMock.mockResolvedValue([imageServer()]);
+    httpRequestMock.mockImplementation(async (method: string, path: string) => {
+      if (method === 'GET' && path === '/api/settings/client') return {};
+      if (method === 'GET' && path === '/api/providers') return [provider];
+      return undefined;
+    });
+
+    await runBackendMigrations(configFile as never);
+
+    expect(importedNames()).toContain('aionui-websearch');
+    expect(httpRequestMock).toHaveBeenCalledWith(
+      'PUT',
+      '/api/settings/client',
+      expect.objectContaining({ 'tools.websearchSeeded': true })
+    );
+  });
+
+  it('does not resurrect a deleted websearch row after the marker is set', async () => {
+    listServersMock.mockResolvedValue([imageServer()]);
+    httpRequestMock.mockImplementation(async (method: string, path: string) => {
+      if (method === 'GET' && path === '/api/settings/client') return { 'tools.websearchSeeded': true };
+      if (method === 'GET' && path === '/api/providers') return [provider];
+      return undefined;
+    });
+
+    await runBackendMigrations(configFile as never);
+
+    expect(importedNames()).not.toContain('aionui-websearch');
+  });
+});

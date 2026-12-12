@@ -14,6 +14,8 @@ export type ClientBusinessSettingMap = {
   'mcp.config': IMcpServer[] | undefined;
   'tools.imageGenerationModel': ImageGenerationModelSetting | undefined;
   'tools.websearchDefaultMount': boolean | undefined;
+  /** One-shot marker: the built-in websearch MCP row has been seeded already. */
+  'tools.websearchSeeded': boolean | undefined;
   'tools.speechToText': SpeechToTextConfig | undefined;
   'acp.promptTimeout': number | undefined;
   'acp.agentIdleTimeout': number | undefined;
