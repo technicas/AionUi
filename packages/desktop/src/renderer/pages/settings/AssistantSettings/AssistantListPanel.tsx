@@ -349,7 +349,7 @@ const AssistantListPanel: React.FC<AssistantListPanelProps> = ({
     <div data-testid='assistant-list-shell' className='flex h-full min-h-0 flex-col overflow-hidden bg-transparent'>
       <div
         data-testid='assistant-list-header'
-        className={`sticky top-0 z-10 border-b border-border-2 bg-bg-0 ${isMobile ? 'px-8px py-12px' : 'px-18px py-18px'}`}
+        className={`sticky top-0 z-10 border-b border-border-2 bg-base ${isMobile ? 'px-8px py-12px' : 'px-18px py-18px'}`}
       >
         <div className='mx-auto w-full max-w-760px'>
           <div className={`flex gap-12px ${isMobile ? 'flex-col' : 'items-start justify-between'}`}>
