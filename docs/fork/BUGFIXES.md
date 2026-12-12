@@ -58,6 +58,7 @@
 | BUG-051 | buildWithBuilder 单测在 EPERM 时删除真实 out/ 且不恢复备份                 | 见 ISSUES [#bug-051](./ISSUES.md#bug-051) | 测试            | fixed                                            | —                 |
 | BUG-052 | aionrs 压缩后用量指示器不下降（协议 Usage 只含 input/output/ca             | 见详述                                    | 后端            | fixed（待真机验证）                              | ./bugs/BUG-052.md |
 | BUG-062 | 高频 ensure 期间 TeamMcpRebuild 杀掉运行中回合（上游 #4352）               | 见详述                                    | 后端            | fixed（单测验证，真机待验）                      | ./bugs/BUG-062.md |
+| BUG-059 | 删团队后成员进程成孤儿（上游 #4250）                                       | 见详述                                    | 后端            | fixed（单测验证，真机待验）                      | ./bugs/BUG-059.md |
 | BUG-002 | 渠道重启后不自恢复（AionPro）                                              | 见 ISSUES [#bug-002](./ISSUES.md#bug-002) | 后端（wontfix） | wontfix                                          | —                 |
 | BUG-003 | Markdown `picture/source` srcSet 可加载本地文件                            | 见 ISSUES [#bug-003](./ISSUES.md#bug-003) | 前端            | fixed                                            | —                 |
 | BUG-004 | integration 用例写死 macOS 路径导致 skip                                   | 见 ISSUES [#bug-004](./ISSUES.md#bug-004) | 测试            | fixed                                            | —                 |

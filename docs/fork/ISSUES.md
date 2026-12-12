@@ -4,7 +4,7 @@
 > 后续要做什么，从这里挑（优先「待处理」区）。
 
 - 类型：`需求` / `缺陷`
-- 状态：`open` / `fixing` / `fixed` / `verified` / `wontfix`
+- 状态：`open` / `fixing` / `fixed` / `verified` / `verified-clean`（本地核对无需修复）/ `wontfix`
 - 证据等级：**代码事实**（读过源码）/ **实测**（命令或运行结果）/ **推断**（未验证）
 
 ## 背景
@@ -93,7 +93,7 @@
 | BUG-056 | 缺陷 | 飞书语音转文字（post 富文本）被丢弃（上游 #4362）                                               | 高     | open                                                           | 上游 #4362；`crates/aionui-channel/src/plugins/lark/plugin.rs:904-910`（无 post 分支，回退 `[Unsupported message type: post]`）；事实（代码已核对；未复现）；建议：解析 post 节点提取纯文本；文件消息允许空文本 + 附件。 [详情](#bug-056)                                                                                                                                                                                                         |
 | BUG-057 | 缺陷 | 团队成员忽略助手固定权限，默认 YOLO/Full Access（上游 #4356）                                   | 高     | open                                                           | 上游 #4356；`crates/aionui-team/src/service/spawn_support.rs:866,1153`（合成助手硬编码 `default_permission_mode: "auto"`）；事实（部分）：硬编码已核对；自定义助手是否另有覆盖路径未核对；建议：继承助手固定权限；建团队时明确选择权限。 [详情](#bug-057)                                                                                                                                                                                         |
 | BUG-058 | 缺陷 | Windows claude.cmd 只把助手规则首行传给 Claude（上游 #4296）                                    | 高     | open                                                           | 上游 #4296；`crates/aionui-ai-agent/src/session_agent.rs:2644-2653`（.cmd 经 cmd.exe）；REQ-009 开关在 `feature_flags.rs:33-39` 但默认关闭；事实（调用路径已核对）；默认路径是否截断为推断；建议：默认启用首条消息注入，或改 stdin/文件传规则。 [详情](#bug-058)                                                                                                                                                                                  |
-| BUG-059 | 缺陷 | 删团队后成员 ACP 进程成孤儿；Hermes 队友缺 AIONUI\_\* 环境变量（上游 #4250）                    | 高     | open                                                           | 上游 #4250；环境注入见 `crates/aionui-ai-agent/src/types.rs:55-89`；未见 `AIONUI_SLOT/AGENT_ID` 常量；删除级联未定位；事实（部分）：注入机制已核对；级联与 ACP 继承未核对；建议：补删除级联终止；补 ACP 队员环境变量用例。 [详情](#bug-059)                                                                                                                                                                                                       |
+| BUG-059 | 缺陷 | 删团队后成员 ACP 进程成孤儿；Hermes 队友缺 AIONUI\_\* 环境变量（上游 #4250）                    | 高     | fixed（单测验证，真机待验）                                    | 上游 #4250；P5-255 修复 `951a822f`：`remove_team` 全程持 `add_agent_locks`（`service.rs:885-892`）、删除失败兜底 kill（`:901-921`）、删后 sweep（`:924-940`）；RED 2 + 回归 2，lib 546 + 集成 274 passed（提交记录）；环境变量：5 个变量足够，`SLOT_ID/AGENT_ID` 非 CLI 契约要求（`team_capabilities.rs:26`），Hermes shell 缺变量另归 BUG-065/#4267。 [详情](#bug-059)                                                                           |
 | BUG-060 | 缺陷 | 成员执行中被移除后 run 永久 running（上游 #4279）                                               | 高     | open                                                           | 上游 #4279；`crates/aionui-team/src/work_coordinator/coordinator.rs:1546`（已有 `slot_removed` 分类）；移除路径是否调用未核对；事实（部分）；建议：移除槽位时终态化在途 batch（reason=slot_removed）并补用例。 [详情](#bug-060)                                                                                                                                                                                                                   |
 | BUG-061 | 缺陷 | 团队 agent 约 30 分钟后僵尸：进程活、注册表空、Stop 无效（上游 #4374）                          | 高     | open                                                           | 上游 #4374；`crates/aionui-ai-agent/src/manager/process_registry.rs`（存在）；进程↔注册表对账未核对；推断（issue 描述；本地未复现）；建议：加心跳/对账与孤儿进程回收；消息丢弃上报 UI。 [详情](#bug-061)                                                                                                                                                                                                                                          |
 | BUG-062 | 缺陷 | 刷新用量仪表盘触发 ensure 风暴，TeamMcpRebuild 杀掉运行中回合（上游 #4352）                     | 高     | fixed（单测验证，真机待验）                                    | 上游 #4352；P5-253 修复 `24594144`：reserve 跳过 Running、attach kill 前二次校验、cleanup 跳过活跃回合、显式 restart 走 `attach_member_runtime_restart`（`session.rs:2779-2843`、`service.rs:1681-1697,1883-1897,2787`；attach kill 在 `provisioning.rs:560-567`）；RED 2 条 + 回归 2 条，lib 542 + 集成 274 passed；「仪表盘触发 ensure」本地未证实；已知限制：脏 Running 阻塞自动重建，需手动 restart。 [详情](#bug-062)                        |
@@ -115,7 +115,7 @@
 | BUG-078 | 缺陷 | Windows Antigravity hooks.json 转义错误，被迫用 YOLO（上游 #4317）                              | 低     | open                                                           | 上游 #4317；`crates/aionui-app/src/router/antigravity_hook.rs:183-198`（已加引号并有测试）；Windows verbatim 前缀未验证；事实（部分）；建议：Windows 真机验证 hooks.json 生成与转义。 [详情](#bug-078)                                                                                                                                                                                                                                            |
 | BUG-079 | 缺陷 | Pi 用 scoop shim 安装后被判定不可用（上游 #4329）                                               | 低     | open                                                           | 上游 #4329；未定位（agent 探测的 PATH/shim 解析未核对）；推断（未复现）；建议：探测识别 scoop shim/包装器，或允许用户手选路径。 [详情](#bug-079)                                                                                                                                                                                                                                                                                                  |
 | BUG-080 | 缺陷 | aionui-browser CDP bridge 先回 setAutoAttach 再发 attachedToTarget，MCP 看到 0 页（上游 #4344） | 低     | open                                                           | 上游 #4344；未定位（`cdpTargetProtocol.ts`/`cdpBridge.ts` 顺序未核对）；推断（未复现）；建议：按 CDP 规范先 emit `attachedToTarget` 再 reply。 [详情](#bug-080)                                                                                                                                                                                                                                                                                   |
-| BUG-081 | 缺陷 | ACP session/load 把全部历史以当前时间重复入库并刷屏（上游 #4383）                               | 低     | open                                                           | 上游 #4383；未定位（session/load 回放是否走静默恢复未核对）；推断（未复现）；建议：load 期间只恢复上下文，不落库不追加 UI；按原始 id/时间去重。 [详情](#bug-081)                                                                                                                                                                                                                                                                                  |
+| BUG-081 | 缺陷 | ACP session/load 把全部历史以当前时间重复入库并刷屏（上游 #4383）                               | 低     | verified-clean（本地已静默，无代码改动）                       | 上游 #4383；本地核对已静默：旧 ACP `load_session` 持 `ReplaySuppressionGuard`（`protocol/acp.rs:309,589-605`），flag 期间跳过 UI 广播、保留元数据（`:680-693`）；直连 Session Resume 设 `pending_resume_sid`（`acp_conn.rs:785-799`），回放期间不 `emit`（`:1072-1090`），load 响应关闭窗口（`:1363-1368`）；测试实跑 1+3 passed（后端记录，未重跑）；剩余风险：CLI 若在 load 响应后才发回放帧会漏（未验证，不猜测）。 [详情](#bug-081)           |
 | BUG-082 | 缺陷 | 团队内切模型后下一轮仍用旧模型（上游 #4392）                                                    | 低     | open                                                           | 上游 #4392；未定位（模型切换是否落到底层 runtime 未核对）；推断（未复现）；建议：切换后校验 runtime_confirmed 与下一次 spawn 的实际模型。 [详情](#bug-082)                                                                                                                                                                                                                                                                                        |
 | BUG-083 | 缺陷 | steer 已在本回合消费仍挡住 60% 压缩咨询（`user_input_during_turn` 语义偏差）                    | 中     | fixed（单测验证，真机待验）                                    | P5-238 诊断 + P5-240 修复 AionCore `6b5260d7`（lifecycle pending 计数替代 `user_input_during_turn`，`compact_policy.rs` 增加 skip 原因日志）；RED 2 条失败（`left:1 right:0` / `consultation was not dispatched`），GREEN `aionui-ai-agent --lib` 1044 passed；真机未复验。 [详情](#bug-083)                                                                                                                                                      |
 | BUG-084 | 缺陷 | 聊天内点击 Markdown 相对链接弹出空白 AionUi 窗口（不预览、不调系统程序）                        | 中     | fixed（单测验证，真机待验）                                    | 相对链接未被本地分类器识别（`normalizeLocalFileHrefToPath` 只认 file:/绝对路径），落入 `<a target=_blank>`；全仓无 setWindowOpenHandler，Electron 默认为新 URL 开 BrowserWindow → 白屏。`5edbd7837` 新增 `classifyMarkdownLink` 按文档目录解析并改走应用内预览/明确提示。 [详情](#bug-084)                                                                                                                                                        |
@@ -1612,12 +1612,16 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 ### BUG-059 删团队后成员 ACP 进程成孤儿；Hermes 队友缺 AIONUI\_\* 环境变量（上游 #4250）
 
 - 上游编号：#4250
-- 问题：删除团队/Lead 后队友会话与子进程未级联终止；Hermes 队员缺运行期环境变量。
-- 本地位置：环境注入见 `crates/aionui-ai-agent/src/types.rs:55-89`；未见 `AIONUI_SLOT/AGENT_ID` 常量；删除级联未定位
-- 证据等级：事实（部分）：注入机制已核对；级联与 ACP 继承未核对
+- 问题：删除团队/Lead 后队友会话与子进程未级联终止；Hermes 队员 shell 缺运行期环境变量。
+- 本地位置：`crates/aionui-team/src/service.rs:880-956`（`remove_team`：成员锁 `885-892`、删除失败兜底 `901-921`、删后 sweep `924-940`）；删除钩子 `crates/aionui-ai-agent/src/task_manager.rs:542-549`；环境注入 `crates/aionui-ai-agent/src/types.rs:55-96`、预热路径 `crates/aionui-conversation/src/service.rs:4960,5158-5172`
+- 证据等级：事实（修复代码与测试已核对）；上游现象（删团队后孤儿、手杀后重启、Hermes shell 挂 420s）**本地未复现**，仅见上游描述转述（doc-center `01-oa-dev/reports/2026-12-12-aionui-upstream-issues-analysis.md:226`）
 - 优先级：高
-- 状态：open
-- 建议动作：补删除级联终止；补 ACP 队员环境变量用例。
+- 状态：fixed（删除孤儿部分：单测验证，真机待验；AionCore `951a822f`）；环境变量部分结论见下，shell 缺变量另归 BUG-065/#4267
+- 修复：`remove_team` 全程持每团队成员锁 `add_agent_locks`，与 `ensure_session` 串行；`delete_team_conversation` 失败时 warn + 兜底 `kill_and_wait(TeamDeleted)`；逐成员删除后 sweep 再杀仍在 manager 的成员任务；teardown 3s 超时改为可观测 warn。
+- 环境变量结论：ACP/Hermes 成员预热走 `ensure_runtime_agent` → `apply_conversation_runtime_context`，固定注入 `AIONUI_USER_ID` / `AIONUI_CONVERSATION_ID` / `AIONUI_HELPER_BIN` / `AIONUI_BASE_URL` / `AIONUI_RUNTIME_TOKEN`；`team_capabilities.rs:26` 的 CLI 契约不要求 `SLOT_ID`/`AGENT_ID`，故未新增。若 Hermes shell 仍缺变量，属子进程继承问题（与 #4267 = BUG-065 同源），本修复不覆盖。
+- 测试：RED `remove_team_serializes_with_a_concurrent_ensure`（`service.rs:3856`）、`remove_team_kills_a_runtime_that_reappeared_during_teardown`（`:3918`）；回归 `remove_team_terminates_every_member_runtime`（`:3889`）、`ensure_after_remove_does_not_rebuild_members`（`:3954`）；集成 `d115_remove_team_kills_every_agent_process` 仍绿；aionui-team lib 546 + 集成 274 passed（提交记录，本次回填未重跑）。
+- 已知限制：在飞 attach 的最后窗口理论仍可能漏（attach 在取得成员锁前 spawn，见 `service.rs:1825-1858`）；sweep 依赖 `get_task` 可见性，进程注册表不一致（BUG-061）时看不到；3s kill 超时只 warn 不重试。
+- 详述：[bugs/BUG-059.md](./bugs/BUG-059.md)。
 
 <a id="bug-060"></a>
 
@@ -1880,11 +1884,14 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 
 - 上游编号：#4383
 - 问题：进程重启后 session/load 回放被当成新消息重复写库与追加 UI。
-- 本地位置：未定位（session/load 回放是否走静默恢复未核对）
-- 证据等级：推断（未复现）
+- 本地位置：旧 ACP 路径 `crates/aionui-ai-agent/src/protocol/acp.rs:309`（`load_session` 持 `ReplaySuppressionGuard`）、`:589-605`（flag 置位/清除）、`:680-693`（flag 期间仍送 `notification_tx`，跳过 `handle_session_notification`）；直连 Session 路径 `crates/aionui-session/src/backend/acp_conn.rs:785-799`（Resume 分支设 `pending_resume_sid`）、`:1072-1090`（`session/update` 回放仍 `map_update`，不 `emit`）、`:1363-1368`（load 响应 `take` sid 关闭窗口）
+- 证据等级：事实（代码已逐处核对；测试结果见下，为后端实跑记录，本次回填未重跑）；重复入库/刷屏现象本地未复现
 - 优先级：低
-- 状态：open
-- 建议动作：load 期间只恢复上下文，不落库不追加 UI；按原始 id/时间去重。
+- 状态：verified-clean（本地已静默，无代码改动）
+- 核对结论：上游报告未核对静默恢复；本次核对确认两条 ACP 路径在 load 回放期间都只保留元数据副作用、不向 UI 发事件——旧 ACP 路径保留 `notification_tx`（`available_commands_update` 等元数据）并跳过 `handle_session_notification`；直连 Session 路径保留 `map_update` 的 `discovered` 副作用并跳过 `emit`。
+- 测试记录：`session_load_replay_is_suppressed_from_ui_but_metadata_survives`（`crates/aionui-session/src/backend/acp_conn.rs:4052`）1 passed；`ReplaySuppressionGuard` 3 条（`crates/aionui-ai-agent/src/protocol/acp.rs:1295-1335`：置位/清除、panic unwind 清除、future 生命周期作用域）passed。后端实跑，本次回填未重跑。
+- 剩余风险：CLI 若在 load 响应之后才发回放帧会漏；属未验证的 CLI 行为，按规则不猜测。另：回放事件被抑制后，消费端（UI 渲染 / DB 落库）不会收到这些事件，故「重复入库」的上游来源被阻断——此为代码路径推断，真机未复现。
+- 建议动作：无需修复；真机复测时确认 warmup/重启后历史不重复、slash 命令等元数据仍可用。
 
 <a id="bug-082"></a>
 

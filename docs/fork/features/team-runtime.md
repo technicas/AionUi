@@ -14,7 +14,7 @@
 3. **执行中插队**：teammate 回合运行中收到 mailbox 批次 → `try_steer_turn`（`team_conversation_adapters.rs:159-170`）→ `ConversationService::try_steer_team_turn`（`crates/aionui-conversation/src/service.rs:3980-4012`）→ `agent.deliver_midturn`，CLI 侧显示 Steer。
 4. **状态**：执行开始/结束更新 slot 状态并广播 `team.agentStatusChanged`（`crates/aionui-team/src/events.rs:70-78`；`scheduler/state.rs:8-20`）；REST `GET /api/teams/{id}` 也会带成员 status。
 5. **回合结束**：terminal → 团队任务板 promote/完成；成员回到 idle。
-6. **删除成员/团队**：杀进程 + 释放 runtime；移除 slot 前的对账开关仍在 P5-237 实现中（开关名待 P5-237 完成后核对，当前不要按已存在配置使用）。
+6. **删除成员/团队**：删除团队现在与 ensure 串行（全程持每团队成员锁），先 stop 会话并逐成员杀进程，再逐个删除成员会话（删除钩子会再 kill 一次）；删除失败兜底 `kill_and_wait(TeamDeleted)`，逐成员删除后再 sweep 一次仍在 manager 的成员任务（BUG-059 已修，`951a822f`）。移除 slot 前的对账开关仍在 P5-237 实现中（开关名待 P5-237 完成后核对，当前不要按已存在配置使用）。
 
 ## 3. 配置项、默认值、优先级
 
@@ -33,6 +33,7 @@
 - teammate 忙 → mailbox 批次尝试 steer；CLI 拒绝（回合已结束）→ 回退为开新回合。
 - 成员被移除时若有在途 batch → 默认行为直接杀进程；开启 reconcile 后先终态化（`slot_removed` 分类，`work_coordinator/coordinator.rs:1546`）。
 - 团队 MCP rebuild → `kill_and_wait(reason=TeamMcpRebuild)`（`crates/aionui-team/src/provisioning.rs:560-567`）；BUG-062 已修（`24594144`）：reserve 跳过 Running、attach kill 前二次校验、cleanup 跳过活跃回合，显式 restart 保留原行为（单测验证，真机待验）。
+- 团队删除 → BUG-059 已修（`951a822f`）：`remove_team` 全程持成员锁与 ensure 串行；会话删除失败兜底 `TeamDeleted` kill；删后 sweep 再杀仍注册的成员；teardown 3s 超时记 warn（单测验证，真机待验）。在飞 attach 的最后窗口（attach 在取锁前 spawn）理论仍可能漏。
 - 邮箱并发读写 → 当前 `sqlite_team.rs:197-199` 用 deferred 事务，可能 `database is locked`（BUG-054，open）。
 
 ## 5. 可观测性（日志关键字）
@@ -42,6 +43,11 @@
 - `team.agentStatusChanged` 事件（WS）
 - `conversation runtime turn claimed` / `turn claim released`
 - `TeamMcpRebuild`（成员被杀原因）
+- `TeamDeleted` / `ConversationDeleted`（成员被杀原因）
+- `Team removed`（删除完成）
+- `team removal: member conversation delete failed; forcing a process kill`（删除失败兜底）
+- `team removal: member runtime re-appeared during teardown; killing it`（删后 sweep 命中）
+- `team teardown: member kills exceeded 3s`（kill 超时）
 - `slot_removed`（对账分类）
 
 ## 6. 测试与验收
@@ -52,24 +58,27 @@
 
 ## 7. 代码地图
 
-| 位置                                                                | 作用                            |
-| ------------------------------------------------------------------- | ------------------------------- |
-| `crates/aionui-team/src/service.rs`                                 | 团队创建/会话/成员/send_message |
-| `crates/aionui-team/src/event_loop.rs`                              | 取信、执行、状态切换            |
-| `crates/aionui-team/src/scheduler/state.rs:8-20`                    | `set_status` + 广播             |
-| `crates/aionui-team/src/events.rs:70-78`                            | `team.agentStatusChanged`       |
-| `crates/aionui-app/src/router/team_conversation_adapters.rs:63-170` | run_agent_turn / try_steer_turn |
-| `crates/aionui-conversation/src/service.rs:3980-4012`               | 团队 steer 落地                 |
-| `crates/aionui-team/src/service/spawn_support.rs:860-870,1283`      | 合成助手权限默认值              |
-| `crates/aionui-team/src/work_coordinator/coordinator.rs:1546`       | `slot_removed` 分类             |
-| `crates/aionui-team/src/provisioning.rs:560-567`                    | TeamMcpRebuild kill             |
-| `crates/aionui-ai-agent/src/manager/process_registry.rs`            | agent 进程注册表                |
-| `crates/aionui-db/src/repository/sqlite_team.rs:197-199`            | 邮箱并发事务（BUG-054）         |
+| 位置                                                                | 作用                                                         |
+| ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `crates/aionui-team/src/service.rs`                                 | 团队创建/会话/成员/send_message                              |
+| `crates/aionui-team/src/service.rs:880-956`                         | `remove_team`：成员锁 + 删除失败兜底 + 删后 sweep（BUG-059） |
+| `crates/aionui-ai-agent/src/task_manager.rs:542-549`                | 会话删除钩子（kill `ConversationDeleted`）                   |
+| `crates/aionui-team/src/event_loop.rs`                              | 取信、执行、状态切换                                         |
+| `crates/aionui-team/src/scheduler/state.rs:8-20`                    | `set_status` + 广播                                          |
+| `crates/aionui-team/src/events.rs:70-78`                            | `team.agentStatusChanged`                                    |
+| `crates/aionui-app/src/router/team_conversation_adapters.rs:63-170` | run_agent_turn / try_steer_turn                              |
+| `crates/aionui-conversation/src/service.rs:3980-4012`               | 团队 steer 落地                                              |
+| `crates/aionui-team/src/service/spawn_support.rs:860-870,1283`      | 合成助手权限默认值                                           |
+| `crates/aionui-team/src/work_coordinator/coordinator.rs:1546`       | `slot_removed` 分类                                          |
+| `crates/aionui-team/src/provisioning.rs:560-567`                    | TeamMcpRebuild kill                                          |
+| `crates/aionui-ai-agent/src/manager/process_registry.rs`            | agent 进程注册表                                             |
+| `crates/aionui-db/src/repository/sqlite_team.rs:197-199`            | 邮箱并发事务（BUG-054）                                      |
 
 ## 8. 已知限制与未验证场景
 
-- BUG-054（邮箱并发 database is locked）、BUG-055/056（渠道非文本，见 channel 文档）、BUG-057 及上游团队类 16 条（BUG-059–BUG-082 中团队项）均为 **open**，未修复。
-- 团队删除不级联清理成员会话/进程（上游 #4250，已入册 BUG-059），未验证。
+- BUG-054（邮箱并发 database is locked）、BUG-055/056（渠道非文本，见 channel 文档）、BUG-057 及上游团队类其余项（BUG-059–BUG-082 中团队项，BUG-059/062 已修除外）均为 **open**，未修复。
+- BUG-059 已修（`951a822f`，单测验证，真机待验）：删团队不再因并发 ensure 窗口、会话删除失败或删后重现的 runtime 留下孤儿；在飞 attach 最后窗口、sweep 对注册表可见性的依赖、3s kill 超时不重试仍属已知限制。
+- 环境变量：成员运行期固定注入 5 个 `AIONUI_*` 变量（`types.rs:55-96`），CLI 契约不要求 `SLOT_ID/AGENT_ID`（`team_capabilities.rs:26`）；Hermes shell 缺变量若真机存在，按 BUG-065/#4267 的子进程继承问题跟踪。
 - 进程↔注册表一致性、30 分钟僵尸、Codex 子线程归因等（BUG-061/071/072 等）仅上游描述，本地未复现。
 - BUG-062 已修但真机未验：若会话状态停在脏 Running（后端崩溃未写 Finished），该会话的 ensure 对账会被跳过，需手动 restart 才能重建。
 - 移除 slot 对账开关仍在 P5-237 实现中，开关名/默认值未定稿（待 P5-237 完成后核对）；代码里当前候选名与单测在 `feature_flags.rs:75-80`、`service.rs:4094` 附近，不代表已发布。
