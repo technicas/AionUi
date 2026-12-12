@@ -27,7 +27,7 @@
 | 2.2.2-fork.17 | 2026-12-11 | `7d94f2551` | `1b7ef8d1`    | `d74e22bc..1b7ef8d1`（2 提交：REQ-028 分条推送默认关、P5-208 force_kill 用例）+ AionUi `cd17089cc..7d94f2551`（台账 + 版本号提交）                                            | `a9f8c972b6a9cd98ad84e989110aa1dca901479a2b64d25fdd364ffeda473b97`（正式包，本地构建） |
 | 2.2.2-fork.18 | 2026-12-11 | `8ce2ba0ae` | `390a4f06`    | `1b7ef8d1..390a4f06`（BUG-052 用量帧改用 context_status）+ AionUi `7d94f2551..8ce2ba0ae`（BUG-051 测试隔离、台账、版本号提交）                                                | `2a969c5b20d93f0185f390350fa85b3d76febc7c2b9ca3c17fcc8ac9b38be75e`（正式包，本地构建） |
 | 2.2.2-fork.19 | 2026-12-12 | `c0e69fe7c` | `4aa2a488`    | `3bfab0b5..4aa2a488`（5 提交：REQ-009 诊断日志/写保护/首条注入、门禁说明、输出重定向）+ AionUi `397cebac5..c0e69fe7c`（generated 只读、门禁说明、版本号提交）                 | `7a50ebe6a74cb09755770d52697c92da5f4d510fe0487972b6d6b977b02ce42d`（正式包，本地构建） |
-| 2.2.2-fork.20 | 2026-12-12 | `de20866a1` | `4aa2a488`    | AionUi `c0e69fe7c..2b7f49010`（REQ-032 websearch v0 9 提交 + 复核修复 5 提交 + 死锁修复 1 提交 + 中止契约 1 提交）+ 版本号提交                                                | `0555c0f5d57c6bcbb0c3d85b2542213235b345aaa454cadf9a0fcf8bf7e5b432`（正式包，本地构建） |
+| 2.2.2-fork.20 | 2026-12-12 | `de20866a1` | `4aa2a488b`   | AionUi `c0e69fe7c..2b7f49010`（REQ-032 websearch v0 9 提交 + 复核修复 5 提交 + 死锁修复 1 提交 + 中止契约 1 提交）+ 版本号提交                                                | `0555c0f5d57c6bcbb0c3d85b2542213235b345aaa454cadf9a0fcf8bf7e5b432`（正式包，本地构建） |
 
 ## 2026-12-12
 
