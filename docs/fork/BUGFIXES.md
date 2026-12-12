@@ -82,10 +82,14 @@
 | BUG-066 | Antigravity 超长 prompt 作 argv 导致 spawn 失败（上游 #4294） | 见 #bug-066；修复：30000 单元预检 + ArgvTooLong 可操作错误，不截断；复发：仍报系统 spawn 错误而非 `agy prompt is too long` | 后端 | fixed（单测验证，真机待验） | ./bugs/BUG-066.md |
 | BUG-073 | Windows 重启后数据看似丢失、WAL 视图不一致（上游 #4339） | 见 #bug-073；修复：启动 quick/integrity_check + wal_checkpoint + 损坏备份；复发：无自检日志、数据再丢失 | 后端 | fixed（单测验证，真机待验） | ./bugs/BUG-073.md |
 | BUG-080 | aionui-browser CDP bridge 先回 setAutoAttach 再发 attachedToTarget，MCP 看到 0 页（上游 #4344） | 见 #bug-080；修复：`emitBeforeReply` + `buildOutboundFrames`，浏览器级 setAutoAttach 先 emit 后 reply；复发：`list_pages` 仍空/No page selected，或 bridge 帧序回到 reply 先行 | 前端 | fixed（单测验证，真机待验） | — |
+| BUG-090 | 附件图片缩略图比例丢失，宽/高图被拉伸或裁切（上游 #4277） | 见 #bug-090；修复：`[&_img]:object-contain` 命中内层 img + 外框 `bg-3`（`bc5a7a404`）；复发：缩略图比例失真，或 FilePreview 重新出现 `object-cover` | 前端（渲染） | fixed（单测验证，真机视觉待验） | — |
+| BUG-091 | 开机启动关闭后开关弹回开启（上游 #4281） | 见 #bug-091；修复：只认 `openAtLogin`，Windows `enabled` 跟随开关（`289b16a8a`）；复发：关闭后回弹，或关闭仍带 `enabled:true` | 前端（主进程） | fixed（单测验证，Windows 真机待验） | — |
+| BUG-092 | 权限选择器缺少 Claude auto 模式（上游 #3864） | 见 #bug-092；修复：picker 追加 auto（描述留空），spawn 转发不变（AionCore `6420a61e`）；复发：picker 无 Auto 或参数无 `--permission-mode auto` | 后端（session） | fixed（单测验证） | — |
+| BUG-095 | `bg-bg-*`/`border-border-*` 不产 CSS，背景与边框静默失效 | 见 #bug-095；修复：替换为 `bg-*`/`border-*`/`border-arco-*`（`a76825d9f`+`b9ff530c3`）；复发：`rg "bg-bg-\|border-border-"` 非零命中 | 前端（样式） | fixed（静态替换，真机视觉未验） | — |
 
 ## 说明
 
 - 状态列沿用 ISSUES.md（含 `fixed（待真机验证）` 等限定词）。
 - 无详述条目的「根因」列指向 ISSUES 对应锚点；如需展开，按维护规则补 `bugs/BUG-<n>.md`。
 - 上游新增、尚未修复的 BUG-054–BUG-082 不在本档案（见 ISSUES 的上游对照 G 节）。
-- 未修复但已评估：BUG-087（微信文件发送仅文本出站、入站媒体丢弃，上游 #4331，已评估待排期，见 ISSUES `#bug-087`）。
+- 未修复但已评估：BUG-087（微信文件发送仅文本出站、入站媒体丢弃，上游 #4331，已评估待排期，见 ISSUES `#bug-087`）；BUG-093（头像上传断点已定位，未修，`#bug-093`）；BUG-094（自定义 Anthropic 头依赖 aionrs，`#bug-094`）。
