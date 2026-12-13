@@ -297,21 +297,43 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
   // links. Without this they rendered as target="_blank" and opened a new
   // window/app route (the login page). Scroll in place; a missing target is
   // silent — never fall back to opening anything.
-  const scrollToHash = useCallback((href: string) => {
-    const raw = href.startsWith('#') ? href.slice(1) : '';
-    if (!raw) return;
-    let id = raw;
-    try {
-      id = decodeURIComponent(raw);
-    } catch {
-      // Malformed escape: keep the literal id and try that.
-    }
-    // rehype-sanitize prefixes ids with `user-content-` to prevent DOM
-    // clobbering. Accept both the sanitized and the literal id (heading ids we
-    // generate after sanitize are unprefixed).
-    const target = document.getElementById(id) ?? document.getElementById(`user-content-${id}`);
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, []);
+  //
+  // The lookup is scoped to this viewer's container: several preview panels can
+  // render the same document (same anchor ids), and a global `getElementById`
+  // would scroll whichever panel happens to come first in the DOM.
+  // rehype-sanitize prefixes ids with `user-content-` to prevent DOM clobbering;
+  // accept both the sanitized and the literal id (heading ids we generate after
+  // sanitize are unprefixed).
+  const findAnchorTarget = useCallback(
+    (rawId: string): HTMLElement | null => {
+      const root = containerRef.current;
+      if (!root || !rawId) return null;
+
+      let id = rawId;
+      try {
+        id = decodeURIComponent(rawId);
+      } catch {
+        // Malformed escape: keep the literal id and try that.
+      }
+
+      const sanitizedId = `user-content-${id}`;
+      return (
+        Array.from(root.querySelectorAll<HTMLElement>('[id]')).find(
+          (element) => element.id === id || element.id === sanitizedId
+        ) ?? null
+      );
+    },
+    [containerRef]
+  );
+
+  const scrollToHash = useCallback(
+    (href: string) => {
+      const raw = href.startsWith('#') ? href.slice(1) : '';
+      if (!raw) return;
+      findAnchorTarget(raw)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    [findAnchorTarget]
+  );
 
   // 使用滚动同步 Hooks / Use scroll sync hooks
   useContainerScroll(containerRef, externalOnScroll);
@@ -329,17 +351,11 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
     if (!targetAnchor || viewMode !== 'preview') return;
     const key = `${file_path ?? ''}#${targetAnchor}`;
     if (scrolledAnchorRef.current === key) return;
-    let id = targetAnchor;
-    try {
-      id = decodeURIComponent(targetAnchor);
-    } catch {
-      // Malformed escape: keep the literal id and try that.
-    }
-    const target = document.getElementById(id) ?? document.getElementById(`user-content-${id}`);
+    const target = findAnchorTarget(targetAnchor);
     if (!target) return;
     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     scrolledAnchorRef.current = key;
-  }, [targetAnchor, content, viewMode, file_path]);
+  }, [targetAnchor, content, viewMode, file_path, findAnchorTarget]);
 
   // 预览源：转换 LaTeX 分隔符并重写外部媒体 URL / Preview source: convert LaTeX delimiters and rewrite external media URLs
   const previewSource = useMemo(

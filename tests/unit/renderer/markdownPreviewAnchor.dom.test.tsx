@@ -59,4 +59,40 @@ describe('MarkdownPreview target anchor', () => {
 
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
+
+  it('scrolls each viewer to its own anchor when two panels render the same id', () => {
+    const scrolled: HTMLElement[] = [];
+    vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (this: HTMLElement) {
+      scrolled.push(this);
+    });
+
+    const first = render(
+      <MarkdownPreview content={'<a id="bug-001"></a>'} viewMode='preview' targetAnchor='bug-001' />
+    );
+    const second = render(
+      <MarkdownPreview content={'<a id="bug-001"></a>'} viewMode='preview' targetAnchor='bug-001' />
+    );
+
+    const firstAnchor = first.container.querySelector<HTMLElement>('[id]');
+    const secondAnchor = second.container.querySelector<HTMLElement>('[id]');
+    expect(firstAnchor).not.toBeNull();
+    expect(secondAnchor).not.toBeNull();
+    expect(firstAnchor).not.toBe(secondAnchor);
+    expect(scrolled).toEqual([firstAnchor, secondAnchor]);
+  });
+
+  it('ignores a matching id that lives outside this viewer', () => {
+    const outside = document.createElement('div');
+    outside.id = 'user-content-bug-001';
+    const outsideScroll = vi.fn();
+    outside.scrollIntoView = outsideScroll;
+    document.body.appendChild(outside);
+
+    try {
+      render(<MarkdownPreview content={'plain text without anchors'} viewMode='preview' targetAnchor='bug-001' />);
+      expect(outsideScroll).not.toHaveBeenCalled();
+    } finally {
+      outside.remove();
+    }
+  });
 });
