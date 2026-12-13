@@ -100,6 +100,7 @@
 | BUG-075 | 网格视图不显示成员权限请求，运行卡住（上游 #4357） | 见 #bug-075；根因：并行列常驻挂载，live 权限帧到达后无二次回填，单聊切换靠重挂载拉 `confirmation.list` 才出卡；修复 `d154cc1d6`：监听权限帧重拉 list 按 call_id 去重回填 + tab `‼️` 角标点击切单聊；复发：并行视图新确认 ≥2s 无卡而 list 非空、或角标点击未进单聊 | 前端 | fixed（单测验证，真机待验） | — |
 | BUG-107 | 文档预览点击带普通锚点的相对链接（`./ISSUES.md#bug-001`）被拒并提示「无法确定所在目录」 | 见 #bug-107；根因：片段只认 `#L10`，普通锚点被判非法后整个相对链接落到 unresolved-relative，提示文案误导为目录问题；修复 `0f8e85eba`：普通片段解析为 `anchor`，预览 metadata 新增 `targetAnchor`，渲染后滚动一次，行号行为不变；复发：`./x.md#anchor` 仍弹提示、打开后未滚动到锚点、`#L10` 不再定位行、`#l10`/`#L10-l20` 被当作锚点接受 | 前端（Markdown/预览） | fixed（单测验证，真机待验） | — |
 | BUG-108 | 工具结果展开态里的本地路径不可点（Read 输出中的链接显示为字面文本） | 见 #bug-108；根因：工具输出以 `<pre>` 原样显示、不参与 Markdown；修复 `a9d4bf679`（A-lite）：`utils/chat/toolOutputPaths.ts` 扫描绝对路径（拒 `..`/URL/glob、要扩展名或尾分隔符、拆行号/列、剥尾标点）+ `ToolOutputText` 复用 `InlinePathCode` 渲染 chip；护栏 200 chip / 1,000,000 字符 / memo；已知限制：空格路径、无扩展名目录、超限原样；复发：绝对路径仍不可点、URL/`..` 被误 chip、超限被截断 | 前端（工具结果） | fixed（单测验证，真机待验） | — |
+| BUG-109 | OfficeCLI 缺失时自动下载并执行远程脚本，无询问无校验（上游 #4405） | 见 #bug-109；根因：缺 `officecli` 时执行 `curl…&&bash`/`powershell … iex` 远程脚本，Ppt 成功后 24h 检查更新并自动替换；修复方案 A `bff2e989`+`f5f6aa75`：`AIONUI_OFFICECLI_AUTO_INSTALL`（默认开，`0`/`false`/`off` 关闭，未知值保持开）同时关闭安装与自动更新，错误文案含 `install OfficeCLI manually`，spawner 再查一次；未做 B2/C；风险：上游 SHA256SUMS fail-open、脚本对 AionUi 零校验；复发：关闭后仍下载/安装或 Ppt 仍自动替换 | 后端（office） | fixed（单测验证，真机待验） | — |
 
 ## 说明
 

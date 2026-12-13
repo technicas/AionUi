@@ -143,6 +143,7 @@
 | BUG-106 | 缺陷 | 上游 #4404：崩溃报告/日志上传开关                                                               | 低     | verified-clean（fork 构建 DSN 为空，功能实际关闭）             | 上游 #4404；fork 本地构建未注入 `SENTRY_DSN`：`electron.vite.config.ts:155,318` 以 `?? ''` 注入，`build-with-builder.js:498` 生成空 NSIS define；fork.27 产物 `app.asar` 内 `initSentry` 为 `dsn: ""`，`runStartupLogReport` 的 DSN 闸门被构建期折叠为无条件 skip（日志 `[sentry] startup log report skipped (SENTRY_DSN not set)`），SDK 文案 `No DSN provided, client will not send events.`；`o447951.ingest.sentry.io` 是 SDK 自带 disabled 测试 DSN，非上报目标。上游 CI `_build-reusable.yml:437,530,561` 会传 `secrets.SENTRY_DSN`，若 fork 改用上游 CI 或构建注入 DSN，需重新评估并补开关。 [详情](#bug-106)                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | BUG-107 | 缺陷 | 文档预览点击带普通锚点的相对链接（`./ISSUES.md#bug-001`）被拒并提示「无法确定所在目录」         | 中     | fixed（单测验证，真机待验）                                    | 用户实测 2026-12-13；根因（代码事实）：`markdownUtils.ts:67-77` 只把 `#L10`/`#L10-L20` 认作合法片段，`#bug-001` 被判 `hasInvalidHash`，`resolveLocalFileLinkReference` 返回 null，最终落到 `unresolved-relative` 与误导文案（真实原因是锚点不认，不是找不到目录）。修复 `0f8e85eba`：普通片段解析为 `anchor`，预览 metadata 新增 `targetAnchor`，MarkdownViewer 渲染后滚动到锚点；行号行为不变。复发：预览点 `./x.md#anchor` 仍弹提示、打开后未滚动到锚点、或 `#L10` 不再定位行。 [详情](#bug-107)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | BUG-108 | 缺陷 | 工具结果展开态里的本地路径不可点（Read 输出中的链接显示为字面文本）                             | 低     | fixed（单测验证，真机待验）                                    | 用户实测；根因：工具输出以 `<pre>` 原样显示（`MessageToolCall.tsx:139-143`、`MessageToolGroupSummary.tsx:111-115`），不参与 Markdown。修复 `a9d4bf679`（A-lite）：新增 `utils/chat/toolOutputPaths.ts` 扫描绝对路径 + `ToolOutputText` 用 `InlinePathCode` 渲染 chip；拒 `..`/URL/glob，要求扩展名或尾分隔符，`path:145[:7]` 拆行号/列；护栏 ≤200 chip、≤1,000,000 字符、按 output memo；已知限制：带空格路径、无扩展名目录、超限输出保持原样。复发：展开态绝对路径仍不可点、URL/`..` 被误 chip、超限输出被截断。 [详情](#bug-108)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| BUG-109 | 缺陷 | OfficeCLI 缺失时自动下载并执行远程脚本，无询问无校验（上游 #4405）                              | 中     | fixed（方案 A；单测验证，真机待验）                            | 上游 #4405；根因（代码事实）：`officecli_runtime.rs:75-102` 缺失时执行 `curl … && bash` / `powershell -ExecutionPolicy Bypass … iex`；Ppt 预览成功后 `watch_manager.rs:166-168` 触发 `maybe_check_update`（24h 节流，`:380-405`），版本不同即再次执行安装脚本替换已装版本（`:579-586`）。修复方案 A `bff2e989`+`f5f6aa75`：新增 `AIONUI_OFFICECLI_AUTO_INSTALL`（默认开；`0`/`false`/`off` 关闭，trim+大小写不敏感，未知值保持开），关闭安装与自动更新（`watch_manager.rs:125,245-252,381-389,514-517`），错误文案 `automatic OfficeCLI installation is disabled … install OfficeCLI manually`；`DefaultProcessSpawner::install_officecli` 纵深再查一次。未做：B2（自制版本化资产 + SHA256，需 sha2 依赖）、B1 过渡、C 首次安装确认框。风险：上游 `SHA256SUMS` fail-open（取不到清单即跳过校验，`install.sh:149`/`install.ps1:110`），安装脚本本身对我们零校验。测试 `cargo test -p aionui-office` 111+10+18+11 passed、clippy exit 0（Lead 实跑）；真机未验。 [详情](#bug-109)                                                             |
 
 <a id="bug-001"></a>
 
@@ -2635,6 +2636,31 @@ BUG-084（相对链接分类器与裸文件名）、BUG-035（同文档锚点滚
 **关联**
 
 BUG-103（工具结果图片）、BUG-107（锚点链接）、P5-361 A-lite 评估；FEATURES「路径交互」。
+
+<a id="bug-109"></a>
+
+### BUG-109 OfficeCLI 缺失时自动下载并执行远程脚本，无询问无校验（上游 #4405）
+
+- 上游编号：#4405
+- 现象：打开 Office 预览时，如果本机没有 `officecli`，应用会直接下载并执行官方安装脚本，全程无询问、对脚本本身无校验；Ppt 预览成功后还会周期性检查更新并自动替换已安装版本。
+- 根因（代码事实）：
+  - `crates/aionui-office/src/officecli_runtime.rs:75-102`：Unix 用 `bash -lc 'curl -fsSL <mirror|github> -o $f && bash $f'`，Windows 用 `powershell -NoProfile -ExecutionPolicy Bypass -Command 'irm <mirror|github> | iex'`——远程脚本直接执行。
+  - 缺失触发：`watch_manager.rs:242-256`（`spawn_officecli` 返回 `OfficecliNotFound` → 广播 Installing → `spawner.install_officecli()`）。
+  - 自动更新：`watch_manager.rs:163-168`（Ppt 预览成功后）→ `maybe_check_update`（`:380-405`，24h 节流，`VERSION_CHECK_INTERVAL = 24h`，`:27`）→ `check_update` 比较 `--version` 与 latest release（`:549-578`），不同即再次执行安装脚本替换（`:579-586`）。
+- 修复（方案 A，AionCore `bff2e989` + `f5f6aa75`）：
+  - 新增环境变量 `AIONUI_OFFICECLI_AUTO_INSTALL`（`officecli_runtime.rs:25`）；默认开；仅 `0`/`false`/`off`（trim、大小写不敏感）关闭；未知值保持开，避免 typo 静默关掉预览安装（`:36-45`，含测试）。
+  - 关闭后：缺失时不再下载/执行，返回 `InstallFailed("automatic OfficeCLI installation is disabled by AIONUI_OFFICECLI_AUTO_INSTALL; install OfficeCLI manually")`（`:30-31,47-49`；`watch_manager.rs:245-252`）；Ppt 成功后的自动更新检查直接跳过（`:381-389`）。
+  - 纵深防御：真正执行远程代码的 `DefaultProcessSpawner::install_officecli` 再查一次环境变量（`watch_manager.rs:510-517`），后续新调用方无法绕过。
+  - 读取时机：`OfficecliWatchManager::new` 时快照（`watch_manager.rs:125`）→ 修改环境变量需重启应用。
+  - `f5f6aa75` 仅把测试 seam `with_auto_install` 收进 `#[cfg(test)]`，无运行时行为变化。
+- 未做：B2（不再执行远程脚本，改为 Rust 下载版本化资产 + SHA256 校验；需 `sha2` 依赖，新增依赖需批准）；B1（把脚本 URL 从 `main` 改为版本 tag 的不可变路径，过渡缓解）；C（首次安装确认框）。
+- 风险留档（事实，核对自 P5-347 下载的官方脚本副本）：
+  - 上游 `SHA256SUMS` 校验是 fail-open：清单取不到时打印 `Checksum file not available, skipping verification.` 后继续安装（`install.sh:149`、`install.ps1:110`）。
+  - 安装脚本本身对 AionUi 零校验，当前只依赖 TLS 与官方域名；方案 A 只提供“关闭”能力，不改变默认路径的信任模型。
+  - `SHA256SUMS` 是否覆盖所有平台资产未逐项核对（脚本按精确文件名匹配）。
+- 验证：`cargo test -p aionui-office` 111+10+18+11 passed；`cargo clippy -p aionui-office` exit 0（Lead 实跑，本次回填未重跑）。真机未验（未在缺 `officecli` 的机器上跑两种模式）。
+- 复发判据：设 `AIONUI_OFFICECLI_AUTO_INSTALL=0` 后预览 Office 仍出现下载/安装（日志 `installing officecli via official iOfficeAI/OfficeCli installer` 或系统出现 `powershell/curl` 安装子进程）；或关闭后 Ppt 预览仍触发版本检查/替换；或错误文案不含 `install OfficeCLI manually`。
+- 关联：#4405；P5-347 方案与脚本副本（`%TEMP%\p5347-officecli-install\`）；FEATURES「OfficeCLI 自动安装开关」。
 
 ## 二、已完成（fixed / verified / wontfix）
 
