@@ -35,8 +35,30 @@
 | 2.2.2-fork.25 | 2026-12-13 | `a4d44414b` | `6723aec4`    | AionUi `96a7fd4e9..506060e1d`（11 提交：BUG-088 前端修复、BUG-088/089 档案、REQ-023/P5-277 台账）+ 版本号提交；AionCore `f805debf..6723aec4`（2 提交：BUG-089、P5-277）                                                                                                                                                                   | `b673065381de5a7127313c6a7161926b1d78f7eeace4a4af78fb2ad4faecbb7c`（正式包，本地构建） |
 | 2.2.2-fork.26 | 2026-12-13 | `83012ae07` | `8eca7738`    | AionUi `77f3e100b..164cc8695`（2 提交：BUG-060/066/073 七节档案、A 类状态回填与台账）+ 版本号提交；AionCore `6723aec4..8eca7738`（3 提交：BUG-060、BUG-066、BUG-073）                                                                                                                                                                     | `845d55762e90f30c78829160b887798fca3bf785ce330461232c871b1f4f1928`（正式包，本地构建） |
 | 2.2.2-fork.27 | 2026-12-13 | `4a59306bc` | `5c7c934a`    | AionUi `e26094756..627affad5`（20 提交：发送键、缩略图比例、开机启动、UnoCSS 158 处、附件性能、头像上传前端、生成图片、Leader 前端、工具图片渲染、BUG-080/096~103 档案）+ 版本号提交；AionCore `8eca7738..5c7c934a`（10 提交：auto mode、antigravity 路径、MCP 回退、头像上传、todo→Plan、空闲回收、更换 Leader、搜索收紧、工具图片落盘） | `4ad51103a2a88572bce529213f10b66f50877b40a7a39ce94554f6dcb490006c`（正式包，本地构建） |
+| 2.2.2-fork.28 | 2026-12-13 | `f4e151ec4` | `e7dfad68`    | AionUi `4a59306bc..401ffcb16`（24 提交：View 缩放同步、Parallel 权限卡回填/badge 跳转、Markdown 相对锚点、工具输出路径 chip（含空格）、OfficeCLI 开关、ACP 投递/terminal/turn 诊断、BUG-104~108 档案）+ 版本号提交；AionCore `5c7c934a..e7dfad68`（11 提交，含 aionrs v0.2.18）                                                           | `8e4b0e8b82091c5bd31b1e79ee7fbd650c68bb16f5908818629c389fce0d185a`（正式包，本地构建） |
 
 ## 2026-12-13
+
+### 15:40 正式包 2.2.2-fork.28（上游修复批次 + aionrs v0.2.18）
+
+- 基线：代码基线 `401ffcb16` / 出包提交 `f4e151ec4`（AionUi，本地，未推送）+ AionCore `e7dfad68`（本地，未推送）
+- 内容（AionCore `5c7c934a..e7dfad68`，11 提交）：
+  - `e7dfad68` aionrs 依赖升至 `v0.2.18`（rev `9109ee0d5bc5176edc210475f4e3dc508c890d5f`）；随包带入 BUG-053 子代理 Write/Edit 工作区边界（aionrs `6edbab0`，0.2.17 发布）与空终轮诊断（`6cd344a`）
+  - `ad54c59c` ACP 会话后端子代理完成轮次自动投递（#4383）；`444e3c8d` 客户端 terminal 运行期间保持 turn claim（#4399）；`c902e752` 空轮不再误报登录失败（#4399）
+  - `58146152`、`8c83d550` turn 诊断日志记录真实持久化值（#4399）；`bff2e989` OfficeCLI 自动安装开关（#4405）；`7629be68`、`dd049832` 空终轮/relay 延迟与 Codex elicitation 形状诊断（#4314/#4316）；`4598657c`、`f5f6aa75` 测试
+- 内容（AionUi `4a59306bc..401ffcb16`，24 提交）：
+  - `d5e012a12` View 菜单缩放走统一 zoom 状态；`d154cc1d6` 团队 Parallel 权限卡回填并支持 badge 跳转（#4357，BUG-075）
+  - `0f8e85eba` Markdown 文档相对链接按普通锚点打开（BUG-107）；`a9d4bf679`、`1c2812cac` 工具输出本地路径变为可点击 chip（BUG-108，含带空格 Windows 路径）；`d350a6205` 预览锚点滚动限定当前视图
+  - 档案与手册：`c2fd32314`（BUG-104）、`bf4647e4a`、`c544dc41d`、`db9e46971`、`d42ab83f2`、`51f99c12f`、`ca1de9c7e`、`cf5709473`、`0174563e4`、`114d41f4c`、`a8f2f7cf3`、`e2d9cb2d9`、`13b2a6bb7`、`fef83fa75`、`8bf37694e`、`401ffcb16`；测试 `2aabb2caf`
+- 版本：根 `package.json` → `2.2.2-fork.28`（提交 `f4e151ec4`）
+- 安装包：`D:\AionUi\.build\pack-out-p1120\AionUi-2.2.2-fork.28-win-x64.exe` 193,161,153 B
+- sha256：`8e4b0e8b82091c5bd31b1e79ee7fbd650c68bb16f5908818629c389fce0d185a`
+- 打包内 aioncore：`7100dbc135e0792d0d31ec498243f970b895186d9a31b669bc5bff69bd263e9f`（100,641,280 B；bundle p191 由 HEAD `e7dfad68` 重建：cargo 4m13s、0 warning；`--version` 输出 0.2.2；managed-resources 沿用 p190，node 24.11.0）
+- v0.2.18 取证：`Cargo.lock` 锁定 `git+…aionrs.git?tag=v0.2.18#9109ee0d…`；构建日志逐条 `Compiling aion-… v0.2.18 (…#9109ee0d)`；包内 aioncore 命中 v0.2.16 源码中不存在的 v0.2.18 字符串 `retrying an empty final turn once with the retry prompt`、`starting a finalization turn`、`finalization turn completed` 各 ×2；app.asar 不含 Cargo 依赖信息（仅 `aionrs` 会话类型字符串），未据此判定版本
+- 迁移：45 个迁移文件（`ls crates/aionui-db/migrations/*.sql | wc -l`），本包无新增迁移
+- 包内验证（实际输出）：latest.yml → `2.2.2-fork.28`；主程序 FileVersion → `2.2.2-fork.28`（ProductVersion 2.2.2.0）；asar `package.json` → `name=AionUi version=2.2.2-fork.28`；包内 aioncore sha256 与 p191 构建产物一致
+- 构建说明：安装包用 WMI 脱离回合的 cmd→node 进程构建，日志 `%TEMP%/aionui-fork28-nsis.log` 含 `✅ Build completed!`，完成标记 `aionui-fork28-nsis.exit` = `exit=0`，耗时 321s；前端构建 warning 3（fork.27 同为 3）
+- App：本轮未在构建前另存 `D:\AionUi\App` 快照（未核对 diff）；构建流程未包含任何对 App 的写入操作
 
 ### 11:58 正式包 2.2.2-fork.27（上游修复批次）
 
