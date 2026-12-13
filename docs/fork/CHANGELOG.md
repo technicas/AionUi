@@ -36,8 +36,25 @@
 | 2.2.2-fork.26 | 2026-12-13 | `83012ae07` | `8eca7738`    | AionUi `77f3e100b..164cc8695`（2 提交：BUG-060/066/073 七节档案、A 类状态回填与台账）+ 版本号提交；AionCore `6723aec4..8eca7738`（3 提交：BUG-060、BUG-066、BUG-073）                                                                                                                                                                     | `845d55762e90f30c78829160b887798fca3bf785ce330461232c871b1f4f1928`（正式包，本地构建） |
 | 2.2.2-fork.27 | 2026-12-13 | `4a59306bc` | `5c7c934a`    | AionUi `e26094756..627affad5`（20 提交：发送键、缩略图比例、开机启动、UnoCSS 158 处、附件性能、头像上传前端、生成图片、Leader 前端、工具图片渲染、BUG-080/096~103 档案）+ 版本号提交；AionCore `8eca7738..5c7c934a`（10 提交：auto mode、antigravity 路径、MCP 回退、头像上传、todo→Plan、空闲回收、更换 Leader、搜索收紧、工具图片落盘） | `4ad51103a2a88572bce529213f10b66f50877b40a7a39ce94554f6dcb490006c`（正式包，本地构建） |
 | 2.2.2-fork.28 | 2026-12-13 | `f4e151ec4` | `e7dfad68`    | AionUi `4a59306bc..401ffcb16`（24 提交：View 缩放同步、Parallel 权限卡回填/badge 跳转、Markdown 相对锚点、工具输出路径 chip（含空格）、OfficeCLI 开关、ACP 投递/terminal/turn 诊断、BUG-104~108 档案）+ 版本号提交；AionCore `5c7c934a..e7dfad68`（11 提交，含 aionrs v0.2.18）                                                           | `8e4b0e8b82091c5bd31b1e79ee7fbd650c68bb16f5908818629c389fce0d185a`（正式包，本地构建） |
+| 2.2.2-fork.29 | 2026-12-13 | `a2d63a903` | `35c72719`    | AionUi `f4e151ec4..572042d19`（5 提交；本版新增 `d69b51540` 项目浏览器相对链接、`4892db1b8` BUG-110 台账、`572042d19` MT-090）+ 版本号提交；AionCore `e7dfad68..35c72719`（1 个测试提交）                                                                                                                                                 | `d47c3c3ffd03fbb70175bb5c643f264acc68916a60ad9cddeea6624efe80e6fd`（正式包，本地构建） |
 
 ## 2026-12-13
+
+### 20:37 正式包 2.2.2-fork.29（项目浏览器相对链接修复）
+
+- 基线：代码基线 `572042d19` / 出包提交 `a2d63a903`（AionUi，本地，未推送）+ AionCore `35c72719`（本地，未推送）
+- 内容（AionUi `f4e151ec4..572042d19`，本版新增 3 提交）：
+  - `d69b51540` 项目浏览器 Markdown 相对链接：project ref 用 `fileRef.relative_path` 目录解析 `./`/`../` 为同级 project ref，经 `resolvePreviewPayload` 打开；补相对 `file_path`+`workspace` 与 `file:///` 的 base 归一、越界拒绝、`[markdown-link]` debug（BUG-110）
+  - `4892db1b8` BUG-110 台账；`572042d19` MT-090 手工验证项
+- 内容（AionCore `e7dfad68..35c72719`，1 提交）：`35c72719` 测试加固（env 变量用例串行化、pump 超时放宽），改动均在 `#[cfg(test)]` 模块（`mod tests` / `mod pump_tests`），无运行时变化；与 p191 二进制仅 24 字节不同（PE 头/构建元数据）
+- 版本：根 `package.json` → `2.2.2-fork.29`（提交 `a2d63a903`）
+- 安装包：`D:\AionUi\.build\pack-out-p1130\AionUi-2.2.2-fork.29-win-x64.exe` 193,144,904 B
+- sha256：`d47c3c3ffd03fbb70175bb5c643f264acc68916a60ad9cddeea6624efe80e6fd`
+- 打包内 aioncore：`4ad7433ff21d99349763a3624cb4a528d1d8f2dc18df0bd8e36e62013e3e6938`（100,641,280 B；bundle p192 由 HEAD `35c72719` 重建：cargo 2m14s、0 warning；`--version` 输出 0.2.2；managed-resources 沿用 p191，node 24.11.0；二进制内 `aionrs-da6eee6deb628026\9109ee0\crates\aion…` 命中 ×127，aionrs 仍为 v0.2.18）
+- 迁移：45 个迁移文件（`ls crates/aionui-db/migrations/*.sql | wc -l`），本包无新增迁移
+- 包内验证（实际输出）：latest.yml → `2.2.2-fork.29`；主程序 FileVersion → `2.2.2-fork.29`（ProductVersion 2.2.2.0）；asar `package.json` → `name=AionUi version=2.2.2-fork.29`；asar 内命中 `d69b51540` 新增的 `[markdown-link]` debug 代码 ×2；包内 aioncore sha256 与 p192 构建产物一致
+- 构建说明：安装包用 WMI 脱离回合的 cmd→node 进程构建，日志 `%TEMP%/aionui-fork29-nsis.log` 含 `✅ Build completed!`，完成标记 `aionui-fork29-nsis.exit` = `exit=0`，耗时 275s；前端构建 warning 3（fork.28 同为 3）
+- App：本轮未在构建前另存 `D:\AionUi\App` 快照（未核对 diff）；构建流程未包含任何对 App 的写入操作
 
 ### 15:40 正式包 2.2.2-fork.28（上游修复批次 + aionrs v0.2.18）
 
