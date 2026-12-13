@@ -6,6 +6,7 @@
 
 import type React from 'react';
 
+import { joinPath } from '@/common/chat/chatLib';
 import { diffColors } from '@/renderer/styles/colors';
 
 /**
@@ -269,6 +270,105 @@ export function resolveRelativeLocalHref(rawHref: string, baseDir?: string): str
   }
   const joined = segments.join('/');
   return joined && joined !== base ? joined : null;
+}
+
+const ABSOLUTE_LOCAL_DIR_RE = /^(?:[A-Za-z]:[\\/]|\\\\|\/)/;
+
+/**
+ * Directory of the document being previewed, used as the base for relative
+ * links. Three shapes are handled:
+ *   - absolute file_path (including `file:///D:/...`) → its own directory;
+ *   - relative file_path + workspace → workspace + directory;
+ *   - anything else → undefined, so callers keep the "unresolved" message.
+ *
+ * The returned directory keeps a trailing separator for absolute paths and is
+ * joined without one for workspace-relative paths; `resolveRelativeLocalHref`
+ * accepts both.
+ */
+export function resolveMarkdownDocumentBase(filePath?: string, workspace?: string): string | undefined {
+  const raw = (filePath || '').trim();
+  if (!raw) return undefined;
+
+  // file: URLs and absolute paths are normalized by the same resolver the link
+  // classifier uses; a plain relative path stays relative.
+  const normalized = (resolveLocalFileLinkReference(raw)?.filePath ?? raw).replace(/\\/g, '/');
+  const slash = normalized.lastIndexOf('/');
+
+  if (slash < 0) {
+    if (!workspace || !normalized) return undefined;
+    return workspace.replace(/[\\/]+$/, '');
+  }
+
+  const dir = normalized.slice(0, slash + 1);
+  if (ABSOLUTE_LOCAL_DIR_RE.test(dir)) return dir;
+  if (!workspace) return undefined;
+  return joinPath(workspace, dir);
+}
+
+export type ProjectRelativeLink = {
+  /** Project-relative path (always `/`-separated), never absolute. */
+  relativePath: string;
+  rawReference: string;
+  anchor?: string;
+  line?: number;
+  column?: number;
+};
+
+/**
+ * Resolve a document-relative Markdown link inside a project-ref document
+ * (explorer-opened files have no absolute path at all). `./bugs/x.md` and
+ * `../up.md` become sibling project-relative paths; a link that walks above the
+ * project root is refused instead of producing an invalid ref.
+ *
+ * In-document anchors, absolute paths and schemes are not project-relative and
+ * return null so the caller keeps its existing handling.
+ */
+export function resolveProjectRelativeHref(rawHref: string, docRelativePath: string): ProjectRelativeLink | null {
+  const href = safeDecodeURIComponent((rawHref || '').trim());
+  if (!href) return null;
+  if (href.startsWith('#') || href.startsWith('/') || href.startsWith('\\')) return null;
+  if (ABSOLUTE_SCHEME_RE.test(href) || /^file:/i.test(href)) return null;
+
+  const hashIndex = href.indexOf('#');
+  const anchor = hashIndex >= 0 ? safeDecodeURIComponent(href.slice(hashIndex + 1)) : '';
+  const beforeHash = hashIndex >= 0 ? href.slice(0, hashIndex) : href;
+
+  const lineMatch = /^(.*?)(?::(\d+))(?::(\d+))?$/.exec(beforeHash);
+  const rawPath = (lineMatch ? lineMatch[1] : beforeHash).replace(/\\/g, '/');
+  if (!rawPath) return null;
+  // Globs/templates are not paths; keep the same conservative surface as the
+  // local-file classifier.
+  if (/[<>{}*?|"]/.test(rawPath)) return null;
+
+  const docDir = (docRelativePath || '').replace(/\\/g, '/');
+  const docSlash = docDir.lastIndexOf('/');
+  const segments = (docSlash >= 0 ? docDir.slice(0, docSlash) : '').split('/').filter(Boolean);
+
+  for (const segment of rawPath.split('/')) {
+    if (!segment || segment === '.') continue;
+    if (segment === '..') {
+      if (segments.length === 0) return null;
+      segments.pop();
+      continue;
+    }
+    segments.push(segment);
+  }
+
+  const relativePath = segments.join('/');
+  if (!relativePath) return null;
+
+  const line = lineMatch ? Number(lineMatch[2]) : undefined;
+  const column = lineMatch?.[3] == null ? undefined : Number(lineMatch[3]);
+  const lineSuffix = line == null ? '' : `:${line}${column == null ? '' : `:${column}`}`;
+  const anchorSuffix = anchor ? `#${anchor}` : '';
+
+  return {
+    relativePath,
+    rawReference: `${relativePath}${lineSuffix}${anchorSuffix}`,
+    anchor: anchor || undefined,
+    line,
+    column,
+  };
 }
 
 export type MarkdownLinkTarget =

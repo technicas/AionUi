@@ -15,7 +15,11 @@ import {
   MarkdownTd,
   SANITIZED_HTML_REHYPE_PLUGINS,
 } from '@/renderer/components/Markdown/markdownComponents';
-import { classifyMarkdownLink } from '@/renderer/components/Markdown/markdownUtils';
+import {
+  classifyMarkdownLink,
+  resolveMarkdownDocumentBase,
+  resolveProjectRelativeHref,
+} from '@/renderer/components/Markdown/markdownUtils';
 import BareDocFileLink from '@/renderer/components/Markdown/BareDocFileLink';
 import { BARE_DOC_LINK_TITLE } from '@/renderer/components/Markdown/bareDocFileRemark';
 import { revealPathInFolder } from '@/renderer/utils/revealInFolder';
@@ -29,6 +33,7 @@ import MarkdownEditor from '../editors/MarkdownEditor';
 import SelectionToolbar from '../renderers/SelectionToolbar';
 import { useContainerScroll, useContainerScrollTarget } from '../../hooks/useScrollSyncHelpers';
 import { useLocalFilePreview } from '../../hooks';
+import { useProjectFilePreview } from '../../hooks/useProjectFilePreview';
 import { convertLatexDelimiters } from '@/renderer/utils/chat/latexDelimiters';
 
 interface MarkdownPreviewProps {
@@ -53,6 +58,28 @@ const isDataOrRemoteUrl = (value?: string): boolean => {
 const isAbsoluteLocalPath = (value?: string): boolean => {
   if (!value) return false;
   return /^([a-zA-Z]:\\|\\\\|\/)/.test(value);
+};
+
+/**
+ * Debug-only trace for link classification (no href content). When a link still
+ * refuses to open on a user's machine, the shapes here say which fallback missed:
+ * absolute/relative/empty base, workspace present or not, and the final kind.
+ */
+const logMarkdownLinkDecision = (
+  rawHref: string,
+  baseDir: string | undefined,
+  workspace: string | undefined,
+  kind: string
+): void => {
+  const baseKind = baseDir ? (isAbsoluteLocalPath(baseDir) ? 'absolute' : 'relative') : 'empty';
+  console.debug('[markdown-link]', {
+    hrefLength: rawHref.length,
+    hasScheme: /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawHref),
+    isAbsoluteHref: /^(?:[A-Za-z]:[\\/]|\/)/.test(rawHref),
+    baseDir: baseKind,
+    workspace: workspace ? 'set' : 'empty',
+    kind,
+  });
 };
 
 // Join a project-relative directory with a relative image src, resolving `.`/`..`
@@ -292,6 +319,7 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
   const containerRef = externalContainerRef || internalContainerRef; // 使用外部 ref 或内部 ref / Use external ref or internal ref
   const { t } = useTranslation();
   const handleLocalFileLink = useLocalFilePreview(workspace);
+  const openProjectFile = useProjectFilePreview();
 
   // BUG-035: in-document anchors (`#bug-022`) are navigation, not external
   // links. Without this they rendered as target="_blank" and opened a new
@@ -366,13 +394,7 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
   // 监听文本选择 / Monitor text selection
   const { selectedText, selectedUrl, selectionPosition, clearSelection } = useTextSelection(containerRef);
 
-  const baseDir = useMemo(() => {
-    if (!file_path) return undefined;
-    const normalized = file_path.replace(/\\/g, '/');
-    const lastSlash = normalized.lastIndexOf('/');
-    if (lastSlash === -1) return undefined;
-    return normalized.slice(0, lastSlash);
-  }, [file_path]);
+  const baseDir = useMemo(() => resolveMarkdownDocumentBase(file_path, workspace), [file_path, workspace]);
 
   // Memoize component overrides so React keeps a stable identity across re-renders.
   // Code fences and Mermaid diagrams reuse the shared CodeBlock (chat/preview parity);
@@ -390,6 +412,7 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
         // only when the document/workspace directory actually contains them.
         if (props.title === BARE_DOC_LINK_TITLE) {
           const name = String(children ?? '').trim() || rawHref.replace(/^\.\//, '');
+          logMarkdownLinkDecision(rawHref, baseDir, workspace, 'bare-doc');
           const bases = [baseDir, workspace].filter((value): value is string => Boolean(value));
           const candidates = bases.map((value) => `${value.replace(/[\\/]+$/, '')}/${name}`);
           if (candidates.length === 0) return <>{name}</>;
@@ -402,7 +425,34 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
             />
           );
         }
+        // Explorer-opened documents carry only a project ref (no absolute path),
+        // so relative links resolve against `fileRef.relative_path` and open the
+        // sibling as another project ref. Escaping the project root returns null
+        // and falls through to the unresolved message below.
+        const projectLink =
+          fileRef?.kind === 'project' ? resolveProjectRelativeHref(rawHref, fileRef.relative_path) : null;
+        if (projectLink && fileRef?.kind === 'project') {
+          logMarkdownLinkDecision(rawHref, baseDir, workspace, 'project');
+          const projectReference = {
+            filePath: projectLink.relativePath,
+            rawReference: projectLink.rawReference,
+            line: projectLink.line,
+            column: projectLink.column,
+            anchor: projectLink.anchor,
+          };
+          return (
+            <LocalFileLink
+              reference={projectReference}
+              onOpen={() => {
+                void openProjectFile(fileRef.pe_id, projectLink.relativePath, projectReference);
+              }}
+            >
+              {children}
+            </LocalFileLink>
+          );
+        }
         const target = classifyMarkdownLink(rawHref, baseDir);
+        logMarkdownLinkDecision(rawHref, baseDir, workspace, target.kind);
         if (target.kind === 'anchor') {
           return (
             <a
@@ -465,7 +515,7 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
       table: MarkdownTable,
       td: MarkdownTd,
     }),
-    [handleLocalFileLink, scrollToHash, baseDir, workspace, fileRef, t]
+    [handleLocalFileLink, openProjectFile, scrollToHash, baseDir, workspace, fileRef, t]
   );
 
   return (
