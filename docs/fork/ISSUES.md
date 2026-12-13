@@ -2722,6 +2722,7 @@ BUG-103（工具结果图片）、BUG-107（锚点链接）、P5-361 A-lite 评�
 - project ref 文档：`resolveProjectRelativeHref`（`markdownUtils.ts`）以 `fileRef.relative_path` 的目录为基准解析 `./`、`../`，产出同级 project `relative_path`；越出项目根返回 null（保持提示），不生成非法 ref。
 - 打开：新增 `useProjectFilePreview`（`Preview/hooks/useProjectFilePreview.ts`），复用既有 `projectFileRef` → `resolvePreviewPayload` → `openPreview` 链路（与项目浏览器同一条 API），不暴露绝对路径；带 `targetAnchor/targetLine/targetColumn`。
 - 三形态 base fallback：`resolveMarkdownDocumentBase`（`markdownUtils.ts`）——绝对 file_path 取其目录；`file:///D:/...` 先归一为本地路径；相对 file_path + workspace 用 `joinPath(workspace, dir)`；两者都没有时返回 undefined（提示不变）。
+- 打开语义（`502652d8d`）：项目链接与聊天文件 chip 改为**新 tab**（`{ replace: false }`），来源文档 tab 保留；同一文件已打开时仍按 `existingTab` 复用并激活，不重复新建；Explorer 双击等其它入口的 replace 行为未动。
 - 仍不放宽 `normalizeLocalFileHrefToPath`：聊天里的 `[x](README.md)` 不会因此变成可点本地文件。
 - debug 日志：`[markdown-link]` 记录 href 长度/有无 scheme/是否绝对、baseDir 形态（absolute/relative/empty）、workspace 是否为空、最终 kind（project/local/anchor/unresolved-relative/bare-doc），不记内容。
 
