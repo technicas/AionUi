@@ -7,6 +7,7 @@
 import { ipcBridge } from '@/common';
 import type { MenuItemConstructorOptions } from 'electron';
 import { Menu, app } from 'electron';
+import { getZoomFactor, setZoomFactorPersisted, UI_SCALE_STEP } from './zoom';
 
 export function setupApplicationMenu(): void {
   const isMac = process.platform === 'darwin';
@@ -52,9 +53,21 @@ export function setupApplicationMenu(): void {
       { role: 'forceReload' },
       { role: 'toggleDevTools' },
       { type: 'separator' },
-      { role: 'resetZoom' },
-      { role: 'zoomIn' },
-      { role: 'zoomOut' },
+      /**
+       * 原生 role（resetZoom/zoomIn/zoomOut）由 Chromium 直接改 WebContents 倍率，绕过
+       * AionUI 的共享缩放状态与 `ui.zoomFactor` 持久化（#4410）。改为 click 后统一走
+       * `setZoomFactorPersisted`。
+       *
+       * 刻意不加 accelerator：Ctrl/Cmd +/-/0 仍由 `attachZoomShortcutsToWindow` 的
+       * before-input-event 处理；两者都挂会让一次按键触发两档。
+       *
+       * The native roles bypassed AionUI's shared zoom state/persistence (#4410), so these
+       * are explicit clicks now. No accelerators on purpose: the keyboard path stays in
+       * `attachZoomShortcutsToWindow`; having both would double-step each keypress.
+       */
+      { label: 'Actual Size', click: () => void setZoomFactorPersisted(1.0) },
+      { label: 'Zoom In', click: () => void setZoomFactorPersisted(getZoomFactor() + UI_SCALE_STEP) },
+      { label: 'Zoom Out', click: () => void setZoomFactorPersisted(getZoomFactor() - UI_SCALE_STEP) },
       { type: 'separator' },
       { role: 'togglefullscreen' },
     ],

@@ -63,6 +63,35 @@ export const adjustZoomFactor = (delta: number): number => {
   return setZoomFactor(currentZoomFactor + delta);
 };
 
+/**
+ * 设置缩放并持久化 `ui.zoomFactor`（#4410）。
+ *
+ * 原生 View 菜单过去用 Electron role 直接改 WebContents，绕过了共享状态；现在菜单与
+ * 键盘快捷键都走这里，保证内存值、所有窗口、持久化三处一致。写入用
+ * `trackPersistedWrite` 包装，⌘± 后立刻 ⌘Q 也能落盘。
+ *
+ * Apply the zoom and persist `ui.zoomFactor` (#4410). The native View menu used to edit
+ * WebContents directly, bypassing the shared state; menu and keyboard now both go through
+ * here so memory, every window, and persistence stay in sync. The write is wrapped in
+ * `trackPersistedWrite` so a ⌘± followed immediately by ⌘Q still flushes.
+ */
+export const setZoomFactorPersisted = async (factor: number): Promise<number> => {
+  const clamped = setZoomFactor(factor);
+  const op = (async () => {
+    try {
+      const { ProcessConfig } = await import('./initStorage');
+      await ProcessConfig.set('ui.zoomFactor', clamped);
+    } catch (error) {
+      // 持久化失败不回滚内存/窗口缩放：菜单与快捷键仍应立即生效。
+      // Persistence failure must not roll back the visible zoom.
+      console.error('[AionUi] Failed to persist zoom factor:', error);
+    }
+  })();
+  trackPersistedWrite(op);
+  await op;
+  return clamped;
+};
+
 export const attachZoomShortcutsToWindow = (
   win: BrowserWindow,
   persistZoomFactor?: (factor: number) => void | Promise<void>
@@ -88,17 +117,10 @@ export const attachZoomShortcutsToWindow = (
 
 export const setupZoomForWindow = (win: BrowserWindow): void => {
   applyZoomToWindow(win);
+  // 键盘与菜单共用同一个持久化入口，避免出现第二份写入逻辑。
+  // Keyboard and menu share one persistence entry point.
   attachZoomShortcutsToWindow(win, (factor) => {
-    // Track the write so a ⌘± immediately followed by ⌘Q still flushes.
-    const op = (async () => {
-      try {
-        const { ProcessConfig } = await import('./initStorage');
-        await ProcessConfig.set('ui.zoomFactor', factor);
-      } catch (error) {
-        console.error('[AionUi] Failed to persist zoom factor from keyboard shortcut:', error);
-      }
-    })();
-    trackPersistedWrite(op);
+    void setZoomFactorPersisted(factor);
   });
 };
 
