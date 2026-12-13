@@ -56,6 +56,7 @@ export const useLocalFilePreview = (workspace?: string) => {
             language: getPreviewLanguage(fileName),
             targetLine: reference?.line,
             targetColumn: reference?.column,
+            targetAnchor: reference?.anchor,
             // An oversized file is read-only: no content was read, so there is
             // nothing to edit and no partial content that could be written back.
             editable: contentType === 'markdown' || contentType === 'image' || payload.oversized ? false : undefined,
@@ -79,6 +80,7 @@ export const useLocalFilePreview = (workspace?: string) => {
             language: getPreviewLanguage(fileName),
             targetLine: reference?.line,
             targetColumn: reference?.column,
+            targetAnchor: reference?.anchor,
             editable: false,
             missingFile: true,
           },

@@ -928,6 +928,7 @@ const PreviewPanel: React.FC = () => {
                 file_path={metadata?.file_path}
                 workspace={metadata?.workspace}
                 fileRef={metadata?.fileRef}
+                targetAnchor={metadata?.targetAnchor}
               />
             </div>
           );
@@ -967,6 +968,7 @@ const PreviewPanel: React.FC = () => {
                   file_path={metadata?.file_path}
                   workspace={metadata?.workspace}
                   fileRef={metadata?.fileRef}
+                  targetAnchor={metadata?.targetAnchor}
                 />
               </div>
             </div>
@@ -984,6 +986,7 @@ const PreviewPanel: React.FC = () => {
           file_path={metadata?.file_path}
           workspace={metadata?.workspace}
           fileRef={metadata?.fileRef}
+          targetAnchor={metadata?.targetAnchor}
         />
       );
     }

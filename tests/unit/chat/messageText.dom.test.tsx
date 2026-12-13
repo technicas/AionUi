@@ -28,6 +28,7 @@ const localFileLinkMocks = vi.hoisted(() => ({
           line?: number;
           column?: number;
           endLine?: number;
+          anchor?: string;
         }
       | undefined,
   },
@@ -573,6 +574,36 @@ describe('MessageText attachment paths', () => {
     const metadata = previewMocks.openPreview.mock.calls[0]?.[2];
     expect(metadata).not.toHaveProperty('endLine');
     expect(metadata).not.toHaveProperty('targetEndLine');
+  });
+
+  it('passes a plain anchor through to the preview metadata', async () => {
+    const filePath = '/workspace/demo/docs/ISSUES.md';
+    localFileLinkMocks.payload = {
+      path: filePath,
+      reference: {
+        filePath,
+        rawReference: `${filePath}#bug-001`,
+        anchor: 'bug-001',
+      },
+    };
+    vi.mocked(ipcBridge.fs.readContent.invoke).mockResolvedValue('# BUG-001\n');
+
+    renderMessageWithLocalLink('[BUG-001](/workspace/demo/docs/ISSUES.md#bug-001)');
+
+    fireEvent.click(screen.getByRole('button', { name: 'open local file' }));
+
+    await waitFor(() => {
+      expect(previewMocks.openPreview).toHaveBeenCalledWith(
+        '# BUG-001\n',
+        'markdown',
+        expect.objectContaining({
+          file_name: 'ISSUES.md',
+          file_path: filePath,
+          targetAnchor: 'bug-001',
+        }),
+        { replace: true }
+      );
+    });
   });
 
   it('opens office and pdf local markdown links without reading file content', async () => {

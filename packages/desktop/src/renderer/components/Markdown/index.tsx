@@ -235,7 +235,7 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
                   event.stopPropagation();
                   Message.warning(
                     t('preview.relativeLinkUnresolved', {
-                      defaultValue: 'This link points at a local file the app cannot locate from here.',
+                      defaultValue: 'This link points at a local file outside the current document or workspace.',
                     })
                   );
                 }}

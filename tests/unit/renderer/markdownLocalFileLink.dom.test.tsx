@@ -179,6 +179,48 @@ describe('MarkdownView local file links', () => {
     expect(copyTextMock).toHaveBeenCalledWith('/Users/demo/project/user.js#L1-L260');
   });
 
+  it('renders document-relative links with a plain anchor as local file controls', () => {
+    const onLocalFileLink = vi.fn();
+
+    render(
+      <MarkdownView workspace='/repo/docs/fork' onLocalFileLink={onLocalFileLink}>
+        {'[BUG-001](./ISSUES.md#bug-001)'}
+      </MarkdownView>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'BUG-001' }));
+
+    expect(onLocalFileLink).toHaveBeenCalledWith(
+      '/repo/docs/fork/ISSUES.md',
+      expect.objectContaining({
+        filePath: '/repo/docs/fork/ISSUES.md',
+        rawReference: '/repo/docs/fork/ISSUES.md#bug-001',
+        anchor: 'bug-001',
+      })
+    );
+  });
+
+  it('renders inline markdown links inside table cells', () => {
+    const onLocalFileLink = vi.fn();
+    const table = ['| ID | Link |', '|---|---|', '| BUG-001 | [详情](./ISSUES.md#bug-001) |'].join(
+      String.fromCharCode(10)
+    );
+
+    render(
+      <MarkdownView workspace='/repo/docs/fork' onLocalFileLink={onLocalFileLink}>
+        {table}
+      </MarkdownView>
+    );
+
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '详情' }));
+
+    expect(onLocalFileLink).toHaveBeenCalledWith(
+      '/repo/docs/fork/ISSUES.md',
+      expect.objectContaining({ anchor: 'bug-001' })
+    );
+  });
+
   it('does not render a no-op open button when no local file handler is provided', () => {
     render(<MarkdownView>{'[report.xlsx](/C:/Users/Administrator/AppData/Roaming/AionUi/report.xlsx)'}</MarkdownView>);
 

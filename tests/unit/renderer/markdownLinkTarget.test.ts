@@ -28,6 +28,28 @@ describe('classifyMarkdownLink', () => {
     });
   });
 
+  it('resolves document-relative links that carry a plain anchor', () => {
+    expect(classifyMarkdownLink('./ISSUES.md#bug-001', '/repo/docs/fork')).toMatchObject({
+      kind: 'local',
+      reference: { filePath: '/repo/docs/fork/ISSUES.md', anchor: 'bug-001' },
+    });
+    expect(classifyMarkdownLink('AGENTS.md#section', '/repo/docs/fork')).toMatchObject({
+      kind: 'local',
+      reference: { filePath: '/repo/docs/fork/AGENTS.md', anchor: 'section' },
+    });
+    expect(classifyMarkdownLink('../up.md#x', '/repo/docs/fork')).toMatchObject({
+      kind: 'local',
+      reference: { filePath: '/repo/docs/up.md', anchor: 'x' },
+    });
+  });
+
+  it('keeps line anchors on document-relative links as line references', () => {
+    expect(classifyMarkdownLink('./file.ts#L10', '/repo/docs/fork')).toMatchObject({
+      kind: 'local',
+      reference: { filePath: '/repo/docs/fork/file.ts', line: 10 },
+    });
+  });
+
   it('keeps absolute local paths working unchanged', () => {
     expect(classifyMarkdownLink('D:/repo/docs/a.md', '/repo/docs/fork')).toMatchObject({
       kind: 'local',

@@ -126,6 +126,20 @@ describe('resolveLocalFileLinkPath', () => {
     });
   });
 
+  it('accepts plain hash anchors as local link targets', () => {
+    expect(resolveLocalFileLinkReference('/Users/demo/docs/ISSUES.md#bug-001')).toEqual({
+      filePath: '/Users/demo/docs/ISSUES.md',
+      rawReference: '/Users/demo/docs/ISSUES.md#bug-001',
+      anchor: 'bug-001',
+    });
+
+    expect(resolveLocalFileLinkReference('file:///C:/repo/docs/ISSUES.md#bug-001')).toEqual({
+      filePath: 'C:/repo/docs/ISSUES.md',
+      rawReference: 'C:/repo/docs/ISSUES.md#bug-001',
+      anchor: 'bug-001',
+    });
+  });
+
   it('rejects unsupported hash line formats and remote hash links', () => {
     expect(resolveLocalFileLinkReference('user.ts')).toBeNull();
     expect(resolveLocalFileLinkReference('./user.ts')).toBeNull();

@@ -49,12 +49,15 @@ export type LocalFileLinkReference = {
   line?: number;
   column?: number;
   endLine?: number;
+  /** Plain fragment such as `#bug-001`; mutually exclusive with line anchors. */
+  anchor?: string;
 };
 
 type LocalFileLocation = {
   line?: number;
   column?: number;
   endLine?: number;
+  anchor?: string;
   source?: 'hash' | 'colon';
 };
 
@@ -76,11 +79,29 @@ const parseHashLocation = (hash: string): LocalFileLocation | null => {
   };
 };
 
+/**
+ * Plain HTML anchors (`#bug-001`, `#section`) are standard Markdown/HTML targets,
+ * not line references. Line-like fragments (`#L10-l20`, `#l10`) stay reserved so a
+ * malformed line reference is not silently treated as an anchor.
+ */
+const parseHashAnchor = (hash: string): string | null => {
+  const raw = hash.startsWith('#') ? hash.slice(1) : hash;
+  if (!raw || /^L\d/i.test(raw)) return null;
+  return raw;
+};
+
+const parseHashTarget = (hash: string): LocalFileLocation | null => {
+  const lineLocation = parseHashLocation(hash);
+  if (lineLocation) return lineLocation;
+  const anchor = parseHashAnchor(hash);
+  return anchor ? { anchor, source: 'hash' } : null;
+};
+
 const splitHashLocation = (href: string): LocalFilePathCandidate => {
   const hashIndex = href.indexOf('#');
   if (hashIndex < 0) return { filePath: href };
 
-  const hashLocation = parseHashLocation(href.slice(hashIndex));
+  const hashLocation = parseHashTarget(href.slice(hashIndex));
   if (!hashLocation) {
     return {
       filePath: href.slice(0, hashIndex),
@@ -108,7 +129,7 @@ const normalizeLocalFileHrefToPath = (href: string): LocalFilePathCandidate | nu
       const rawHash = safeDecodeURIComponent(url.hash);
       if (!rawHash) return { filePath: path };
 
-      const hashLocation = parseHashLocation(rawHash);
+      const hashLocation = parseHashTarget(rawHash);
       return hashLocation ? { filePath: path, hashLocation } : { filePath: path, hasInvalidHash: true };
     } catch {
       const stripped = href.replace(/^file:(?:\/\/)?/i, '');
@@ -174,13 +195,14 @@ const formatRawReference = (
   reference: Omit<LocalFileLinkReference, 'rawReference'>,
   source?: 'hash' | 'colon'
 ): string => {
-  if (reference.line == null) return reference.filePath;
+  const anchorSuffix = reference.anchor ? `#${reference.anchor}` : '';
+  if (reference.line == null) return `${reference.filePath}${anchorSuffix}`;
 
   if (source === 'hash') {
     return `${reference.filePath}#L${reference.line}${reference.endLine == null ? '' : `-L${reference.endLine}`}`;
   }
 
-  return `${reference.filePath}:${reference.line}${reference.column == null ? '' : `:${reference.column}`}`;
+  return `${reference.filePath}:${reference.line}${reference.column == null ? '' : `:${reference.column}`}${anchorSuffix}`;
 };
 
 export const resolveLocalFileLinkReference = (
@@ -194,17 +216,19 @@ export const resolveLocalFileLinkReference = (
   if (!candidate || candidate.hasInvalidHash) return null;
 
   const colonReference = splitLocationSuffix(candidate.filePath);
+  const hashLocation = candidate.hashLocation;
   const reference =
-    candidate.hashLocation?.line == null
+    hashLocation == null
       ? colonReference
       : {
-          ...candidate.hashLocation,
+          ...colonReference,
+          ...hashLocation,
           filePath: colonReference.filePath,
         };
 
   if (!normalizeLocalFileHrefToPath(reference.filePath)) return null;
 
-  const source = candidate.hashLocation?.line == null ? colonReference.source : 'hash';
+  const source = hashLocation?.line == null ? colonReference.source : 'hash';
   const { source: _source, ...publicReference } = reference;
   return {
     ...publicReference,

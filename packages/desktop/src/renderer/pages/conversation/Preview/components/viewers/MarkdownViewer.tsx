@@ -40,6 +40,8 @@ interface MarkdownPreviewProps {
   onScroll?: (scrollTop: number, scrollHeight: number, clientHeight: number) => void; // 滚动回调 / Scroll callback
   file_path?: string; // 当前 Markdown 文件的绝对路径 / Absolute file path of current markdown
   workspace?: string;
+  /** Plain fragment from a cross-file link (`#bug-001`); scroll to it once rendered. */
+  targetAnchor?: string;
   fileRef?: ChatFileRef; // 当前 Markdown 文件的 ChatFileRef（project 文档据此解析相对图片，无需绝对路径）/ The doc's ChatFileRef; project docs resolve relative images through it (no absolute path)
 }
 
@@ -284,6 +286,7 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
   file_path,
   workspace,
   fileRef,
+  targetAnchor,
 }) => {
   const internalContainerRef = useRef<HTMLDivElement>(null);
   const containerRef = externalContainerRef || internalContainerRef; // 使用外部 ref 或内部 ref / Use external ref or internal ref
@@ -316,6 +319,27 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
 
   // 使用外部传入的 viewMode，默认预览模式 / Use external viewMode if provided, default to preview
   const viewMode = externalViewMode ?? 'preview';
+
+  // Cross-file link with a plain fragment (`./ISSUES.md#bug-001`): the target file
+  // is rendered fresh in this panel, so scroll once its content exists. Reruns on
+  // content changes (tab reuse / watched-file reload) until the anchor is found,
+  // then stays put so a live reload does not yank the reader back.
+  const scrolledAnchorRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!targetAnchor || viewMode !== 'preview') return;
+    const key = `${file_path ?? ''}#${targetAnchor}`;
+    if (scrolledAnchorRef.current === key) return;
+    let id = targetAnchor;
+    try {
+      id = decodeURIComponent(targetAnchor);
+    } catch {
+      // Malformed escape: keep the literal id and try that.
+    }
+    const target = document.getElementById(id) ?? document.getElementById(`user-content-${id}`);
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    scrolledAnchorRef.current = key;
+  }, [targetAnchor, content, viewMode, file_path]);
 
   // 预览源：转换 LaTeX 分隔符并重写外部媒体 URL / Preview source: convert LaTeX delimiters and rewrite external media URLs
   const previewSource = useMemo(
@@ -402,7 +426,7 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
                 event.stopPropagation();
                 Message.warning(
                   t('preview.relativeLinkUnresolved', {
-                    defaultValue: 'This link points at a local file the app cannot locate from here.',
+                    defaultValue: 'This link points at a local file outside the current document or workspace.',
                   })
                 );
               }}
