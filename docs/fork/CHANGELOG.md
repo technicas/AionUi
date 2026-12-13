@@ -37,6 +37,24 @@
 | 2.2.2-fork.27 | 2026-12-13 | `4a59306bc` | `5c7c934a`    | AionUi `e26094756..627affad5`（20 提交：发送键、缩略图比例、开机启动、UnoCSS 158 处、附件性能、头像上传前端、生成图片、Leader 前端、工具图片渲染、BUG-080/096~103 档案）+ 版本号提交；AionCore `8eca7738..5c7c934a`（10 提交：auto mode、antigravity 路径、MCP 回退、头像上传、todo→Plan、空闲回收、更换 Leader、搜索收紧、工具图片落盘） | `4ad51103a2a88572bce529213f10b66f50877b40a7a39ce94554f6dcb490006c`（正式包，本地构建） |
 | 2.2.2-fork.28 | 2026-12-13 | `f4e151ec4` | `e7dfad68`    | AionUi `4a59306bc..401ffcb16`（24 提交：View 缩放同步、Parallel 权限卡回填/badge 跳转、Markdown 相对锚点、工具输出路径 chip（含空格）、OfficeCLI 开关、ACP 投递/terminal/turn 诊断、BUG-104~108 档案）+ 版本号提交；AionCore `5c7c934a..e7dfad68`（11 提交，含 aionrs v0.2.18）                                                           | `8e4b0e8b82091c5bd31b1e79ee7fbd650c68bb16f5908818629c389fce0d185a`（正式包，本地构建） |
 | 2.2.2-fork.29 | 2026-12-13 | `a2d63a903` | `35c72719`    | AionUi `f4e151ec4..572042d19`（5 提交；本版新增 `d69b51540` 项目浏览器相对链接、`4892db1b8` BUG-110 台账、`572042d19` MT-090）+ 版本号提交；AionCore `e7dfad68..35c72719`（1 个测试提交）                                                                                                                                                 | `d47c3c3ffd03fbb70175bb5c643f264acc68916a60ad9cddeea6624efe80e6fd`（正式包，本地构建） |
+| 2.2.2-fork.30 | 2026-12-14 | `950705307` | `35c72719`    | AionUi `572042d19..5a0c9da26`（4 提交；本版新增 `502652d8d` 预览链接改新 tab、`5a0c9da26` BUG-110 台账）+ 版本号提交；AionCore 无新提交（bundle 复用 p192）                                                                                                                                                                               | `d7de1c4b06863a5017884832f36ad262bc55ecc47aa4abf9e6e59ab29d496990`（正式包，本地构建） |
+
+## 2026-12-14
+
+### 06:21 正式包 2.2.2-fork.30（预览链接改新标签打开）
+
+- 基线：代码基线 `5a0c9da26` / 出包提交 `950705307`（AionUi，本地，未推送）+ AionCore `35c72719`（与 fork.29 相同，无新提交）
+- 内容（AionUi `572042d19..5a0c9da26`，本版新增 2 提交）：
+  - `502652d8d` 预览链接/路径 chip 打开时改为新 tab，不再替换当前文档：`useLocalFilePreview`、`useProjectFilePreview` 两处 hook 共 4 个 `{ replace: true }` → `{ replace: false }`；原 tab 保留；同文件复用未验证（`preview-tab-identity.e2e.ts` 注释：前端仍未调用 ref resolver，project ref 与 local ref 键不同，不会合并）；测试更新/新增 `previewLinkNewTab.dom.test.tsx`
+  - `5a0c9da26` BUG-110 台账补充新 tab 语义
+- 版本：根 `package.json` → `2.2.2-fork.30`（提交 `950705307`）
+- AionCore bundle：复用 p192（AionCore HEAD 与 fork.29 相同且工作区干净，未重编；sha256 `4ad7433ff21d99349763a3624cb4a528d1d8f2dc18df0bd8e36e62013e3e6938`，100,641,280 B，aionrs v0.2.18）
+- 安装包：`D:\AionUi\.build\pack-out-p1140\AionUi-2.2.2-fork.30-win-x64.exe` 193,137,877 B
+- sha256：`d7de1c4b06863a5017884832f36ad262bc55ecc47aa4abf9e6e59ab29d496990`
+- 迁移：45 个迁移文件（`ls crates/aionui-db/migrations/*.sql | wc -l`），本包无新增迁移
+- 包内验证（实际输出）：latest.yml → `2.2.2-fork.30`；主程序 FileVersion → `2.2.2-fork.30`（ProductVersion 2.2.2.0）；asar `package.json` → `name=AionUi version=2.2.2-fork.30`；asar 内 `replace:!1` 4 处（fork.29 为 0），`replace:!0` 由 32 降至 28，与 4 个改动点吻合；包内 aioncore sha256 与 p192 一致
+- 构建说明：安装包用 WMI 脱离回合的 cmd→node 进程构建，日志 `%TEMP%/aionui-fork30-nsis.log` 含 `✅ Build completed!`，完成标记 `aionui-fork30-nsis.exit` = `exit=0`，耗时 316s；前端构建 warning 3（fork.29 同为 3）；本轮无 cargo 阶段
+- App：本轮未在构建前另存 `D:\AionUi\App` 快照（未核对 diff）；构建流程未包含任何对 App 的写入操作
 
 ## 2026-12-13
 
