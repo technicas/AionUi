@@ -144,6 +144,7 @@
 | BUG-107 | 缺陷 | 文档预览点击带普通锚点的相对链接（`./ISSUES.md#bug-001`）被拒并提示「无法确定所在目录」         | 中     | fixed（单测验证，真机待验）                                    | 用户实测 2026-12-13；根因（代码事实）：`markdownUtils.ts:67-77` 只把 `#L10`/`#L10-L20` 认作合法片段，`#bug-001` 被判 `hasInvalidHash`，`resolveLocalFileLinkReference` 返回 null，最终落到 `unresolved-relative` 与误导文案（真实原因是锚点不认，不是找不到目录）。修复 `0f8e85eba`：普通片段解析为 `anchor`，预览 metadata 新增 `targetAnchor`，MarkdownViewer 渲染后滚动到锚点；行号行为不变。复发：预览点 `./x.md#anchor` 仍弹提示、打开后未滚动到锚点、或 `#L10` 不再定位行。 [详情](#bug-107)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | BUG-108 | 缺陷 | 工具结果展开态里的本地路径不可点（Read 输出中的链接显示为字面文本）                             | 低     | fixed（单测验证，真机待验）                                    | 用户实测；根因：工具输出以 `<pre>` 原样显示（`MessageToolCall.tsx:139-143`、`MessageToolGroupSummary.tsx:111-115`），不参与 Markdown。修复 `a9d4bf679`（A-lite）：新增 `utils/chat/toolOutputPaths.ts` 扫描绝对路径 + `ToolOutputText` 用 `InlinePathCode` 渲染 chip；拒 `..`/URL/glob，要求扩展名或尾分隔符，`path:145[:7]` 拆行号/列；护栏 ≤200 chip、≤1,000,000 字符、按 output memo；带空格 Windows 路径已支持（`1c2812cac`，限空格在目录段）；已知限制：末段文件名含空格、无扩展名目录、超限输出保持原样。复发：展开态绝对路径仍不可点、URL/`..` 被误 chip、超限输出被截断。 [详情](#bug-108)                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | BUG-109 | 缺陷 | OfficeCLI 缺失时自动下载并执行远程脚本，无询问无校验（上游 #4405）                              | 中     | fixed（方案 A；单测验证，真机待验）                            | 上游 #4405；根因（代码事实）：`officecli_runtime.rs:75-102` 缺失时执行 `curl … && bash` / `powershell -ExecutionPolicy Bypass … iex`；Ppt 预览成功后 `watch_manager.rs:166-168` 触发 `maybe_check_update`（24h 节流，`:380-405`），版本不同即再次执行安装脚本替换已装版本（`:579-586`）。修复方案 A `bff2e989`+`f5f6aa75`：新增 `AIONUI_OFFICECLI_AUTO_INSTALL`（默认开；`0`/`false`/`off` 关闭，trim+大小写不敏感，未知值保持开），关闭安装与自动更新（`watch_manager.rs:125,245-252,381-389,514-517`），错误文案 `automatic OfficeCLI installation is disabled … install OfficeCLI manually`；`DefaultProcessSpawner::install_officecli` 纵深再查一次。未做：B2（自制版本化资产 + SHA256，需 sha2 依赖）、B1 过渡、C 首次安装确认框。风险：上游 `SHA256SUMS` fail-open（取不到清单即跳过校验，`install.sh:149`/`install.ps1:110`），安装脚本本身对我们零校验。测试 `cargo test -p aionui-office` 111+10+18+11 passed、clippy exit 0（Lead 实跑）；真机未验。 [详情](#bug-109)                                                                                    |
+| BUG-110 | 缺陷 | 项目浏览器打开的文档里，相对链接无法打开（fork.28 实测）                                        | 中     | fixed（单测验证，真机待验）                                    | 用户 fork.28 实测：预览 `docs/fork/BUGFIXES.md` 点 `./bugs/BUG-083.md` 仍报「当前文档或工作区之外」。根因（代码事实）：项目浏览器入口 metadata 只有 project `fileRef`，没有 `file_path`/`workspace`（`ExplorerContainer.tsx:107-126,143-172`），MarkdownViewer 只从 `file_path` 推导 baseDir → undefined，分类器无从解析。修复 `d69b51540`：project ref 时用 `fileRef.relative_path` 目录解析 `./`、`../` 为同级 project ref，经既有 `resolvePreviewPayload` 打开（`useProjectFilePreview`，不暴露绝对路径）；另补「相对 file_path + workspace」与 `file:///` 的 base 归一；越出项目根拒绝；debug `[markdown-link]`。**fork.28 仍失败，需新包**。复发：项目 ref 文档点 `./x.md`/`../x.md` 仍提示、越界链接可打开、或 debug 日志 kind 非 project/local。 [详情](#bug-110)                                                                                                                                                                                                                                                                                           |
 
 <a id="bug-001"></a>
 
@@ -2698,6 +2699,54 @@ BUG-103（工具结果图片）、BUG-107（锚点链接）、P5-361 A-lite 评�
 - 验证：`cargo test -p aionui-office` 111+10+18+11 passed；`cargo clippy -p aionui-office` exit 0（Lead 实跑，本次回填未重跑）。真机未验（未在缺 `officecli` 的机器上跑两种模式）。
 - 复发判据：设 `AIONUI_OFFICECLI_AUTO_INSTALL=0` 后预览 Office 仍出现下载/安装（日志 `installing officecli via official iOfficeAI/OfficeCli installer` 或系统出现 `powershell/curl` 安装子进程）；或关闭后 Ppt 预览仍触发版本检查/替换；或错误文案不含 `install OfficeCLI manually`。
 - 关联：#4405；P5-347 方案与脚本副本（`%TEMP%\p5347-officecli-install\`）；FEATURES「OfficeCLI 自动安装开关」。
+
+<a id="bug-110"></a>
+
+### BUG-110 项目浏览器打开的文档里，相对链接无法打开
+
+**现象（用户实测，fork.28，2026-12-13）**
+
+- 在预览面板打开 `docs/fork/BUGFIXES.md`，点表格里的 `[./bugs/BUG-083.md](./bugs/BUG-083.md)`；
+- 仍弹「该链接指向当前文档或工作区之外的本地文件，无法从此处打开」。
+
+**根因（代码事实 + 一处推断）**
+
+- 项目浏览器入口构造的 metadata 只有 project `fileRef`（`pe_id` + `relative_path`），不写 `file_path`、不写 `workspace`（`ExplorerContainer.tsx:107-126,143-172`；注释明确「the renderer never sees an absolute path」）。
+- 预览面板把 `metadata?.file_path`/`metadata?.workspace`/`metadata?.fileRef` 原样传给 MarkdownPreview（`PreviewPanel.tsx:926-931,963-970,979-987`）。
+- MarkdownViewer 旧 `baseDir` 只从 `file_path` 推导（旧 `MarkdownViewer.tsx:369-375`），缺 file_path 时为 undefined；`classifyMarkdownLink(rawHref, undefined)` 对 `./bugs/BUG-083.md` 只能是 `unresolved-relative`（`:405`），落到提示。
+- 反证：若该 tab 的 file_path 是绝对路径（聊天本地链接入口 `useLocalFilePreview.ts:55-68` 会传绝对路径 + workspace），P5-356 后的分类器本就能解析同一链接；用户仍失败，说明该 tab 没有绝对 base。
+- 证据等级：入口 metadata 无 file*path/workspace 为代码事实；用户从项目浏览器打开为推断（本机持久化的 `explorer-ui:project*…`选中`docs/fork/BUGFIXES.md` 支持这一路径，未见原图/运行日志）。
+
+**修复（`d69b51540`）**
+
+- project ref 文档：`resolveProjectRelativeHref`（`markdownUtils.ts`）以 `fileRef.relative_path` 的目录为基准解析 `./`、`../`，产出同级 project `relative_path`；越出项目根返回 null（保持提示），不生成非法 ref。
+- 打开：新增 `useProjectFilePreview`（`Preview/hooks/useProjectFilePreview.ts`），复用既有 `projectFileRef` → `resolvePreviewPayload` → `openPreview` 链路（与项目浏览器同一条 API），不暴露绝对路径；带 `targetAnchor/targetLine/targetColumn`。
+- 三形态 base fallback：`resolveMarkdownDocumentBase`（`markdownUtils.ts`）——绝对 file_path 取其目录；`file:///D:/...` 先归一为本地路径；相对 file_path + workspace 用 `joinPath(workspace, dir)`；两者都没有时返回 undefined（提示不变）。
+- 仍不放宽 `normalizeLocalFileHrefToPath`：聊天里的 `[x](README.md)` 不会因此变成可点本地文件。
+- debug 日志：`[markdown-link]` 记录 href 长度/有无 scheme/是否绝对、baseDir 形态（absolute/relative/empty）、workspace 是否为空、最终 kind（project/local/anchor/unresolved-relative/bare-doc），不记内容。
+
+**验证（单测）**
+
+- RED：2 个新测试文件导入失败（helper 不存在）；DOM 用例找不到可点链接（旧代码渲染为 unresolved anchor）。
+- GREEN：`markdownProjectLinks.test.ts` + `markdownProjectLinks.dom.test.tsx` 11 passed；与 previews/markdown 合集 26 files 272 passed；`bun x tsc --noEmit` exit 0；`bun run lint` exit 0（926 既定 warnings）；oxfmt 已跑。
+- 覆盖：project ref `./bugs/BUG-083.md` → `docs/fork/bugs/BUG-083.md` 并断言 openPreview 的 project fileRef；`../up.md` 上跳；`../../..` 拒绝并提示；锚点/行号保留；三形态 base（绝对、`file:///`、相对+workspace、相对无 workspace）。
+
+**已知限制 / 未验证**
+
+- fork.28 不含本修复，仍会失败，需新包；真机未验。
+- 项目文档里的裸文件名（`BUGFIXES.md` 无 `./`）仍走原 BareDocFileLink 绝对 base 探测，project ref 下保持纯文本；本次未扩展。
+- 项目 ref 指向的文件不存在时走 missingFile 预览（与本地链接一致），未真机验证。
+- debug 日志为 `console.debug`，默认不输出；需用户开 devtools 才能取。
+
+**复发判据**
+
+- 项目浏览器打开 `docs/fork/BUGFIXES.md`，点 `./bugs/BUG-083.md` 仍弹 `preview.relativeLinkUnresolved`；
+- 或 `../../..` 这类越界链接被打开/生成 project ref；
+- 或 debug `[markdown-link]` 中该链接的 `kind` 不是 `project`。
+
+**关联**
+
+BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG-108（工具输出路径 chip，另一入口）。
 
 ## 二、已完成（fixed / verified / wontfix）
 
