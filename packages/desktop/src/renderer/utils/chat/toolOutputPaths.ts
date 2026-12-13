@@ -49,38 +49,47 @@ export type ToolOutputScanResult = {
 };
 
 // A candidate must start at a path boundary: not inside a word, URL scheme, or
-// another path segment. `[\\/]` after the drive letter is required, and a `/`
-// start must not be the first half of `//` (protocol-relative / UNC).
-const PATH_CANDIDATE_RE = /(?<![A-Za-z0-9_.\\/:-])(?:[A-Za-z]:[\\/]|\/(?!\/))[^\s"'`<>|?*\r\n]*/g;
+// another path segment. Two shapes:
+//
+// - Windows (drive letter): the body may contain spaces (`C:\Program Files\...`)
+//   so it is matched lazily and accepted only when it ends with a known
+//   extension or a trailing separator followed by a boundary. The body is
+//   capped at 260 chars (Windows MAX_PATH) so a pathological line cannot make
+//   the lazy scan quadratic.
+// - POSIX (`/...`): whitespace-free only. Allowing spaces here would let prose
+//   between two absolute paths be swallowed (`/dir and see /x/y.md`).
+//
+// `:` is excluded from both bodies: a trailing `:145` suffix is consumed
+// separately, and excluding it stops one candidate from swallowing the next
+// `C:\` path on the same line.
+const PATH_CANDIDATE_RE =
+  /(?<![A-Za-z0-9_.\\/:-])(?:[A-Za-z]:[\\/][^\r\n:"'`<>|?*]{0,260}?(?:\.[A-Za-z0-9][A-Za-z0-9_-]{0,11}|[\\/])(?=[\s,;:!?)\]}>"']|$|\.(?=[\s,;:!?)\]}>"']|$))|\/(?!\/)[^\s:"'`<>|?*]*)/g;
 
-// Sentence punctuation glued to a path in logs/prose. `:` is stripped too, so a
-// trailing `path:` does not keep the colon in the chip.
+// Sentence punctuation glued to a path in logs/prose. The regex already stops
+// before it in most cases; this is a safety net for the `.` sentence case.
 const TRAILING_PUNCTUATION_RE = /[.,;:!?)\]}"']+$/;
 
-// `path:145` / `path:145:7` — non-greedy so the first `:<digits>` wins and the
-// remainder can still be a column. A Windows drive `C:` is followed by `/`, so
-// it cannot match this shape.
-const LINE_SUFFIX_RE = /^(.*?)(?::(\d+))(?::(\d+))?$/;
+// `:145` / `:145:7` immediately after the path. Consumed separately because `:`
+// is not allowed inside the candidate.
+const LINE_SUFFIX_ONLY_RE = /^:(\d+)(?::(\d+))?/;
 
 type ParsedCandidate = {
   path: string;
-  line?: number;
-  column?: number;
   isDirectory: boolean;
 };
 
 const parseCandidate = (candidate: string): ParsedCandidate | null => {
-  const lineMatch = LINE_SUFFIX_RE.exec(candidate);
-  const filePath = lineMatch ? lineMatch[1] : candidate;
-  const match = detectInlinePath(filePath);
-  if (!match || match.kind !== 'absolute') return null;
+  // Spaces are only accepted inside a path segment that is followed by a later
+  // separator (`Program Files\Git`, `My Docs\a.md`). This is what keeps prose
+  // from being swallowed: `C:\temp and config.json` has no separator after its
+  // last space and stays text. A spaced *final* filename (`...\my file.txt`) is
+  // deliberately not supported yet.
+  const lastWhitespace = candidate.search(/\s\S*$/);
+  if (lastWhitespace >= 0 && !/[\\/]/.test(candidate.slice(lastWhitespace + 1))) return null;
 
-  return {
-    path: match.raw,
-    line: lineMatch ? Number(lineMatch[2]) : undefined,
-    column: lineMatch?.[3] == null ? undefined : Number(lineMatch[3]),
-    isDirectory: match.isDirectory,
-  };
+  const match = detectInlinePath(candidate);
+  if (!match || match.kind !== 'absolute') return null;
+  return { path: match.raw, isDirectory: match.isDirectory };
 };
 
 export function scanToolOutputPaths(text: string): ToolOutputScanResult {
@@ -102,19 +111,23 @@ export function scanToolOutputPaths(text: string): ToolOutputScanResult {
       break;
     }
 
-    // The chip text keeps a `:line[:column]` suffix; punctuation that follows it
-    // belongs to the surrounding text.
     const cleaned = match[0].replace(TRAILING_PUNCTUATION_RE, '');
     if (!cleaned) continue;
 
     const parsed = parseCandidate(cleaned);
     if (!parsed) continue;
 
+    const pathEnd = match.index + cleaned.length;
+    const lineMatch = LINE_SUFFIX_ONLY_RE.exec(text.slice(pathEnd));
+    const line = lineMatch ? Number(lineMatch[1]) : undefined;
+    const column = lineMatch?.[2] == null ? undefined : Number(lineMatch[2]);
+    const suffix = lineMatch?.[0] ?? '';
+
     if (match.index > cursor) {
       segments.push({ kind: 'text', text: text.slice(cursor, match.index) });
     }
-    segments.push({ kind: 'path', text: cleaned, ...parsed });
-    cursor = match.index + cleaned.length;
+    segments.push({ kind: 'path', text: `${cleaned}${suffix}`, line, column, ...parsed });
+    cursor = pathEnd + suffix.length;
     pathCount += 1;
   }
 

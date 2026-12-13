@@ -66,6 +66,45 @@ describe('scanToolOutputPaths', () => {
     expect(roundTrip(text)).toBe(text);
   });
 
+  it('recognizes Windows paths that contain spaces', () => {
+    const text = 'see C:\\Program Files\\Git\\bin\\git.exe and more';
+    const paths = pathSegments(text);
+
+    expect(paths).toHaveLength(1);
+    expect(paths[0]).toMatchObject({
+      path: 'C:\\Program Files\\Git\\bin\\git.exe',
+      text: 'C:\\Program Files\\Git\\bin\\git.exe',
+    });
+    expect(roundTrip(text)).toBe(text);
+  });
+
+  it('recognizes spaced paths with a trailing line suffix', () => {
+    const text = 'at C:\\Users\\me\\My Docs\\a.md:12 now';
+    const paths = pathSegments(text);
+
+    expect(paths).toHaveLength(1);
+    expect(paths[0]).toMatchObject({
+      path: 'C:\\Users\\me\\My Docs\\a.md',
+      text: 'C:\\Users\\me\\My Docs\\a.md:12',
+      line: 12,
+    });
+    expect(roundTrip(text)).toBe(text);
+  });
+
+  it('does not swallow following prose into a spaced candidate', () => {
+    const text = 'see C:\\Program Files\\Git\\bin\\git.exe and more';
+    expect(pathSegments(text)[0]?.text).toBe('C:\\Program Files\\Git\\bin\\git.exe');
+    expect(roundTrip(text)).toBe(text);
+  });
+
+  it('keeps spaced runs without an extension or trailing separator as text', () => {
+    expect(pathSegments('C:\\Program Files\\not a path')).toHaveLength(0);
+
+    const text = 'C:\\Program Files\\not a path and C:\\temp and config.json';
+    expect(pathSegments(text)).toHaveLength(0);
+    expect(roundTrip(text)).toBe(text);
+  });
+
   it('does not turn URLs into paths', () => {
     const text = 'https://example.com/docs/foo.md and file:///D:/x/y.md and //cdn.example.com/a.png';
     expect(pathSegments(text)).toHaveLength(0);
