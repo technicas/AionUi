@@ -106,7 +106,7 @@
 | BUG-069 | 缺陷 | 最终回复不显示，仅显示 Cache full miss: TtlExpiry（上游 #4314）                                 | 中     | open                                                           | 上游 #4314；AionCore 源码无该字符串（事实）；来自 aionrs；v0.2.16 是否已修未验证；事实（字符串不在 AionCore）+ 推断（aionrs 侧根因）；建议：在 aionrs 侧定位 TTL/cache 事件与最终文本投放。 [详情](#bug-069)                                                                                                                                                                                                                                                                                                                       |
 | BUG-070 | 缺陷 | Windows 团队模式 Allow Always 对 team_read_messages 反复弹窗（上游 #4316）                      | 中     | open                                                           | 上游 #4316；未定位（allow-always 持久化键是否含 MCP 工具与会话维度未核对）；推断（未复现）；建议：复现并检查 allow-always 记忆键覆盖范围。 [详情](#bug-070)                                                                                                                                                                                                                                                                                                                                                                        |
 | BUG-071 | 缺陷 | Antigravity 队友有输出但投递 Leader 三次失败后被挂起（上游 #4322）                              | 中     | open                                                           | 上游 #4322；未定位（与 BUG-048 投递确认链路部分重叠）；推断（未复现）；建议：查投递确认与重试状态机，统一可见输出/工具/投递状态。 [详情](#bug-071)                                                                                                                                                                                                                                                                                                                                                                                 |
-| BUG-072 | 缺陷 | Codex 子智能体完成被当父回合结束，Team 面板持续运行（上游 #4338）                               | 中     | open                                                           | 上游 #4338；未定位（BUG-047 只修渠道 orphan turn；Codex thread_id 过滤未核对）；推断（未复现）；建议：按 thread_id 过滤 task_complete，只用父线程完成事件结束回合。 [详情](#bug-072)                                                                                                                                                                                                                                                                                                                                               |
+| BUG-072 | 缺陷 | Codex 子智能体完成被当父回合结束，Team 面板持续运行（上游 #4338）                               | 中     | fixed（单测验证，真机待验）                                    | 上游 #4338；根因（事实）：reader 的终态标志是连接级，收到任意 `turn/completed`/`thread/status/changed` 都直接结束当前回合，未比对 `params.threadId` 与绑定线程，子智能体终态因此提前关闭父回合。修复 AionCore `9c9bb837`：`codex_conn.rs:1776-1793` 外来终态扣留、仅作 EOF 兜底（debug 日志 `codex: ignored a terminal from a non-bound thread`），新增 3 条回归测试；CLI 侧无本地抓包，真机 Codex 团队未复验。 [详情](#bug-072)                                                                                                   |
 | BUG-073 | 缺陷 | Windows 重启后模型/CSS/历史消失；主库完好但 WAL 视图不一致（上游 #4339）                        | 中     | fixed（单测验证，真机待验）                                    | 上游 #4339；`8eca7738`：启动 `run_startup_check`（quick_check→integrity_check、`wal_checkpoint(TRUNCATE)`、损坏写 `startup-backup-<ms>` 后拒绝启动；`AIONUI_DB_STARTUP_CHECK` 默认开）；`database.rs:315`；768 passed（Lead 实跑）；真实损坏未复现。 [详情](#bug-073)                                                                                                                                                                                                                                                              |
 | BUG-074 | 缺陷 | Qoder/ACP 多成员团队 TEAM_RUNTIME_NOT_READY、排队失败（上游 #4343）                             | 中     | open                                                           | 上游 #4343；P5-299 只读：代码层未见确定缺陷。`TEAM_RUNTIME_NOT_READY` 仅由 `routes.rs:61-67` 映射；非排队发送在成员 runtime 非 Ready 时返回（`service.rs:2789-2802`），`allow_queued` 跳过该闸门并走 ensure+attach（`:2762-2765,2804+`）；attach 失败另映射 `TEAM_MEMBER_RUNTIME_FAILED`（`routes.rs:68-83`）。需真机：409 响应体、成员 snapshot、Qoder/ACP stderr。 [详情](#bug-074)                                                                                                                                              |
 | BUG-075 | 缺陷 | 网格视图不显示成员权限请求，运行卡住（上游 #4357）                                              | 中     | open                                                           | 上游 #4357；未定位（网格视图权限卡渲染未核对）；推断（未复现）；建议：网格列内渲染权限卡，或提供全局待审批托盘/可点角标。 [详情](#bug-075)                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -139,6 +139,7 @@
 | BUG-102 | 缺陷 | 聊天搜索已有入口但命中面过宽、无 FTS/过滤（上游 #4283）                                         | 中     | fixed（单测/门禁通过，真机未验）                               | 上游 #4283；P5-326 评估：`GET /api/messages/search` 原为 `LIKE '%kw%'` 全扫、无 FTS5、无会话/类型/隐藏过滤、关键词无上限。修复 AionCore `1402e2bf`：query 增加 `conversation_id`/`types`（CSV）/`include_hidden`，默认只查 `text/user/assistant` 且排除 hidden，关键词 >200 字符返回 400，COUNT 与分页共用 WHERE，user 隔离不变；新增 t9_8–t9_11 四条测试。未做：FTS5、真实库耗时、前端联调（默认过滤自动生效）。 [详情](#bug-102)                                                                                                 |
 | BUG-103 | 缺陷 | 工具结果里的图片不显示（截图/图表/生成文件）                                                    | 中     | fixed（单测验证，真机 CLI 未验）                               | 工具 image content 在两条通道被丢：ACP `map_tool_call_content` 只保留 Text；直连 `acp_conn` 解出 Image 但 `session_agent::tool_result_text` 只拼 Text。修复 AionCore `5c7c934a`：新增 `ToolImageStore` 落盘 `<workspace>/.aionui/tool-images/`（png/jpeg/webp/gif、≤10 MiB、不覆盖），ACP 写 `raw_output.image`、直连写 `ToolCallEventData.image`，失败降级 `[image: mime, n bytes]`；前端 `ed1b0f6a7` 直连卡片按 workspace 内路径渲染 `FilePreview`。未做：按会话 TTL 清理、真实图片帧抓包。 [详情](#bug-103)                     |
 | BUG-104 | 缺陷 | 原生 View 菜单缩放绕过 AionUi 缩放状态（上游 #4410）                                            | 低     | fixed（单测验证，真机待验）                                    | 上游 #4410；`appMenu.ts:55-57` 用 Electron 原生 role `resetZoom/zoomIn/zoomOut`，绕过 `setZoomFactor` 与 `ui.zoomFactor` 持久化，控件/内存/持久化三处脱节。修复 `d5e012a12`：原生菜单改 click 调 `setZoomFactorPersisted`（Actual Size=1.0，快捷键 Ctrl+0 仍 0.95），不加 accelerator 避免双触发。 [详情](#bug-104)                                                                                                                                                                                                                |
+| BUG-105 | 缺陷 | 用户粘贴截图发送后消息内显示异常（上游 #4389）                                                  | 低     | open（待真机验证）                                             | 上游 #4389；Lead 核对 issue 两张截图：用户把截图粘贴到发送框、发送后在消息中显示异常（不是工具图片、不是生成图片）。本地 `bc5a7a404` 已给 `FilePreview` 加 `[&_img]:object-contain`（修正 Arco 内层 `<img>` 默认 `object-fit:fill` 变形，BUG-090 同源），理论覆盖该路径；fork.27 未真机验证。候选修复=object-contain + 懒加载；真机项：粘贴宽/高截图发送后检查消息内图片是否完整、比例正确。 [详情](#bug-105)                                                                                                                      |
 
 <a id="bug-001"></a>
 
@@ -1824,11 +1825,14 @@ open（2026-12-11）。需 aionrs 上游修复；短期缓解待用户拍板。
 
 - 上游编号：#4338
 - 问题：子 rollout 的完成事件被当作父回合 Finish，父线程后续事件无归属。
-- 本地位置：未定位（BUG-047 只修渠道 orphan turn；Codex thread_id 过滤未核对）
-- 证据等级：推断（未复现）
+- 本地位置：`crates/aionui-session/src/backend/codex_conn.rs:1776-1793`（终态归属过滤）、`:1639`（`foreign_thread_terminal` 兜底缓存）、`:2206-2215`（EOF 降级发出）
+- 证据等级：事实（修复代码与 3 条回归测试已核对；AionCore `9c9bb837` 在 HEAD）；提交说明原文注明「no local CLI sample proves child threads emit terminals on the shared connection」，即子线程发终态由上游报告与连接绑定语义推出，未本地抓包
 - 优先级：中
-- 状态：open
-- 建议动作：按 thread_id 过滤 task_complete，只用父线程完成事件结束回合。
+- 状态：fixed（单测验证，真机待验；AionCore `9c9bb837`）
+- 根因：reader 的终态标志是连接级，收到任意 `turn/completed` / `thread/status/changed` 都直接结束当前回合，从不比对 `params.threadId` 与绑定线程；子智能体（子线程）终态因此提前关闭父回合，父线程后续事件失去归属，Team 面板持续显示运行。
+- 修复：threadId 与绑定线程不一致的终态被扣留，不关闭父回合（debug 日志 `codex: ignored a terminal from a non-bound thread`，`codex_conn.rs:1793`）；首个外来终态缓存为 EOF 兜底，绑定回合始终不结束时在 EOF 以 warn `codex: bound turn never reported a terminal; degrading to the foreign-thread terminal at EOF` 发出，避免 FSM 永久 Running（`:1779-1787,2200-2215`）；绑定前到达的终态接受为不可归属；新回合 `turn/started` 清掉旧兜底（`:1750`）。回归测试：`child_thread_turn_completed_does_not_close_the_bound_turn`、`a_foreign_terminal_is_degraded_at_eof_when_the_bound_turn_never_ends`、`a_terminal_before_any_thread_binding_is_accepted`（`:5909,5934,5952`）。
+- 复发判据：子智能体失败后父回合被提前 Finish（Team 面板提前停或父结果只剩子报错）；日志出现子线程终态却无 `codex: ignored a terminal from a non-bound thread`（debug 级，需开 debug）；或绑定回合未结束而回合已终态。真机需抓 Codex 团队会话的 `turn/completed`/`thread/status/changed` 帧与回合终态时间线。
+- 关联：上游 #4338；BUG-076（ACP turn claim 提前释放）、BUG-088（UI idle 残留）；AionCore `9c9bb837`（2026-12-12，`codex_conn.rs` +102）。
 
 <a id="bug-073"></a>
 
@@ -2476,6 +2480,21 @@ BUG-055（同一上游 #4331 原始入册）、BUG-056（飞书 post 富文本�
 - 验证：`tests/unit/process/appMenuZoom.test.ts` 4 条（Actual Size=1.0 且持久化、Zoom In/Out 同步内存与持久化、菜单项无 role/accelerator、Ctrl+0 仍 0.95）；`bun x tsc --noEmit` exit 0；本次文件 oxlint 0 errors；oxfmt 通过。`bun run lint` 全仓 exit 1，唯一 error 在未改动的 `tests/unit/mcp/websearch/protocol.test.ts:31`（既有问题）。真机菜单缩放与重启恢复未验。
 - 复发判据：菜单缩放后设置控件/`getZoomFactor()` 与持久化值不一致；重启后菜单缩放丢失；菜单项出现 accelerator 导致快捷键双触发（一次按键跳两档）。
 - 关联：#4410；BUG-101（同为上游 C 类可配置性修复）。
+
+<a id="bug-105"></a>
+
+### BUG-105 用户粘贴截图发送后消息内显示异常（上游 #4389）
+
+- 上游编号：#4389
+- 现象：用户把截图粘贴到发送框，发送后在会话消息中显示异常（裁切/拉伸/不完整）。
+- 本地位置：`packages/desktop/src/renderer/components/media/FilePreview.tsx`（消息内附件缩略图）；用户附件经 `parseFileMarker` 解析后由 `MessageText` 渲染。
+- 证据等级：推断（Lead 已核对 issue 两张截图，确认路径是「粘贴截图→发送→消息内显示」；issue 无版本、Agent 类型、日志或原始消息 `content`；本地未真机复现）。
+- 优先级：低
+- 状态：open（待真机验证）
+- 候选修复：`bc5a7a404` 已给 `FilePreview` 加 `[&_img]:object-contain`——Arco `Image` 的 className 落在外层 wrapper，内层 `<img>` 保持默认 `object-fit:fill` 会拉伸变形（BUG-090 同源），改成命中内层后可保持比例；图片懒加载（`9e30d707f`，IntersectionObserver + 并发 3 + abort）已在同一文件生效（BUG-096）。两者合起来理论上覆盖该路径，fork.27 未真机验证。
+- 真机验证项：在 fork.27 粘贴一张宽图与一张高图 → 发送 → 检查消息内截图是否完整显示、宽高比正确（无裁切/拉伸），且缩略图最终加载出图而非一直占位。
+- 无法判定项：issue 未给版本、Agent 类型、原始消息 `content` 或日志；若真机仍异常，需补一条原始消息 content（是否含 `[[AION_FILES]]`）与会话日志后再定位。
+- 关联：#4389；BUG-090（缩略图比例，`bc5a7a404`）、BUG-096（缩略图懒加载/并发）、BUG-098（生成图片）、BUG-103（工具结果图片）；P5-341 复核报告（`%TEMP%\p5341-cover-check\report.md`）。
 
 ## 二、已完成（fixed / verified / wontfix）
 
