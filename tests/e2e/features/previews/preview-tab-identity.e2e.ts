@@ -147,19 +147,14 @@ test.describe('Preview — tab identity and persistence', () => {
    * Measuring that requires both opens to *add* tabs, so that a merge is what
    * reduces two to one.
    *
-   * They do not. `useLocalFilePreview` opens with `{ replace: true }`
-   * (`useLocalFilePreview.ts:62` and `:80`), so the link replaces the current tab
-   * instead of adding one. The count is then 1 no matter what identity the refs
-   * carry — verified by a diagnostic that found only `host.md` persisted after the
-   * link click, with `target.md` never present as a second tab. An assertion built
-   * on it would report success for a reason unrelated to identity, and would keep
-   * reporting success if identity convergence regressed.
-   *
-   * Also worth stating plainly: the front end does not yet call the resolver. A
-   * grep for `resolve-ref` under `packages/` returns nothing, so the Explorer's
+   * They do not, for a different reason now: the Explorer adds a tab, but the
+   * front end still does not call the ref resolver. A grep for `resolve-ref`
+   * under `packages/` returns nothing, so the Explorer's
    * `project\0<pe>\0<rel>` key and a link's `local\0<abs>` key cannot compare
    * equal (`chatFileRefKey`, `chatFile.ts:57-58`) and L1 matching declines to
-   * merge them — correctly, on the code as shipped.
+   * merge them — correctly, on the code as shipped. (P5-385 changed links from
+   * `{ replace: true }` to a new tab, so the old "links replace the tab" blocker
+   * no longer applies; the identity blocker does.)
    *
    * What would make this testable: an entry point that *adds* a tab while
    * producing a non-project ref. Every current one either short-circuits to a

@@ -62,7 +62,8 @@ export const useProjectFilePreview = () => {
             thresholdBytes: payload.thresholdBytes,
             lastModified: payload.lastModified,
           },
-          { replace: true }
+          // Links open a new tab; the source document stays where it was.
+          { replace: false }
         );
       } catch {
         openPreview(
@@ -73,7 +74,7 @@ export const useProjectFilePreview = () => {
             editable: false,
             missingFile: true,
           },
-          { replace: true }
+          { replace: false }
         );
       }
     },

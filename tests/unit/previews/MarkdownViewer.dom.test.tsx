@@ -204,7 +204,7 @@ describe('MarkdownViewer', () => {
           language: 'jpg',
           editable: false,
         }),
-        { replace: true }
+        { replace: false }
       );
     });
     // Image link content read as a data URL over /content by Local ref.
@@ -227,7 +227,7 @@ describe('MarkdownViewer', () => {
         '# Websearch',
         'markdown',
         expect.objectContaining({ file_path: '/repo/docs/fork/features/websearch.md' }),
-        { replace: true }
+        { replace: false }
       );
     });
   });
@@ -246,7 +246,7 @@ describe('MarkdownViewer', () => {
         '# Websearch',
         'markdown',
         expect.objectContaining({ file_path: '/repo/docs/fork/websearch.md' }),
-        { replace: true }
+        { replace: false }
       )
     );
   });
@@ -307,7 +307,7 @@ describe('MarkdownViewer', () => {
           oversized: false,
           lastModified: 1_717_000_000,
         }),
-        { replace: true }
+        { replace: false }
       );
     });
 
@@ -339,7 +339,7 @@ describe('MarkdownViewer', () => {
           oversized: false,
           lastModified: 1_717_000_000,
         }),
-        { replace: true }
+        { replace: false }
       );
     });
   });

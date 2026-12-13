@@ -73,7 +73,8 @@ const useLocalFilePreviewWith = (openPreview: OpenPreview | undefined, workspace
             thresholdBytes: payload.thresholdBytes,
             lastModified: payload.lastModified,
           },
-          { replace: true }
+          // Links/chips open a new tab; the source document stays where it was.
+          { replace: false }
         );
       } catch {
         openPreview(
@@ -92,7 +93,7 @@ const useLocalFilePreviewWith = (openPreview: OpenPreview | undefined, workspace
             editable: false,
             missingFile: true,
           },
-          { replace: true }
+          { replace: false }
         );
       }
     },

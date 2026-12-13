@@ -489,7 +489,7 @@ describe('MessageText attachment paths', () => {
           targetLine: 10,
           targetColumn: 2,
         }),
-        { replace: true }
+        { replace: false }
       );
     });
   });
@@ -526,7 +526,7 @@ describe('MessageText attachment paths', () => {
           oversized: false,
           lastModified: 1_717_000_000,
         }),
-        { replace: true }
+        { replace: false }
       );
     });
     // Content read by Local ChatFileRef over /content (utf8), not the legacy path endpoints.
@@ -567,7 +567,7 @@ describe('MessageText attachment paths', () => {
           oversized: false,
           lastModified: 1_717_000_000,
         }),
-        { replace: true }
+        { replace: false }
       );
     });
 
@@ -601,7 +601,7 @@ describe('MessageText attachment paths', () => {
           file_path: filePath,
           targetAnchor: 'bug-001',
         }),
-        { replace: true }
+        { replace: false }
       );
     });
   });
@@ -625,7 +625,7 @@ describe('MessageText attachment paths', () => {
           workspace: '/workspace/demo',
           language: 'pdf',
         }),
-        { replace: true }
+        { replace: false }
       );
     });
     expect(ipcBridge.fs.readFile.invoke).not.toHaveBeenCalled();
@@ -653,7 +653,7 @@ describe('MessageText attachment paths', () => {
           language: 'png',
           editable: false,
         }),
-        { replace: true }
+        { replace: false }
       );
     });
     // Image read as a data URL over /content (dataurl encoding).
@@ -694,7 +694,7 @@ describe('MessageText attachment paths', () => {
           thresholdBytes: 1024 * 1024,
           editable: false,
         }),
-        { replace: true }
+        { replace: false }
       );
     });
     // The whole point: the content endpoint is never hit for an oversized file.

@@ -92,7 +92,7 @@ describe('MarkdownPreview project-relative links', () => {
           file_name: 'BUG-083.md',
           fileRef: { kind: 'project', pe_id: 'pe-1', relative_path: 'docs/fork/bugs/BUG-083.md' },
         }),
-        { replace: true }
+        { replace: false }
       );
     });
   });
