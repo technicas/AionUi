@@ -7,7 +7,11 @@
 import { localFileRef } from '@/common/types/chatFile';
 import type { LocalFileLinkReference } from '@/renderer/components/Markdown/markdownUtils';
 import { getContentTypeByExtension } from '@/renderer/pages/conversation/Preview/fileUtils';
-import { usePreviewContext } from '@/renderer/pages/conversation/Preview/context/PreviewContext';
+import {
+  useOptionalPreviewContext,
+  usePreviewContext,
+} from '@/renderer/pages/conversation/Preview/context/PreviewContext';
+import type { PreviewContextValue } from '@/renderer/pages/conversation/Preview/context/PreviewContext';
 import { resolvePreviewPayload, upgradeFileRef } from '@/renderer/utils/file/previewPayload';
 import { getCurrentProject } from '@/renderer/pages/conversation/explorer/currentProjectStore';
 import { useCallback } from 'react';
@@ -22,11 +26,15 @@ const getPreviewLanguage = (file_name: string): string => {
   return dotIndex >= 0 ? file_name.slice(dotIndex + 1).toLowerCase() : '';
 };
 
-export const useLocalFilePreview = (workspace?: string) => {
-  const { openPreview } = usePreviewContext();
+type OpenPreview = PreviewContextValue['openPreview'];
 
+const useLocalFilePreviewWith = (openPreview: OpenPreview | undefined, workspace?: string) => {
   return useCallback(
     async (file_path: string, reference?: LocalFileLinkReference) => {
+      // Surfaces that can render without a preview provider (tool cards in tests,
+      // WebUI embeddings) keep the chips inert instead of throwing.
+      if (!openPreview) return;
+
       const fileName = getFileNameFromPath(file_path);
       const contentType = getContentTypeByExtension(fileName);
       // Local-file links point at a backend-host absolute path (no pe identity) →
@@ -90,4 +98,19 @@ export const useLocalFilePreview = (workspace?: string) => {
     },
     [openPreview, workspace]
   );
+};
+
+export const useLocalFilePreview = (workspace?: string) => {
+  const { openPreview } = usePreviewContext();
+  return useLocalFilePreviewWith(openPreview, workspace);
+};
+
+/**
+ * Non-throwing variant for components that may render outside the preview
+ * provider (e.g. tool cards). The returned callback is inert when no provider
+ * is mounted.
+ */
+export const useOptionalLocalFilePreview = (workspace?: string) => {
+  const context = useOptionalPreviewContext();
+  return useLocalFilePreviewWith(context?.openPreview, workspace);
 };

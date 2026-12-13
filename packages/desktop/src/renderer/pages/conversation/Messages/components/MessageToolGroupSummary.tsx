@@ -10,6 +10,9 @@ import type { NormalizedToolCall, NormalizedToolStatus, ToolMessage } from '@/co
 import { normalizeToolMessages, hasRunningToolMessages } from '@/common/chat/normalizeToolCall';
 import LocalImageView from '@/renderer/components/media/LocalImageView';
 import { downloadFileFromPath } from '@/renderer/utils/file/download';
+import { useConversationContextSafe } from '@/renderer/hooks/context/ConversationContext';
+import { useOptionalLocalFilePreview } from '@/renderer/pages/conversation/Preview/hooks/useLocalFilePreview';
+import ToolOutputText from './ToolOutputText';
 import './MessageToolGroupSummary.css';
 
 const statusToBadge = (status: NormalizedToolStatus): BadgeProps['status'] => {
@@ -30,6 +33,8 @@ const statusToBadge = (status: NormalizedToolStatus): BadgeProps['status'] => {
 
 const ToolItemDetail: React.FC<{ item: NormalizedToolCall }> = ({ item }) => {
   const { t } = useTranslation();
+  const conversationContext = useConversationContextSafe();
+  const handleLocalFileLink = useOptionalLocalFilePreview(conversationContext?.workspace);
   const [expanded, setExpanded] = useState(false);
   const [fullItem, setFullItem] = useState<NormalizedToolCall | null>(null);
   const [loadingFull, setLoadingFull] = useState(false);
@@ -111,7 +116,9 @@ const ToolItemDetail: React.FC<{ item: NormalizedToolCall }> = ({ item }) => {
           {displayItem.output && (
             <div className='tool-detail-section'>
               <div className='tool-detail-label'>Output</div>
-              <pre className='tool-detail-content'>{displayItem.output}</pre>
+              <pre className='tool-detail-content'>
+                <ToolOutputText text={displayItem.output} onOpen={handleLocalFileLink} />
+              </pre>
             </div>
           )}
         </div>

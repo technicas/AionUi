@@ -12,6 +12,8 @@ import FilePreview from '@/renderer/components/media/FilePreview';
 import { useConversationContextSafe } from '@/renderer/hooks/context/ConversationContext';
 import { useDiffPreviewHandlers } from '@/renderer/hooks/file/useDiffPreviewHandlers';
 import { isPathInsideWorkspace, resolveMessageFilePath } from './fileMarker';
+import ToolOutputText from './ToolOutputText';
+import { useOptionalLocalFilePreview } from '@/renderer/pages/conversation/Preview/hooks/useLocalFilePreview';
 import { parseDiff } from '@/renderer/utils/file/diffUtils';
 import { Badge } from '@arco-design/web-react';
 import { IconDown, IconRight } from '@arco-design/web-react/icon';
@@ -61,6 +63,7 @@ const MessageToolCall: React.FC<{ message: IMessageToolCall }> = ({ message }) =
   const { name } = message.content;
   const [expanded, setExpanded] = useState(false);
   const conversationContext = useConversationContextSafe();
+  const handleLocalFileLink = useOptionalLocalFilePreview(conversationContext?.workspace);
 
   if (name === 'replace' || name === 'Edit') {
     return <ReplacePreview message={message} />;
@@ -139,7 +142,9 @@ const MessageToolCall: React.FC<{ message: IMessageToolCall }> = ({ message }) =
           {normalized.output && (
             <div className='tool-detail-section'>
               <div className='tool-detail-label'>Output</div>
-              <pre className='tool-detail-content'>{normalized.output}</pre>
+              <pre className='tool-detail-content'>
+                <ToolOutputText text={normalized.output} onOpen={handleLocalFileLink} />
+              </pre>
             </div>
           )}
         </div>
