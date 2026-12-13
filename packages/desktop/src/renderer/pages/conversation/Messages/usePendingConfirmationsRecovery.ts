@@ -54,6 +54,18 @@ export function hasPermissionMessageForCallId(list: TMessage[], callId: string):
   );
 }
 
+const CONFIRMATION_STREAM_TYPES = new Set(['permission', 'acp_permission', 'ask']);
+
+/**
+ * A permission/ask confirmation arriving live is the trigger to re-read
+ * `confirmation.list`. The live card itself may be dropped (team parallel
+ * columns never remount, so there is no second recovery), so the list is the
+ * source of truth for what is still pending.
+ */
+export function isConfirmationStreamMessage(type: string | undefined): boolean {
+  return typeof type === 'string' && CONFIRMATION_STREAM_TYPES.has(type);
+}
+
 export function removePermissionMessage(list: TMessage[], target: { id?: string; call_id?: string }): TMessage[] {
   return list.filter((message) => {
     if (message.type === 'ask') {
@@ -80,34 +92,50 @@ export function usePendingConfirmationsRecovery(conversation_id: string) {
     if (!conversation_id) return;
     let cancelled = false;
 
-    void ipcBridge.conversation.confirmation.list
-      .invoke({ conversation_id })
-      .then((confirmations) => {
-        if (cancelled) return;
-        updateMessageList((list) => {
-          let next = list;
-          for (const confirmation of confirmations ?? []) {
-            if (hasPermissionMessageForCallId(next, confirmation.call_id)) continue;
-            next = next.concat(buildPendingConfirmationMessage(conversation_id, confirmation));
-          }
-          return next;
+    const recoverPending = () => {
+      void ipcBridge.conversation.confirmation.list
+        .invoke({ conversation_id })
+        .then((confirmations) => {
+          if (cancelled) return;
+          updateMessageList((list) => {
+            let next = list;
+            for (const confirmation of confirmations ?? []) {
+              if (hasPermissionMessageForCallId(next, confirmation.call_id)) continue;
+              next = next.concat(buildPendingConfirmationMessage(conversation_id, confirmation));
+            }
+            return next;
+          });
+        })
+        .catch((error) => {
+          console.warn('[pending-confirmations] failed to recover pending confirmations', {
+            conversation_id,
+            error: errorMessage(error),
+          });
         });
-      })
-      .catch((error) => {
-        console.warn('[pending-confirmations] failed to recover pending confirmations', {
-          conversation_id,
-          error: errorMessage(error),
-        });
-      });
+    };
 
-    const off = ipcBridge.conversation.confirmation.remove.on((event) => {
+    recoverPending();
+
+    const offRemove = ipcBridge.conversation.confirmation.remove.on((event) => {
       if (event.conversation_id !== conversation_id) return;
       updateMessageList((list) => removePermissionMessage(list, { id: event.id, call_id: event.id }));
     });
 
+    // Parallel team columns stay mounted for the whole team session, so a
+    // confirmation that arrives after mount has no remount recovery. Re-read
+    // the pending list whenever a permission frame lands; hasPermissionMessageForCallId
+    // dedupes cards that already rendered from the live frame.
+    const offStream = ipcBridge.conversation.responseStream.on((message) => {
+      if (cancelled) return;
+      if (message.conversation_id !== conversation_id) return;
+      if (!isConfirmationStreamMessage(message.type)) return;
+      recoverPending();
+    });
+
     return () => {
       cancelled = true;
-      off();
+      offRemove();
+      offStream();
     };
   }, [conversation_id, updateMessageList]);
 }

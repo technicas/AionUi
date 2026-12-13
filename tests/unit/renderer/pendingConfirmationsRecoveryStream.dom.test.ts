@@ -1,0 +1,138 @@
+import type { IConfirmation, TMessage } from '@/common/chat/chatLib';
+import type { IResponseMessage } from '@/common/adapter/ipcBridge';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const listMock = vi.fn();
+const removeOnMock = vi.fn((_handler: (event: { conversation_id: string; id: string }) => void) => () => {});
+let streamHandler: ((message: IResponseMessage) => void) | undefined;
+const responseStreamOnMock = vi.fn((handler: (message: IResponseMessage) => void) => {
+  streamHandler = handler;
+  return () => {
+    streamHandler = undefined;
+  };
+});
+
+vi.mock('@/common', () => ({
+  ipcBridge: {
+    conversation: {
+      confirmation: {
+        list: { invoke: (...args: unknown[]) => listMock(...args) },
+        remove: { on: (handler: (event: { conversation_id: string; id: string }) => void) => removeOnMock(handler) },
+      },
+      responseStream: {
+        on: (handler: (message: IResponseMessage) => void) => responseStreamOnMock(handler),
+      },
+    },
+  },
+}));
+
+let messages: TMessage[] = [];
+const updateMessageListMock = vi.fn((updater: TMessage[] | ((list: TMessage[]) => TMessage[])) => {
+  messages = typeof updater === 'function' ? updater(messages) : updater;
+});
+
+vi.mock('@/renderer/pages/conversation/Messages/hooks', () => ({
+  useUpdateMessageList: () => updateMessageListMock,
+}));
+
+import {
+  isConfirmationStreamMessage,
+  usePendingConfirmationsRecovery,
+} from '@/renderer/pages/conversation/Messages/usePendingConfirmationsRecovery';
+
+const confirmation = (id: string): IConfirmation<string> => ({
+  id,
+  call_id: id,
+  title: `Request ${id}`,
+  description: `Confirm ${id}`,
+  command_type: 'edit',
+  options: [{ label: 'Allow', value: 'allow_once' }],
+});
+
+const permissionFrame = (conversation_id: string, type = 'acp_permission'): IResponseMessage => ({
+  type,
+  data: { id: 'call-1', call_id: 'call-1' },
+  msg_id: 'msg-1',
+  conversation_id,
+});
+
+describe('isConfirmationStreamMessage', () => {
+  it('recognizes permission, acp_permission and ask frames only', () => {
+    expect(isConfirmationStreamMessage('permission')).toBe(true);
+    expect(isConfirmationStreamMessage('acp_permission')).toBe(true);
+    expect(isConfirmationStreamMessage('ask')).toBe(true);
+    expect(isConfirmationStreamMessage('text')).toBe(false);
+    expect(isConfirmationStreamMessage(undefined)).toBe(false);
+  });
+});
+
+describe('usePendingConfirmationsRecovery live backfill', () => {
+  beforeEach(() => {
+    messages = [];
+    streamHandler = undefined;
+    listMock.mockReset().mockResolvedValue([]);
+    removeOnMock.mockClear();
+    responseStreamOnMock.mockClear();
+    updateMessageListMock.mockClear();
+  });
+
+  it('refreshes confirmation.list when a permission frame arrives for this conversation', async () => {
+    renderHook(() => usePendingConfirmationsRecovery('conv-1'));
+
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(1));
+    expect(listMock).toHaveBeenLastCalledWith({ conversation_id: 'conv-1' });
+
+    listMock.mockResolvedValue([confirmation('call-1')]);
+
+    act(() => {
+      streamHandler?.(permissionFrame('conv-1'));
+    });
+
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(messages).toHaveLength(1));
+    const first = messages[0];
+    expect(first.type).toBe('permission');
+    expect(first.type === 'permission' ? first.content.call_id : undefined).toBe('call-1');
+  });
+
+  it('ignores frames for other conversations and non-confirmation types', async () => {
+    renderHook(() => usePendingConfirmationsRecovery('conv-1'));
+
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      streamHandler?.(permissionFrame('conv-2'));
+      streamHandler?.(permissionFrame('conv-1', 'text'));
+    });
+
+    expect(listMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('dedupes by call_id when the same confirmation is returned repeatedly', async () => {
+    listMock.mockResolvedValue([confirmation('call-1')]);
+    renderHook(() => usePendingConfirmationsRecovery('conv-1'));
+
+    await waitFor(() => expect(messages).toHaveLength(1));
+
+    act(() => {
+      streamHandler?.(permissionFrame('conv-1'));
+    });
+
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
+    expect(messages).toHaveLength(1);
+  });
+
+  it('does not append anything for a frame when the backend reports no pending confirmation', async () => {
+    renderHook(() => usePendingConfirmationsRecovery('conv-1'));
+
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      streamHandler?.(permissionFrame('conv-1'));
+    });
+
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
+    expect(messages).toHaveLength(0);
+  });
+});

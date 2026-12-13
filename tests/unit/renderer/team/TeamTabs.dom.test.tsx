@@ -43,7 +43,16 @@ const assistants: TeamAssistant[] = [
   },
 ];
 
-const renderTabs = (warmingUp: boolean, rulesStatusBySlot?: Map<string, AssistantRulesStatus>, statusMap = new Map()) =>
+const renderTabs = (
+  warmingUp: boolean,
+  rulesStatusBySlot?: Map<string, AssistantRulesStatus>,
+  statusMap = new Map(),
+  extra?: {
+    pendingCounts?: Map<string, number>;
+    onTabClick?: (slot_id: string) => void;
+    onPendingClick?: (slot_id: string) => void;
+  }
+) =>
   render(
     <TeamTabsProvider
       assistants={assistants}
@@ -53,7 +62,13 @@ const renderTabs = (warmingUp: boolean, rulesStatusBySlot?: Map<string, Assistan
       renameAssistant={renameAssistantMock}
       setLeader={setLeaderMock}
     >
-      <TeamTabs warmingUp={warmingUp} rulesStatusBySlot={rulesStatusBySlot} />
+      <TeamTabs
+        warmingUp={warmingUp}
+        rulesStatusBySlot={rulesStatusBySlot}
+        pendingCounts={extra?.pendingCounts}
+        onTabClick={extra?.onTabClick}
+        onPendingClick={extra?.onPendingClick}
+      />
     </TeamTabsProvider>
   );
 
@@ -122,6 +137,33 @@ describe('TeamTabs', () => {
 
     expect(screen.getByTestId('team-tab-lead-slot')).toHaveAttribute('data-active', 'true');
     expect(screen.getByTestId('team-tab-worker-slot')).toHaveAttribute('data-active', 'false');
+  });
+
+  describe('pending permission badge (#4357)', () => {
+    it('opens the member chat from the badge without triggering the normal tab switch', () => {
+      const onTabClick = vi.fn();
+      const onPendingClick = vi.fn();
+      renderTabs(false, undefined, new Map(), {
+        pendingCounts: new Map([['worker-slot', 2]]),
+        onTabClick,
+        onPendingClick,
+      });
+
+      const badge = screen.getByTestId('team-tab-pending-worker-slot');
+      expect(badge).toHaveAttribute('title', '2 · Pending permission request — click to open this chat');
+
+      fireEvent.click(badge);
+
+      expect(onPendingClick).toHaveBeenCalledWith('worker-slot');
+      expect(onPendingClick).toHaveBeenCalledTimes(1);
+      expect(onTabClick).not.toHaveBeenCalled();
+    });
+
+    it('renders no badge when the member has no pending confirmation', () => {
+      renderTabs(false, undefined, new Map(), { pendingCounts: new Map([['worker-slot', 0]]) });
+
+      expect(screen.queryByTestId('team-tab-pending-worker-slot')).not.toBeInTheDocument();
+    });
   });
 
   describe('promote to leader (#4269)', () => {

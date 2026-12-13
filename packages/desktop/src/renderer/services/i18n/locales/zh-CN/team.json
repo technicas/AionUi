@@ -87,6 +87,7 @@
   "setLeaderSuccess": "已更换 Leader",
   "setLeaderFailed": "更换 Leader 失败",
   "currentLeader": "当前 Leader",
+  "pendingPermissionJump": "待审批的权限请求 — 点击打开该成员会话",
   "emptyState": {
     "subtitle": "描述你的目标，我来协调团队搞定它",
     "suggestions": {

@@ -747,6 +747,18 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     [switchTab, isSingleView, scrollColumnIntoView]
   );
 
+  // Pending-permission badge escape hatch (#4357): the parallel column may not
+  // paint the live card, so jumping to the member's single chat forces the
+  // remount that recovers pending confirmations. switchTab also makes it the
+  // active member when the user comes back to the grid.
+  const handlePendingClick = useCallback(
+    (slot_id: string) => {
+      switchTab(slot_id);
+      setViewMode('single');
+    },
+    [switchTab, setViewMode]
+  );
+
   // Arrow buttons pan the strip; they do not switch the active member. The old
   // "advance active by one column" semantics produced a dead first click when
   // that column was already visible (delta 0). A viewport-sized pan always moves.
@@ -807,13 +819,14 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     () => (
       <TeamTabs
         onTabClick={handleTabClick}
+        onPendingClick={handlePendingClick}
         pendingCounts={slotPendingCounts}
         rulesStatusBySlot={rulesStatusBySlot}
         warmingUp={isWarmingUp}
         failedSlotIds={warmupFailedSlotIds}
       />
     ),
-    [handleTabClick, slotPendingCounts, isWarmingUp, warmupFailedSlotIds, rulesStatusBySlot]
+    [handleTabClick, handlePendingClick, slotPendingCounts, isWarmingUp, warmupFailedSlotIds, rulesStatusBySlot]
   );
 
   return (

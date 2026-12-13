@@ -41,6 +41,8 @@ type TeamTabViewProps = {
   /** Warmup or an active run blocks the swap; the button stays visible but inert. */
   setLeaderDisabled?: boolean;
   setLeaderDisabledReason?: string;
+  /** Jump straight to this member's single chat when a permission request is pending (#4357). */
+  onPendingClick?: (slot_id: string) => void;
 };
 
 const TeamTabView: React.FC<TeamTabViewProps> = ({
@@ -63,6 +65,7 @@ const TeamTabView: React.FC<TeamTabViewProps> = ({
   onSetLeader,
   setLeaderDisabled = false,
   setLeaderDisabledReason,
+  onPendingClick,
 }) => {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
@@ -193,8 +196,25 @@ const TeamTabView: React.FC<TeamTabViewProps> = ({
           )}
           {pendingCount > 0 && (
             <span
-              className='shrink-0 text-14px leading-none animate-wiggle'
-              title={`${pendingCount} pending permission request(s)`}
+              role='button'
+              tabIndex={0}
+              data-testid={`team-tab-pending-${slot_id}`}
+              className='shrink-0 text-14px leading-none animate-wiggle cursor-pointer'
+              title={`${pendingCount} · ${t('team.pendingPermissionJump', {
+                defaultValue: 'Pending permission request — click to open this chat',
+              })}`}
+              onClick={(e) => {
+                if (!onPendingClick) return;
+                e.stopPropagation();
+                onPendingClick(slot_id);
+              }}
+              onKeyDown={(e) => {
+                if (!onPendingClick) return;
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                e.preventDefault();
+                e.stopPropagation();
+                onPendingClick(slot_id);
+              }}
             >
               ‼️
             </span>
@@ -284,6 +304,8 @@ type TeamTabsProps = {
   onTabClick?: (slot_id: string) => void;
   /** Pending permission confirmation counts per assistant slot ID */
   pendingCounts?: Map<string, number>;
+  /** Jump to this member's single chat from a pending-permission badge (#4357). */
+  onPendingClick?: (slot_id: string) => void;
   /** 团队 warmup 进行中：禁用改成员（添加/移除/重命名）——PRD 第 7 节要求。 */
   warmingUp?: boolean;
   /** warmup 失败的成员 slot：胶囊头像标红提示，引导用户移除/换模型自救。 */
@@ -299,6 +321,7 @@ type TeamTabsProps = {
 const TeamTabs: React.FC<TeamTabsProps> = ({
   onTabClick,
   pendingCounts,
+  onPendingClick,
   warmingUp = false,
   failedSlotIds,
   rulesStatusBySlot,
@@ -428,6 +451,7 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
                     onRemove={removeAssistant && !memberOpsDisabled ? (sid) => void removeAssistant(sid) : undefined}
                     onSetLeader={setLeader ? (sid) => void setLeader(sid) : undefined}
                     setLeaderDisabled={setLeaderDisabled}
+                    onPendingClick={onPendingClick}
                     setLeaderDisabledReason={
                       setLeaderDisabled
                         ? t('team.setLeaderBusy', { defaultValue: 'Team is running; try again when it is idle' })

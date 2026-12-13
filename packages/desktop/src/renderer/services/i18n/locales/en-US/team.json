@@ -87,6 +87,7 @@
   "setLeaderSuccess": "Leader changed",
   "setLeaderFailed": "Failed to change the leader",
   "currentLeader": "Current leader",
+  "pendingPermissionJump": "Pending permission request — click to open this chat",
   "emptyState": {
     "subtitle": "Describe your goal and I'll get the team working on it",
     "suggestions": {
