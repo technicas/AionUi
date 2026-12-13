@@ -142,7 +142,7 @@
 | BUG-105 | 缺陷 | 用户粘贴截图发送后消息内显示异常（上游 #4389）                                                  | 低     | open（待真机验证）                                             | 上游 #4389；Lead 核对 issue 两张截图：用户把截图粘贴到发送框、发送后在消息中显示异常（不是工具图片、不是生成图片）。本地 `bc5a7a404` 已给 `FilePreview` 加 `[&_img]:object-contain`（修正 Arco 内层 `<img>` 默认 `object-fit:fill` 变形，BUG-090 同源），理论覆盖该路径；fork.27 未真机验证。候选修复=object-contain + 懒加载；真机项：粘贴宽/高截图发送后检查消息内图片是否完整、比例正确。 [详情](#bug-105)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | BUG-106 | 缺陷 | 上游 #4404：崩溃报告/日志上传开关                                                               | 低     | verified-clean（fork 构建 DSN 为空，功能实际关闭）             | 上游 #4404；fork 本地构建未注入 `SENTRY_DSN`：`electron.vite.config.ts:155,318` 以 `?? ''` 注入，`build-with-builder.js:498` 生成空 NSIS define；fork.27 产物 `app.asar` 内 `initSentry` 为 `dsn: ""`，`runStartupLogReport` 的 DSN 闸门被构建期折叠为无条件 skip（日志 `[sentry] startup log report skipped (SENTRY_DSN not set)`），SDK 文案 `No DSN provided, client will not send events.`；`o447951.ingest.sentry.io` 是 SDK 自带 disabled 测试 DSN，非上报目标。上游 CI `_build-reusable.yml:437,530,561` 会传 `secrets.SENTRY_DSN`，若 fork 改用上游 CI 或构建注入 DSN，需重新评估并补开关。 [详情](#bug-106)                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | BUG-107 | 缺陷 | 文档预览点击带普通锚点的相对链接（`./ISSUES.md#bug-001`）被拒并提示「无法确定所在目录」         | 中     | fixed（单测验证，真机待验）                                    | 用户实测 2026-12-13；根因（代码事实）：`markdownUtils.ts:67-77` 只把 `#L10`/`#L10-L20` 认作合法片段，`#bug-001` 被判 `hasInvalidHash`，`resolveLocalFileLinkReference` 返回 null，最终落到 `unresolved-relative` 与误导文案（真实原因是锚点不认，不是找不到目录）。修复 `0f8e85eba`：普通片段解析为 `anchor`，预览 metadata 新增 `targetAnchor`，MarkdownViewer 渲染后滚动到锚点；行号行为不变。复发：预览点 `./x.md#anchor` 仍弹提示、打开后未滚动到锚点、或 `#L10` 不再定位行。 [详情](#bug-107)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| BUG-108 | 缺陷 | 会话内工具结果（Read 输出）里的 Markdown 表格显示为字面文本                                     | 低     | open（待产品决定）                                             | 用户实测截图；核对 DB（conversation 176417eb 等）：含 `\| BUG-001 \| … \| 见 ISSUES [#bug-001](./ISSUES.md#bug-001) \|` 的消息均为 `type=tool_call`（Read 结果），前端 `MessageToolCall.tsx:139-143` 把工具输出放进 `<pre>` 原样显示；Markdown 表格单元格本身已由 remark-gfm 解析内联链接（新增 DOM 测试验证）。需决定是否把工具输出改为 Markdown 渲染（任意工具输出将产生可点链接，需评估注入面与长输出性能）。 [详情](#bug-108)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| BUG-108 | 缺陷 | 工具结果展开态里的本地路径不可点（Read 输出中的链接显示为字面文本）                             | 低     | fixed（单测验证，真机待验）                                    | 用户实测；根因：工具输出以 `<pre>` 原样显示（`MessageToolCall.tsx:139-143`、`MessageToolGroupSummary.tsx:111-115`），不参与 Markdown。修复 `a9d4bf679`（A-lite）：新增 `utils/chat/toolOutputPaths.ts` 扫描绝对路径 + `ToolOutputText` 用 `InlinePathCode` 渲染 chip；拒 `..`/URL/glob，要求扩展名或尾分隔符，`path:145[:7]` 拆行号/列；护栏 ≤200 chip、≤1,000,000 字符、按 output memo；已知限制：带空格路径、无扩展名目录、超限输出保持原样。复发：展开态绝对路径仍不可点、URL/`..` 被误 chip、超限输出被截断。 [详情](#bug-108)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 <a id="bug-001"></a>
 
@@ -2592,7 +2592,7 @@ BUG-084（相对链接分类器与裸文件名）、BUG-035（同文档锚点滚
 
 <a id="bug-108"></a>
 
-### BUG-108 会话内工具结果里的 Markdown 表格显示为字面文本
+### BUG-108 工具结果展开态里的本地路径不可点
 
 **现象**
 
@@ -2601,20 +2601,40 @@ BUG-084（相对链接分类器与裸文件名）、BUG-035（同文档锚点滚
 **证据（2026-12-13 核对）**
 
 - DB（`aionui-backend.db`）中 content 含 `| BUG-001 | … | 见 ISSUES [#bug-001](./ISSUES.md#bug-001) |` 的存量消息均为 `type=tool_call`（`Read` 工具结果），未发现同内容的 assistant `text` 消息。
-- 前端 `MessageToolCall.tsx:139-143`：`normalized.output` 放在 `<pre className='tool-detail-content'>` 原样显示，表格与链接不参与 Markdown 渲染。
-- assistant 文本消息走 `MarkdownView`（remark-gfm + sanitize），表格单元格内联链接可正常解析（新增 DOM 测试验证）。
+- 前端 `MessageToolCall.tsx:139-143`：`normalized.output` 放在 `<pre className='tool-detail-content'>` 原样显示；`MessageToolGroupSummary.tsx:111-115` 同样。
+- assistant 文本消息走 `MarkdownView`（remark-gfm + sanitize），表格单元格内联链接可正常解析（P5-356 新增 DOM 测试验证）。
+- 结论：不是表格单元格渲染缺陷，也不是 sanitize 剥链接；是工具输出面板的「原始文本」展示。证据等级：代码事实 + DB 事实；「截图来自展开的工具结果」为推断（未见用户原图）。
 
-**结论**
+**修复（`a9d4bf679`，A-lite）**
 
-- 不是表格单元格渲染缺陷，也不是 sanitize 剥链接；是工具输出面板的「原始文本」展示。证据等级：代码事实 + DB 事实；「截图来自展开的工具结果」为推断（未见用户原图）。
+- 新增纯函数 `packages/desktop/src/renderer/utils/chat/toolOutputPaths.ts`：扫描绝对路径（盘符或 `/` 起始），前置不能是 `:` 或路径字符；复用 `detectInlinePath` 规则（拒 `..`/URL/glob，要求扩展名或尾分隔符）；剥离尾随 `.,;:!?)]}`，`path:145`/`path:145:7` 拆出行号/列；`file:///D:/...` 不会误配 `/x/y.md`。
+- 新增 `ToolOutputText`：segments 渲染为 React 文本节点 + 现有 `InlinePathCode`（点击走 `useOptionalLocalFilePreview` → 预览面板，含 `pathExists` 探测），不使用 innerHTML。
+- 接入两处展开态：`MessageToolCall.tsx`（`tool_call.output`）与 `MessageToolGroupSummary.tsx`（summary 的 output）；`tool_group` 主渲染路径与 ACP 卡片（已走 MarkdownView）未改。
+- 护栏：每条 output 最多 200 个 chip；超过 1,000,000 字符整体原样显示；扫描结果按 output 字符串 memo。
 
-**待决**
+**验证（单测）**
 
-- 是否把工具输出改为 Markdown 渲染（影响任意工具输出：会产生可点链接、需评估 HTML 注入面与长输出性能），或只在 Read 结果上提供「以 Markdown 查看」入口。本次不改，另立本条目。
+- RED：新增测试导入失败（检测器与组件尚未存在）。
+- GREEN：`toolOutputPaths.test.ts` + `toolOutputText.dom.test.tsx` 12 passed；扩跑工具卡与消息列表相关 4+3 个文件 45/32 passed；`bun x tsc --noEmit` exit 0；`bun run lint` exit 0（926 条既有 warning）；oxfmt 已跑。
+- 覆盖：绝对路径（Windows/POSIX）、引号/括号去壳、尾随标点、`path:145[:7]`、URL 不识别、`..` 拒绝、超大文本原样、200 上限、点击走 onOpen。
+- 真机未验：点击 chip 实际打开预览、长输出滚动与性能、Windows 盘符路径在真实 Electron 渲染进程中的表现。
+
+**已知限制**
+
+- 带空格的未加引号路径会被空格截断，且截断后无扩展名则丢弃（`D:\dir x\c.txt` → 不识别）；
+- 无扩展名目录（`/var/log`）不识别；UNC `\\server\share` 不识别；
+- 超过 1,000,000 字符或第 200 个路径之后的文本保持原样；
+- 只识别绝对路径；workspace 相对路径（`docs/...`）不在本次范围。
+
+**复发判据**
+
+- 展开工具结果后，绝对路径仍为纯文本；
+- URL（`https://…`、`file:///…`）或含 `..` 的文本被渲染成 chip；
+- 超限输出被截断而非原样显示；或 chip 数量超过 200。
 
 **关联**
 
-BUG-103（工具结果图片）、BUG-107（锚点链接）、FEATURES「路径交互」。
+BUG-103（工具结果图片）、BUG-107（锚点链接）、P5-361 A-lite 评估；FEATURES「路径交互」。
 
 ## 二、已完成（fixed / verified / wontfix）
 
