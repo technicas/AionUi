@@ -141,6 +141,8 @@
 | BUG-104 | 缺陷 | 原生 View 菜单缩放绕过 AionUi 缩放状态（上游 #4410）                                            | 低     | fixed（单测验证，真机待验）                                    | 上游 #4410；`appMenu.ts:55-57` 用 Electron 原生 role `resetZoom/zoomIn/zoomOut`，绕过 `setZoomFactor` 与 `ui.zoomFactor` 持久化，控件/内存/持久化三处脱节。修复 `d5e012a12`：原生菜单改 click 调 `setZoomFactorPersisted`（Actual Size=1.0，快捷键 Ctrl+0 仍 0.95），不加 accelerator 避免双触发。 [详情](#bug-104)                                                                                                                                                                                                                                                                                                  |
 | BUG-105 | 缺陷 | 用户粘贴截图发送后消息内显示异常（上游 #4389）                                                  | 低     | open（待真机验证）                                             | 上游 #4389；Lead 核对 issue 两张截图：用户把截图粘贴到发送框、发送后在消息中显示异常（不是工具图片、不是生成图片）。本地 `bc5a7a404` 已给 `FilePreview` 加 `[&_img]:object-contain`（修正 Arco 内层 `<img>` 默认 `object-fit:fill` 变形，BUG-090 同源），理论覆盖该路径；fork.27 未真机验证。候选修复=object-contain + 懒加载；真机项：粘贴宽/高截图发送后检查消息内图片是否完整、比例正确。 [详情](#bug-105)                                                                                                                                                                                                        |
 | BUG-106 | 缺陷 | 上游 #4404：崩溃报告/日志上传开关                                                               | 低     | verified-clean（fork 构建 DSN 为空，功能实际关闭）             | 上游 #4404；fork 本地构建未注入 `SENTRY_DSN`：`electron.vite.config.ts:155,318` 以 `?? ''` 注入，`build-with-builder.js:498` 生成空 NSIS define；fork.27 产物 `app.asar` 内 `initSentry` 为 `dsn: ""`，`runStartupLogReport` 的 DSN 闸门被构建期折叠为无条件 skip（日志 `[sentry] startup log report skipped (SENTRY_DSN not set)`），SDK 文案 `No DSN provided, client will not send events.`；`o447951.ingest.sentry.io` 是 SDK 自带 disabled 测试 DSN，非上报目标。上游 CI `_build-reusable.yml:437,530,561` 会传 `secrets.SENTRY_DSN`，若 fork 改用上游 CI 或构建注入 DSN，需重新评估并补开关。 [详情](#bug-106) |
+| BUG-107 | 缺陷 | 文档预览点击带普通锚点的相对链接（`./ISSUES.md#bug-001`）被拒并提示「无法确定所在目录」         | 中     | fixed（单测验证，真机待验）                                    | 用户实测 2026-12-13；根因（代码事实）：`markdownUtils.ts:67-77` 只把 `#L10`/`#L10-L20` 认作合法片段，`#bug-001` 被判 `hasInvalidHash`，`resolveLocalFileLinkReference` 返回 null，最终落到 `unresolved-relative` 与误导文案（真实原因是锚点不认，不是找不到目录）。修复 `0f8e85eba`：普通片段解析为 `anchor`，预览 metadata 新增 `targetAnchor`，MarkdownViewer 渲染后滚动到锚点；行号行为不变。复发：预览点 `./x.md#anchor` 仍弹提示、打开后未滚动到锚点、或 `#L10` 不再定位行。 [详情](#bug-107)                                                                                                                   |
+| BUG-108 | 缺陷 | 会话内工具结果（Read 输出）里的 Markdown 表格显示为字面文本                                     | 低     | open（待产品决定）                                             | 用户实测截图；核对 DB（conversation 176417eb 等）：含 `\| BUG-001 \| … \| 见 ISSUES [#bug-001](./ISSUES.md#bug-001) \|` 的消息均为 `type=tool_call`（Read 结果），前端 `MessageToolCall.tsx:139-143` 把工具输出放进 `<pre>` 原样显示；Markdown 表格单元格本身已由 remark-gfm 解析内联链接（新增 DOM 测试验证）。需决定是否把工具输出改为 Markdown 渲染（任意工具输出将产生可点链接，需评估注入面与长输出性能）。 [详情](#bug-108)                                                                                                                                                                                    |
 
 <a id="bug-001"></a>
 
@@ -2523,6 +2525,78 @@ BUG-055（同一上游 #4331 原始入册）、BUG-056（飞书 post 富文本�
 - 重新评估条件：构建或 CI 注入 `SENTRY_DSN`（含 NSIS 侧）时两项上报都会恢复，需按 #4404 补用户开关。判据：`app.asar` 内 `initSentry` 不再是 `dsn: ""`，或 `_sentry-dsn.generated.nsh` 非空。上游 CI `.github/workflows/_build-reusable.yml:437,530,561` 会传 `secrets.SENTRY_DSN`；fork 本地构建（`build-with-builder.js` / `scripts/build-fast-debug-*.ps1`，后者未设 env 且未给 `-SentryDsnFile` 时明确警告 "Building without installer/app Sentry reporting"）不经过该工作流，故当前 fork 产物为关闭状态。
 - 未验证项：未真机启动 fork.27 抓网络或控制台确认零 sentry 请求；未逐条审查 fork 未来可能启用的其他 CI（Gitea 等）是否有注入 DSN 的路径。
 - 关联：#4404；FEATURES「崩溃报告与诊断日志」；BUG-081（同为上游项、本地 verified-clean 的留档先例）。
+
+<a id="bug-107"></a>
+
+### BUG-107 文档预览点击带普通锚点的相对链接被拒
+
+**现象（用户实测，2026-12-13）**
+
+- 在预览里打开 `docs/fork/BUGFIXES.md`，点击表格中的 `[#bug-001](./ISSUES.md#bug-001)`；
+- 弹出「该链接指向本地文件，但当前无法确定其所在目录，无法打开。」；
+- 同一链接在会话消息的表格里显示为字面文本（另见 BUG-108）。
+
+**复现步骤**
+
+1. 预览 `D:\AionUi\AionUi\docs\fork\BUGFIXES.md`；
+2. 点击任意 `./ISSUES.md#bug-xxx` 或 `./other.md#section`；
+3. 观察：不打开文件，弹上述提示。
+
+**根因（代码事实）**
+
+- `markdownUtils.ts:67-77` 的 `parseHashLocation` 只匹配 `#L(\d+)(-L\d+)?`；`splitHashLocation`（:79-95）对 `#bug-001` 返回 `hasInvalidHash: true`。
+- `resolveLocalFileLinkReference`（:186-213）见 `hasInvalidHash` 直接返回 null；`classifyMarkdownLink`（:266-289）因此把 `./ISSUES.md#bug-001` 归为 `unresolved-relative`。
+- 两个渲染面（`Markdown/index.tsx:237`、`MarkdownViewer.tsx:404`）对 `unresolved-relative` 统一弹 `preview.relativeLinkUnresolved`。文案说「无法确定其所在目录」与实际拒绝原因不符。
+- `docs/fork/ISSUES.md` 用 `<a id="bug-001"></a>`（已由 sanitize allowlist 保留 `a[id]`）作为锚点，属标准 Markdown/HTML 用法。
+
+**修复（`0f8e85eba`）**
+
+- `markdownUtils.ts`：新增 `parseHashAnchor` / `parseHashTarget`；普通片段（非空、非 `L<数字>` 形式）解析为 `anchor`；`LocalFileLinkReference` 增加 `anchor`，`rawReference` 保留 `#anchor`；`#L10`/`#L10-L20` 路径不变，`#l10`/`#L10-l20` 仍按非法行号拒绝（保持既有回归断言）。
+- 预览链路：`PreviewMetadata` 增加 `targetAnchor`；`useLocalFilePreview` 透传 `reference.anchor`；`PreviewPanel` 传给 `MarkdownPreview`；MarkdownViewer 渲染完成后按 `file_path#anchor` 只滚动一次（watched-file 重载不再把读者拽回锚点）。
+- 文案：`preview.relativeLinkUnresolved` en-US / zh-CN 改为「当前文档或工作区之外的本地文件」，说明真实原因；两处 `defaultValue` 同步。
+- 表格渲染结论：Markdown 表格单元格由 remark-gfm 正常解析内联链接（新增 `MarkdownView local file links > renders inline markdown links inside table cells` 单测），本次未改表格渲染；会话里看到的字面表格来自工具结果 `<pre>`，另立 BUG-108。
+
+**验证（单测）**
+
+- RED（修复前）：`7 failed | 64 passed`，含 `accepts plain hash anchors as local link targets`、`resolves document-relative links that carry a plain anchor`、`renders document-relative links with a plain anchor as local file controls`、`renders inline markdown links inside table cells`、`passes a plain anchor through to the preview metadata`、`scrolls to the anchor from a cross-file link after the document renders`、`does not scroll when no target anchor is requested`（后者因测试缺 Provider mock，实现过程中一并修正）。
+- GREEN（修复后）：上述 5 个文件 `71 passed`；扩跑 markdown/preview 相关 `tests/unit/previews` 22 files `241 passed`，另有 9 个 markdown/preview 文件 `113 passed`；`bun x tsc --noEmit` exit 0；`bun run lint` exit 0（926 条既有 warning）；`node scripts/check-i18n.js` 通过（仅其它语种既有缺键 warning）。
+- 真机未验：滚动位置与 smooth 行为、watched-file 重载不抢滚动、macOS/Linux 路径。
+
+**复发判据**
+
+- 预览点 `./x.md#anchor` 仍弹 `preview.relativeLinkUnresolved`；
+- 文件已打开但未滚动到 `<a id="anchor">` / 同名标题（控制台无异常）；
+- `#L10` 不再定位行，或 `#l10`/`#L10-l20` 被静默当作锚点接受。
+
+**关联**
+
+BUG-084（相对链接分类器与裸文件名）、BUG-035（同文档锚点滚动）、BUG-108（工具结果字面表格）。
+
+<a id="bug-108"></a>
+
+### BUG-108 会话内工具结果里的 Markdown 表格显示为字面文本
+
+**现象**
+
+- 用户实测截图：会话里的表格中，`[#bug-001](./ISSUES.md#bug-001)` 显示为字面 Markdown，不是可点链接。
+
+**证据（2026-12-13 核对）**
+
+- DB（`aionui-backend.db`）中 content 含 `| BUG-001 | … | 见 ISSUES [#bug-001](./ISSUES.md#bug-001) |` 的存量消息均为 `type=tool_call`（`Read` 工具结果），未发现同内容的 assistant `text` 消息。
+- 前端 `MessageToolCall.tsx:139-143`：`normalized.output` 放在 `<pre className='tool-detail-content'>` 原样显示，表格与链接不参与 Markdown 渲染。
+- assistant 文本消息走 `MarkdownView`（remark-gfm + sanitize），表格单元格内联链接可正常解析（新增 DOM 测试验证）。
+
+**结论**
+
+- 不是表格单元格渲染缺陷，也不是 sanitize 剥链接；是工具输出面板的「原始文本」展示。证据等级：代码事实 + DB 事实；「截图来自展开的工具结果」为推断（未见用户原图）。
+
+**待决**
+
+- 是否把工具输出改为 Markdown 渲染（影响任意工具输出：会产生可点链接、需评估 HTML 注入面与长输出性能），或只在 Read 结果上提供「以 Markdown 查看」入口。本次不改，另立本条目。
+
+**关联**
+
+BUG-103（工具结果图片）、BUG-107（锚点链接）、FEATURES「路径交互」。
 
 ## 二、已完成（fixed / verified / wontfix）
 
