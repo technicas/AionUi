@@ -19,7 +19,7 @@ AionUi supports WebUI mode, allowing you to access the application through a web
 WebUI mode starts AionUi with an embedded web server, allowing you to:
 
 - Access the application through any modern web browser
-- Use AionUi from remote devices on the same network (with `--remote` flag)
+- Use AionUi from another machine via an SSH tunnel or an authenticated reverse proxy (direct `--remote` binding is temporarily disabled — see [Remote Access](#remote-access))
 - Run the application headless on servers
 
 Default access URL: `http://localhost:3000` (port may vary, check the application output)
@@ -195,7 +195,9 @@ After=network.target
 [Service]
 Type=simple
 User=YOUR_USERNAME
-ExecStart=/opt/AionUi/aionui --webui --remote
+# Remote binding (--remote) is temporarily disabled (BUG-145 P0).
+# Keep the WebUI on loopback and use an SSH tunnel or authenticated reverse proxy for remote access.
+ExecStart=/opt/AionUi/aionui --webui
 Restart=on-failure
 RestartSec=10
 
@@ -329,20 +331,11 @@ You may see the following warnings in the terminal - these are normal and can be
 
 These errors are related to D-Bus and X server, which are not needed for WebUI mode.
 
-### Remote Access on LAN
+### Remote Access
 
-To access AionUi from other devices on your local network:
+> **Remote binding is currently disabled (BUG-145 P0).** Starting with `--remote` — or setting `AIONUI_ALLOW_REMOTE=true`, `AIONUI_REMOTE`, `AIONUI_HOST=0.0.0.0`, or `"allowRemote": true` in `webui.config.json` — is refused at startup with exit code 1 until the authenticated backend (P1) is available.
 
-```bash
-# Start with --remote flag
-AionUi --no-sandbox --webui --remote
-
-# Find your Android device's IP address
-# In Termux (outside proot):
-# ifconfig or ip addr show
-```
-
-Access from other devices: `http://YOUR_ANDROID_IP:25808`
+Keep WebUI on loopback and reach `http://127.0.0.1:25808` from another machine through an SSH tunnel or an authenticated reverse proxy (see [Remote Access](#remote-access)).
 
 ### Troubleshooting
 
@@ -395,7 +388,7 @@ For convenience, create a script to launch AionUi quickly:
 cat > ~/start-aionui.sh << 'EOF'
 #!/bin/bash
 echo "Starting AionUi WebUI..."
-AionUi --no-sandbox --webui --remote
+AionUi --no-sandbox --webui
 EOF
 
 # Make executable
@@ -410,7 +403,7 @@ chmod +x ~/start-aionui.sh
 From Termux main shell:
 
 ```bash
-proot-distro login ubuntu -- bash -c "AionUi --no-sandbox --webui --remote"
+proot-distro login ubuntu -- bash -c "AionUi --no-sandbox --webui"
 ```
 
 ### Feedback and Improvements
@@ -425,49 +418,25 @@ If you encounter issues or have suggestions for improving Android support:
 
 ## Remote Access
 
-To allow access from other devices on your network, use the `--remote` flag:
+> **Important (BUG-145 P0):** Remote WebUI binding is currently disabled. `--remote` — and every equivalent switch (`AIONUI_ALLOW_REMOTE=true`, `AIONUI_REMOTE`, `AIONUI_HOST=0.0.0.0`, or `"allowRemote": true` in `webui.config.json`) — is refused at startup with exit code 1 because the local backend has no authentication. Remote binding will be re-enabled once the authenticated backend (P1) is available.
 
-### Windows
+AionUi WebUI listens on loopback only: `http://127.0.0.1:25808` (or the port printed at startup).
 
-```cmd
-AionUi.exe --webui --remote
-```
+### Option A: SSH Tunnel (Recommended)
 
-### macOS
+Forward the WebUI port from your local machine:
 
 ```bash
-/Applications/AionUi.app/Contents/MacOS/AionUi --webui --remote
+ssh -L 25808:127.0.0.1:25808 user@YOUR_SERVER_IP
 ```
 
-### Linux
+Then open `http://localhost:25808` locally.
 
-```bash
-aionui --webui --remote
-```
+### Option B: Reverse Proxy with Your Own Authentication and TLS
 
-**Security Note**: Remote mode allows network access. Use only on trusted networks. Consider setting up authentication and firewall rules for production use.
+Run nginx/Caddy (or another reverse proxy) on the same machine, add your own HTTPS and access control, and forward to `http://127.0.0.1:25808`.
 
-### Finding Your Local IP Address
-
-**Windows:**
-
-```cmd
-ipconfig
-```
-
-Look for "IPv4 Address" under your active network adapter.
-
-**macOS/Linux:**
-
-```bash
-ifconfig
-# or
-ip addr show
-```
-
-Look for `inet` address (e.g., `192.168.1.100`).
-
-Access from other devices: `http://YOUR_IP_ADDRESS:3000`
+> **Security note:** Do not expose the loopback WebUI port directly to the network or a public tunnel without adding your own authentication — the local-mode backend is currently unauthenticated.
 
 ---
 
@@ -488,23 +457,9 @@ If port 3000 is already in use, the application will automatically try the next 
 3. **Clear browser cache**
    - Press `Ctrl+Shift+Delete` (Windows/Linux) or `Cmd+Shift+Delete` (macOS)
 
-### Firewall Blocking Access
+### Remote Access / Firewall
 
-**Windows:**
-
-```cmd
-# Allow through Windows Firewall
-netsh advfirewall firewall add rule name="AionUi WebUI" dir=in action=allow protocol=TCP localport=3000
-```
-
-**Linux (UFW):**
-
-```bash
-sudo ufw allow 3000/tcp
-```
-
-**macOS:**
-Go to **System Preferences** → **Security & Privacy** → **Firewall** → **Firewall Options** → Add AionUi
+Remote WebUI binding is currently disabled (BUG-145 P0). An SSH tunnel needs no inbound firewall rule. If you put an authenticated reverse proxy in front, open only the proxy's HTTPS port (for example 443) and keep the WebUI port bound to loopback.
 
 ### Application Not Found
 
@@ -554,13 +509,13 @@ You can customize WebUI behavior with environment variables:
 # Override the listening port
 export AIONUI_PORT=8080
 
-# Allow remote access without passing --remote
-export AIONUI_ALLOW_REMOTE=true
+# Remote access is temporarily disabled (BUG-145 P0). These variables are still
+# recognized for compatibility, but remote binding is refused at startup (exit 1)
+# until the authenticated backend (P1) lands:
+# export AIONUI_ALLOW_REMOTE=true
+# export AIONUI_HOST=0.0.0.0
 
-# Optional host hint (0.0.0.0 behaves the same as AIONUI_ALLOW_REMOTE=true)
-export AIONUI_HOST=0.0.0.0
-
-# Then start the application
+# Then start the application (loopback only)
 aionui --webui
 
 # You can also pass the port directly via CLI
@@ -584,9 +539,11 @@ Example file:
 ```json
 {
   "port": 8080,
-  "allowRemote": true
+  "allowRemote": false
 }
 ```
+
+`allowRemote` must remain `false`: setting it to `true` makes startup fail closed (exit code 1) under BUG-145 P0 until remote binding returns with the authenticated backend (P1).
 
 Settings from CLI flags take priority, followed by environment variables, then the user config file.
 
@@ -594,11 +551,10 @@ Settings from CLI flags take priority, followed by environment variables, then t
 
 ## Command Line Options Summary
 
-| Option             | Description                 |
-| ------------------ | --------------------------- |
-| `--webui`          | Start in WebUI mode         |
-| `--remote`         | Allow remote network access |
-| `--webui --remote` | Combine both flags          |
+| Option     | Description                                                                                                                                                           |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--webui`  | Start in WebUI mode (loopback only)                                                                                                                                   |
+| `--remote` | Temporarily disabled (BUG-145 P0): remote binding is refused at startup until the authenticated backend (P1) is available; use an SSH tunnel or reverse proxy instead |
 
 ---
 
