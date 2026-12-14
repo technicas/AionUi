@@ -35,10 +35,8 @@ describe('refreshSession (WebUI session refresh)', () => {
     expect(init.body).toBeUndefined();
   });
 
-  it('sends no x-csrf-token header (open-source WebUI has no CSRF layer — M6 removed, M7 restores)', async () => {
-    // resolveCoreCsrfToken() is a stub returning '' here, so the shared refresh
-    // primitive attaches no CSRF header. The aionpro superset resolves a real
-    // token and asserts the header is present instead.
+  it('sends no x-csrf-token header when the CSRF cookie is absent', async () => {
+    document.cookie = 'aionui-csrf-token=; Max-Age=0; path=/';
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -46,6 +44,22 @@ describe('refreshSession (WebUI session refresh)', () => {
 
     const [, init] = fetchMock.mock.calls[0];
     expect(init.headers ?? {}).not.toHaveProperty('x-csrf-token');
+  });
+
+  it('echoes the non-HttpOnly aionui-csrf-token cookie in x-csrf-token', async () => {
+    document.cookie = 'aionui-csrf-token=refresh-csrf-456; path=/';
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      await expect(refreshSession()).resolves.toBe(true);
+
+      const [, init] = fetchMock.mock.calls[0];
+      expect(init.headers).toMatchObject({ 'x-csrf-token': 'refresh-csrf-456' });
+      expect(init.credentials).toBe('include');
+    } finally {
+      document.cookie = 'aionui-csrf-token=; Max-Age=0; path=/';
+    }
   });
 
   it('resolves false when the refresh token is also expired (non-ok response)', async () => {

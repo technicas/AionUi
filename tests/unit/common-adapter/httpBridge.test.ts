@@ -466,6 +466,7 @@ describe('httpBridge', () => {
         method: 'GET',
         headers: {},
         body: undefined,
+        credentials: 'include',
       });
     });
 

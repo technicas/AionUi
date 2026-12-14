@@ -337,8 +337,10 @@ export function getDesktopWebUIStatus(): {
  * behind auth_middleware: local mode injects the default user and answers 200,
  * while an auth-mode backend rejects a credential-less request with 401.
  * Probe without cookies/tokens so a logged-in browser session cannot be
- * mistaken for local mode. Any non-401 response or failure keeps the legacy
- * local behavior (BUG-145 C4).
+ * mistaken for local mode. Any non-401 response or failure (including timeout)
+ * keeps the legacy local behavior (BUG-145 C4) — fail-safe because non-local
+ * backends still enforce local-only endpoints and CSRF, though an unreachable
+ * auth backend may temporarily show local-only UI controls.
  */
 export async function detectBackendAuthMode(port: number | undefined): Promise<boolean> {
   if (!port) return false;

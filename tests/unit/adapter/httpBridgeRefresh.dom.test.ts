@@ -97,4 +97,28 @@ describe('httpRequest 401 → refresh → replay (WebUI #4124 fix)', () => {
     // Called exactly once — the auth endpoint is exempt from refresh-replay.
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it('does not refresh or replay a 401 from /api/auth/change-password (wrong current password)', async () => {
+    const fetchMock = vi.fn(async () =>
+      errorResponse(401, { success: false, error: 'Current password is incorrect', code: 'UNAUTHORIZED' })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      httpRequest('POST', '/api/auth/change-password', {
+        current_password: 'WrongPass1',
+        new_password: 'NewPass123',
+      })
+    ).rejects.toMatchObject({
+      name: 'BackendHttpError',
+      status: 401,
+      code: 'UNAUTHORIZED',
+      backendMessage: 'Current password is incorrect',
+    });
+
+    // Wrong current password is a credential decision, not expired-session:
+    // exactly one request, no POST /api/auth/refresh and no replay.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/auth/change-password']);
+  });
 });

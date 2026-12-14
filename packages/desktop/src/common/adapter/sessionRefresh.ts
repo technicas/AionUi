@@ -79,11 +79,9 @@ export function refreshSession(): Promise<boolean> {
 
 async function performRefresh(): Promise<boolean> {
   try {
-    // Attach the CSRF double-submit header when a token is available. The
-    // open-source WebUI has no CSRF layer yet (M6 removed it, M7 restores it), so
-    // resolveCoreCsrfToken() returns '' and no header is sent; the aionpro superset
-    // resolves a real token here and its backend enforces the check. The matching
-    // cookie, when one exists, rides `credentials: 'include'`.
+    // Attach the CSRF double-submit header when the non-HttpOnly
+    // `aionui-csrf-token` cookie is present (AionCore enforces double-submit on
+    // non-local POSTs). Missing cookie = no header (e.g. before first issue).
     const headers: Record<string, string> = {};
     const csrfToken = resolveCoreCsrfToken();
     if (csrfToken) {

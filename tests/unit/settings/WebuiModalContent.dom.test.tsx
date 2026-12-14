@@ -293,4 +293,29 @@ describe('WebuiModalContent remote guard', () => {
     });
     consoleError.mockRestore();
   });
+
+  it('surfaces a 403 CSRF failure from the auth endpoint with the backend message', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.getStatus.mockResolvedValue({ ...baseStatus, authMode: true });
+    mocks.changePasswordAuth.mockRejectedValue(fakeBackendError(403, 'CSRF token validation failed', 'CSRF_INVALID'));
+
+    render(<WebuiModalContent />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'settings.webui.changePassword' }));
+    fireEvent.change(screen.getByPlaceholderText('settings.webui.currentPasswordPlaceholder'), {
+      target: { value: 'OldPass123' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('settings.webui.newPasswordPlaceholder'), {
+      target: { value: 'NewPass456' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('settings.webui.confirmPasswordPlaceholder'), {
+      target: { value: 'NewPass456' },
+    });
+    fireEvent.click(screen.getByTestId('modal-ok'));
+
+    await waitFor(() => {
+      expect(Message.error).toHaveBeenCalledWith('CSRF token validation failed');
+    });
+    consoleError.mockRestore();
+  });
 });

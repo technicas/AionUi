@@ -341,6 +341,9 @@ const WebuiModalContent: React.FC = () => {
       setStatus((prev) => (prev ? { ...prev, initialPassword: undefined } : null));
     } catch (error) {
       console.error('Set new password error:', error);
+      // AionCore OSS currently returns generic codes (e.g. BAD_REQUEST) with a
+      // natural-language message for password validation; PASSWORD_TOO_* keys
+      // are kept for backends/versions that emit those codes.
       const errorCodeMap: Record<string, string> = {
         PASSWORD_TOO_SHORT: t('settings.webui.passwordTooShort'),
         PASSWORD_TOO_LONG: t('settings.webui.passwordTooLong'),
@@ -352,6 +355,9 @@ const WebuiModalContent: React.FC = () => {
           : error instanceof Error
             ? error.message
             : '';
+      // AionCore only emits the generic UNAUTHORIZED code for a wrong current
+      // password; match its message until a dedicated code exists (tracked for
+      // the AionCore Phase 1 follow-up).
       if (
         authMode &&
         isBackendHttpError(error) &&
