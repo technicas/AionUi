@@ -12,6 +12,7 @@ import { getFileExtension, getUploadedFileMetadata } from '@/renderer/services/F
 import { scheduleImageBase64 } from '@/renderer/services/imageBase64Queue';
 import { ipcBridge } from '@/common';
 import { Image, Tooltip } from '@arco-design/web-react';
+import { usePreviewImageIndex } from '@/renderer/pages/conversation/Messages/components/previewImageIndex';
 import fileIcon from '@/renderer/assets/icons/file-icon.svg';
 
 const IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg']);
@@ -56,6 +57,8 @@ const FilePreview: React.FC<FilePreviewProps> = ({ path, onRemove, readonly = fa
   const file_name = path.split(/[\\/]/).pop() || '';
   const fileExt = getFileExtension(path).toUpperCase().replace('.', '');
   const { i18n } = useTranslation();
+  // Dense index inside the message PreviewGroup; null/undefined outside it (BUG-111).
+  const previewIndex = usePreviewImageIndex();
   const [imageUrl, setImageUrl] = useState<string>('');
   const [fileSize, setFileSize] = useState<string>('');
 
@@ -172,10 +175,24 @@ const FilePreview: React.FC<FilePreviewProps> = ({ path, onRemove, readonly = fa
    * `arco-image-img`, hence the UnoCSS arbitrary variant targeting the child.
    */
   if (isImage) {
+    if (previewIndex === undefined) {
+      // Inside the message PreviewGroup but the dense index is not assigned yet
+      // (one layout-effect tick). Mounting Arco Image now would freeze a global
+      // uuid as its registration id, so keep the same 60x60 frame for that tick.
+      return withHint(
+        <div ref={containerRef} className='relative inline-block'>
+          <div className='rd-8px overflow-hidden border-1px border-solid border-arco-2 bg-3'>
+            <div className='w-60px h-60px bg-3' />
+          </div>
+        </div>
+      );
+    }
     return withHint(
       <div ref={containerRef} className='relative inline-block'>
         <div className='rd-8px overflow-hidden border-1px border-solid border-arco-2 bg-3'>
           <Image
+            key={previewIndex ?? 'standalone'}
+            index={previewIndex ?? undefined}
             src={imageUrl}
             alt={file_name}
             width={60}

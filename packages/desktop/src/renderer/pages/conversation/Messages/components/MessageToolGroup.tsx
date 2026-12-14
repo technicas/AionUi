@@ -22,6 +22,7 @@ import LocalImageView from '@renderer/components/media/LocalImageView';
 import MarkdownView from '@renderer/components/Markdown';
 import { ToolConfirmationOutcome } from '@renderer/utils/common';
 import { ImagePreviewContext } from '../MessageList';
+import { usePreviewImageIndex } from './previewImageIndex';
 import { COLLAPSE_CONFIG, TEXT_CONFIG } from '../constants';
 import type { ImageGenerationResult, WriteFileResult } from '../types';
 
@@ -234,6 +235,8 @@ const ImageDisplay: React.FC<{
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const { inPreviewGroup } = useContext(ImagePreviewContext);
+  // Dense index inside the message PreviewGroup; null/undefined outside it (BUG-111).
+  const previewIndex = usePreviewImageIndex();
 
   // 如果是本地路径，需要加载为 base64 Load local paths as base64
   React.useEffect(() => {
@@ -369,19 +372,24 @@ const ImageDisplay: React.FC<{
   }
 
   // 图片元素 Image element
-  const imageElement = (
-    <Image
-      src={imageUrl}
-      alt={relativePath || 'Generated image'}
-      width={197}
-      style={{
-        maxHeight: '320px',
-        objectFit: 'contain',
-        borderRadius: '8px',
-        cursor: 'pointer',
-      }}
-    />
-  );
+  const imageElement =
+    previewIndex === undefined ? (
+      <div style={{ width: 197, height: 120 }} />
+    ) : (
+      <Image
+        key={previewIndex ?? 'standalone'}
+        index={previewIndex ?? undefined}
+        src={imageUrl}
+        alt={relativePath || 'Generated image'}
+        width={197}
+        style={{
+          maxHeight: '320px',
+          objectFit: 'contain',
+          borderRadius: '8px',
+          cursor: 'pointer',
+        }}
+      />
+    );
 
   return (
     <>

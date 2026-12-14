@@ -49,6 +49,7 @@ import MessageThinking from './components/MessageThinking';
 import type { WriteFileResult } from './types';
 import { useAutoScroll } from './useAutoScroll';
 import SelectionReplyButton from './components/SelectionReplyButton';
+import { PreviewImageIndexProvider } from './components/previewImageIndex';
 
 type IMessageVO =
   | TMessage
@@ -740,35 +741,39 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
     <div className='relative flex-1 h-full'>
       {/* Use PreviewGroup to wrap all messages for cross-message image preview */}
       <Image.PreviewGroup actionsLayout={['zoomIn', 'zoomOut', 'originalSize', 'rotateLeft', 'rotateRight']}>
-        <ImagePreviewContext.Provider value={{ inPreviewGroup: true }}>
-          <div
-            ref={setScrollerRef}
-            data-testid='message-list-scroller'
-            // Break out of the parent's 20px horizontal padding so the scrollbar hugs the
-            // window edge, while re-applying that padding inside to keep message content inset.
-            className='flex-1 h-full overflow-y-auto pb-10px box-border -mx-20px px-20px'
-            style={{ overflowAnchor: 'none' }}
-            onPointerDown={handlePointerDown}
-            onScroll={handleMessageListScroll}
-            onWheel={handleWheel}
-          >
+        <PreviewImageIndexProvider>
+          <ImagePreviewContext.Provider value={{ inPreviewGroup: true }}>
             <div
-              ref={setContentRef}
-              data-testid='message-list-content'
-              style={{
-                overflowAnchor: 'none',
-                fontFamily: 'var(--chat-font-family, inherit)',
-                fontWeight: 'var(--chat-font-weight, inherit)',
-              }}
+              ref={setScrollerRef}
+              data-testid='message-list-scroller'
+              // Break out of the parent's 20px horizontal padding so the scrollbar hugs the
+              // window edge, while re-applying that padding inside to keep message content inset.
+              className='flex-1 h-full overflow-y-auto pb-10px box-border -mx-20px px-20px'
+              style={{ overflowAnchor: 'none' }}
+              onPointerDown={handlePointerDown}
+              onScroll={handleMessageListScroll}
+              onWheel={handleWheel}
             >
-              <div className='h-10px' />
-              {processedList.map((item, index) => (
-                <React.Fragment key={getProcessedItemAnchorId(item) || index}>{renderItem(index, item)}</React.Fragment>
-              ))}
-              <div className='h-20px' />
+              <div
+                ref={setContentRef}
+                data-testid='message-list-content'
+                style={{
+                  overflowAnchor: 'none',
+                  fontFamily: 'var(--chat-font-family, inherit)',
+                  fontWeight: 'var(--chat-font-weight, inherit)',
+                }}
+              >
+                <div className='h-10px' />
+                {processedList.map((item, index) => (
+                  <React.Fragment key={getProcessedItemAnchorId(item) || index}>
+                    {renderItem(index, item)}
+                  </React.Fragment>
+                ))}
+                <div className='h-20px' />
+              </div>
             </div>
-          </div>
-        </ImagePreviewContext.Provider>
+          </ImagePreviewContext.Provider>
+        </PreviewImageIndexProvider>
       </Image.PreviewGroup>
 
       {showScrollButton && (
