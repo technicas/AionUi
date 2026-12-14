@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openBrowserUrl, shouldAutoOpenBrowser } from './browser.js';
 import {
-  bootstrapSecretHeaders,
+  buildOfflineBackendOptions,
   buildOwnBackendOptions,
   generateBootstrapSecret,
   parseResetPasswordPayload,
@@ -281,6 +281,11 @@ async function runStart(flags: Map<string, string | true>): Promise<void> {
  * /api/webui/reset-password, print the new plaintext password, then tear down.
  * Uses the same data-dir resolution as `start`, so the reset targets whichever
  * DB the user normally runs against.
+ *
+ * Runs the short-lived backend in local (loopback-only) mode without the
+ * bootstrap secret: per-launch secrets of a running authenticated WebUI cannot
+ * be recovered by another process, and the local-only reset endpoint works on
+ * both Phase 1 and older AionCore builds.
  */
 async function runResetPassword(flags: Map<string, string | true>): Promise<void> {
   const backendBin = resolveBackendBinary(flags);
@@ -298,7 +303,6 @@ async function runResetPassword(flags: Map<string, string | true>): Promise<void
 
   console.log(`[aionui-web] resetting admin password in ${dataDir}`);
 
-  const bootstrapSecret = generateBootstrapSecret();
   const handle = await startWebHost({
     app: {
       version,
@@ -315,7 +319,7 @@ async function runResetPassword(flags: Map<string, string | true>): Promise<void
     dataDir,
     logDir,
     dirs: { cacheDir: dataDir, workDir: dataDir, logDir },
-    backend: buildOwnBackendOptions(() => backendBin, bootstrapSecret),
+    backend: buildOfflineBackendOptions(() => backendBin),
   });
   currentHandle = handle;
 
@@ -342,26 +346,22 @@ async function runResetPassword(flags: Map<string, string | true>): Promise<void
 
     const res = await fetch(`http://127.0.0.1:${handle.backendPort}/api/webui/reset-password`, {
       method: 'POST',
-      headers: bootstrapSecretHeaders(bootstrapSecret),
     });
     if (!res.ok) {
-      if (res.status === 401 || res.status === 403) {
-        console.error(
-          `[aionui-web] /api/webui/reset-password returned ${res.status} — the backend may be older and not accept the bootstrap secret; upgrade aioncore with this release.`
-        );
-      } else {
-        console.error(`[aionui-web] /api/webui/reset-password returned ${res.status}`);
-      }
+      console.error(`[aionui-web] /api/webui/reset-password returned ${res.status}`);
       process.exit(1);
     }
     const payload = parseResetPasswordPayload((await res.json()) as ResetPasswordPayload);
     const newPassword = payload.newPassword;
-    const username = payload.username ?? 'admin';
     if (!newPassword) {
       console.error('[aionui-web] reset-password response missing new_password');
       process.exit(1);
     }
-    console.log(`[aionui-web] username: ${username}`);
+    console.log(
+      payload.username
+        ? `[aionui-web] username: ${payload.username}`
+        : '[aionui-web] username: admin (default; if the account was renamed, use its current name)'
+    );
     console.log(`[aionui-web] new password: ${newPassword}`);
     console.log('[aionui-web] existing sessions have been invalidated.');
   } finally {
@@ -387,7 +387,8 @@ async function main(): Promise<void> {
 
 Commands:
   start              Start the WebUI (default)
-  resetpass          Reset the admin password and print the new one
+  resetpass          Reset the admin password offline and print the new one
+                     (spawns a short-lived loopback-only local backend)
   version            Print version
   help               Show this help
 
@@ -404,6 +405,7 @@ Options for start:
 Options for resetpass:
   --data-dir <path>       Which data dir to reset (default: ~/.aionui-web)
   --backend-bin <path>    Override backend binary path
+  (Stop any running authenticated WebUI first so it reloads the reset credentials/sessions.)
 
 Environment variables:
   AIONUI_PORT, AIONUI_ALLOW_REMOTE, AIONUI_DATA_DIR, AIONUI_LOG_DIR,

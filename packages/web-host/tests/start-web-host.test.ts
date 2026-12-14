@@ -31,6 +31,9 @@ describe('startWebHost', () => {
         localUrl: 'http://127.0.0.1:33000',
         stop: vi.fn().mockResolvedValue(undefined),
       }),
+      checkBackendAuthCapability: vi.fn().mockResolvedValue('ok'),
+      AIONCORE_AUTH_PHASE_HEADER: 'x-aioncore-auth-phase',
+      AIONCORE_PHASE1_REQUIRED_MESSAGE: 'phase 1 required',
     }));
 
     const { startWebHost } = await import('../src/index.js');

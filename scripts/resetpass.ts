@@ -9,12 +9,15 @@
  *
  * After the M6 auth cleanup, SQLite `users` is the single source of truth.
  * Two paths:
- *   1. A `bun run webui` is already running on the default port → reach its
- *      reverse-proxied /api/webui/reset-password directly. Users don't have to
- *      stop the server first; the just-reset password can be used immediately.
- *   2. No webui running → spawn a short-lived aioncore against the same
- *      data-dir, POST /api/webui/reset-password, and stop the backend. This is
- *      the offline / cold-start path.
+ *   1. A `bun run webui` running in **local** mode on the probe port → reach its
+ *      reverse-proxied /api/webui/reset-password directly. This cannot work
+ *      against an authenticated (local:false) WebUI because its per-launch
+ *      bootstrap secret is unavailable to this process, so auth mode skips the
+ *      fast path.
+ *   2. No webui running, or an authenticated WebUI is running → spawn a
+ *      short-lived local (local:true) aioncore against the same data-dir,
+ *      POST /api/webui/reset-password, and stop the backend. This offline path
+ *      works on both Phase 1 and older AionCore builds.
  *
  * Usage:
  *   bun run resetpass                 # default work dir
@@ -29,6 +32,7 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { startBackend, stopBackend } from '@aionui/web-host';
+import { detectRunningWebUIMode } from '../packages/web-cli/src/resetPasswordTarget.js';
 
 const BACKEND_BINARY = process.platform === 'win32' ? 'aioncore.exe' : 'aioncore';
 
@@ -115,24 +119,6 @@ function resolveWebUIProbePort(): number {
   return 25809;
 }
 
-/**
- * Probe an in-flight `bun run webui` on the expected port. Returns the port if
- * its /api/auth/status responds 200 within ~1.5s, otherwise undefined.
- * We intentionally do NOT try to auto-discover arbitrary ports — the user can
- * pass --port / AIONUI_PORT if they launched webui on a non-default one.
- */
-async function detectRunningWebUI(port: number): Promise<boolean> {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1500);
-    const res = await fetch(`http://127.0.0.1:${port}/api/auth/status`, { signal: controller.signal });
-    clearTimeout(timer);
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
 async function resetPasswordVia(url: string): Promise<string> {
   const res = await fetch(url, { method: 'POST' });
   if (!res.ok) {
@@ -171,11 +157,15 @@ async function main(): Promise<void> {
   log.info(`Target user: ${username} (advisory — operates on system_default_user)`);
   log.info(`Work dir   : ${workDir}`);
 
-  // Fast path: a `bun run webui` is already up. Go through its proxy so the
-  // running server immediately sees the new password — no need for the user
-  // to stop the server or deal with two backends fighting over the same db.
-  if (await detectRunningWebUI(webuiPort)) {
-    log.info(`Detected running WebUI at http://127.0.0.1:${webuiPort} — reusing it`);
+  // Fast path: only a running **local-mode** `bun run webui` can be used via
+  // its proxy. An authenticated WebUI (local:false) gates reset-password on a
+  // per-launch bootstrap secret this process cannot know, so fall through to
+  // the offline local-backend slow path instead of a guaranteed 401/403.
+  // Auto-discovery is intentionally limited to the expected port; pass --port /
+  // AIONUI_PORT when webui runs on a non-default port.
+  const runningMode = await detectRunningWebUIMode(webuiPort);
+  if (runningMode === 'local') {
+    log.info(`Detected running local WebUI at http://127.0.0.1:${webuiPort} — reusing it`);
     try {
       const newPassword = await resetPasswordVia(`http://127.0.0.1:${webuiPort}/api/webui/reset-password`);
       log.success('Password reset successfully.');
@@ -186,18 +176,28 @@ async function main(): Promise<void> {
       return;
     } catch (error) {
       log.error(error instanceof Error ? error.message : 'Password reset failed');
+      log.info('Stop the running WebUI and re-run `bun run resetpass` to use the offline path.');
       process.exitCode = 1;
       return;
     }
   }
+  if (runningMode === 'auth') {
+    log.warning(
+      `Detected running authenticated WebUI at http://127.0.0.1:${webuiPort} — its per-launch bootstrap secret is unavailable to this CLI; resetting offline against the same data dir. Restart the running WebUI if credentials or sessions do not refresh.`
+    );
+  }
 
-  // Slow path: no webui running. Spawn a short-lived backend against the same
-  // data-dir, reset, stop.
+  // Slow path: no webui running (or auth-mode webui detected). Spawn a
+  // short-lived local backend against the same data-dir, reset, stop.
   const logDir = process.env.AIONUI_LOG_DIR ?? path.join(workDir, 'logs');
   fs.mkdirSync(logDir, { recursive: true });
 
   const backendBin = resolveBackendBinary();
-  log.info(`No running WebUI on port ${webuiPort} — starting short-lived backend`);
+  log.info(
+    runningMode === 'auth'
+      ? 'Starting short-lived local backend for offline reset'
+      : `No running WebUI on port ${webuiPort} — starting short-lived local backend`
+  );
   log.info(`Backend bin: ${backendBin}`);
 
   const handle = await startBackend({
@@ -210,6 +210,7 @@ async function main(): Promise<void> {
     resolveBackend: () => backendBin,
     dataDir: workDir,
     logDir,
+    local: true,
     dirs: {
       cacheDir: workDir,
       workDir,

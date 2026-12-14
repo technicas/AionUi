@@ -1,8 +1,15 @@
 import type { WebHostOptions, WebHostHandle } from './types.js';
 
 export type { AppMetadata, BackendBinaryResolver, WebHostOptions, WebHostHandle } from './types.js';
-export { startStaticServer, stopStaticServer, REMOTE_WEBUI_REQUIRES_AUTH_MESSAGE } from './static-server.js';
-export type { StaticServerOptions, StaticServerHandle } from './static-server.js';
+export {
+  startStaticServer,
+  stopStaticServer,
+  REMOTE_WEBUI_REQUIRES_AUTH_MESSAGE,
+  AIONCORE_AUTH_PHASE_HEADER,
+  AIONCORE_PHASE1_REQUIRED_MESSAGE,
+  checkBackendAuthCapability,
+} from './static-server.js';
+export type { StaticServerOptions, StaticServerHandle, BackendAuthCapability } from './static-server.js';
 
 // Backend launcher exports (M4)
 export {
@@ -26,7 +33,8 @@ export type { BackendDirConfig, BackendLaunchOptions, BackendHandle, BackendStar
  */
 export async function startWebHost(opts: WebHostOptions): Promise<WebHostHandle> {
   const { startBackend } = await import('./backend-launcher.js');
-  const { startStaticServer } = await import('./static-server.js');
+  const { startStaticServer, checkBackendAuthCapability, AIONCORE_PHASE1_REQUIRED_MESSAGE } =
+    await import('./static-server.js');
 
   // 1. Start backend (M4)
   let backendHandle;
@@ -43,6 +51,19 @@ export async function startWebHost(opts: WebHostOptions): Promise<WebHostHandle>
       local: opts.backend.local,
       bootstrapSecret: opts.backend.bootstrapSecret,
     });
+    if (opts.backend.local === false) {
+      // Fail fast on an older AionCore that lacks the Phase 1 capability
+      // header instead of serving a remote WebUI without Phase 1 hardening.
+      const capability = await checkBackendAuthCapability(backendHandle.port);
+      if (capability !== 'ok') {
+        await backendHandle.stop();
+        throw new Error(
+          capability === 'unreachable'
+            ? `AionCore did not answer the Phase 1 auth capability probe on 127.0.0.1:${backendHandle.port}; use the AionCore bundled with this AionUi release`
+            : AIONCORE_PHASE1_REQUIRED_MESSAGE
+        );
+      }
+    }
   } else {
     // useExistingBackend: create a fake handle
     backendHandle = {

@@ -287,6 +287,8 @@ describe('ensureAdminPassword', () => {
       expect(output).toContain(`/api/webui/reset-password returned ${status}`);
       expect(output).toMatch(/bootstrap/i);
       expect(output).toMatch(/older|upgrade/i);
+      expect(output).toContain('aionui-web resetpass');
+      expect(output).toMatch(/offline/i);
       expect(output).not.toContain(secret);
       expect(logs).toEqual([]);
     }
@@ -302,6 +304,7 @@ describe('ensureAdminPassword', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe('http://127.0.0.1:25808/api/auth/status');
     expect(logs.some((m) => m.includes('username "admin"'))).toBe(true);
+    expect(logs.some((m) => m.includes('renamed'))).toBe(true);
     expect(warns).toEqual([]);
   });
 });

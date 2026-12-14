@@ -60,6 +60,70 @@ async function startMockBackend(
   };
 }
 
+/** Send raw bytes to the public listener and collect the response until close/timeout. */
+function rawRequest(port: number, chunks: Array<{ data: string; delayMs?: number }>): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const sock = net.connect({ host: '127.0.0.1', port });
+    let buf = '';
+    let settled = false;
+    const finish = (err?: Error): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      sock.destroy();
+      if (err) reject(err);
+      else resolve(buf);
+    };
+    const timer = setTimeout(() => finish(), 3000);
+    timer.unref();
+    sock.on('connect', () => {
+      let index = 0;
+      const writeNext = (): void => {
+        if (index >= chunks.length) return;
+        const chunk = chunks[index];
+        index += 1;
+        sock.write(chunk.data);
+        if (index < chunks.length) {
+          setTimeout(writeNext, chunk.delayMs ?? 0);
+        }
+      };
+      writeNext();
+    });
+    sock.on('data', (chunk) => {
+      buf += chunk.toString('latin1');
+    });
+    sock.on('error', (err) => finish(sock.destroyed ? undefined : err));
+    sock.on('close', () => finish());
+  });
+}
+
+async function startRawBackend(
+  onSocket: (socket: Socket) => void
+): Promise<{ port: number; received: () => string; connections: () => number; close: () => Promise<void> }> {
+  let connections = 0;
+  const chunks: string[] = [];
+  const sockets = new Set<Socket>();
+  const server = net.createServer((socket) => {
+    connections += 1;
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+    socket.on('data', (chunk) => chunks.push(chunk.toString('latin1')));
+    onSocket(socket);
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const port = (server.address() as AddressInfo).port;
+  return {
+    port,
+    received: () => chunks.join(''),
+    connections: () => connections,
+    close: async () => {
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    },
+  };
+}
+
 describe('static-server', () => {
   let handle: StaticServerHandle | null = null;
   let stopBackend: (() => Promise<void>) | null = null;
@@ -387,6 +451,140 @@ describe('static-server', () => {
     expect(seenHeaders.authorization).toBe('Bearer user-token');
     expect(seenHeaders.cookie).toBe('aionui-session=abc');
     expect(seenHeaders.origin).toBe('http://lan.example:25808');
+  });
+
+  it.each(['/ws', '/api/stt/stream'])(
+    'rejects a non-upgrade GET %s without splicing and drops a pipelined keep-alive follow-up',
+    async (path) => {
+      const backend = await startRawBackend(() => {});
+      stopBackend = backend.close;
+      handle = await startStaticServer({ staticDir, backendPort: backend.port, port: 0 });
+
+      const raw = await rawRequest(handle.port, [
+        {
+          data:
+            `GET ${path} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n` +
+            'GET /api/settings/client HTTP/1.1\r\nHost: 127.0.0.1\r\n' +
+            'x-forwarded-for: 203.0.113.9\r\nx-aioncore-bootstrap-secret: forged\r\n\r\n',
+        },
+      ]);
+
+      expect(raw).toMatch(/^HTTP\/1\.1 400/i);
+      expect(raw).toMatch(/Connection: close/i);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(backend.connections()).toBe(0);
+      expect(backend.received()).not.toContain('x-forwarded-for');
+      expect(backend.received()).not.toContain('forged');
+    }
+  );
+
+  it.each([
+    [
+      'mixed CRLF terminator',
+      'GET /ws HTTP/1.1\nHost: 127.0.0.1\nx-forwarded-for: 203.0.113.9\nx-aioncore-bootstrap-secret: forged\r\n\r\n',
+    ],
+    [
+      'pure LF terminator',
+      'GET /ws HTTP/1.1\nHost: 127.0.0.1\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Version: 13\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nx-forwarded-for: 203.0.113.9\n\n',
+    ],
+    [
+      'bare LF on /api/stt/stream',
+      'GET /api/stt/stream HTTP/1.1\nHost: 127.0.0.1\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Version: 13\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nx-aioncore-bootstrap-secret: forged\r\n\r\n',
+    ],
+  ])('rejects a header block with %s with 400 and never splices', async (_name, request) => {
+    const backend = await startRawBackend(() => {});
+    stopBackend = backend.close;
+    handle = await startStaticServer({ staticDir, backendPort: backend.port, port: 0 });
+
+    const raw = await rawRequest(handle.port, [{ data: request }]);
+
+    expect(raw).toMatch(/^HTTP\/1\.1 400/i);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(backend.connections()).toBe(0);
+  });
+
+  it.each([
+    [
+      'missing Upgrade header',
+      'Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13',
+    ],
+    [
+      'Connection without upgrade token',
+      'Upgrade: websocket\r\nConnection: keep-alive\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13',
+    ],
+    ['missing Sec-WebSocket-Key', 'Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13'],
+    [
+      'unsupported Sec-WebSocket-Version',
+      'Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 8',
+    ],
+  ])('rejects a /ws request with %s with 400 and never splices', async (_name, headers) => {
+    const backend = await startRawBackend(() => {});
+    stopBackend = backend.close;
+    handle = await startStaticServer({ staticDir, backendPort: backend.port, port: 0 });
+
+    const raw = await rawRequest(handle.port, [{ data: `GET /ws HTTP/1.1\r\nHost: 127.0.0.1\r\n${headers}\r\n\r\n` }]);
+
+    expect(raw).toMatch(/^HTTP\/1\.1 400/i);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(backend.connections()).toBe(0);
+  });
+
+  it('accepts case-insensitive Upgrade and comma-separated Connection tokens across split chunks', async () => {
+    const { createHash } = await import('node:crypto');
+    const backend = http.createServer();
+    backend.on('upgrade', (req, socket) => {
+      const wsKey = (req.headers['sec-websocket-key'] as string) || '';
+      const accept = createHash('sha1')
+        .update(wsKey + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
+        .digest('base64');
+      socket.write('HTTP/1.1 101 Switching Protocols\r\n');
+      socket.write('Upgrade: websocket\r\n');
+      socket.write('Connection: Upgrade\r\n');
+      socket.write(`Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
+      socket.write(Buffer.from([0x81, 0x00]));
+      socket.end();
+    });
+    await new Promise<void>((resolve) => backend.listen(0, '127.0.0.1', () => resolve()));
+    const backendPort = (backend.address() as AddressInfo).port;
+    stopBackend = () => new Promise<void>((resolve) => backend.close(() => resolve()));
+    handle = await startStaticServer({ staticDir, backendPort, port: 0 });
+
+    const request =
+      `GET /ws HTTP/1.1\r\nHost: 127.0.0.1:${handle.port}\r\n` +
+      'Upgrade: WebSocket\r\nConnection: keep-alive, Upgrade\r\n' +
+      'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n';
+    const split = Math.floor(request.length / 2);
+    const raw = await rawRequest(handle.port, [
+      { data: request.slice(0, split) },
+      { data: request.slice(split), delayMs: 20 },
+    ]);
+
+    expect(raw).toMatch(/^HTTP\/1\.1 101/i);
+  });
+
+  it('does not forward pipelined bytes when the backend rejects a valid WS upgrade with keep-alive HTTP', async () => {
+    const backend = await startRawBackend((socket) => {
+      socket.write(
+        'HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: keep-alive\r\n\r\n{}'
+      );
+    });
+    stopBackend = backend.close;
+    handle = await startStaticServer({ staticDir, backendPort: backend.port, port: 0 });
+
+    const validHandshake =
+      'GET /ws HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+      'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n';
+    const pipelined =
+      'GET /api/settings/client HTTP/1.1\r\nHost: 127.0.0.1\r\n' +
+      'x-forwarded-for: 203.0.113.9\r\nx-aioncore-bootstrap-secret: forged\r\n\r\n';
+    const raw = await rawRequest(handle.port, [{ data: validHandshake + pipelined }]);
+
+    expect(raw).toMatch(/^HTTP\/1\.1 400/i);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(backend.received()).toContain('GET /ws HTTP/1.1');
+    expect(backend.received()).not.toContain('/api/settings/client');
+    expect(backend.received()).not.toContain('x-forwarded-for');
+    expect(backend.received()).not.toContain('forged');
   });
 
   it.each(['/ws', '/api/stt/stream'])(
@@ -794,7 +992,7 @@ describe('static-server', () => {
     await h1.stop();
 
     const authBackend = await startMockBackend((_req, res) => {
-      res.writeHead(401, { 'content-type': 'application/json' });
+      res.writeHead(401, { 'content-type': 'application/json', 'x-aioncore-auth-phase': '1' });
       res.end(JSON.stringify({ success: false, code: 'UNAUTHORIZED' }));
     });
     const h2 = await startStaticServer({
@@ -856,12 +1054,45 @@ describe('static-server remote auth probe', () => {
     [403, 'UNAUTHORIZED'],
   ])('allows allowRemote when anonymous access is rejected with %i JSON %s', async (status, code) => {
     const backend = await startBackend((_req, res) => {
-      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+      res.writeHead(status, {
+        'content-type': 'application/json; charset=utf-8',
+        'x-aioncore-auth-phase': '1',
+      });
       res.end(JSON.stringify({ success: false, error: 'denied', code }));
     });
 
     const handle = await startServer(backend.port, true);
     expect(handle.port).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['wrong value', '2'],
+  ])('rejects auth backends with %s x-aioncore-auth-phase header and leaves no listener', async (_name, phase) => {
+    const backend = await startBackend((_req, res) => {
+      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      if (phase !== undefined) headers['x-aioncore-auth-phase'] = phase;
+      res.writeHead(401, headers);
+      res.end(JSON.stringify({ success: false, error: 'denied', code: 'UNAUTHORIZED' }));
+    });
+    const placeholder = await startMockBackend((_req, res) => res.end());
+    const freePort = placeholder.port;
+    await placeholder.close();
+
+    await expect(
+      startStaticServer({ staticDir, backendPort: backend.port, port: freePort, allowRemote: true })
+    ).rejects.toThrow(/AionCore.*Phase 1.*bundled/i);
+
+    await expect(
+      new Promise<void>((resolve, reject) => {
+        const socket = http.request({ host: '127.0.0.1', port: freePort, path: '/' }, (res) => {
+          res.resume();
+          resolve();
+        });
+        socket.on('error', reject);
+        socket.end();
+      })
+    ).rejects.toThrow();
   });
 
   it('rejects non-JSON, wrong-status, and malformed error bodies', async () => {
@@ -911,7 +1142,7 @@ describe('static-server remote auth probe', () => {
     const probed: Array<{ url?: string; method?: string; headers: http.IncomingHttpHeaders }> = [];
     const backend = await startBackend((req, res) => {
       probed.push({ url: req.url, method: req.method, headers: req.headers });
-      res.writeHead(401, { 'content-type': 'application/json' });
+      res.writeHead(401, { 'content-type': 'application/json', 'x-aioncore-auth-phase': '1' });
       res.end(JSON.stringify({ success: false, code: 'UNAUTHORIZED' }));
     });
 

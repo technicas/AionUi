@@ -259,7 +259,7 @@ async function main(): Promise<void> {
         if (!resetRes.ok) {
           if (resetRes.status === 401 || resetRes.status === 403) {
             console.warn(
-              `[webui] /api/webui/reset-password returned ${resetRes.status} — the backend may be older and not accept the bootstrap secret; upgrade aioncore with this release.`
+              `[webui] /api/webui/reset-password returned ${resetRes.status} — the backend may be older and not accept the bootstrap secret; upgrade aioncore with this release, or run \`bun run resetpass\` offline.`
             );
           } else {
             console.warn(`[webui] /api/webui/reset-password returned ${resetRes.status}`);
@@ -276,10 +276,11 @@ async function main(): Promise<void> {
           }
         }
       } else {
-        // Credentials already exist. In auth mode the local-only internal users
-        // endpoint is unavailable, so use the default username.
+        // Credentials already exist. AionCore status does not expose the
+        // username and the internal user endpoint is local-only in auth mode,
+        // so print the seeded default and note a renamed account.
         console.log('');
-        console.log('Login username: admin');
+        console.log('Login username: admin (default; if you renamed the account, use the new username)');
         console.log('(forgot the password? run `bun run resetpass` to generate a new one)');
       }
     }

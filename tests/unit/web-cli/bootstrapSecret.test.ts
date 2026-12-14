@@ -8,10 +8,13 @@ import { describe, expect, it } from 'vitest';
 import {
   BOOTSTRAP_SECRET_HEADER,
   bootstrapSecretHeaders,
+  buildOfflineBackendOptions,
   buildOwnBackendOptions,
   generateBootstrapSecret,
   parseResetPasswordPayload,
 } from '../../../packages/web-cli/src/bootstrapSecret.js';
+
+const resolveBackend = () => '/bin/aioncore';
 
 describe('bootstrapSecret helpers', () => {
   it('generates a 64-char lowercase hex secret that differs per launch', () => {
@@ -31,7 +34,6 @@ describe('bootstrapSecret helpers', () => {
   });
 
   it('builds ownBackend options with local:false and the per-launch secret', () => {
-    const resolveBackend = () => '/bin/aioncore';
     const options = buildOwnBackendOptions(resolveBackend, 'deadbeef');
 
     expect(options).toEqual({
@@ -41,6 +43,13 @@ describe('bootstrapSecret helpers', () => {
       bootstrapSecret: 'deadbeef',
     });
     expect(Object.keys(options).sort()).toEqual(['bootstrapSecret', 'kind', 'local', 'resolveBackend']);
+  });
+
+  it('builds offline reset options with local:true and no bootstrap secret', () => {
+    const options = buildOfflineBackendOptions(resolveBackend);
+
+    expect(options).toEqual({ kind: 'ownBackend', resolveBackend, local: true });
+    expect('bootstrapSecret' in options).toBe(false);
   });
 
   it('parses nested and top-level reset-password payload fields', () => {

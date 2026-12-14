@@ -119,8 +119,12 @@ export async function ensureAdminPassword(
   const needsSetup = status.needs_setup ?? status.data?.needs_setup ?? false;
 
   if (!needsSetup) {
+    // AionCore /api/auth/status does not expose the username, and the local-only
+    // internal users endpoint is unavailable in auth mode. Use the seeded
+    // default name and make clear that a renamed account must use its new name.
     const username = authMode ? 'admin' : await fetchAdminUsername(deps, opts.backendPort);
-    deps.log(`[aionui-web] Log in with username "${username}". Forgot the password? Run \`${resetCmd}\`.`);
+    const authNote = authMode ? ' (default; if the account was renamed, use the new username)' : '';
+    deps.log(`[aionui-web] Log in with username "${username}"${authNote}. Forgot the password? Run \`${resetCmd}\`.`);
     return;
   }
 
@@ -132,7 +136,7 @@ export async function ensureAdminPassword(
     if (!resetRes.ok) {
       if (resetRes.status === 401 || resetRes.status === 403) {
         deps.warn(
-          `[aionui-web] /api/webui/reset-password returned ${resetRes.status} — the backend may be older and not accept the bootstrap secret; upgrade aioncore with this release, or run \`${resetCmd}\` offline.`
+          `[aionui-web] /api/webui/reset-password returned ${resetRes.status} — the backend may be older and not accept the bootstrap secret; upgrade aioncore with this release, or run \`${resetCmd}\` (offline reset using a short-lived local backend).`
         );
       } else {
         deps.warn(`[aionui-web] /api/webui/reset-password returned ${resetRes.status} — run \`${resetCmd}\``);

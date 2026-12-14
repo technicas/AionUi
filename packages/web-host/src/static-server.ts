@@ -38,9 +38,22 @@ const CONNECTION_DRAIN_TIMEOUT_MS = 1000;
 export const REMOTE_WEBUI_REQUIRES_AUTH_MESSAGE =
   'Remote WebUI requires an authenticated backend; Local mode can only be served on loopback';
 
-/** Refuse a remote listener unless the backend actually enforces authentication. */
-async function assertRemoteBackendRequiresAuth(backendPort: number): Promise<void> {
-  const message = REMOTE_WEBUI_REQUIRES_AUTH_MESSAGE;
+/** Response header emitted by AionCore Phase 1 on non-local backends. */
+export const AIONCORE_AUTH_PHASE_HEADER = 'x-aioncore-auth-phase';
+
+export const AIONCORE_PHASE1_REQUIRED_MESSAGE =
+  'AionCore is missing Phase 1 auth security capabilities; use the AionCore bundled with this AionUi release';
+
+export type BackendAuthCapability = 'ok' | 'not-authenticated' | 'missing-auth-phase' | 'unreachable';
+
+/**
+ * Probe the loopback backend to confirm it enforces authentication AND exposes
+ * the Phase 1 capability header. Older AionCore builds (no Phase 1) return the
+ * same 401 JSON in non-local mode but lack the header; they must be rejected
+ * instead of exposing a remote WebUI without the Phase 1 hardening.
+ */
+export async function checkBackendAuthCapability(backendPort: number): Promise<BackendAuthCapability> {
+  if (!backendPort) return 'unreachable';
   let response: Response;
   try {
     // Do not send cookies, runtime tokens or any other local credentials.
@@ -49,22 +62,34 @@ async function assertRemoteBackendRequiresAuth(backendPort: number): Promise<voi
       redirect: 'error',
       signal: AbortSignal.timeout(5000),
     });
-  } catch (error) {
-    throw new Error(message, { cause: error });
+  } catch {
+    return 'unreachable';
   }
   if (![401, 403].includes(response.status) || !response.headers.get('content-type')?.includes('application/json')) {
     await response.body?.cancel().catch(() => {});
-    throw new Error(message);
+    return 'not-authenticated';
   }
   let body: { success?: unknown; code?: unknown };
   try {
     body = (await response.json()) as { success?: unknown; code?: unknown };
-  } catch (error) {
-    throw new Error(message, { cause: error });
+  } catch {
+    return 'not-authenticated';
   }
   if (body.success !== false || !['UNAUTHORIZED', 'FORBIDDEN', 'USER_CONTEXT_REQUIRED'].includes(String(body.code))) {
-    throw new Error(message);
+    return 'not-authenticated';
   }
+  const phase = response.headers.get(AIONCORE_AUTH_PHASE_HEADER)?.trim();
+  return phase === '1' ? 'ok' : 'missing-auth-phase';
+}
+
+/** Refuse a remote listener unless the backend actually enforces authentication. */
+async function assertRemoteBackendRequiresAuth(backendPort: number): Promise<void> {
+  const result = await checkBackendAuthCapability(backendPort);
+  if (result === 'ok') return;
+  if (result === 'missing-auth-phase') {
+    throw new Error(AIONCORE_PHASE1_REQUIRED_MESSAGE);
+  }
+  throw new Error(REMOTE_WEBUI_REQUIRES_AUTH_MESSAGE);
 }
 
 // Ranges that are non-internal IPv4 yet never a reachable LAN address, so we
@@ -127,16 +152,75 @@ function normalizeForwardedAddress(address: string | undefined): string | undefi
   return address.startsWith('::ffff:') ? address.slice(7) : address;
 }
 
-function hasForbiddenUpgradeHeader(headerBlock: string): boolean {
-  const lines = headerBlock.split('\r\n');
-  for (let index = 1; index < lines.length; index += 1) {
-    const line = lines[index];
-    const colon = line.indexOf(':');
-    if (colon <= 0) continue;
-    const name = line.slice(0, colon).trim().toLowerCase();
+function hasForbiddenUpgradeHeader(headers: Map<string, string[]>): boolean {
+  for (const name of headers.keys()) {
     if (STRIPPED_CLIENT_HEADERS.has(name)) return true;
   }
   return false;
+}
+
+function isValidCrlfHeaderBlock(headerBytes: Buffer): boolean {
+  for (let index = 0; index < headerBytes.length; index += 1) {
+    const byte = headerBytes[index];
+    if (byte === 0) return false;
+    if (byte === 0x0a && (index === 0 || headerBytes[index - 1] !== 0x0d)) return false;
+    if (byte === 0x0d && (index + 1 >= headerBytes.length || headerBytes[index + 1] !== 0x0a)) return false;
+  }
+  return true;
+}
+
+type ParsedUpgradeRequest = {
+  path: string;
+  headers: Map<string, string[]>;
+};
+
+function parseUpgradeRequest(headerBytes: Buffer): ParsedUpgradeRequest | null {
+  if (!isValidCrlfHeaderBlock(headerBytes)) return null;
+  const lines = headerBytes.toString('latin1').split('\r\n');
+  const requestLine = lines[0];
+  const match = /^GET\s+(\/(?:ws|api\/stt\/stream)(?:\?[^\s]*)?)\s+HTTP\/1\.1$/.exec(requestLine);
+  if (!match) return null;
+  const headers = new Map<string, string[]>();
+  for (let index = 1; index < lines.length; index += 1) {
+    const line = lines[index];
+    const colon = line.indexOf(':');
+    if (colon <= 0) return null;
+    const rawName = line.slice(0, colon);
+    // Reject whitespace around the header name or leading obs-fold lines.
+    if (rawName !== rawName.trim()) return null;
+    const name = rawName.toLowerCase();
+    if (!/^[!#$%&'*+\-.^_`|~0-9a-z]+$/.test(name)) return null;
+    const value = line.slice(colon + 1).trim();
+    const values = headers.get(name) ?? [];
+    values.push(value);
+    headers.set(name, values);
+  }
+  return { path: match[1], headers };
+}
+
+function headerTokens(headers: Map<string, string[]>, name: string): string[] {
+  return (headers.get(name) ?? [])
+    .flatMap((value) => value.split(','))
+    .map((token) => token.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function isWebSocketUpgradeRequest(parsed: ParsedUpgradeRequest): boolean {
+  const { headers } = parsed;
+  if (!headerTokens(headers, 'upgrade').includes('websocket')) return false;
+  if (!headerTokens(headers, 'connection').includes('upgrade')) return false;
+  if (!(headers.get('host') ?? []).some((value) => value.length > 0)) return false;
+  if (!(headers.get('sec-websocket-key') ?? []).some((value) => value.length > 0)) return false;
+  if (!headerTokens(headers, 'sec-websocket-version').includes('13')) return false;
+  return true;
+}
+
+function findHeaderTerminator(buf: Buffer): { index: number; length: number } | null {
+  const crlf = buf.indexOf('\r\n\r\n');
+  const lf = buf.indexOf('\n\n');
+  if (crlf < 0 && lf < 0) return null;
+  if (lf >= 0 && (crlf < 0 || lf < crlf)) return { index: lf, length: 2 };
+  return { index: crlf, length: 4 };
 }
 
 function forwardToBackend(req: IncomingMessage, res: ServerResponse, backendPort: number): void {
@@ -219,15 +303,173 @@ function spliceToTcpEndpoint(client: Socket, targetPort: number, initialBytes: B
 }
 
 /**
+ * Splice a validated WebSocket upgrade to the backend, but only open the raw
+ * bidirectional tunnel after the backend answers `101 Switching Protocols`.
+ * If the backend rejects the upgrade with a normal HTTP response (e.g. 401/400
+ * + keep-alive), forward that error response and close the client connection so
+ * the client can never send a second HTTP request through an authorized-looking
+ * raw splice. Only the header block is sent before the 101; any bytes already
+ * pipelined behind the headers are forwarded only after the tunnel opens.
+ */
+function spliceUpgradeToTcpEndpoint(
+  client: Socket,
+  targetPort: number,
+  headerBytes: Buffer,
+  trailingBytes: Buffer
+): void {
+  client.setNoDelay(true);
+  client.setKeepAlive(true);
+  client.setTimeout(0);
+  client.pause();
+  const upstream = net.connect({ host: '127.0.0.1', port: targetPort });
+  upstream.setNoDelay(true);
+  upstream.setKeepAlive(true);
+
+  let settled = false;
+  let responseBuf = Buffer.alloc(0);
+  let rejectForwarded = 0;
+  let rejectEnd: number | null = null;
+  let rejectDataHandler: ((chunk: Buffer) => void) | null = null;
+  let handshakeTimer: NodeJS.Timeout | undefined;
+  let rejectTimer: NodeJS.Timeout | undefined;
+
+  const clearTimers = (): void => {
+    if (handshakeTimer) clearTimeout(handshakeTimer);
+    if (rejectTimer) clearTimeout(rejectTimer);
+  };
+  const destroyBoth = (): void => {
+    if (settled) return;
+    settled = true;
+    clearTimers();
+    client.destroy();
+    upstream.destroy();
+  };
+  const endClientAndStopUpstream = (): void => {
+    if (settled) return;
+    settled = true;
+    clearTimers();
+    if (rejectDataHandler) upstream.removeListener('data', rejectDataHandler);
+    upstream.destroy();
+    if (!client.writableEnded) client.end();
+    const timer = setTimeout(() => client.destroy(), 500);
+    timer.unref();
+  };
+
+  const onUpstreamError = (): void => destroyBoth();
+  const onEarlyClientClose = (): void => {
+    if (!settled) destroyBoth();
+  };
+  const onUpstreamEarlyClose = (): void => {
+    if (settled) return;
+    if (responseBuf.length > 0) {
+      client.write(responseBuf);
+      endClientAndStopUpstream();
+    } else {
+      destroyBoth();
+    }
+  };
+  client.once('error', onUpstreamError);
+  upstream.once('error', onUpstreamError);
+  client.once('close', onEarlyClientClose);
+  upstream.once('close', onUpstreamEarlyClose);
+  handshakeTimer = setTimeout(() => destroyBoth(), 10_000);
+  handshakeTimer.unref();
+
+  const forwardRejectedResponse = (): void => {
+    const max = rejectEnd ?? Number.POSITIVE_INFINITY;
+    if (responseBuf.length > rejectForwarded) {
+      const end = Math.min(responseBuf.length, max);
+      if (end > rejectForwarded) {
+        client.write(responseBuf.subarray(rejectForwarded, end));
+        rejectForwarded = end;
+      }
+    }
+    if (rejectEnd !== null && rejectForwarded >= rejectEnd) {
+      endClientAndStopUpstream();
+    }
+  };
+  const onRejectData = (chunk: Buffer): void => {
+    responseBuf = Buffer.concat([responseBuf, chunk]);
+    forwardRejectedResponse();
+  };
+
+  const enterRejectedPhase = (headerEnd: number): void => {
+    upstream.pause();
+    upstream.removeListener('data', onHandshakeData);
+    upstream.removeListener('close', onUpstreamEarlyClose);
+    upstream.once('close', endClientAndStopUpstream);
+    upstream.once('end', endClientAndStopUpstream);
+    const headText = responseBuf.subarray(0, headerEnd + 4).toString('latin1');
+    const contentLength = /^content-length:\s*(\d+)\s*$/im.exec(headText);
+    rejectEnd = contentLength ? headerEnd + 4 + Number(contentLength[1]) : null;
+    rejectDataHandler = onRejectData;
+    rejectTimer = setTimeout(() => endClientAndStopUpstream(), 2000);
+    rejectTimer.unref();
+    upstream.on('data', onRejectData);
+    forwardRejectedResponse();
+    upstream.resume();
+  };
+
+  const enterTunnelPhase = (): void => {
+    upstream.pause();
+    upstream.removeListener('data', onHandshakeData);
+    upstream.removeListener('close', onUpstreamEarlyClose);
+    upstream.removeListener('error', onUpstreamError);
+    client.removeListener('close', onEarlyClientClose);
+    client.removeListener('error', onUpstreamError);
+    clearTimeout(handshakeTimer);
+    client.write(responseBuf);
+    if (trailingBytes.length > 0) upstream.write(trailingBytes);
+    upstream.pipe(client);
+    client.pipe(upstream);
+    upstream.on('error', destroyBoth);
+    client.on('error', destroyBoth);
+    upstream.once('close', () => {
+      if (settled) return;
+      settled = true;
+      clearTimers();
+      if (!client.writableEnded) client.end();
+      const timer = setTimeout(() => client.destroy(), 1000);
+      timer.unref();
+    });
+    client.once('close', () => {
+      if (settled) return;
+      settled = true;
+      clearTimers();
+      upstream.destroy();
+    });
+    upstream.resume();
+    client.resume();
+  };
+
+  const onHandshakeData = (chunk: Buffer): void => {
+    responseBuf = Buffer.concat([responseBuf, chunk]);
+    if (responseBuf.length > 64 * 1024) {
+      destroyBoth();
+      return;
+    }
+    const headerEnd = responseBuf.indexOf('\r\n\r\n');
+    if (headerEnd < 0) return;
+    const lineEnd = responseBuf.indexOf('\r\n');
+    const statusLine = lineEnd >= 0 ? responseBuf.subarray(0, lineEnd).toString('latin1') : '';
+    if (/^HTTP\/1\.[01] 101\b/.test(statusLine)) {
+      enterTunnelPhase();
+    } else {
+      enterRejectedPhase(headerEnd);
+    }
+  };
+
+  upstream.once('connect', () => {
+    upstream.write(headerBytes);
+    upstream.on('data', onHandshakeData);
+  });
+}
+
+/**
  * Decide routing from the first chunk of an incoming HTTP connection:
- *  - `true`  → `GET /ws[...] HTTP/1.x` or `GET /api/stt/stream[...] HTTP/1.x` (WebSocket/stream upgrades), splice to backend
+ *  - `true`  → `GET /ws[...] HTTP/1.x` or `GET /api/stt/stream[...] HTTP/1.x` (candidate WebSocket upgrade), buffer full headers and validate before splicing
  *  - `false` → any other HTTP method / path, hand to internal HTTP server
- *  - `null`  → need more bytes (no CRLF yet)
- *
- * We only check the request-line; `Upgrade: websocket` is not strictly
- * required — the backend will reject a non-upgrade GET on these paths on its own.
- * Keeping the rule simple means we can decide after the first ~50 bytes
- * instead of waiting for the full header block.
+ *  - `null`  → need more bytes (no newline yet)
  */
 function peekWsRoute(buf: Buffer): boolean | null {
   const newlineIdx = buf.indexOf(0x0a); // \n
@@ -321,7 +563,9 @@ export async function startStaticServer(opts: StaticServerOptions): Promise<Stat
     const rejectUpgrade = (statusLine: string): void => {
       cleanup();
       client.once('error', () => {});
-      client.end(`${statusLine}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+      client.end(`${statusLine}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`, () => {
+        client.destroy();
+      });
     };
     const onData = (chunk: Buffer): void => {
       peeked = Buffer.concat([peeked, chunk]);
@@ -332,25 +576,44 @@ export async function startStaticServer(opts: StaticServerOptions): Promise<Stat
         spliceToTcpEndpoint(client, internalPort, peeked);
         return;
       }
-      // Upgrades are spliced at TCP level, so buffer the full header block to
-      // reject local-trust / forwarding headers before the backend sees them.
-      const headerEnd = peeked.indexOf('\r\n\r\n');
-      if (headerEnd < 0) {
+      // Candidate WS/STT upgrades are spliced at TCP level only after the full
+      // header block is validated: strict CRLF framing, a genuine WebSocket
+      // handshake, and no local-trust / forwarding headers.
+      const terminator = findHeaderTerminator(peeked);
+      if (!terminator) {
         if (peeked.length > PEEK_LIMIT_BYTES) {
           rejectUpgrade('HTTP/1.1 431 Request Header Fields Too Large');
         }
         return;
       }
-      if (headerEnd + 4 > PEEK_LIMIT_BYTES) {
+      if (terminator.index + terminator.length > PEEK_LIMIT_BYTES) {
         rejectUpgrade('HTTP/1.1 431 Request Header Fields Too Large');
         return;
       }
-      if (hasForbiddenUpgradeHeader(peeked.subarray(0, headerEnd).toString('latin1'))) {
+      // Bare-LF terminated header blocks are rejected fail-closed so parsing can
+      // never disagree with hyper/httparse's LF acceptance.
+      if (terminator.length !== 4) {
+        rejectUpgrade('HTTP/1.1 400 Bad Request');
+        return;
+      }
+      const headerBytes = peeked.subarray(0, terminator.index);
+      const parsed = parseUpgradeRequest(headerBytes);
+      if (!parsed) {
+        rejectUpgrade('HTTP/1.1 400 Bad Request');
+        return;
+      }
+      if (hasForbiddenUpgradeHeader(parsed.headers)) {
         rejectUpgrade('HTTP/1.1 403 Forbidden');
         return;
       }
+      if (!isWebSocketUpgradeRequest(parsed)) {
+        rejectUpgrade('HTTP/1.1 400 Bad Request');
+        return;
+      }
+      const trailingBytes = peeked.subarray(terminator.index + terminator.length);
+      const wireHeaderBytes = peeked.subarray(0, terminator.index + terminator.length);
       cleanup();
-      spliceToTcpEndpoint(client, opts.backendPort, peeked);
+      spliceUpgradeToTcpEndpoint(client, opts.backendPort, wireHeaderBytes, trailingBytes);
     };
     const onEarlyError = (): void => {
       cleanup();

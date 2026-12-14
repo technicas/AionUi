@@ -32,6 +32,19 @@ export function buildOwnBackendOptions(
   };
 }
 
+/** Own-backend options for an offline local password reset (loopback, no secret). */
+export function buildOfflineBackendOptions(resolveBackend: () => string): {
+  kind: 'ownBackend';
+  resolveBackend: () => string;
+  local: true;
+} {
+  return {
+    kind: 'ownBackend',
+    resolveBackend,
+    local: true,
+  };
+}
+
 export type ResetPasswordPayload = {
   data?: { new_password?: string; username?: string };
   new_password?: string;
