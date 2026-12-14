@@ -150,10 +150,10 @@
 | BUG-113 | 缺陷 | 上下文用量环超过 100%（上游 #4210）                                                             | 低     | fixed（单测验证，真机待验）                                    | 上游 #4210（open）；P5-414 核实：`ContextUsageIndicator.tsx:67` `pct=(total/context_limit)*100` 无 clamp，圆环 `strokeDashoffset`（`:86`）可负、popover 百分比（`:163`）显示 912%，告警阈值（`:73-74`）用未 clamp 值；ACP `useAcpMessage.ts:75` 直接映射 `used`，AionCore `translate.rs:203-207` 原样透传。部分 ACP adapter 上报累计 tokens（协议违约），前端展示层未做 0–100 限制。修复 `4a23b4913`：组件内 `rawPct` 保留原始值判阈值/展示原始 total，`percentage = clamp(rawPct, 0, 100)` 约束圆环与 popover 文本；复发：`total > limit` 时圆环 offset < 0 或 popover >100.0%、新入口未复用组件。 [详情](#bug-113)                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | BUG-114 | 缺陷 | 退出时 pet 窗口与后端销毁串行，退出瞬间 pet 残留数秒（上游 PR #4398）                           | 低     | fixed（单测验证，真机待验）                                    | 上游 PR #4398（open）；`quitCleanup.ts:55-65` 先 `await stopBackend()` 再 `await destroyPetWindow()`，后端优雅关闭耗时数秒期间 pet 窗口仍在屏幕；修复：两者改 `Promise.all` 并行（pet 失败静默、后端失败 `logError`），保持 `runWithTimeout` 10s 语义；复发：退出清理变回串行、后端关闭期间 pet 可见、后端/pet reject 阻塞退出、超时语义失效。 [详情](#bug-114)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
-| BUG-115 | 缺陷 | Workspace snapshot 单文件接口 `file_path` 越界，可删任意可写文件（上游 PR #1046） | 高 | open（待修，P1 安全） | 上游 PR #1046（open）；P5-411 核实：5 个单文件 handler 原样传 `file_path`（`crates/aionui-file/src/routes.rs:724-797`），`discard_single_file` 直接 `workspace.join(rel_path)` + `remove_file`（`snapshot_service/helpers.rs:454-470`），Local 模式鉴权中间件放行（`aionui-auth/src/middleware.rs:96-100`）。上游 diff 可 clean apply（路由 `ensure_workspace_relative` + service `contained_path` + 3 条测试）。 [详情](#bug-115) |
-| BUG-116 | 缺陷 | 远程图片抓取重定向不重校验 host allowlist，且返回任意 MIME（上游 PR #1051） | 中 | open（待修，P2 安全） | 上游 PR #1051（open）；P5-411 核实：仅首跳校验 allowlist（`aionui-file/src/service.rs:38-46,549`），`Policy::limited(5)` 跟随重定向不再校验（`:988`），响应 MIME 不限 `image/*`、可兜底 `application/octet-stream`（`:1014-1050`）。上游 diff 可 clean apply（逐跳 `redirect_target_allowed` + `remote_image_mime` + 2 条测试）。 [详情](#bug-116) |
-| BUG-117 | 缺陷 | Managed Node 运行时下载不校验 SHA-256（上游 PR #1064） | 高 | open（待修，P1 供应链） | 上游 PR #1064（open）；P5-409/P5-411 核实：`managed.rs:688-695` `official()` 固定 `sha256: None`，`PlatformSpec` 无哈希字段（`:213-259`），校验函数已有但 `:641-646` 仅在 Some 时执行；测试 `managed/tests.rs:443` 断言 None。上游 diff 可 clean apply（6 平台 `SHASUMS256` 常量 + official `Some` + 测试）。 [详情](#bug-117) |
-| BUG-118 | 缺陷 | 自定义 ACP Agent 因持久化 backend 为空被判不支持团队模式（上游 PR #1036） | 高 | open（待修，P1 功能） | 上游 PR #1036（open，修复 AionUi#4179）；P5-413 核实：`custom.rs:178` 创建行 `backend: None`，`registry.rs:797,819-824` 用 `persisted_backend`（空串）调 `is_team_capable`，`constants.rs:75-78` 空 backend 直接 false，导致 `assistant/service.rs:3114` 拒绝团队模式。上游 diff 可 clean apply（改用 `runtime_backend`）。#1042/#1041 本地已修 `1fd12d1f`，不移植。 [详情](#bug-118) |
+| BUG-115 | 缺陷 | Workspace snapshot 单文件接口 `file_path` 越界，可删任意可写文件（上游 PR #1046） | 高 | fixed（单测验证，真机待验；AionCore `1f8e4519`） | 上游 PR #1046（open）；P5-411 核实：5 个单文件 handler 原样传 `file_path`（`crates/aionui-file/src/routes.rs:724-797`），`discard_single_file` 直接 `workspace.join(rel_path)` + `remove_file`（`snapshot_service/helpers.rs:454-470`），Local 模式鉴权中间件放行（`aionui-auth/src/middleware.rs:96-100`）。**P5-425 已修 `1f8e4519`**：`ensure_workspace_relative` + `contained_path` + 3 测试；aionui-file 136 passed、clippy/fmt 通过；真机/漏洞利用未复验。 [详情](#bug-115) |
+| BUG-116 | 缺陷 | 远程图片抓取重定向不重校验 host allowlist，且返回任意 MIME（上游 PR #1051） | 中 | fixed（单测验证，真机待验；AionCore `5f897ed7`） | 上游 PR #1051（open）；P5-411 核实：仅首跳校验 allowlist（`aionui-file/src/service.rs:38-46,549`），`Policy::limited(5)` 跟随重定向不再校验（`:988`），响应 MIME 不限 `image/*`、可兜底 `application/octet-stream`（`:1014-1050`）。**P5-425 已修 `5f897ed7`**：逐跳 `redirect_target_allowed` + `remote_image_mime` + 2 测试；aionui-file 138 passed、clippy/fmt 通过；真实 SSRF 重定向未复验。 [详情](#bug-116) |
+| BUG-117 | 缺陷 | Managed Node 运行时下载不校验 SHA-256（上游 PR #1064） | 高 | fixed（单测验证，真机待验；AionCore `b3b8f696`） | 上游 PR #1064（open）；P5-409/P5-411 核实：`managed.rs:688-695` `official()` 固定 `sha256: None`，`PlatformSpec` 无哈希字段（`:213-259`），校验函数已有但 `:641-646` 仅在 Some 时执行；测试 `managed/tests.rs:443` 断言 None。**P5-425 已修 `b3b8f696`**：6 平台 `SHASUMS256` 常量 + `official()` `Some` + 测试；aionui-runtime 96 passed、clippy/fmt 通过；真实下载/篡改未端到端复验。 [详情](#bug-117) |
+| BUG-118 | 缺陷 | 自定义 ACP Agent 因持久化 backend 为空被判不支持团队模式（上游 PR #1036） | 高 | fixed（单测验证，真机待验；AionCore `b0d2b6c5`） | 上游 PR #1036（open，修复 AionUi#4179）；P5-413 核实：`custom.rs:178` 创建行 `backend: None`，`registry.rs:797,819-824` 用 `persisted_backend`（空串）调 `is_team_capable`，`constants.rs:75-78` 空 backend 直接 false，导致 `assistant/service.rs:3114` 拒绝团队模式。**P5-425 已修 `b0d2b6c5`**：`registry.rs` 按 `runtime_backend` 判 team capability + `registry_tests` 新增 4 行断言；aionui-ai-agent 1084 passed 等；真机团队选择器未复验。 [详情](#bug-118) |
 
 | BUG-119 | 缺陷 | Cursor missing-session InvalidParams 阻断团队启动（上游 AionCore #1059） | 中 | open（待修，P2） | 上游 AionCore #1059（open）；P5-415 核实本地同缺陷：`extract_session_not_found` 只认 `Session not found: ` 前缀（`protocol/error.rs:378-390`），Cursor `-32602` + `data.message = Session "<id>" not found` 落 `InvalidParams`（`:318-324`），`is_acp_session_not_found` 为 false（`error_mapping.rs:65-78`），`open_session_resume` 的 `session/load` 直接返回错误（`agent_session_flow.rs:184-223`）→ leader 启动失败。本地 `rebuild_after_session_not_found` 缺空历史保护（`:87-101`），修复须精确匹配 + 仅 Cursor + 空历史（含隐藏消息）判定 + 运行时可信状态。 [详情](#bug-119) |
 | BUG-120 | 缺陷 | 迁移 checksum 仅因 LF/CRLF 行尾差异触发 VersionMismatch（上游 AionCore PR #1062） | 高 | open（待修，P1 启动阻断） | 上游 PR #1062（open）；P5-414 核实本地条件已具备：`.gitattributes` 无 `*.sql`，`core.autocrlf=true`，44 迁移工作树 CRLF、045 LF（共 45）；`database.rs:28` `sqlx::migrate!` + `:638-662` 仅处理 v7 reconciliation，无 EOL 对齐；上游 diff 对本地不可 clean apply，需手工移植 + `.gitattributes` 锁 LF。 [详情](#bug-120) |
@@ -3087,15 +3087,16 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 - `crates/aionui-file/src/snapshot_service/helpers.rs:454-470`：`Create` 分支 `workspace.join(rel_path)` 后 `std::fs::remove_file`。
 - 推断：越界路径对 `stage`/`unstage`/`reset` 的影响与远程可达性（监听地址/CSRF）未单独复核。
 
-**修复（待实施，上游 PR #1046，diff 可 clean apply：`%TEMP%\p5411-pr-diffs\pr-1046.diff`）**
+**修复（已实施，P5-425，AionCore `1f8e4519`，对应上游 PR #1046）**
 
-- `routes.rs` 新增 `ensure_workspace_relative`（拒空、绝对、root、`has_traversal`、Windows Prefix），5 个 handler 入口调用，返回 400。
-- `snapshot_service/helpers.rs` 新增 `contained_path`（词法 + canonicalize 祖先校验），`discard_single_file` 的 `Create` 分支改用；补 2 条单测 + 1 条集成测试（符号链接逃逸等）。
+- 提交：AionCore `1f8e4519`（`fix(file): keep snapshot file_path inside the workspace (BUG-115, upstream #1046)`，2026-12-15）。
+- 改动文件：`crates/aionui-file/src/routes.rs`（新增 `ensure_workspace_relative`，拒空、绝对、root、`has_traversal`、Windows Prefix，5 个 handler 入口调用返回 400）、`crates/aionui-file/src/snapshot_service/helpers.rs`（新增 `contained_path` 词法 + canonicalize 祖先校验，`discard_single_file` 的 `Create` 分支改用）、`crates/aionui-file/tests/snapshot.rs`（跨工作区 discard 集成测试）。
 - 详见 [bugs/BUG-115.md](./bugs/BUG-115.md)。
 
-**验证**
+**验证（P5-425）**
 
-- 未移植、未跑测试；移植后按上游跑 `cargo test -p aionui-file`（上游记录 245 passed）、`cargo clippy -p aionui-file --all-targets -- -D warnings`、`cargo fmt --all -- --check`；本地 Windows 未复测。
+- `aionui-file` 136 passed（含新增路由校验、源码扫描 `every_snapshot_file_path_handler_checks_containment`、git-repo discard 绝对路径/`../`/符号链接用例）；clippy、fmt 通过；AionCore 本地提交未 push。
+- 真机/漏洞利用未复验（未对真实 HTTP 端点发越界请求；Windows 盘符/UNC 分支由 `cfg(windows)` 单测覆盖）。
 
 **复发判据**
 
@@ -3126,14 +3127,16 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 - `crates/aionui-file/src/service.rs:1014-1050`：MIME 取 `Content-Type` 原值或 URL 扩展名，最后兜底 `application/octet-stream`，不要求 `image/*`。
 - 推断：实际可利用面取决于 AionCore 监听地址与本地服务暴露范围（未复核）。
 
-**修复（待实施，上游 PR #1051，diff 可 clean apply：`%TEMP%\p5411-pr-diffs\pr-1051.diff`）**
+**修复（已实施，P5-425，AionCore `5f897ed7`，对应上游 PR #1051）**
 
-- 新增 `redirect_target_allowed` 与 `remote_image_mime`；改为 `Policy::custom` 逐跳校验、超 5 跳报错、非法跳 `stop()` 走占位图；仅接受 `image/*`（头优先，其次最终 URL 扩展名），否则 `warn!` 返回占位图。
-- 补 2 条单测（重定向 allowlist、MIME 判定）；详见 [bugs/BUG-116.md](./bugs/BUG-116.md)。
+- 提交：AionCore `5f897ed7`（`fix(file): restrict remote image redirects and require image MIME (BUG-116, upstream #1051)`，2026-12-15）。
+- 改动文件：`crates/aionui-file/src/service.rs`（新增 `redirect_target_allowed` 与 `remote_image_mime`；改为 `Policy::custom` 逐跳校验、超 5 跳报错、非法跳 `stop()` 走占位图；仅接受 `image/*`，头优先其次最终 URL 扩展名，否则 `warn!` 返回占位图）；2 条单测 `redirects_must_stay_on_allowed_hosts`、`only_images_are_returned`。
+- 详见 [bugs/BUG-116.md](./bugs/BUG-116.md)。
 
-**验证**
+**验证（P5-425）**
 
-- 未移植、未跑测试；移植后跑 `cargo test -p aionui-file`（上游记录 244 passed）、clippy、fmt；建议补真实内网重定向集成验证（上游未附）。
+- `aionui-file` 138 passed；clippy、fmt 通过；AionCore 本地提交未 push。
+- 真实 SSRF/重定向到回环或内网的集成验证未复验；MIME 判定含 `text/plain` + `.svg` 扩展名回退与非图片返回 None。
 
 **复发判据**
 
@@ -3162,14 +3165,16 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 - `crates/aionui-runtime/src/node_runtime/managed.rs:688-695`：`ManagedNodeDownloadSource::official` 写死 `sha256: None`；`:641-646` 仅在 `Some` 时调用 `verify_archive_checksum`（`:675-686` 已有比较实现）。
 - `crates/aionui-runtime/src/node_runtime/managed/tests.rs:443`：测试断言 `source.sha256 == None`。
 
-**修复（待实施，上游 PR #1064，diff 可 clean apply：`%TEMP%\p5411-pr-diffs\pr-1064.diff`）**
+**修复（已实施，P5-425，AionCore `b3b8f696`，对应上游 PR #1064）**
 
-- `PlatformSpec` 增 `sha256: &'static str`，6 平台填 v24.11.0 `SHASUMS256.txt` 哈希（P5-409 已取 6 个值，见 diff）；`official()` 改 `Some(spec.sha256.to_owned())`；测试补字段并改断言、新增匹配摘要用例。
+- 提交：AionCore `b3b8f696`（`fix(runtime): pin official managed Node archives by sha256 (BUG-117, upstream #1064)`，2026-12-15）。
+- 改动文件：`crates/aionui-runtime/src/node_runtime/managed.rs`（`PlatformSpec` 增 `sha256: &'static str`，6 平台填 v24.11.0 `SHASUMS256.txt` 哈希；`official()` 改 `Some(spec.sha256.to_owned())`；注释要求版本与哈希同步升级）、`crates/aionui-runtime/src/node_runtime/managed/tests.rs`（构造补字段、官方源断言 `Some`、新增匹配摘要/大小写不敏感用例）。
 - 详见 [bugs/BUG-117.md](./bugs/BUG-117.md)。
 
-**验证**
+**验证（P5-425）**
 
-- 未移植、未跑测试；移植后跑 `cargo test -p aionui-runtime`、clippy、fmt；建议实跑 `prepare-managed-resources` 并验证篡改摘要报 `managed node archive checksum mismatch` 且不解压。上游自述哈希来自官方 `SHASUMS256.txt` 且签名验证通过，本地未独立复核。
+- `aionui-runtime` 96 passed；clippy、fmt 通过；AionCore 本地提交未 push。
+- 真实下载/篡改归档端到端（`prepare-managed-resources`）未复跑；哈希仍来自上游 PR 的 v24.11.0 `SHASUMS256.txt`（本地未独立复核）。
 
 **复发判据**
 
@@ -3200,14 +3205,16 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 - `crates/aionui-assistant/src/service.rs:3114,3130`：据 `team_capable` 生成拒绝原因与 `team_selectable`。
 - 补充：`#1042/#1041` 本地已由 `1fd12d1f` 修复，不属本条范围，不移植。
 
-**修复（待实施，上游 PR #1036，diff 可 clean apply：`%TEMP%\p5413-team-prs\pr-1036.diff`）**
+**修复（已实施，P5-425，AionCore `b0d2b6c5`，对应上游 PR #1036）**
 
-- `registry.rs` 删除 `persisted_backend`，第三项改用 `runtime_backend`；`registry_tests.rs` 新增 `custom_acp_agent_without_backend_is_team_capable`（未探测/MCP/CLI 回退 → capable，`shell:false` → 不可用）。
+- 提交：AionCore `b0d2b6c5`（`fix(agents): judge team capability from the runtime backend (BUG-118, upstream #1036)`，2026-12-15）。
+- 改动文件：`crates/aionui-ai-agent/src/registry.rs`（删除 `persisted_backend`，`team_capable` 第三项改用 `runtime_backend`，空 backend 回退 `"acp"`）、`crates/aionui-ai-agent/src/registry_tests.rs`（新增 `custom_acp_agent_without_backend_is_team_capable`：未探测/MCP/CLI 回退 → capable，`shell:false` → 不可用）。
 - 详见 [bugs/BUG-118.md](./bugs/BUG-118.md)。
 
-**验证**
+**验证（P5-425）**
 
-- 未移植、未跑测试；移植后跑 `cargo test -p aionui-ai-agent`（及 `-p aionui-team -p aionui-common -p aionui-assistant`）、clippy、fmt；上游自述对拍 stock v0.2.2 后 `team_capable`/`team_selectable` false→true，本地未复测。
+- `aionui-ai-agent` 1084 passed 等；clippy、fmt 通过；AionCore 本地提交未 push。
+- 相关 team/common/assistant crate 回归未在任务回执中逐一列出（按 Lead 摘要为 1084 passed 等）；真机团队选择器可选/实际启动未复验。
 
 **复发判据**
 
