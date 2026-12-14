@@ -146,7 +146,7 @@
 | BUG-109 | 缺陷 | OfficeCLI 缺失时自动下载并执行远程脚本，无询问无校验（上游 #4405）                              | 中     | fixed（方案 A；单测验证，真机待验）                            | 上游 #4405；根因（代码事实）：`officecli_runtime.rs:75-102` 缺失时执行 `curl … && bash` / `powershell -ExecutionPolicy Bypass … iex`；Ppt 预览成功后 `watch_manager.rs:166-168` 触发 `maybe_check_update`（24h 节流，`:380-405`），版本不同即再次执行安装脚本替换已装版本（`:579-586`）。修复方案 A `bff2e989`+`f5f6aa75`：新增 `AIONUI_OFFICECLI_AUTO_INSTALL`（默认开；`0`/`false`/`off` 关闭，trim+大小写不敏感，未知值保持开），关闭安装与自动更新（`watch_manager.rs:125,245-252,381-389,514-517`），错误文案 `automatic OfficeCLI installation is disabled … install OfficeCLI manually`；`DefaultProcessSpawner::install_officecli` 纵深再查一次。未做：B2（自制版本化资产 + SHA256，需 sha2 依赖）、B1 过渡、C 首次安装确认框。风险：上游 `SHA256SUMS` fail-open（取不到清单即跳过校验，`install.sh:149`/`install.ps1:110`），安装脚本本身对我们零校验。测试 `cargo test -p aionui-office` 111+10+18+11 passed、clippy exit 0（Lead 实跑）；真机未验。 [详情](#bug-109)                                                                                    |
 | BUG-110 | 缺陷 | 项目浏览器打开的文档里，相对链接无法打开（fork.28 实测）                                        | 中     | fixed（真机已验证，2026-12-14 fork.30）                        | 用户 fork.28 实测：预览 `docs/fork/BUGFIXES.md` 点 `./bugs/BUG-083.md` 仍报「当前文档或工作区之外」。根因（代码事实）：项目浏览器入口 metadata 只有 project `fileRef`，没有 `file_path`/`workspace`（`ExplorerContainer.tsx:107-126,143-172`），MarkdownViewer 只从 `file_path` 推导 baseDir → undefined，分类器无从解析。修复 `d69b51540`：project ref 时用 `fileRef.relative_path` 目录解析 `./`、`../` 为同级 project ref，经既有 `resolvePreviewPayload` 打开（`useProjectFilePreview`，不暴露绝对路径）；另补「相对 file_path + workspace」与 `file:///` 的 base 归一；越出项目根拒绝；debug `[markdown-link]`。**fork.28 仍失败，需新包**。复发：项目 ref 文档点 `./x.md`/`../x.md` 仍提示、越界链接可打开、或 debug 日志 kind 非 project/local。 [详情](#bug-110)                                                                                                                                                                                                                                                                                           |
 | BUG-111 | 缺陷 | 多图预览的左右切换箭头点击无效（fork.30 实测）                                                  | 低     | fixed（真机已验证，2026-12-14 fork.31）                        | 用户 2026-12-14 fork.30 实测：两张图预览时左右箭头点击均不切换。根因（代码事实）：`MessageList.tsx:742` 用 Arco `Image.PreviewGroup` 包裹消息，但图片在自定义组件内渲染（`FilePreview.tsx:178`、`MessageToolGroup.tsx:373`），PreviewGroup 的 `_index` 注入（`image-preview-group.js:122-129`）到不了；`Image` 退化为模块级自增 `uuid` 作为注册 id（`image.js:74-80`），点击时 `setCurrentIndex(id)`（`:116-119`），而箭头按稠密 `0..size-1` 做 ±1 与禁用判断（`image-preview.js:148-167`、`image-preview-arrow.js`）→ id 不连续时目标键不存在/右箭头被禁用，表现为点了不切换。发送框缩略图（`AcpSendBox.tsx:899`）在 PreviewGroup 外先挂载，同样消耗 uuid，加剧 id 偏移。修复 `23dd9c1a4`：`PreviewImageIndexProvider` 给组内 Image 分配稠密 `0..n-1` 显式 `index`（`FilePreview`/`MessageToolGroup.ImageDisplay`），中间卸载重排并 key 重挂。复发：多图预览点箭头仍不切换/空白，或非最后一张右箭头即灰。 [详情](#bug-111)                                                                                                                                        |
-| BUG-112 | 缺陷 | 新会话页仅粘贴图片不输入文字时发送：创建空「未命名会话」，图片未作为消息发出                    | 中     | open（待修，未修代码）                                         | Lead CUA 实测（fork.31，2026-12-14）：新会话页粘贴两张图、不输入文字按 Enter → 创建空「未命名会话」`e03b8ac2`，无任何消息发出。根因线索（代码事实）：`GuidPage.tsx:307-313` Enter 调 `send.sendMessageHandler()`（发送按钮门禁 `useGuidSend.ts:346` 仅检查 loading/assistant，不要求有文字）；`useGuidSend.ts:214-223`（aionrs 分支）与 `:271-276`（ACP 分支）只在 `input.trim()` 非空时写 `initial_message` 并携带 `files`；有附件无文字时 `input` 为空 → 不写初始消息，`files` 只随初始消息发送 → 新建空会话。修复方向：有附件无文字时也应写初始消息并发送（仅当无附件且无文字才按“开始聊天”建空会话），或明确禁用发送并提示。 [详情](#bug-112)                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| BUG-112 | 缺陷 | 新会话页仅粘贴图片不输入文字时发送：创建空「未命名会话」，图片未作为消息发出                    | 中     | fixed（单测验证，真机待验）                                    | Lead CUA 实测（fork.31，2026-12-14）：新会话页粘贴两张图、不输入文字按 Enter → 创建空「未命名会话」`e03b8ac2`，无任何消息发出。根因线索（代码事实）：`GuidPage.tsx:307-313` Enter 调 `send.sendMessageHandler()`（发送按钮门禁 `useGuidSend.ts:346` 仅检查 loading/assistant，不要求有文字）；`useGuidSend.ts:214-223`（aionrs 分支）与 `:271-276`（ACP 分支）只在 `input.trim()` 非空时写 `initial_message` 并携带 `files`；有附件无文字时 `input` 为空 → 不写初始消息，`files` 只随初始消息发送 → 新建空会话。经核实后端（AionCore `service.rs:4140-4144`）拒绝空文本（早于附件解析），故采用备选：修复 `65aef806b`，有附件无文字时禁用发送（`isButtonDisabled`）并显示 `guid.attachmentNeedsText` 提示，`handleSend` 二次守卫不建会话；无附件无文字仍建空会话。复发：仅贴图无文字按 Enter 仍建空会话/图片丢失，或空输入无附件无法开始聊天。 [详情](#bug-112)                                                                                                                                                                                                    |
 
 <a id="bug-001"></a>
 
@@ -2847,17 +2847,19 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 - 用户以为把图片发出去了，实际只得到一个空会话；图片内容丢失（需重新粘贴），并产生无意义的会话记录。
 - 与 BUG-019（会话内粘贴图片无文字无法发送）属同一类「纯图片发送」路径缺口，但发生在新会话页、后果更重（建空会话且静默丢弃附件）。
 
-**修复方向（待修，本次未改代码）**
+**修复（`65aef806b`，采用备选：禁用 + 提示）**
 
-- 首选：把两处初始消息条件改为 `if (input.trim() || files.length > 0)`，有附件无文字时也写 `initialMessage`（`input` 可为空串）并随首次发送把附件发出；仅当「无文字且无附件」时才走“开始聊天”建空会话。
-- 备选（交互更明确）：保持空输入建空会话的语义，但「有附件无文字」时禁用发送（并提示「请先输入文字」）或点击发送时阻止创建并提示。
-- 需同时覆盖 aionrs 与 ACP 两条分支；并确认会话名对纯附件消息的生成（当前 `name: input` 为空会显示「未命名会话」）。
+- 后端核实（代码事实）：AionCore `crates/aionui-conversation/src/service.rs:4140-4144` 的 `send_message_with_origin` 对 `req.content.trim().is_empty()` 无条件返回 `BadRequest("Message content must not be empty")`，且早于 `resolve_message_attachments`（`:4199`）；`routes.rs:131,333` 即前端 `POST /api/conversations/{id}/messages`。当前后端**不接受**空文本 + 附件，故首选「input 为空写 initial_message」会被 400 拒绝。
+- `useGuidSend.ts`：`hasFilesWithoutText = files.length > 0 && input.trim().length === 0`；`isButtonDisabled` 增加该条件（GuidPage Enter 用同一门禁）；`handleSend` 开头再次守卫并 `Message.warning(t('guid.attachmentNeedsText'))`，不创建会话。
+- `GuidPage.tsx` + `GuidInputCard.tsx`：有附件无文字时在输入卡片内显示提示行 `guid.attachmentNeedsText`（en-US: `Type a message to send attachments`；zh-CN: `请先输入文字再发送附件`）；i18n 类型已重建。
+- 未改两条 `if (input.trim())` 写入条件：有文字时行为不变；无文字无附件仍按“开始聊天”建空会话。
 
 **验证**
 
-- 修复前（现状）：fork.31 CUA 实测，新会话页粘贴两张图不输文字按 Enter → 空会话 `e03b8ac2`，无消息。
-- 修复后（建议）：单测覆盖 `useGuidSend` 在 `files.length > 0 && input === ''` 时写 initialMessage 且带上 files；`input === '' && files.length === 0` 仍建空会话。
-- 真机：新会话页只粘贴图片按 Enter → 进入会话并显示图片消息；不粘贴不发、只输文字行为不变。
+- RED：`useGuidSend.dom.test.ts` 的 ACP/aionrs 附件无文字用例失败（按钮未禁用、仍会建会话）；`guidPage.dom.test.tsx` 提示用例 `attachmentHint` 为 undefined。
+- GREEN：`useGuidSend.dom.test.ts` + `guidPage.dom.test.tsx` 36 passed；相关 Guid 测试 4 files 50 passed；`bun x tsc --noEmit` exit 0；`bun run lint` exit 0（926 既定 warnings）；`check-i18n` 通过；oxfmt 已跑。
+- 真机未验（MT-092）：仅图片无文字禁用 + 提示；补文字后图片发出；空输入无附件建空会话不变。
+- 备注：ISSUES BUG-019 记录「后端接受空 input + files」与当前 AionCore 源码不符（本次未改 BUG-019 条目，待诊断复核）。
 
 **复发判据**
 
