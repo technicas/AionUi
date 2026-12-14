@@ -148,15 +148,49 @@ describe('runResetPass', () => {
     expect(mocks.logs.error.join('\n')).toContain('no new_password');
   });
 
-  it('returns failure when the short-lived backend cannot start', async () => {
+  it('returns failure when the short-lived backend cannot start due to the data-dir instance lock', async () => {
     const mocks = makeOptions();
-    mocks.startLocalBackend.mockRejectedValue(new Error('BOOTSTRAP_PEER_ALREADY_RUNNING'));
+    mocks.startLocalBackend.mockRejectedValue(
+      new Error(
+        'backend startup failed: BOOTSTRAP_PEER_ALREADY_RUNNING (another aioncore already owns this data directory)'
+      )
+    );
 
     const exitCode = await runResetPass(mocks.options);
 
     expect(exitCode).toBe(1);
     expect(mocks.resetViaBackend).not.toHaveBeenCalled();
-    expect(mocks.logs.error.join('\n')).toContain('BOOTSTRAP_PEER_ALREADY_RUNNING');
+    const errors = mocks.logs.error.join('\n');
+    expect(errors).toMatch(/running WebUI/i);
+    expect(errors).toMatch(/instance lock/i);
+    expect(errors).toMatch(/Stop the running WebUI first/i);
+    expect(errors).toContain('BOOTSTRAP_PEER_ALREADY_RUNNING');
+  });
+
+  it('returns failure when the backend binary cannot be resolved', async () => {
+    const mocks = makeOptions();
+    mocks.resolveBackendBin.mockImplementation(() => {
+      throw new Error('Cannot find "aioncore". Set AIONUI_BACKEND_BIN or put it on PATH.');
+    });
+
+    const exitCode = await runResetPass(mocks.options);
+
+    expect(exitCode).toBe(1);
+    expect(mocks.startLocalBackend).not.toHaveBeenCalled();
+    expect(mocks.resetViaBackend).not.toHaveBeenCalled();
+    expect(mocks.logs.error.join('\n')).toContain('Cannot find "aioncore"');
+  });
+
+  it('reports generic backend startup errors without the instance-lock hint', async () => {
+    const mocks = makeOptions();
+    mocks.startLocalBackend.mockRejectedValue(new Error('spawn aioncore ENOENT'));
+
+    const exitCode = await runResetPass(mocks.options);
+
+    expect(exitCode).toBe(1);
+    const errors = mocks.logs.error.join('\n');
+    expect(errors).toContain('spawn aioncore ENOENT');
+    expect(errors).not.toMatch(/instance lock/i);
   });
 
   it('warns when stopping the short-lived backend fails after a successful reset', async () => {

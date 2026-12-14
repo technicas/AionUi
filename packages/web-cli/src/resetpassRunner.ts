@@ -121,7 +121,14 @@ export async function runResetPass(opts: ResetPassRunnerOptions): Promise<number
     }
   }
 
-  const backendBin = opts.resolveBackendBin();
+  let backendBin: string;
+  try {
+    backendBin = opts.resolveBackendBin();
+  } catch (error) {
+    opts.log.error('Could not locate the AionCore backend binary.');
+    opts.log.error(error instanceof Error ? error.message : String(error));
+    return 1;
+  }
   opts.log.info(`No running WebUI on port ${opts.webuiPort} — starting short-lived local backend`);
   opts.log.info(`Backend bin: ${backendBin}`);
 
@@ -134,7 +141,17 @@ export async function runResetPass(opts: ResetPassRunnerOptions): Promise<number
       resourcesPath: opts.resourcesPath,
     });
   } catch (error) {
-    opts.log.error(error instanceof Error ? error.message : 'Failed to start backend');
+    const message = error instanceof Error ? error.message : String(error);
+    if (
+      /BOOTSTRAP_PEER_ALREADY_RUNNING|PeerAlreadyRunning|already owns this data director|instance.?lock/i.test(message)
+    ) {
+      opts.log.error(
+        'Detected a running WebUI or another AionCore process holding the data-directory instance lock; stop the running WebUI first, then re-run `bun run resetpass`.'
+      );
+      opts.log.error(`Backend startup detail: ${message}`);
+    } else {
+      opts.log.error(message || 'Failed to start backend');
+    }
     return 1;
   }
 
