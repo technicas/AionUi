@@ -517,6 +517,7 @@
   "webui.currentPassword": "Поточний пароль",
   "webui.currentPasswordPlaceholder": "Введіть поточний пароль",
   "webui.currentPasswordRequired": "Введіть поточний пароль",
+  "webui.currentPasswordIncorrect": "Невірний поточний пароль",
   "webui.newPassword": "Новий пароль",
   "webui.newPasswordPlaceholder": "Введіть новий пароль (мінімум 8 символів)",
   "webui.newPasswordRequired": "Введіть новий пароль",

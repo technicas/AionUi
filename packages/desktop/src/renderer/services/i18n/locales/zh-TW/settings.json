@@ -509,6 +509,7 @@
   "webui.currentPassword": "目前密碼",
   "webui.currentPasswordPlaceholder": "請輸入目前密碼",
   "webui.currentPasswordRequired": "請輸入目前密碼",
+  "webui.currentPasswordIncorrect": "目前密碼不正確",
   "webui.newPassword": "新密碼",
   "webui.newPasswordPlaceholder": "請輸入新密碼（至少8位）",
   "webui.newPasswordRequired": "請輸入新密碼",

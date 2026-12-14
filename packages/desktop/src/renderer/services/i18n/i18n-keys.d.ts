@@ -2667,6 +2667,7 @@ export type I18nKey =
   | 'settings.webui.copyPasswordTooltip'
   | 'settings.webui.copyQrLink'
   | 'settings.webui.currentPassword'
+  | 'settings.webui.currentPasswordIncorrect'
   | 'settings.webui.currentPasswordPlaceholder'
   | 'settings.webui.currentPasswordRequired'
   | 'settings.webui.description'

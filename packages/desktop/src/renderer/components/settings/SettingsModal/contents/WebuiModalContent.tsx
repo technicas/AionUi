@@ -79,6 +79,8 @@ const WebuiModalContent: React.FC = () => {
   const isDesktop = isElectronDesktop();
 
   const [status, setStatus] = useState<IWebUIStatus | null>(null);
+  // 认证模式（非 local 后端）走认证态接口；local 模式保持旧接口 / Auth mode (non-local backend) uses auth endpoints
+  const authMode = status?.authMode === true;
   const [loading, setLoading] = useState(false);
   const [startLoading, setStartLoading] = useState(false);
   const port = WEBUI_DEFAULT_PORT;
@@ -262,6 +264,7 @@ const WebuiModalContent: React.FC = () => {
           running: true,
           port,
           allowRemote: false,
+          authMode: prev?.authMode ?? false,
           localUrl,
           networkUrl: undefined,
           lanIP: responseIP,
@@ -319,9 +322,16 @@ const WebuiModalContent: React.FC = () => {
 
       // changePassword goes through httpBridge; on 4xx/5xx it throws
       // BackendHttpError, caught below and translated via errorCodeMap.
-      await webui.changePassword.invoke({
-        newPassword: values.newPassword,
-      });
+      if (authMode) {
+        await webui.changePasswordAuth.invoke({
+          currentPassword: values.currentPassword,
+          newPassword: values.newPassword,
+        });
+      } else {
+        await webui.changePassword.invoke({
+          newPassword: values.newPassword,
+        });
+      }
       Message.success(t('settings.webui.passwordChanged'));
       setSetPasswordModalVisible(false);
       form.resetFields();
@@ -342,6 +352,15 @@ const WebuiModalContent: React.FC = () => {
           : error instanceof Error
             ? error.message
             : '';
+      if (
+        authMode &&
+        isBackendHttpError(error) &&
+        error.status === 401 &&
+        /current password/i.test(error.backendMessage)
+      ) {
+        Message.error(t('settings.webui.currentPasswordIncorrect'));
+        return;
+      }
       const codes = rawMsg.split('; ');
       const translated = codes.map((code) => errorCodeMap[code]).filter(Boolean);
       Message.error(translated.length > 0 ? translated.join('; ') : rawMsg || t('settings.webui.passwordChangeFailed'));
@@ -377,7 +396,7 @@ const WebuiModalContent: React.FC = () => {
 
   // 生成二维码 / Generate QR code
   const generateQRCode = useCallback(async () => {
-    if (!status?.running) return;
+    if (!status?.running || authMode) return;
 
     setQrLoading(true);
     try {
@@ -415,11 +434,11 @@ const WebuiModalContent: React.FC = () => {
     } finally {
       setQrLoading(false);
     }
-  }, [status?.running, status?.allowRemote, status?.networkUrl, status?.localUrl, status?.port, port, t]);
+  }, [status?.running, status?.allowRemote, status?.networkUrl, status?.localUrl, status?.port, port, authMode, t]);
 
   // 当服务器启动且允许远程访问时自动生成二维码 / Auto-generate QR code when server starts and remote access is allowed
   useEffect(() => {
-    if (status?.running && status.allowRemote && !qrUrl) {
+    if (status?.running && status.allowRemote && !authMode && !qrUrl) {
       void generateQRCode();
     }
     // 清理定时器 / Cleanup timer
@@ -428,11 +447,11 @@ const WebuiModalContent: React.FC = () => {
         clearTimeout(qrRefreshTimerRef.current);
       }
     };
-  }, [status?.allowRemote, status?.running, generateQRCode, qrUrl]);
+  }, [authMode, status?.allowRemote, status?.running, generateQRCode, qrUrl]);
 
   // 服务器停止或关闭远程访问时清除二维码 / Clear QR code when server stops or remote access is disabled
   useEffect(() => {
-    if (!status?.running || !status.allowRemote) {
+    if (!status?.running || !status.allowRemote || authMode) {
       setQrUrl(null);
       setQrExpiresAt(null);
       if (qrRefreshTimerRef.current) {
@@ -440,7 +459,7 @@ const WebuiModalContent: React.FC = () => {
         qrRefreshTimerRef.current = null;
       }
     }
-  }, [status?.allowRemote, status?.running]);
+  }, [authMode, status?.allowRemote, status?.running]);
 
   // 格式化过期时间 / Format expiration time
   const formatExpiresAt = (timestamp: number) => {
@@ -595,16 +614,19 @@ const WebuiModalContent: React.FC = () => {
                   <Copy size={14} />
                 </Button>
               </Tooltip>
-              <Tooltip content={t('settings.webui.editUsernameTooltip')}>
-                <Button
-                  type='text'
-                  size='mini'
-                  className='rd-100px !px-6px inline-flex items-center !h-24px'
-                  onClick={handleResetUsername}
-                >
-                  <EditTwo size={14} />
-                </Button>
-              </Tooltip>
+              {!authMode && (
+                <Tooltip content={t('settings.webui.editUsernameTooltip')}>
+                  <Button
+                    type='text'
+                    size='mini'
+                    className='rd-100px !px-6px inline-flex items-center !h-24px'
+                    aria-label={t('settings.webui.editUsernameTooltip')}
+                    onClick={handleResetUsername}
+                  >
+                    <EditTwo size={14} />
+                  </Button>
+                </Tooltip>
+              )}
             </div>
           </div>
 
@@ -613,11 +635,14 @@ const WebuiModalContent: React.FC = () => {
             <span className='text-14px text-t-secondary shrink-0'>{t('settings.webui.initialPassword')}:</span>
             <div className='inline-flex items-center gap-8px rd-100px border border-line bg-fill-1 px-10px py-4px min-w-0'>
               <span className='text-14px text-t-primary truncate'>{displayPassword}</span>
-              <Tooltip content={t('settings.webui.resetPasswordTooltip')}>
+              <Tooltip
+                content={authMode ? t('settings.webui.changePassword') : t('settings.webui.resetPasswordTooltip')}
+              >
                 <Button
                   type='text'
                   size='mini'
                   className='rd-100px !px-6px inline-flex items-center !h-24px'
+                  aria-label={authMode ? t('settings.webui.changePassword') : t('settings.webui.resetPasswordTooltip')}
                   onClick={handleResetPassword}
                 >
                   <EditTwo size={14} />
@@ -626,8 +651,8 @@ const WebuiModalContent: React.FC = () => {
             </div>
           </div>
 
-          {/* 二维码登录（仅服务器运行且允许远程访问时显示）/ QR Code Login (only when server running and remote access allowed) */}
-          {status?.running && status.allowRemote && (
+          {/* 二维码登录（仅服务器运行且允许远程访问时显示；认证模式隐藏）/ QR Code Login (hidden in auth mode) */}
+          {status?.running && status.allowRemote && !authMode && (
             <>
               <div className='border-t border-line my-12px' />
               <div className='text-14px font-500 mb-4px text-t-primary'>{t('settings.webui.qrLogin')}</div>
@@ -810,10 +835,19 @@ const WebuiModalContent: React.FC = () => {
         onCancel={() => setSetPasswordModalVisible(false)}
         onOk={handleSetNewPassword}
         confirmLoading={passwordLoading}
-        title={t('settings.webui.setNewPassword')}
+        title={authMode ? t('settings.webui.changePassword') : t('settings.webui.setNewPassword')}
         size='small'
       >
         <Form form={form} layout='vertical' className='pt-16px'>
+          {authMode && (
+            <Form.Item
+              label={t('settings.webui.currentPassword')}
+              field='currentPassword'
+              rules={[{ required: true, message: t('settings.webui.currentPasswordRequired') }]}
+            >
+              <Input.Password placeholder={t('settings.webui.currentPasswordPlaceholder')} />
+            </Form.Item>
+          )}
           <Form.Item
             label={t('settings.webui.newPassword')}
             field='newPassword'

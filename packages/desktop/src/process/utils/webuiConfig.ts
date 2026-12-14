@@ -330,6 +330,31 @@ export function getDesktopWebUIStatus(): {
   };
 }
 
+/**
+ * Detect whether the running backend enforces authentication (non-local mode).
+ *
+ * AionCore exposes no identity-mode endpoint, but `GET /api/auth/user` sits
+ * behind auth_middleware: local mode injects the default user and answers 200,
+ * while an auth-mode backend rejects a credential-less request with 401.
+ * Probe without cookies/tokens so a logged-in browser session cannot be
+ * mistaken for local mode. Any non-401 response or failure keeps the legacy
+ * local behavior (BUG-145 C4).
+ */
+export async function detectBackendAuthMode(port: number | undefined): Promise<boolean> {
+  if (!port) return false;
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/auth/user`, {
+      method: 'GET',
+      credentials: 'omit',
+      redirect: 'error',
+      signal: AbortSignal.timeout(3000),
+    });
+    return res.status === 401;
+  } catch {
+    return false;
+  }
+}
+
 export const restoreDesktopWebUIFromPreferences = async (): Promise<void> => {
   const { enabled, allowRemote, port } = await readWebUIDesktopPreferences();
   if (!enabled) return;

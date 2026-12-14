@@ -509,6 +509,7 @@
   "webui.currentPassword": "رمز عبور فعلی",
   "webui.currentPasswordPlaceholder": "رمز عبور فعلی را وارد کنید",
   "webui.currentPasswordRequired": "لطفاً رمز عبور فعلی را وارد کنید",
+  "webui.currentPasswordIncorrect": "رمز عبور فعلی نادرست است",
   "webui.newPassword": "رمز عبور جدید",
   "webui.newPasswordPlaceholder": "رمز عبور جدید را وارد کنید (حداقل ۸ کاراکتر)",
   "webui.newPasswordRequired": "لطفاً رمز عبور جدید را وارد کنید",

@@ -518,6 +518,7 @@
   "webui.currentPassword": "当前密码",
   "webui.currentPasswordPlaceholder": "请输入当前密码",
   "webui.currentPasswordRequired": "请输入当前密码",
+  "webui.currentPasswordIncorrect": "当前密码不正确",
   "webui.newPassword": "新密码",
   "webui.newPasswordPlaceholder": "请输入新密码（至少8位）",
   "webui.newPasswordRequired": "请输入新密码",

@@ -34,7 +34,11 @@ vi.mock('@/process/utils/utils', () => ({
   getDataPath: () => '/data',
 }));
 
-import { restoreDesktopWebUIFromPreferences, startDesktopWebUI } from '@process/utils/webuiConfig';
+import {
+  detectBackendAuthMode,
+  restoreDesktopWebUIFromPreferences,
+  startDesktopWebUI,
+} from '@process/utils/webuiConfig';
 
 const REMOTE_REJECTED = 'Remote WebUI requires an authenticated backend; Local mode can only be served on loopback';
 
@@ -111,5 +115,46 @@ describe('desktop WebUI remote guard', () => {
     await restoreDesktopWebUIFromPreferences();
 
     expect(mocks.startWebHost).toHaveBeenCalledWith(expect.objectContaining({ allowRemote: false, port: 25808 }));
+  });
+});
+
+describe('detectBackendAuthMode', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('returns true when /api/auth/user answers 401 (non-local auth backend)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ status: 401 });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(detectBackendAuthMode(13400)).resolves.toBe(true);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:13400/api/auth/user',
+      expect.objectContaining({ method: 'GET', credentials: 'omit', redirect: 'error' })
+    );
+  });
+
+  it('returns false when the local backend answers 200', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ status: 200 });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(detectBackendAuthMode(13400)).resolves.toBe(false);
+  });
+
+  it('returns false on unexpected status or network failure', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: 500 }));
+    await expect(detectBackendAuthMode(13400)).resolves.toBe(false);
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ECONNREFUSED')));
+    await expect(detectBackendAuthMode(13400)).resolves.toBe(false);
+  });
+
+  it('returns false without probing when no backend port is available', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(detectBackendAuthMode(undefined)).resolves.toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -509,6 +509,7 @@
   "webui.currentPassword": "현재 비밀번호",
   "webui.currentPasswordPlaceholder": "현재 비밀번호 입력",
   "webui.currentPasswordRequired": "현재 비밀번호를 입력하세요",
+  "webui.currentPasswordIncorrect": "현재 비밀번호가 올바르지 않습니다",
   "webui.newPassword": "새 비밀번호",
   "webui.newPasswordPlaceholder": "새 비밀번호 입력 (최소 8자)",
   "webui.newPasswordRequired": "새 비밀번호를 입력하세요",

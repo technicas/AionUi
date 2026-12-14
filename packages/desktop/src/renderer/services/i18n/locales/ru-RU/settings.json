@@ -509,6 +509,7 @@
   "webui.currentPassword": "Текущий пароль",
   "webui.currentPasswordPlaceholder": "Введите текущий пароль",
   "webui.currentPasswordRequired": "Введите текущий пароль",
+  "webui.currentPasswordIncorrect": "Неверный текущий пароль",
   "webui.newPassword": "Новый пароль",
   "webui.newPasswordPlaceholder": "Введите новый пароль (минимум 8 символов)",
   "webui.newPasswordRequired": "Введите новый пароль",

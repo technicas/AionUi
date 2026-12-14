@@ -509,6 +509,7 @@
   "webui.currentPassword": "現在のパスワード",
   "webui.currentPasswordPlaceholder": "現在のパスワードを入力",
   "webui.currentPasswordRequired": "現在のパスワードを入力してください",
+  "webui.currentPasswordIncorrect": "現在のパスワードが正しくありません",
   "webui.newPassword": "新しいパスワード",
   "webui.newPasswordPlaceholder": "新しいパスワードを入力（8文字以上）",
   "webui.newPasswordRequired": "新しいパスワードを入力してください",

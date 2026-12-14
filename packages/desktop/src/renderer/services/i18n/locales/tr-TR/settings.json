@@ -509,6 +509,7 @@
   "webui.currentPassword": "Mevcut Şifre",
   "webui.currentPasswordPlaceholder": "Mevcut şifreyi girin",
   "webui.currentPasswordRequired": "Lütfen mevcut şifreyi girin",
+  "webui.currentPasswordIncorrect": "Mevcut şifre yanlış",
   "webui.newPassword": "Yeni Şifre",
   "webui.newPasswordPlaceholder": "Yeni şifre girin (en az 8 karakter)",
   "webui.newPasswordRequired": "Lütfen yeni şifre girin",

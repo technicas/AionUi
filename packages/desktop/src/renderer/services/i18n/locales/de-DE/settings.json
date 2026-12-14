@@ -499,6 +499,7 @@
   "webui.currentPassword": "Aktuelles Passwort",
   "webui.currentPasswordPlaceholder": "Aktuelles Passwort eingeben",
   "webui.currentPasswordRequired": "Bitte aktuelles Passwort eingeben",
+  "webui.currentPasswordIncorrect": "Das aktuelle Passwort ist falsch",
   "webui.newPassword": "Neues Passwort",
   "webui.newPasswordPlaceholder": "Neues Passwort eingeben (mindestens 8 Zeichen)",
   "webui.newPasswordRequired": "Bitte neues Passwort eingeben",

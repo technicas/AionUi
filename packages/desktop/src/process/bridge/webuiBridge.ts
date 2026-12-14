@@ -17,6 +17,7 @@
 import { REMOTE_WEBUI_REQUIRES_AUTH_MESSAGE } from '@aionui/web-host';
 import { ipcBridge } from '@/common';
 import {
+  detectBackendAuthMode,
   startDesktopWebUI,
   stopDesktopWebUI,
   getDesktopWebUIStatus,
@@ -80,8 +81,11 @@ async function maybeSeedInitialPassword(): Promise<void> {
 export function initWebuiBridge(): void {
   ipcBridge.webui.getStatus.provider(async () => {
     const snapshot = getDesktopWebUIStatus();
-    const adminUsername = await fetchAdminUsername();
-    return { ...snapshot, adminUsername };
+    const [adminUsername, authMode] = await Promise.all([
+      fetchAdminUsername(),
+      detectBackendAuthMode(getBackendPort()),
+    ]);
+    return { ...snapshot, adminUsername, authMode };
   });
 
   ipcBridge.webui.start.provider(async (params) => {

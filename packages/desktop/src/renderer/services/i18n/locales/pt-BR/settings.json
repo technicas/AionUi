@@ -509,6 +509,7 @@
   "webui.currentPassword": "Senha Atual",
   "webui.currentPasswordPlaceholder": "Insira a senha atual",
   "webui.currentPasswordRequired": "Por favor, insira a senha atual",
+  "webui.currentPasswordIncorrect": "A senha atual está incorreta",
   "webui.newPassword": "Nova Senha",
   "webui.newPasswordPlaceholder": "Insira a nova senha (pelo menos 8 caracteres)",
   "webui.newPasswordRequired": "Por favor, insira a nova senha",

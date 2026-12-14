@@ -1638,13 +1638,16 @@ export const task = {
 // ---------------------------------------------------------------------------
 // WebUI — mix: start/stop/getStatus/statusChanged stay IPC (Electron-only
 // lifecycle owned by the main process, can't run in backend); credential
-// operations route to backend /api/webui/* under local-mode.
+// operations route to the backend: local mode uses /api/webui/*, while an
+// authenticated backend (authMode) uses /api/auth/change-password.
 // ---------------------------------------------------------------------------
 
 export interface IWebUIStatus {
   running: boolean;
   port: number;
   allowRemote: boolean;
+  /** True when the backend enforces authentication (non-local mode). */
+  authMode?: boolean;
   localUrl: string;
   networkUrl?: string;
   lanIP?: string;
@@ -1676,6 +1679,13 @@ export const webui = {
   changePassword: httpPost<void, { newPassword: string }>('/api/webui/change-password', (p) => ({
     new_password: p.newPassword,
   })),
+  changePasswordAuth: httpPost<void, { currentPassword: string; newPassword: string }>(
+    '/api/auth/change-password',
+    (p) => ({
+      current_password: p.currentPassword,
+      new_password: p.newPassword,
+    })
+  ),
   changeUsername: httpPost<{ username: string }, { newUsername: string }>('/api/webui/change-username', (p) => ({
     new_username: p.newUsername,
   })),
