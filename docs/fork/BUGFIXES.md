@@ -111,6 +111,8 @@
 | BUG-114 | 退出时 pet 窗口与后端销毁串行，退出瞬间 pet 残留数秒（上游 PR #4398） | 见 #bug-114；根因：`quitCleanup.ts:55-65` 先 `await stopBackend()` 再 `await destroyPetWindow()`，后端优雅关闭期间 pet 残留；修复：移植上游 PR #4398，改 `Promise.all` 并行（pet reject 静默、后端 reject `logError`），保持 `runWithTimeout` 10s 语义（`093394a50`）；测试补后端永不 resolve、后端 reject、pet 未初始化 reject 三用例；复发：清理回退串行、后端关闭期间 pet 可见、reject 阻塞退出、超时语义失效 | 前端（主进程/退出） | fixed（单测验证，真机待验） | [./bugs/BUG-114.md](./bugs/BUG-114.md) |
 | BUG-064 | 升级重装后 MCP/模型配置丢失（上游 #652） | 见 #bug-064；根因（P5-408 H1）：`initStorage.ts:108-112` 非原子 `fs.writeFile` 整文件覆盖、`:133-147` 读/解码失败静默 `{}`、`:159-173` 把损坏读数当真相整份回写；修复（P5-426，`1a24a9e75`）：`WriteFile` 改 temp+fsync+rename（Windows `EPERM`/`EACCES`/`EBUSY`/`ENOTEMPTY` 5 次退避重试，失败清理 temp 保留原文件）、损坏文件备份 `.corrupt-<ts>` 且 `persist` 拒绝覆盖、缺失文件才允许初始化写入；15 单测 + 关联 86 passed；复发：直接 writeFile 覆盖、损坏无备份/被覆盖、缺失读取即建空文件 | 前端（主进程/存储） | fixed（单测验证，真机待验） | [./bugs/BUG-064.md](./bugs/BUG-064.md) |
 
+| BUG-063 | API 重试日志写入聊天历史，导致会话永久冻结（上游 #4259） | 见 #bug-063；根因：pi-acp 把 `auto_retry_start/end` 发成普通 `agent_message_chunk` 文本，AionCore 原样落库为 `type:"text"`；修复 AionCore `3acfaa18`：共享 `aionui-session::auto_retry` 精确形态过滤（`Retrying...` / `Retrying (attempt N/M, waiting Xs)...` / `Retry finished, resuming.`，跨 chunk 缓冲 ≤96B，普通文本不误伤），主路径 `AcpAgentManager → protocol/acp.rs → translate.rs` 完整重试行转 Info Tips（superseding key `acp-auto-retry`）且终态前 flush，`acp_conn.rs` 同步为 Info Notice；测试 session 627 / ai-agent --lib 1081 / integration / clippy / fmt 通过（先红后绿）；复发：聊天气泡或 messages 表再现重试串，或正常文本以 "Retrying" 开头被误吞 | 后端（ACP 协议映射） | fixed（单测验证，真机待验） | [./bugs/BUG-063.md](./bugs/BUG-063.md) |
+
 ## 说明
 
 - 状态列沿用 ISSUES.md（含 `fixed（待真机验证）` 等限定词）。
