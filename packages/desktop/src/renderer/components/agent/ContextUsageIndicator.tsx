@@ -64,14 +64,19 @@ const ContextUsageIndicator: React.FC<ContextUsageIndicatorProps> = ({
       };
     }
 
-    const pct = (total / context_limit) * 100;
+    // BUG-113 (upstream #4210): some ACP agents report cumulative tokens in
+    // `used`, so total can exceed the window. Keep the raw numbers for display
+    // and thresholds, but clamp the visual ratio to 0-100 so the ring never
+    // loops backwards and the popover never prints >100.0%.
+    const rawPct = (total / context_limit) * 100;
+    const pct = Math.min(100, Math.max(0, rawPct));
 
     return {
       percentage: pct,
       displayTotal: formatTokenCount(total, locale),
       displayLimit: formatTokenCount(context_limit, locale, true),
-      isWarning: pct > 70,
-      isDanger: pct > 90,
+      isWarning: rawPct > 70,
+      isDanger: rawPct > 90,
     };
   }, [tokenUsage, context_limit, hasWindow, locale]);
 

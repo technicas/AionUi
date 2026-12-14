@@ -194,6 +194,47 @@ describe('formatCostAmount', () => {
   });
 });
 
+const progressCircle = (container: HTMLElement) => container.querySelectorAll('circle')[1] as SVGCircleElement;
+
+describe('ContextUsageIndicator over-window clamp (BUG-113 / upstream #4210)', () => {
+  it('clamps the ring and percentage to 100% while keeping the raw token total', () => {
+    const { container, getByTestId } = render(
+      <ContextUsageIndicator tokenUsage={{ total_tokens: 9_100_000 }} context_limit={1_000_000} />
+    );
+
+    const popover = getByTestId('popover-content').textContent ?? '';
+    expect(popover).toContain('100.0% · 9.1M / 1M');
+    expect(popover).not.toContain('910');
+    expect(popover).not.toContain('912');
+
+    const circle = progressCircle(container);
+    expect(Number(circle.getAttribute('stroke-dashoffset'))).toBe(0);
+    // Still flagged as danger (>90%) even after clamping the visual ratio.
+    expect(circle.getAttribute('stroke')).toBe('rgb(var(--danger-6))');
+  });
+
+  it('renders 100.0% and a full ring when total equals the context limit', () => {
+    const { container, getByTestId } = render(
+      <ContextUsageIndicator tokenUsage={{ total_tokens: 1_000_000 }} context_limit={1_000_000} />
+    );
+
+    expect(getByTestId('popover-content').textContent).toContain('100.0% · 1.0M / 1M');
+    expect(Number(progressCircle(container).getAttribute('stroke-dashoffset'))).toBe(0);
+  });
+
+  it('keeps a normal ratio unchanged', () => {
+    const { container, getByTestId } = render(
+      <ContextUsageIndicator tokenUsage={{ total_tokens: 500_000 }} context_limit={1_000_000} />
+    );
+
+    const popover = getByTestId('popover-content').textContent ?? '';
+    expect(popover).toContain('50.0% · 500.0K / 1M');
+    const offset = Number(progressCircle(container).getAttribute('stroke-dashoffset'));
+    const circumference = 2 * Math.PI * 9;
+    expect(offset).toBeCloseTo(circumference / 2, 3);
+  });
+});
+
 describe('ContextUsageIndicator stale state (BUG-045 / P5-202)', () => {
   it('shows refreshing instead of the outdated figure after a compaction', () => {
     const { container, getByTestId } = render(
