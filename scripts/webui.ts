@@ -9,8 +9,8 @@
  *
  * Env vars:
  *   AIONUI_PORT           : static server port (default 33000)
- *   AIONUI_HOST           : listen host; set to 0.0.0.0 to imply --remote
- *   AIONUI_ALLOW_REMOTE   : "1"/"true" to expose to LAN
+ *   AIONUI_HOST           : listen host; 0.0.0.0/--remote currently rejected (BUG-145 P0)
+ *   AIONUI_ALLOW_REMOTE   : "1"/"true" to expose to LAN (currently rejected until P1 auth backend)
  *   AIONUI_DATA_DIR       : override userData path (default Electron-compatible)
  *   AIONUI_LOG_DIR        : override log dir (default <dataDir>/logs)
  *   AIONUI_STATIC_DIR     : override static dir (default out/renderer)
@@ -204,6 +204,14 @@ async function main(): Promise<void> {
   runPackageIfNeeded();
   const port = resolvePort();
   const allowRemote = resolveAllowRemote();
+  if (allowRemote) {
+    // BUG-145 P0: web-host refuses remote binding while the backend runs in local
+    // (unauthenticated) mode. Fail fast before spawning the backend.
+    // TODO(BUG-145 P1): re-evaluate once the authenticated backend is available.
+    throw new Error(
+      `Remote WebUI is disabled until the backend enforces authentication (BUG-145). Use loopback with an SSH tunnel: ssh -L ${port}:127.0.0.1:${port} <user>@<host>`
+    );
+  }
   const autoOpenBrowser = shouldAutoOpenBrowser({
     allowRemote,
     env: process.env,
