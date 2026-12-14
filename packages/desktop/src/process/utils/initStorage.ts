@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { mkdirSync as _mkdirSync, existsSync, readdirSync, readFileSync } from 'fs';
+import { copyFileSync, mkdirSync as _mkdirSync, existsSync, readdirSync, readFileSync } from 'fs';
 import fs from 'fs/promises';
 import path from 'path';
 import { getPlatformServices } from '@/common/platform';
@@ -105,11 +105,54 @@ const migrateLegacyData = async () => {
   return false;
 };
 
-const WriteFile = async (file_path: string, data: string) => {
+const RENAME_RETRY_CODES = new Set(['EPERM', 'EACCES', 'EBUSY', 'ENOTEMPTY']);
+const RENAME_MAX_ATTEMPTS = 5;
+const RENAME_RETRY_DELAY_MS = 25;
+
+const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+type RenameFn = (oldPath: string, newPath: string) => Promise<void>;
+export type AtomicWriteOptions = { rename?: RenameFn };
+
+const renameWithRetry = async (from: string, to: string, rename: RenameFn, attempt = 1): Promise<void> => {
+  try {
+    await rename(from, to);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    // Windows can transiently reject rename-over-existing (antivirus, indexer,
+    // another handle) with EPERM/EACCES/EBUSY. Retry with backoff before failing.
+    if (!code || !RENAME_RETRY_CODES.has(code) || attempt >= RENAME_MAX_ATTEMPTS) throw error;
+    await delay(RENAME_RETRY_DELAY_MS * attempt);
+    await renameWithRetry(from, to, rename, attempt + 1);
+  }
+};
+
+/**
+ * Atomically replace a file: write to a temp file in the same directory, fsync
+ * it, then rename over the destination (BUG-064). If any step fails the temp
+ * file is removed and the previous destination content is left untouched.
+ */
+export const WriteFile = async (file_path: string, data: string, options: AtomicWriteOptions = {}) => {
   // Ensure parent directory exists to prevent ENOENT on first write
   const dir = nodePath.dirname(file_path);
   await fs.mkdir(dir, { recursive: true });
-  return fs.writeFile(file_path, data);
+  const tmpPath = `${file_path}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
+  const rename = options.rename ?? fs.rename;
+  let handle: Awaited<ReturnType<typeof fs.open>> | undefined;
+  try {
+    handle = await fs.open(tmpPath, 'w');
+    await handle.writeFile(data, 'utf8');
+    await handle.sync();
+    await handle.close();
+    handle = undefined;
+    await renameWithRetry(tmpPath, file_path, rename);
+  } catch (error) {
+    if (handle) {
+      await handle.close().catch(() => {});
+    }
+    await fs.rm(tmpPath, { force: true }).catch(() => {});
+    throw error;
+  }
 };
 
 /**
@@ -122,28 +165,77 @@ const WriteFile = async (file_path: string, data: string) => {
  *
  * The on-disk format stays base64(encodeURIComponent(JSON)) for backward compat.
  */
-const JsonFileBuilder = <S extends object = Record<string, unknown>>(file_path: string) => {
+export const JsonFileBuilder = <S extends object = Record<string, unknown>>(file_path: string) => {
   // -- encoding helpers (unchanged, keeps backward compat) --
   const encode = (data: unknown) => btoa(encodeURIComponent(String(data)));
   const decode = (base64: string) => decodeURIComponent(atob(base64));
 
   // -- in-memory cache --
   let cache: S | null = null;
+  // BUG-064: set once the on-disk file exists but cannot be read/decoded. The
+  // original bytes are preserved in a timestamped backup and this store refuses
+  // to persist afterwards — writing {} or defaults would destroy user config.
+  let corrupted = false;
+
+  const backupCorruptedFile = (): string | undefined => {
+    try {
+      const base = `${file_path}.corrupt-${Date.now()}`;
+      let backupPath = base;
+      let suffix = 1;
+      while (existsSync(backupPath)) {
+        backupPath = `${base}-${suffix++}`;
+      }
+      copyFileSync(file_path, backupPath);
+      return backupPath;
+    } catch (error) {
+      console.error(`[Storage] Failed to back up corrupted file ${file_path}:`, error);
+      return undefined;
+    }
+  };
+
+  const markCorrupted = (reason: string, cause?: unknown): S => {
+    corrupted = true;
+    const backupPath = backupCorruptedFile();
+    console.error(
+      `[Storage] Corrupted storage file ${file_path} (${reason}); ` +
+        (backupPath ? `original preserved at ${backupPath}` : 'backup failed, original left untouched') +
+        ' — refusing to overwrite it with defaults.',
+      cause ?? ''
+    );
+    return {} as S;
+  };
 
   const loadSync = (): S => {
+    let raw: string;
     try {
-      const raw = readFileSync(file_path).toString();
-      if (!raw || raw.trim() === '') return {} as S;
-      const decoded = decode(raw);
-      if (!decoded || decoded.trim() === '') return {} as S;
-      const parsed = JSON.parse(decoded) as S;
-      if (file_path.includes('chat.txt') && Object.keys(parsed).length === 0) {
-        console.warn(`[Storage] Chat history file appears to be empty: ${file_path}`);
-      }
-      return parsed;
-    } catch {
-      return {} as S;
+      raw = readFileSync(file_path).toString();
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      // Missing file is a normal first-run state; only an explicit write creates it.
+      if (code === 'ENOENT') return {} as S;
+      return markCorrupted(`read failed (${code ?? 'unknown'})`, error);
     }
+    if (!raw || raw.trim() === '') return markCorrupted('file is empty');
+    let decoded: string;
+    try {
+      decoded = decode(raw);
+    } catch (error) {
+      return markCorrupted('decode failed', error);
+    }
+    if (!decoded || decoded.trim() === '') return markCorrupted('decoded content is empty');
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(decoded);
+    } catch (error) {
+      return markCorrupted('JSON parse failed', error);
+    }
+    if (parsed === null || typeof parsed !== 'object') {
+      return markCorrupted('JSON root is not an object');
+    }
+    if (file_path.includes('chat.txt') && Object.keys(parsed).length === 0) {
+      console.warn(`[Storage] Chat history file appears to be empty: ${file_path}`);
+    }
+    return parsed as S;
   };
 
   const ensureLoaded = (): S => {
@@ -158,6 +250,15 @@ const JsonFileBuilder = <S extends object = Record<string, unknown>>(file_path: 
 
   const persist = (): Promise<S> => {
     const data = cache ?? ({} as S);
+    if (corrupted) {
+      // BUG-064: never write over a file we could not read; keep it read-only
+      // for this session and tell the user via logs (original is backed up).
+      console.error(
+        `[Storage] Refusing to persist ${file_path}: on-disk file is corrupted and was left untouched. ` +
+          'Restore the .corrupt-* backup or remove the file, then restart AionUi.'
+      );
+      return Promise.resolve(data);
+    }
     const encoded = encode(JSON.stringify(data));
     // Write once, branch the promise: writeChain stays resolved (so one
     // failure doesn't block subsequent writes), callers get the real error.
