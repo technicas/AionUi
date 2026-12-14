@@ -157,7 +157,7 @@
 
 | BUG-119 | 缺陷 | Cursor missing-session InvalidParams 阻断团队启动（上游 AionCore #1059） | 中 | open（待修，P2） | 上游 AionCore #1059（open）；P5-415 核实本地同缺陷：`extract_session_not_found` 只认 `Session not found: ` 前缀（`protocol/error.rs:378-390`），Cursor `-32602` + `data.message = Session "<id>" not found` 落 `InvalidParams`（`:318-324`），`is_acp_session_not_found` 为 false（`error_mapping.rs:65-78`），`open_session_resume` 的 `session/load` 直接返回错误（`agent_session_flow.rs:184-223`）→ leader 启动失败。本地 `rebuild_after_session_not_found` 缺空历史保护（`:87-101`），修复须精确匹配 + 仅 Cursor + 空历史（含隐藏消息）判定 + 运行时可信状态。 [详情](#bug-119) |
 | BUG-120 | 缺陷 | 迁移 checksum 仅因 LF/CRLF 行尾差异触发 VersionMismatch（上游 AionCore PR #1062） | 高 | fixed（AionCore `bf7f52a7`；单测验证，真机双行尾待验；P5-467 跟进） | 上游 PR #1062（open）；P5-414 核实本地条件已具备（`.gitattributes` 原无 `*.sql`，44 迁移工作树 CRLF、045 LF，共 45）；已实施 `bf7f52a7`：`database.rs:638-661` EOL 对齐（`retry_after_mcp_reconciliation`/`eol_variant_checksums`/`eol_variant_checksum_matches`/`align_eol_only_migration_checksums`）+ `.gitattributes` 锁 `*.sql text eol=lf`；无显式事务、warn 仅 aligned 计数；P5-464 复核发现 v7 MCP 对齐后高版本 EOL 漂移不二次对齐，P5-467 跟进；实现报告 aionui-db lib 384 passed、clippy/fmt 绿（本次未重跑）。 [详情](#bug-120) |
-| BUG-121 | 缺陷 | 微信渠道启动恢复早于 owner 可用，跳过恢复后不补触发（上游 AionCore #1063，仅 AionPro） | 中 | open（待修） | 上游 AionCore #1063（open）；P5-416 核实本地：启动恢复仅当 `chan_owner_user_id` 为 Some 才 `restore_plugins` 并进入 60s reconcile 循环，否则只记 `skipping channel plugin restore until an owner user is available` 后结束（`crates/aionui-app/src/router/routes.rs:140-172`），无 owner 登录后补触发；仅 AionPro 命中。 [详情](#bug-121) |
+| BUG-121 | 缺陷 | 微信渠道启动恢复早于 owner 可用，跳过恢复后不补触发（上游 AionCore #1063，仅 AionPro） | 中 | open（待修） | 上游 AionCore #1063（open）；P5-416 核实本地：启动恢复仅当 `chan_owner_user_id` 为 Some 才 `restore_plugins` 并进入 60s reconcile 循环，否则只记 `skipping channel plugin restore until an owner user is available` 后结束（`crates/aionui-app/src/router/routes.rs:140-174`），无 owner 登录后补触发；仅 AionPro 命中。 [详情](#bug-121) |
 | BUG-122 | 缺陷 | aionrs Windows 进程内 Skill 工具暴露空技能列表（上游 AionCore #1040） | 中 | open（待修，P2） | 上游 AionCore #1040（open）；P5-416 核实本地：AionCore 对 aionrs 仅注入系统提示索引（`factory/aionrs.rs:30-33,69-92`），构建 bootstrap 未传技能目录（`manager/aionrs/agent.rs:235-236`），aionrs `bootstrap.rs:65,106,140-141,279-280,334-344` 默认空 `extra_skill_dirs` 且无条件注册 `SkillTool` → 工具存在但为空。**aionrs 侧已实施 `74ec725`**（`feat(tool-policy): add Deny variant for excluding named tools`，仅 aionrs：`ToolPolicy::Deny` + bootstrap 跳过 `SkillTool` 注册 + spawner/context 适配 + 测试）；AionCore 侧接线（`manager/aionrs/agent.rs:235`、`provider_health.rs:245` 传 `ToolPolicy::deny(["Skill"])` + 日志）待新 tag `v0.2.19` 升级依赖，随里程碑统一推送，本缺陷仍 open。 [详情](#bug-122) |
 | BUG-123 | 缺陷 | 同 msg_id 的 tips 帧覆盖 live text 气泡（BUG-069 机制） | 中 | fixed（单测验证，真机待验） | P5-443 只读调查：AionCore stream_relay 首段 text 与 Tips/Error 共用 turn msg_id（`stream_relay.rs:569-580,766-793,1012-1019,1023-1051`）；AionUi `hooks.ts:64-72,294-338,402-416` 通用 msg_id 分支无类型校验原位替换，把 text 气泡覆盖成 tips（aionrs `Cache full miss`/error tip 触发）；重载后 DB 两行（tips msg_id=None）文本恢复。修复（`8cf8757e7`）：tips 索引加 `tips:` 前缀 + 通用分支类型守卫不同类型走追加；5 新测 + 21 文件 218 passed；复发：live text 被同 msg_id tips 替换/消失且重载恢复、`tipsTextMerge.test.ts` 失败。 [详情](#bug-123) |
 | BUG-124 | 缺陷 | AionCore fs/rename 静默覆盖已存在目标导致数据丢失（上游 PR #1056） | 高 | open（待修，P1） | 上游 AionCore PR #1056（open）；P5-447 设计：本地 `local_provider.rs:225-227` 直接 `tokio::fs::rename`，`fs/rename` 不检查目标存在 → 覆盖目标数据丢失；PR `rename_no_replace`（hard_link 原子 + 目录/回退 rename）对本地可干净 apply；已有 `FsError::AlreadyExists` → `-32006`。 [详情](./bugs/BUG-124.md) |
@@ -3362,7 +3362,7 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 
 **根因（事实 + 推断）**
 
-- 本地 `crates/aionui-app/src/router/routes.rs:140-172`：仅 `chan_owner_user_id` 为 Some 时 `restore_plugins` 并进入 60s `reconcile_plugins` 循环（`:142,155-165`）；None 分支只记 info（`:167-172`）后结束，无 owner 后补触发。
+- 本地 `crates/aionui-app/src/router/routes.rs:140-174`：仅 `chan_owner_user_id` 为 Some 时 `restore_plugins` 并进入 60s `reconcile_plugins` 循环（`:142,159`；loop `:157-167`）；None 分支只记 info（`:168-173`）后结束，无 owner 后补触发。
 - 推断：该时点早于 AionPro 首次登录/owner 解析，且之后无恢复入口。
 
 **修复（待实施，上游建议）**
@@ -3380,7 +3380,7 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 
 **关联**
 
-- 上游 `iOfficeAI/AionCore#1063`（open）；P5-416 只读核实；`crates/aionui-app/src/router/routes.rs:140-172`；BUG-013（飞书同类恢复缺口）。
+- 上游 `iOfficeAI/AionCore#1063`（open）；P5-416 只读核实；`crates/aionui-app/src/router/routes.rs:140-174`；BUG-013（飞书同类恢复缺口）。
 
 <a id="bug-122"></a>
 
