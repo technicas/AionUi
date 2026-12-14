@@ -148,6 +148,7 @@
 | BUG-111 | 缺陷 | 多图预览的左右切换箭头点击无效（fork.30 实测）                                                  | 低     | fixed（真机已验证，2026-12-14 fork.31）                        | 用户 2026-12-14 fork.30 实测：两张图预览时左右箭头点击均不切换。根因（代码事实）：`MessageList.tsx:742` 用 Arco `Image.PreviewGroup` 包裹消息，但图片在自定义组件内渲染（`FilePreview.tsx:178`、`MessageToolGroup.tsx:373`），PreviewGroup 的 `_index` 注入（`image-preview-group.js:122-129`）到不了；`Image` 退化为模块级自增 `uuid` 作为注册 id（`image.js:74-80`），点击时 `setCurrentIndex(id)`（`:116-119`），而箭头按稠密 `0..size-1` 做 ±1 与禁用判断（`image-preview.js:148-167`、`image-preview-arrow.js`）→ id 不连续时目标键不存在/右箭头被禁用，表现为点了不切换。发送框缩略图（`AcpSendBox.tsx:899`）在 PreviewGroup 外先挂载，同样消耗 uuid，加剧 id 偏移。修复 `23dd9c1a4`：`PreviewImageIndexProvider` 给组内 Image 分配稠密 `0..n-1` 显式 `index`（`FilePreview`/`MessageToolGroup.ImageDisplay`），中间卸载重排并 key 重挂。复发：多图预览点箭头仍不切换/空白，或非最后一张右箭头即灰。 [详情](#bug-111)                                                                                                                                        |
 | BUG-112 | 缺陷 | 新会话页仅粘贴图片不输入文字时发送：创建空「未命名会话」，图片未作为消息发出                    | 中     | fixed（单测验证，真机待验）                                    | Lead CUA 实测（fork.31，2026-12-14）：新会话页粘贴两张图、不输入文字按 Enter → 创建空「未命名会话」`e03b8ac2`，无任何消息发出。根因线索（代码事实）：`GuidPage.tsx:307-313` Enter 调 `send.sendMessageHandler()`（发送按钮门禁 `useGuidSend.ts:346` 仅检查 loading/assistant，不要求有文字）；`useGuidSend.ts:214-223`（aionrs 分支）与 `:271-276`（ACP 分支）只在 `input.trim()` 非空时写 `initial_message` 并携带 `files`；有附件无文字时 `input` 为空 → 不写初始消息，`files` 只随初始消息发送 → 新建空会话。经核实后端（AionCore `service.rs:4140-4144`）拒绝空文本（早于附件解析），故采用备选：修复 `65aef806b`，有附件无文字时禁用发送（`isButtonDisabled`）并显示 `guid.attachmentNeedsText` 提示，`handleSend` 二次守卫不建会话；无附件无文字仍建空会话。复发：仅贴图无文字按 Enter 仍建空会话/图片丢失，或空输入无附件无法开始聊天。 [详情](#bug-112)                                                                                                                                                                                                    |
 | BUG-113 | 缺陷 | 上下文用量环超过 100%（上游 #4210）                                                             | 低     | fixed（单测验证，真机待验）                                    | 上游 #4210（open）；P5-414 核实：`ContextUsageIndicator.tsx:67` `pct=(total/context_limit)*100` 无 clamp，圆环 `strokeDashoffset`（`:86`）可负、popover 百分比（`:163`）显示 912%，告警阈值（`:73-74`）用未 clamp 值；ACP `useAcpMessage.ts:75` 直接映射 `used`，AionCore `translate.rs:203-207` 原样透传。部分 ACP adapter 上报累计 tokens（协议违约），前端展示层未做 0–100 限制。修复 `4a23b4913`：组件内 `rawPct` 保留原始值判阈值/展示原始 total，`percentage = clamp(rawPct, 0, 100)` 约束圆环与 popover 文本；复发：`total > limit` 时圆环 offset < 0 或 popover >100.0%、新入口未复用组件。 [详情](#bug-113)                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| BUG-114 | 缺陷 | 退出时 pet 窗口与后端销毁串行，退出瞬间 pet 残留数秒（上游 PR #4398）                           | 低     | fixed（单测验证，真机待验）                                    | 上游 PR #4398（open）；`quitCleanup.ts:55-65` 先 `await stopBackend()` 再 `await destroyPetWindow()`，后端优雅关闭耗时数秒期间 pet 窗口仍在屏幕；修复：两者改 `Promise.all` 并行（pet 失败静默、后端失败 `logError`），保持 `runWithTimeout` 10s 语义；复发：退出清理变回串行、后端关闭期间 pet 可见、后端/pet reject 阻塞退出、超时语义失效。 [详情](#bug-114)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 <a id="bug-001"></a>
 
@@ -2931,6 +2932,48 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 - 上游 iOfficeAI/AionUi#4210；第三方 fork PR `utopusc/AionUi#3`（只 clamp 圆环，未约束百分比文本）。
 - P5-414 只读报告 `%TEMP%\p5414-upstream\report.md` 第 1 节。
 - BUG-045（压缩后 stale 显示）；`ContextUsageIndicator.dom.test.tsx`。
+
+<a id="bug-114"></a>
+
+### BUG-114 退出时 pet 窗口与后端销毁串行，退出瞬间 pet 残留数秒（上游 PR #4398）
+
+**现象（上游 PR #4398，open；P5-416 核实）**
+
+- 退出 AionUi 时 pet 窗口不立即消失，在后端 aioncore 优雅关闭（数秒）期间持续残留。
+
+**复现条件**
+
+- 启用 pet 窗口且后端关闭耗时数秒；触发退出（`before-quit`）。
+- 装配点 `packages/desktop/src/index.ts:1147-1168`：`stopBackend: () => backendManager.stop()`，`destroyPetWindow` 动态导入 `petManager.destroyPetWindow`。
+
+**根因（代码事实）**
+
+- `packages/desktop/src/process/startup/quitCleanup.ts:55-65`：`cleanup` 内先 `await deps.stopBackend()`，再 `try { await deps.destroyPetWindow(); } catch {}`；销毁 pet 被阻塞在后端关闭之后。
+- `quitCleanup.ts:28-47`：`runWithTimeout` 对整体 `cleanup()` 设 10s 超时。
+
+**修复（上游 PR #4398 移植）**
+
+- `quitCleanup.ts`：`petDestroyed = Promise.resolve().then(() => deps.destroyPetWindow()).catch(() => {})`，与 `deps.stopBackend().catch(logError)` 并行 `await Promise.all([...])`；保持 `runWithTimeout(cleanup(), timeoutMs ?? 10_000)` 语义。
+- 测试 `tests/unit/bootstrap/quitCleanup.test.ts`：`flushMicrotasks` 增至 12 轮；首用例期望 pet 在后端完成前即销毁；新增「后端永不 resolve 时 pet 仍被销毁」「stopBackend reject 仍退出」「pet 未初始化 reject 仍退出」。
+- 影响面：仅退出清理顺序；不改 `runWithTimeout`、不改 `index.ts`。
+
+**验证**
+
+- RED / GREEN 见提交记录。
+- 单测：`quitCleanup.test.ts` 全量通过。
+- 真机未验（MT-094）。
+
+**复发判据**
+
+- `destroyPetWindow` 重新被排在 `await stopBackend()` 之后，或 `Promise.all` 被改回先 await 后端。
+- 退出时在后端关闭耗时期间 pet 窗口仍可见。
+- `stopBackend` / `destroyPetWindow` reject 后 `quitApp` 未被调用。
+- 后端永不 resolve 时超过 `timeoutMs` 仍未强制退出。
+
+**关联**
+
+- 上游 PR `iOfficeAI/AionUi#4398`（open）；P5-416 只读核实；`quitCleanup.ts:55-65`、`index.ts:1147-1168`、`petManager.ts:215`。
+- `tests/unit/bootstrap/quitCleanup.test.ts`；BUG-100。
 
 ## 二、已完成（fixed / verified / wontfix）
 
