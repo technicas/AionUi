@@ -145,6 +145,7 @@
 | BUG-108 | 缺陷 | 工具结果展开态里的本地路径不可点（Read 输出中的链接显示为字面文本）                             | 低     | fixed（单测验证，真机待验）                                    | 用户实测；根因：工具输出以 `<pre>` 原样显示（`MessageToolCall.tsx:139-143`、`MessageToolGroupSummary.tsx:111-115`），不参与 Markdown。修复 `a9d4bf679`（A-lite）：新增 `utils/chat/toolOutputPaths.ts` 扫描绝对路径 + `ToolOutputText` 用 `InlinePathCode` 渲染 chip；拒 `..`/URL/glob，要求扩展名或尾分隔符，`path:145[:7]` 拆行号/列；护栏 ≤200 chip、≤1,000,000 字符、按 output memo；带空格 Windows 路径已支持（`1c2812cac`，限空格在目录段）；已知限制：末段文件名含空格、无扩展名目录、超限输出保持原样。复发：展开态绝对路径仍不可点、URL/`..` 被误 chip、超限输出被截断。 [详情](#bug-108)                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | BUG-109 | 缺陷 | OfficeCLI 缺失时自动下载并执行远程脚本，无询问无校验（上游 #4405）                              | 中     | fixed（方案 A；单测验证，真机待验）                            | 上游 #4405；根因（代码事实）：`officecli_runtime.rs:75-102` 缺失时执行 `curl … && bash` / `powershell -ExecutionPolicy Bypass … iex`；Ppt 预览成功后 `watch_manager.rs:166-168` 触发 `maybe_check_update`（24h 节流，`:380-405`），版本不同即再次执行安装脚本替换已装版本（`:579-586`）。修复方案 A `bff2e989`+`f5f6aa75`：新增 `AIONUI_OFFICECLI_AUTO_INSTALL`（默认开；`0`/`false`/`off` 关闭，trim+大小写不敏感，未知值保持开），关闭安装与自动更新（`watch_manager.rs:125,245-252,381-389,514-517`），错误文案 `automatic OfficeCLI installation is disabled … install OfficeCLI manually`；`DefaultProcessSpawner::install_officecli` 纵深再查一次。未做：B2（自制版本化资产 + SHA256，需 sha2 依赖）、B1 过渡、C 首次安装确认框。风险：上游 `SHA256SUMS` fail-open（取不到清单即跳过校验，`install.sh:149`/`install.ps1:110`），安装脚本本身对我们零校验。测试 `cargo test -p aionui-office` 111+10+18+11 passed、clippy exit 0（Lead 实跑）；真机未验。 [详情](#bug-109)                                                                                    |
 | BUG-110 | 缺陷 | 项目浏览器打开的文档里，相对链接无法打开（fork.28 实测）                                        | 中     | fixed（真机已验证，2026-12-14 fork.30）                        | 用户 fork.28 实测：预览 `docs/fork/BUGFIXES.md` 点 `./bugs/BUG-083.md` 仍报「当前文档或工作区之外」。根因（代码事实）：项目浏览器入口 metadata 只有 project `fileRef`，没有 `file_path`/`workspace`（`ExplorerContainer.tsx:107-126,143-172`），MarkdownViewer 只从 `file_path` 推导 baseDir → undefined，分类器无从解析。修复 `d69b51540`：project ref 时用 `fileRef.relative_path` 目录解析 `./`、`../` 为同级 project ref，经既有 `resolvePreviewPayload` 打开（`useProjectFilePreview`，不暴露绝对路径）；另补「相对 file_path + workspace」与 `file:///` 的 base 归一；越出项目根拒绝；debug `[markdown-link]`。**fork.28 仍失败，需新包**。复发：项目 ref 文档点 `./x.md`/`../x.md` 仍提示、越界链接可打开、或 debug 日志 kind 非 project/local。 [详情](#bug-110)                                                                                                                                                                                                                                                                                           |
+| BUG-111 | 缺陷 | 多图预览的左右切换箭头点击无效（fork.30 实测）                                                  | 低     | 待修（已定位，未修代码）                                       | 用户 2026-12-14 fork.30 实测：两张图预览时左右箭头点击均不切换。根因（代码事实）：`MessageList.tsx:742` 用 Arco `Image.PreviewGroup` 包裹消息，但图片在自定义组件内渲染（`FilePreview.tsx:178`、`MessageToolGroup.tsx:373`），PreviewGroup 的 `_index` 注入（`image-preview-group.js:122-129`）到不了；`Image` 退化为模块级自增 `uuid` 作为注册 id（`image.js:74-80`），点击时 `setCurrentIndex(id)`（`:116-119`），而箭头按稠密 `0..size-1` 做 ±1 与禁用判断（`image-preview.js:148-167`、`image-preview-arrow.js`）→ id 不连续时目标键不存在/右箭头被禁用，表现为点了不切换。发送框缩略图（`AcpSendBox.tsx:899`）在 PreviewGroup 外先挂载，同样消耗 uuid，加剧 id 偏移。建议：给组内 Image 传显式稠密 `index`（或改 `srcList` 受控方案）。 [详情](#bug-111)                                                                                                                                                                                                                                                                                                      |
 
 <a id="bug-001"></a>
 
@@ -2761,6 +2762,51 @@ BUG-103（工具结果图片）、BUG-107（锚点链接）、P5-361 A-lite 评�
 **关联**
 
 BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG-108（工具输出路径 chip，另一入口）。
+
+<a id="bug-111"></a>
+
+### BUG-111 多图预览的左右切换箭头点击无效
+
+**现象（用户实测，fork.30，2026-12-14）**
+
+- 同一消息内粘贴两张图片发送；点击缩略图打开大图预览，左右两侧出现切换箭头。
+- 无论点左还是点右，都不切换到另一张；缩略图、比例、点击放大、滚轮缩放均正常（MT-077 通过）。
+
+**复现条件**
+
+- 普通会话，一条消息含 ≥2 张图片（粘贴发送）；点击任一缩略图打开 Arco 图片预览。
+- 未采集用户端组件树/DOM，复现步骤按用户反馈记录。
+
+**根因（代码事实，未修代码）**
+
+1. 消息区用 Arco `Image.PreviewGroup` 包裹全部消息（`MessageList.tsx:742`）。
+2. PreviewGroup 只对「能通过 `props.children` 递归到达的 `<Image>`」注入 `_index`（`node_modules/@arco-design/web-react/es/Image/image-preview-group.js:122-129`）。本仓图片在自定义组件内部渲染：`FilePreview.tsx:178`（消息附件与发送框）、`MessageToolGroup.tsx:373`；PreviewGroup 看不到这些 `<Image>`，`_index` 未注入。
+3. 没有 `index`/`_index` 时，`Image` 用模块级自增 `uuid` 作为注册 id（`image.js:74-80`）；点击缩略图时 `setCurrentIndex(id)`（`image.js:116-119`），即 `currentIndex` 存的是 uuid，不是 `0..n-1`。
+4. 箭头却按稠密索引运算：`jumpTo` 要求 `0 <= index <= size-1`，prev/next 为 `current ± 1`（`image-preview.js:148-167`）；左右箭头的禁用条件是 `current <= 0` / `current >= size-1`（`image-preview-arrow.js:12-30`）；`size = previewUrlMap.size` 是组内已注册图片数（`image-preview.js:446`）。
+5. 结果：uuid 与 size 不同量纲。uuid 一旦不连续（发送框缩略图先挂载：`AcpSendBox.tsx:899` 的 `FilePreview` 在 PreviewGroup 外，同样消耗全局 uuid；或任一图片卸载/重挂载），右箭头即被判禁用，左箭头跳到未注册的 key → `previewUrlMap.get(currentIndex)` 为空，画面不切换或空白。
+6. 一句话：**预览组把「注册 id」当「数组下标」用，而本仓图片因在自定义组件内渲染拿不到 PreviewGroup 注入的稠密 `_index`，id 退化为全局 uuid，箭头切换目标不存在。**
+
+**修复方案（待修，建议，本次未改代码）**
+
+- 首选：组内每个 `<Image>` 显式传 `index`（Arco 优先取 `index`，`image.js:74-77`），由消息区维护 `0..n-1` 图片序号，经 context/prop 传给 `FilePreview`/`MessageToolGroup`。
+- 备选：改用 `PreviewGroup srcList` + 受控 `current`/`visible`，不依赖子组件注册。
+- 或自建轻量灯箱（复用已有 `ImageViewer.tsx`），绕开 Arco 全局 uuid。
+- 不做：不改 `node_modules`；不把「升级 Arco」当作唯一修复（需先验证新版本行为）。
+
+**验证**
+
+- 修复前（现状）：fork.30 真机，两张图预览点左/右均不切换（用户反馈）。
+- 修复后单测：DOM 测试用嵌套自定义组件渲染两张图，点右箭头断言 `currentIndex` 0→1 且展示的 src 改变；再测左箭头 1→0。
+- 真机：第一张点右→第二张；第二张点左→第一张；首尾箭头禁用态正确。
+
+**复发判据**
+
+- 两张图预览时点箭头画面不变、或出现空白/旧图；非最后一张时右箭头即为灰色禁用；`previewUrlMap.size` 与实际图片数一致但切换仍失败。
+- 控制台无报错，属逻辑错误而非异常。
+
+**关联**
+
+- MT-077（同轮真机，缩略图/缩放通过）；BUG-105/BUG-090（图片显示层）；Arco `@arco-design/web-react@2.66.11`（本机 `node_modules` 实测版本）。
 
 ## 二、已完成（fixed / verified / wontfix）
 
