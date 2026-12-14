@@ -12,15 +12,105 @@ type BeforeQuitEvent = {
 };
 
 const flushMicrotasks = async () => {
-  // The parallel cleanup chain (pet destroy + backend stop + race + finally)
-  // resolves across more microtask hops than a sequential one — flush enough
-  // rounds that cleanup completion is observable in tests.
-  for (let i = 0; i < 12; i += 1) {
-    await Promise.resolve();
-  }
+  await new Promise<void>((resolve) => setImmediate(resolve));
 };
 
 describe('installQuitCleanup', () => {
+  it('finishes pending writes before stopping the backend they use', async () => {
+    let beforeQuitHandler: ((event: BeforeQuitEvent) => void) | undefined;
+    let finishWrite: (() => void) | undefined;
+    const pendingWrite = new Promise<void>((resolve) => {
+      finishWrite = resolve;
+    });
+    const stopBackend = vi.fn().mockResolvedValue(undefined);
+    const quitApp = vi.fn();
+    installQuitCleanup({
+      onBeforeQuit: (handler) => {
+        beforeQuitHandler = handler;
+      },
+      quitApp,
+      setIsQuitting: vi.fn(),
+      markExplicitQuit: vi.fn(),
+      destroyTray: vi.fn(),
+      disposeCronResumeListener: vi.fn(),
+      flushPendingWrites: () => pendingWrite,
+      stopBackend,
+      destroyPetWindow: vi.fn(),
+      logInfo: vi.fn(),
+      logWarn: vi.fn(),
+      logError: vi.fn(),
+    });
+    beforeQuitHandler?.({ preventDefault: vi.fn() });
+    await flushMicrotasks();
+    expect(stopBackend).not.toHaveBeenCalled();
+    finishWrite?.();
+    await flushMicrotasks();
+    expect(stopBackend).toHaveBeenCalledTimes(1);
+    expect(quitApp).toHaveBeenCalledTimes(1);
+  });
+
+  it('still stops the backend and quits when flushing pending writes fails', async () => {
+    let beforeQuitHandler: ((event: BeforeQuitEvent) => void) | undefined;
+    const logError = vi.fn();
+    const quitApp = vi.fn();
+    const stopBackend = vi.fn().mockResolvedValue(undefined);
+    const failure = new Error('flush failed');
+
+    installQuitCleanup({
+      onBeforeQuit: (handler) => {
+        beforeQuitHandler = handler;
+      },
+      quitApp,
+      setIsQuitting: vi.fn(),
+      markExplicitQuit: vi.fn(),
+      destroyTray: vi.fn(),
+      disposeCronResumeListener: vi.fn(),
+      flushPendingWrites: () => Promise.reject(failure),
+      stopBackend,
+      destroyPetWindow: vi.fn(),
+      logInfo: vi.fn(),
+      logWarn: vi.fn(),
+      logError,
+    });
+
+    beforeQuitHandler?.({ preventDefault: vi.fn() });
+    await flushMicrotasks();
+
+    expect(logError).toHaveBeenCalledWith('[App] Failed to flush pending writes:', failure);
+    expect(stopBackend).toHaveBeenCalledTimes(1);
+    expect(quitApp).toHaveBeenCalledTimes(1);
+  });
+
+  it('still quits when flushing pending writes hangs past the timeout', async () => {
+    let beforeQuitHandler: ((event: BeforeQuitEvent) => void) | undefined;
+    const quitApp = vi.fn();
+    const logWarn = vi.fn();
+
+    installQuitCleanup({
+      onBeforeQuit: (handler) => {
+        beforeQuitHandler = handler;
+      },
+      quitApp,
+      setIsQuitting: vi.fn(),
+      markExplicitQuit: vi.fn(),
+      destroyTray: vi.fn(),
+      disposeCronResumeListener: vi.fn(),
+      flushPendingWrites: () => new Promise<void>(() => {}),
+      stopBackend: async () => {},
+      destroyPetWindow: vi.fn(),
+      logInfo: vi.fn(),
+      logWarn,
+      logError: vi.fn(),
+      timeoutMs: 20,
+    });
+
+    beforeQuitHandler?.({ preventDefault: vi.fn() });
+    await new Promise<void>((resolve) => setTimeout(resolve, 60));
+
+    expect(logWarn).toHaveBeenCalledWith('[AionUi] Cleanup timed out after 10s, forcing quit');
+    expect(quitApp).toHaveBeenCalledTimes(1);
+  });
+
   it('prevents the first quit until cleanup finishes, then requests quit again', async () => {
     const calls: string[] = [];
     let beforeQuitHandler: ((event: BeforeQuitEvent) => void) | undefined;

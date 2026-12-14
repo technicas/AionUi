@@ -12,24 +12,57 @@
 
 import { app } from 'electron';
 
+const DEFAULT_FLUSH_TIMEOUT_MS = 5000;
+
 const pending = new Set<Promise<unknown>>();
 let installed = false;
 let flushing = false;
+let abandoned = false;
+
+/**
+ * Drain writes, including any registered while an earlier batch is settling.
+ * Bounded by `timeoutMs`: a write that never settles must not prevent the app
+ * from exiting (quitCleanup forces quit after its own timeout, and a second
+ * before-quit must be allowed through once the flush is abandoned).
+ * Returns true when every pending write settled, false on timeout.
+ */
+export const flushPersistedWrites = async (timeoutMs: number = DEFAULT_FLUSH_TIMEOUT_MS): Promise<boolean> => {
+  if (pending.size === 0) return true;
+  let timedOut = false;
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timeoutId = setTimeout(() => {
+      timedOut = true;
+      abandoned = true;
+      console.warn(`[AionUi] Pending persistence writes did not finish within ${timeoutMs}ms; abandoning flush`);
+      resolve();
+    }, timeoutMs);
+  });
+  try {
+    while (pending.size > 0) {
+      await Promise.race([Promise.allSettled(pending), timeout]);
+      if (timedOut) return false;
+    }
+    return true;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+};
 
 const ensureHandlerInstalled = (): void => {
   if (installed) return;
   installed = true;
   app.on('before-quit', (event) => {
     if (flushing) {
-      if (pending.size > 0) {
+      if (pending.size > 0 && !abandoned) {
         event.preventDefault();
       }
       return;
     }
-    if (pending.size === 0) return;
+    if (pending.size === 0 || abandoned) return;
     flushing = true;
     event.preventDefault();
-    Promise.allSettled(pending).finally(() => {
+    void flushPersistedWrites().finally(() => {
       app.quit();
     });
   });
@@ -53,4 +86,5 @@ export const __resetPersistOnQuitForTests = (): void => {
   pending.clear();
   installed = false;
   flushing = false;
+  abandoned = false;
 };
