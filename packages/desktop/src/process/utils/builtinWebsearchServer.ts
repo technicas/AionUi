@@ -5,13 +5,13 @@
  * the resolved script path (getBuiltinMcpScriptPath('builtin-mcp-websearch')).
  */
 
-import { BUILTIN_WEBSEARCH_MCP_NAME } from '@/common/config/constants'
-import type { IMcpServer } from '@/common/config/storage'
+import { BUILTIN_WEBSEARCH_MCP_NAME } from '@/common/config/constants';
+import type { IMcpServer } from '@/common/config/storage';
 
-type McpImportServer = Partial<IMcpServer> & Pick<IMcpServer, 'name' | 'transport'>
+type McpImportServer = Partial<IMcpServer> & Pick<IMcpServer, 'name' | 'transport'>;
 
 export function buildBuiltinWebsearchServer(scriptPath: string): McpImportServer {
-  const serverConfig = { command: 'node', args: [scriptPath] }
+  const serverConfig = { command: 'node', args: [scriptPath] };
   return {
     name: BUILTIN_WEBSEARCH_MCP_NAME,
     description:
@@ -25,13 +25,13 @@ export function buildBuiltinWebsearchServer(scriptPath: string): McpImportServer
       args: serverConfig.args,
     },
     original_json: JSON.stringify({ mcpServers: { [BUILTIN_WEBSEARCH_MCP_NAME]: serverConfig } }, null, 2),
-  }
+  };
 }
 
 export interface StdioTransportLike {
-  command: string
-  args?: string[]
-  env?: Record<string, string>
+  command: string;
+  args?: string[];
+  env?: Record<string, string>;
 }
 
 /**
@@ -42,19 +42,28 @@ export interface StdioTransportLike {
 export function reconcileBuiltinWebsearchTransport(
   existing: StdioTransportLike,
   desiredScriptPath: string
-): { transport: { type: 'stdio'; command: string; args: string[]; env?: Record<string, string> }; original_json: string } | undefined {
-  const existingArgs = existing.args ?? []
-  if (existingArgs[0] === desiredScriptPath) return undefined
-  const args = [desiredScriptPath, ...existingArgs.slice(1)]
+):
+  | {
+      transport: { type: 'stdio'; command: string; args: string[]; env?: Record<string, string> };
+      original_json: string;
+    }
+  | undefined {
+  const existingArgs = existing.args ?? [];
+  if (existingArgs[0] === desiredScriptPath) return undefined;
+  const args = [desiredScriptPath, ...existingArgs.slice(1)];
   const transport = {
     type: 'stdio' as const,
     command: existing.command,
     args,
     ...(existing.env ? { env: existing.env } : {}),
-  }
-  const serverConfig = { command: transport.command, args: transport.args, ...(transport.env ? { env: transport.env } : {}) }
+  };
+  const serverConfig = {
+    command: transport.command,
+    args: transport.args,
+    ...(transport.env ? { env: transport.env } : {}),
+  };
   return {
     transport,
     original_json: JSON.stringify({ mcpServers: { [BUILTIN_WEBSEARCH_MCP_NAME]: serverConfig } }, null, 2),
-  }
+  };
 }

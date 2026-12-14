@@ -77,7 +77,7 @@ export function parseBingHtml(html: string): SearchResult[] {
   let item = itemPattern.exec(html);
   while (item) {
     const block = item[1];
-    const link = /<h2[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(block);
+    const link = /<h2[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a\s*>/i.exec(block);
     if (link) {
       const snippetMatch = /<div[^>]*class="[^"]*\bb_caption\b[^"]*"[^>]*>[\s\S]*?<p[^>]*>([\s\S]*?)<\/p>/i.exec(block);
       const title = stripTags(link[2]);

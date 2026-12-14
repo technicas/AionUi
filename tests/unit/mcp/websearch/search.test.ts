@@ -20,6 +20,21 @@ describe('web_search parsers', () => {
     expect(results[0].snippet.length).toBeGreaterThan(0);
   });
 
+  it('parses Bing results whose closing anchor tag spans a line break', () => {
+    const html = [
+      '<ol><li class="b_algo">',
+      '<h2><a href="https://example.org/a"',
+      '  >First result</a',
+      '>',
+      '</h2><div class="b_caption"><p>Snippet</p></div></li></ol>',
+    ].join('\n');
+    const results = parseBingHtml(html);
+
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ title: 'First result', snippet: 'Snippet' });
+    expect(results[0]?.url.startsWith('https://example.org/a')).toBe(true);
+  });
+
   it('parses SearXNG JSON results', () => {
     const results = parseSearxngJson(fixture('searxng.json'));
     expect(results.length).toBe(3);
