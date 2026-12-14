@@ -147,6 +147,7 @@
 | BUG-110 | 缺陷 | 项目浏览器打开的文档里，相对链接无法打开（fork.28 实测）                                        | 中     | fixed（真机已验证，2026-12-14 fork.30）                        | 用户 fork.28 实测：预览 `docs/fork/BUGFIXES.md` 点 `./bugs/BUG-083.md` 仍报「当前文档或工作区之外」。根因（代码事实）：项目浏览器入口 metadata 只有 project `fileRef`，没有 `file_path`/`workspace`（`ExplorerContainer.tsx:107-126,143-172`），MarkdownViewer 只从 `file_path` 推导 baseDir → undefined，分类器无从解析。修复 `d69b51540`：project ref 时用 `fileRef.relative_path` 目录解析 `./`、`../` 为同级 project ref，经既有 `resolvePreviewPayload` 打开（`useProjectFilePreview`，不暴露绝对路径）；另补「相对 file_path + workspace」与 `file:///` 的 base 归一；越出项目根拒绝；debug `[markdown-link]`。**fork.28 仍失败，需新包**。复发：项目 ref 文档点 `./x.md`/`../x.md` 仍提示、越界链接可打开、或 debug 日志 kind 非 project/local。 [详情](#bug-110)                                                                                                                                                                                                                                                                                           |
 | BUG-111 | 缺陷 | 多图预览的左右切换箭头点击无效（fork.30 实测）                                                  | 低     | fixed（真机已验证，2026-12-14 fork.31）                        | 用户 2026-12-14 fork.30 实测：两张图预览时左右箭头点击均不切换。根因（代码事实）：`MessageList.tsx:742` 用 Arco `Image.PreviewGroup` 包裹消息，但图片在自定义组件内渲染（`FilePreview.tsx:178`、`MessageToolGroup.tsx:373`），PreviewGroup 的 `_index` 注入（`image-preview-group.js:122-129`）到不了；`Image` 退化为模块级自增 `uuid` 作为注册 id（`image.js:74-80`），点击时 `setCurrentIndex(id)`（`:116-119`），而箭头按稠密 `0..size-1` 做 ±1 与禁用判断（`image-preview.js:148-167`、`image-preview-arrow.js`）→ id 不连续时目标键不存在/右箭头被禁用，表现为点了不切换。发送框缩略图（`AcpSendBox.tsx:899`）在 PreviewGroup 外先挂载，同样消耗 uuid，加剧 id 偏移。修复 `23dd9c1a4`：`PreviewImageIndexProvider` 给组内 Image 分配稠密 `0..n-1` 显式 `index`（`FilePreview`/`MessageToolGroup.ImageDisplay`），中间卸载重排并 key 重挂。复发：多图预览点箭头仍不切换/空白，或非最后一张右箭头即灰。 [详情](#bug-111)                                                                                                                                        |
 | BUG-112 | 缺陷 | 新会话页仅粘贴图片不输入文字时发送：创建空「未命名会话」，图片未作为消息发出                    | 中     | fixed（单测验证，真机待验）                                    | Lead CUA 实测（fork.31，2026-12-14）：新会话页粘贴两张图、不输入文字按 Enter → 创建空「未命名会话」`e03b8ac2`，无任何消息发出。根因线索（代码事实）：`GuidPage.tsx:307-313` Enter 调 `send.sendMessageHandler()`（发送按钮门禁 `useGuidSend.ts:346` 仅检查 loading/assistant，不要求有文字）；`useGuidSend.ts:214-223`（aionrs 分支）与 `:271-276`（ACP 分支）只在 `input.trim()` 非空时写 `initial_message` 并携带 `files`；有附件无文字时 `input` 为空 → 不写初始消息，`files` 只随初始消息发送 → 新建空会话。经核实后端（AionCore `service.rs:4140-4144`）拒绝空文本（早于附件解析），故采用备选：修复 `65aef806b`，有附件无文字时禁用发送（`isButtonDisabled`）并显示 `guid.attachmentNeedsText` 提示，`handleSend` 二次守卫不建会话；无附件无文字仍建空会话。复发：仅贴图无文字按 Enter 仍建空会话/图片丢失，或空输入无附件无法开始聊天。 [详情](#bug-112)                                                                                                                                                                                                    |
+| BUG-113 | 缺陷 | 上下文用量环超过 100%（上游 #4210）                                                             | 低     | fixed（单测验证，真机待验）                                    | 上游 #4210（open）；P5-414 核实：`ContextUsageIndicator.tsx:67` `pct=(total/context_limit)*100` 无 clamp，圆环 `strokeDashoffset`（`:86`）可负、popover 百分比（`:163`）显示 912%，告警阈值（`:73-74`）用未 clamp 值；ACP `useAcpMessage.ts:75` 直接映射 `used`，AionCore `translate.rs:203-207` 原样透传。部分 ACP adapter 上报累计 tokens（协议违约），前端展示层未做 0–100 限制。修复 `4a23b4913`：组件内 `rawPct` 保留原始值判阈值/展示原始 total，`percentage = clamp(rawPct, 0, 100)` 约束圆环与 popover 文本；复发：`total > limit` 时圆环 offset < 0 或 popover >100.0%、新入口未复用组件。 [详情](#bug-113)                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 <a id="bug-001"></a>
 
@@ -2885,6 +2886,51 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 - MT-091（同轮 CUA 会话 `e03b8ac2`，多图粘贴 + 文字时正常发送）。
 - BUG-019（会话内粘贴图片后不发文字就无法发送，同类纯图片路径）。
 - 前端新会话页：`GuidPage.tsx`、`useGuidSend.ts`。
+
+<a id="bug-113"></a>
+
+### BUG-113 上下文用量环超过 100%（上游 #4210）
+
+**现象（上游 #4210，open；P5-414 核实）**
+
+- 某些外部 ACP agent（Hermes Agent，`deepseek-v4-flash`，窗口 1,000,000）上报 `context_usage.used=9,119,095`（累计 API input tokens，非当前上下文占用）时，用量圆环超过整圈、popover 百分比显示约 912%。
+- 上游评论提到团队页 roster Context 列；本地 fork 未找到该列（`pages/team/**` 无 `context_usage`/`ContextUsageIndicator` 引用），不在本次范围。
+
+**复现条件**
+
+- ACP 会话收到 `acp_context_usage` / `UsageUpdate` 且 `used > size`（如 9.1M / 1M）。
+- 数据链：AionCore `crates/aionui-ai-agent/src/protocol/events/translate.rs:203-207` 原样透传 `UsageUpdate`；`useAcpMessage.ts:70-91` `tokenUsageFromAcpUsage` 把 `data.used` 直接当 `total_tokens`（`:75`）；`context_limit` 取 `size`（`:519-541`）。
+
+**根因（代码事实）**
+
+- `packages/desktop/src/renderer/components/agent/ContextUsageIndicator.tsx:67`：`const pct = (total / context_limit) * 100;` 未 clamp。
+- `:70` 百分比直接用于圆环：`:86` `strokeDashoffset = circumference - (percentage / 100) * circumference`，>100% 时为负值（圆弧绕回）；`:163` popover 用 `formatPercentage(percentage)` 显示 >100%。
+- `:73-74` 告警阈值基于未 clamp 值。
+- 部分 ACP adapter 把「当前上下文」字段填成累计计费 tokens（协议违约）；前端不应改原始数字，但展示比例应限制 0–100%。
+
+**修复（`4a23b4913`，方案 A）**
+
+- `ContextUsageIndicator.tsx`：`rawPct = (total / context_limit) * 100`，`pct = Math.min(100, Math.max(0, rawPct))`；`percentage` 使用 clamp 后的值（同时约束圆环 offset ≥ 0 与 popover 百分比文本）；`isWarning/isDanger` 仍用 `rawPct`；`displayTotal` 保留原始 total（9.1M 如实显示）。
+- `useAcpMessage.ts` 不做兜底裁剪（保留 agent 上报值）；不新增 i18n key。
+- 影响面：仅 `ContextUsageIndicator`；`AcpSendBox.tsx:958` 与 `AionrsSendBox.tsx:917` 共用该组件。
+
+**验证**
+
+- RED：9.1M/1M 用例实际文本 `910.0% · 9.1M / 1M context used`，断言 `100.0%` 失败（另两条初稿 token 格式期望误写 `1M`/`500K`，实际格式为 `1.0M`/`500.0K`，已在实现前修正）。
+- GREEN：`ContextUsageIndicator.dom.test.tsx` 18 passed；相关回归 `ContextUsageIndicator` + `AcpSendBox` + `AionrsSendBox` + `useAcpMessage` 4 files 90 passed；`bun x tsc --noEmit` exit 0；`bun run lint` exit 0（926 既定 warnings）；oxfmt 已跑。
+- 真机未验（MT-093）。
+
+**复发判据**
+
+- `total_tokens > context_limit` 时圆环 `stroke-dashoffset < 0`，或 popover 百分比文本 > `100.0%`。
+- 新入口绕过 `ContextUsageIndicator` 自行算 `total/limit*100` 且未 clamp。
+- 若改为在数据层裁剪 `used`，`displayTotal` 不再等于 agent 上报值，属语义变更需单独评审。
+
+**关联**
+
+- 上游 iOfficeAI/AionUi#4210；第三方 fork PR `utopusc/AionUi#3`（只 clamp 圆环，未约束百分比文本）。
+- P5-414 只读报告 `%TEMP%\p5414-upstream\report.md` 第 1 节。
+- BUG-045（压缩后 stale 显示）；`ContextUsageIndicator.dom.test.tsx`。
 
 ## 二、已完成（fixed / verified / wontfix）
 
