@@ -109,6 +109,7 @@
 | BUG-113 | 上下文用量环超过 100%（上游 #4210） | 见 #bug-113；根因：`ContextUsageIndicator.tsx:67` 百分比未 clamp（圆环 offset 可负、popover 显示 912%）；修复 `4a23b4913`：`percentage=clamp(rawPct,0,100)` 约束圆环与 popover，`rawPct` 判阈值、原始 total 保留；复发：`total > limit` 时 offset < 0 或 popover >100.0%、新入口未复用组件 | 前端（用量指示器） | fixed（单测验证，真机待验） | [./bugs/BUG-113.md](./bugs/BUG-113.md) |
 | BUG-109 | OfficeCLI 缺失时自动下载并执行远程脚本，无询问无校验（上游 #4405） | 见 #bug-109；根因：缺 `officecli` 时执行 `curl…&&bash`/`powershell … iex` 远程脚本，Ppt 成功后 24h 检查更新并自动替换；修复方案 A `bff2e989`+`f5f6aa75`：`AIONUI_OFFICECLI_AUTO_INSTALL`（默认开，`0`/`false`/`off` 关闭，未知值保持开）同时关闭安装与自动更新，错误文案含 `install OfficeCLI manually`，spawner 再查一次；未做 B2/C；风险：上游 SHA256SUMS fail-open、脚本对 AionUi 零校验；复发：关闭后仍下载/安装或 Ppt 仍自动替换 | 后端（office） | fixed（单测验证，真机待验） | — |
 | BUG-114 | 退出时 pet 窗口与后端销毁串行，退出瞬间 pet 残留数秒（上游 PR #4398） | 见 #bug-114；根因：`quitCleanup.ts:55-65` 先 `await stopBackend()` 再 `await destroyPetWindow()`，后端优雅关闭期间 pet 残留；修复：移植上游 PR #4398，改 `Promise.all` 并行（pet reject 静默、后端 reject `logError`），保持 `runWithTimeout` 10s 语义（`093394a50`）；测试补后端永不 resolve、后端 reject、pet 未初始化 reject 三用例；复发：清理回退串行、后端关闭期间 pet 可见、reject 阻塞退出、超时语义失效 | 前端（主进程/退出） | fixed（单测验证，真机待验） | [./bugs/BUG-114.md](./bugs/BUG-114.md) |
+| BUG-064 | 升级重装后 MCP/模型配置丢失（上游 #652） | 见 #bug-064；根因（P5-408 H1）：`initStorage.ts:108-112` 非原子 `fs.writeFile` 整文件覆盖、`:133-147` 读/解码失败静默 `{}`、`:159-173` 把损坏读数当真相整份回写；修复（P5-426 实施中）：原子写 temp+fsync+rename（Windows 重试）、损坏文件备份 `.corrupt-<ts>` 且拒绝覆盖、缺失文件才允许初始化写入 | 前端（主进程/存储） | fixing（P5-426 实施中） | [./bugs/BUG-064.md](./bugs/BUG-064.md) |
 
 ## 说明
 
