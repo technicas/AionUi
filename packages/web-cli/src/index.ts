@@ -363,7 +363,9 @@ async function runResetPassword(flags: Map<string, string | true>): Promise<void
         : '[aionui-web] username: admin (default; if the account was renamed, use its current name)'
     );
     console.log(`[aionui-web] new password: ${newPassword}`);
-    console.log('[aionui-web] existing sessions have been invalidated.');
+    console.log(
+      '[aionui-web] password reset complete. Existing sessions are revoked only on AionCore versions that rotate sessions during reset; restart any running WebUI and sign in again.'
+    );
   } finally {
     try {
       await handle.stop();
@@ -405,7 +407,7 @@ Options for start:
 Options for resetpass:
   --data-dir <path>       Which data dir to reset (default: ~/.aionui-web)
   --backend-bin <path>    Override backend binary path
-  (Stop any running authenticated WebUI first so it reloads the reset credentials/sessions.)
+  (Stop any running WebUI first: AionCore holds a data-directory instance lock while the server runs.)
 
 Environment variables:
   AIONUI_PORT, AIONUI_ALLOW_REMOTE, AIONUI_DATA_DIR, AIONUI_LOG_DIR,

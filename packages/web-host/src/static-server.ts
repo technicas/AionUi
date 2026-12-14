@@ -78,6 +78,9 @@ export async function checkBackendAuthCapability(backendPort: number): Promise<B
   if (body.success !== false || !['UNAUTHORIZED', 'FORBIDDEN', 'USER_CONTEXT_REQUIRED'].includes(String(body.code))) {
     return 'not-authenticated';
   }
+  // Conservative: a missing, wrong, or multi-valued/combined header (Node merges
+  // repeated headers as "1, 1") is rejected as missing-auth-phase; AionCore is
+  // expected to inject a single `x-aioncore-auth-phase: 1` value.
   const phase = response.headers.get(AIONCORE_AUTH_PHASE_HEADER)?.trim();
   return phase === '1' ? 'ok' : 'missing-auth-phase';
 }

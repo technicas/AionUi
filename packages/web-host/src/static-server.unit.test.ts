@@ -562,6 +562,50 @@ describe('static-server', () => {
     expect(raw).toMatch(/^HTTP\/1\.1 101/i);
   });
 
+  it('splits the final CRLFCRLF terminator across TCP chunks and still proxies the handshake', async () => {
+    const backend = await startRawBackend((socket) => {
+      socket.end('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
+    });
+    stopBackend = backend.close;
+    handle = await startStaticServer({ staticDir, backendPort: backend.port, port: 0 });
+
+    const request =
+      `GET /ws HTTP/1.1\r\nHost: 127.0.0.1:${handle.port}\r\n` +
+      'Upgrade: websocket\r\nConnection: Upgrade\r\n' +
+      'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n';
+    const raw = await rawRequest(handle.port, [
+      { data: request.slice(0, request.length - 1) },
+      { data: request.slice(-1), delayMs: 20 },
+    ]);
+
+    expect(raw).toMatch(/^HTTP\/1\.1 101/i);
+  });
+
+  it('forwards a chunked non-101 rejection response and closes without a tunnel', async () => {
+    const backend = await startRawBackend((socket) => {
+      socket.end(
+        'HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: keep-alive\r\n\r\n2\r\n{}\r\n0\r\n\r\n'
+      );
+    });
+    stopBackend = backend.close;
+    handle = await startStaticServer({ staticDir, backendPort: backend.port, port: 0 });
+
+    const validHandshake =
+      'GET /ws HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+      'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n';
+    const pipelined =
+      'GET /api/settings/client HTTP/1.1\r\nHost: 127.0.0.1\r\n' +
+      'x-forwarded-for: 203.0.113.9\r\nx-aioncore-bootstrap-secret: forged\r\n\r\n';
+    const raw = await rawRequest(handle.port, [{ data: validHandshake + pipelined }]);
+
+    expect(raw).toMatch(/^HTTP\/1\.1 400/i);
+    expect(raw).toContain('2\r\n{}\r\n0\r\n\r\n');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(backend.received()).toContain('GET /ws HTTP/1.1');
+    expect(backend.received()).not.toContain('/api/settings/client');
+    expect(backend.received()).not.toContain('forged');
+  });
+
   it('does not forward pipelined bytes when the backend rejects a valid WS upgrade with keep-alive HTTP', async () => {
     const backend = await startRawBackend((socket) => {
       socket.write(
@@ -1068,6 +1112,7 @@ describe('static-server remote auth probe', () => {
   it.each([
     ['missing', undefined],
     ['wrong value', '2'],
+    ['combined values', '1, 1'],
   ])('rejects auth backends with %s x-aioncore-auth-phase header and leaves no listener', async (_name, phase) => {
     const backend = await startBackend((_req, res) => {
       const headers: Record<string, string> = { 'content-type': 'application/json' };
