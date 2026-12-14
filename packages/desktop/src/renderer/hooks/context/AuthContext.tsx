@@ -136,6 +136,7 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
   const [status, setStatus] = useState<AuthStatus>('checking');
   const [ready, setReady] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const logoutInFlightRef = useRef<Promise<void> | null>(null);
 
   const refresh = useCallback(async () => {
     if (isDesktopRuntime) {
@@ -279,6 +280,17 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
       return;
     }
 
+    // Coalesce concurrent logout calls (e.g. double-clicks): one server request
+    // and one state transition; callers share the same in-flight promise.
+    if (logoutInFlightRef.current) {
+      return logoutInFlightRef.current;
+    }
+    let releaseInFlight = (): void => {};
+    const inFlight = new Promise<void>((resolve) => {
+      releaseInFlight = resolve;
+    });
+    logoutInFlightRef.current = inFlight;
+
     const sendLogout = (): Promise<Response> => {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       // AionCore csrf_middleware does not exempt POST /logout: echo the
@@ -318,6 +330,8 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
       setStatus('unauthenticated');
       // Clear cache on logout for security
       clearAuthCache();
+      logoutInFlightRef.current = null;
+      releaseInFlight();
     }
   }, []);
 

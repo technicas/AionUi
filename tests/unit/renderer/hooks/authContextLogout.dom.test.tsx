@@ -268,6 +268,49 @@ describe('AuthContext logout CSRF', () => {
     expect(output).toMatch(/server session may still be active/i);
   });
 
+  it('coalesces concurrent logout calls into a single request', async () => {
+    delete (window as ElectronWindow).electronAPI;
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    document.cookie = 'aionui-csrf-token=logout-csrf-789; path=/';
+    let logoutCalls = 0;
+    let resolveLogout!: (response: Response) => void;
+    const pendingLogout = new Promise<Response>((resolve) => {
+      resolveLogout = resolve;
+    });
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/auth/user') {
+        return jsonResponse(200, { success: true, user: { id: 'u1', username: 'admin' } });
+      }
+      if (url === '/logout') {
+        logoutCalls += 1;
+        return pendingLogout;
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { AuthProvider, useAuth } = await import('@/renderer/hooks/context/AuthContext');
+    const Harness = makeHarness(useAuth);
+    render(
+      <AuthProvider>
+        <Harness />
+      </AuthProvider>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'));
+
+    const button = screen.getByRole('button', { name: 'logout' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    await waitFor(() => expect(logoutCalls).toBe(1));
+    resolveLogout(jsonResponse(200, { success: true }));
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(logoutCalls).toBe(1);
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
   it('keeps desktop/local logout local-only without fetch', async () => {
     (window as ElectronWindow).electronAPI = savedElectronApi ?? {};
     const fetchMock = vi.fn();

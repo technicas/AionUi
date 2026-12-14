@@ -74,8 +74,51 @@ describe('Core CSRF double-submit transport', () => {
     expect(init.body).toBe(JSON.stringify({ currentPassword: 'OldPass123', newPassword: 'NewPass123' }));
   });
 
-  it('does not attach x-csrf-token to safe GET requests even when the cookie exists', async () => {
-    document.cookie = `${CSRF_COOKIE}=csrf-token-123; path=/`;
+  it('preserves a caller-provided x-csrf-token instead of overwriting it with the cookie value', async () => {
+    document.cookie = `${CSRF_COOKIE}=cookie-token; path=/`;
+    const fetchSpy = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { ok: true } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchSpy);
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+
+    await httpRequest('POST', '/api/x', { a: 1 }, { headers: { 'X-CSRF-Token': 'caller-token' } });
+
+    const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    const headers = (init.headers ?? {}) as Record<string, string>;
+    const csrfEntries = Object.entries(headers).filter(([name]) => name.toLowerCase() === 'x-csrf-token');
+    expect(csrfEntries).toEqual([['X-CSRF-Token', 'caller-token']]);
+  });
+
+  it.each(['GET', 'HEAD', 'OPTIONS'])(
+    'does not attach x-csrf-token to safe %s requests even when the cookie exists',
+    async (method) => {
+      document.cookie = `${CSRF_COOKIE}=csrf-token-123; path=/`;
+      const fetchSpy = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ data: { ok: true } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+      vi.stubGlobal('fetch', fetchSpy);
+      vi.spyOn(console, 'debug').mockImplementation(() => {});
+
+      await httpRequest(method, '/api/settings/client');
+
+      const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+      expect(init.credentials).toBe('include');
+      expect(init.headers ?? {}).not.toHaveProperty('x-csrf-token');
+    }
+  );
+
+  it('uses same-origin credentials (not include) for Electron file:// pages', async () => {
+    vi.stubGlobal('window', {
+      __backendPort: 13400,
+      location: { origin: 'null', href: 'file:///app/index.html' },
+    });
     const fetchSpy = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ data: { ok: true } }), {
         status: 200,
@@ -87,9 +130,29 @@ describe('Core CSRF double-submit transport', () => {
 
     await httpRequest('GET', '/api/settings/client');
 
+    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('http://127.0.0.1:13400/api/settings/client');
+    expect(init.credentials).toBe('same-origin');
+  });
+
+  it('includes credentials when an Electron window origin matches the backend origin', async () => {
+    vi.stubGlobal('window', {
+      __backendPort: 13400,
+      location: { origin: 'http://127.0.0.1:13400' },
+    });
+    const fetchSpy = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { ok: true } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchSpy);
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+
+    await httpRequest('POST', '/api/x', { a: 1 });
+
     const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
     expect(init.credentials).toBe('include');
-    expect(init.headers ?? {}).not.toHaveProperty('x-csrf-token');
   });
 
   it('keeps default same-origin credentials (not include) for cross-origin Electron renderer requests', async () => {

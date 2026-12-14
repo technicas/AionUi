@@ -124,6 +124,55 @@ describe('httpRequest 401 → refresh → replay (WebUI #4124 fix)', () => {
     }
   });
 
+  it('removes the auto CSRF header before replay when the cookie disappeared during refresh', async () => {
+    document.cookie = 'aionui-csrf-token=old-token; path=/';
+    const seenHeaders: Array<Record<string, string>> = [];
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/auth/refresh') {
+        document.cookie = 'aionui-csrf-token=; Max-Age=0; path=/';
+        return { ok: true };
+      }
+      seenHeaders.push({ ...((init?.headers ?? {}) as Record<string, string>) });
+      if (seenHeaders.length === 1) return errorResponse(401, { code: 'UNAUTHORIZED', error: 'expired' });
+      return jsonResponse(200, { data: { ok: true } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      await expect(httpRequest('POST', '/api/data', { a: 1 })).resolves.toEqual({ ok: true });
+
+      expect(seenHeaders).toHaveLength(2);
+      expect(seenHeaders[0]['x-csrf-token']).toBe('old-token');
+      expect(seenHeaders[1]).not.toHaveProperty('x-csrf-token');
+    } finally {
+      document.cookie = 'aionui-csrf-token=; Max-Age=0; path=/';
+    }
+  });
+
+  it('preserves a caller-provided CSRF header across a refresh replay', async () => {
+    document.cookie = 'aionui-csrf-token=cookie-token; path=/';
+    const seenTokens: string[] = [];
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/auth/refresh') return { ok: true };
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      seenTokens.push(headers['X-CSRF'] ?? headers['X-CSRF-Token'] ?? headers['x-csrf-token'] ?? '');
+      if (seenTokens.length === 1) return errorResponse(401, { code: 'UNAUTHORIZED', error: 'expired' });
+      return jsonResponse(200, { data: { ok: true } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      await expect(
+        httpRequest('POST', '/api/data', { a: 1 }, { headers: { 'X-CSRF-Token': 'caller-token' } })
+      ).resolves.toEqual({ ok: true });
+
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(seenTokens).toEqual(['caller-token', 'caller-token']);
+    } finally {
+      document.cookie = 'aionui-csrf-token=; Max-Age=0; path=/';
+    }
+  });
+
   it('does not refresh or replay a 401 from /api/auth/change-password (wrong current password)', async () => {
     const fetchMock = vi.fn(async () =>
       errorResponse(401, { success: false, error: 'Current password is incorrect', code: 'UNAUTHORIZED' })
