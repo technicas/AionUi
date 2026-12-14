@@ -1,7 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { PREVIEW_SCOPE_KEY_PREFIX } from '@/renderer/pages/conversation/Preview/context/previewScope';
 import { refreshSession } from '@/common/adapter/sessionRefresh';
-// M6: CSRF removed with legacy webserver — stub functions for compatibility, re-implement in M7
+import { resolveCoreCsrfToken } from '@/common/adapter/httpBridge';
+// Legacy M6 body-field CSRF shim: the Core CSRF double-submit token now travels
+// in the `x-csrf-token` header (resolveCoreCsrfToken below); keep this identity
+// shim so existing login/logout body shapes stay compatible.
 const withCsrfToken = <T extends Record<string, unknown>>(data: T): T => data;
 const hasValidCsrfToken = (): boolean => true;
 const clearCookie = (_name: string, _path?: string): void => {};
@@ -277,15 +280,22 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
     }
 
     try {
-      await fetch('/logout', {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      // AionCore csrf_middleware does not exempt POST /logout: echo the
+      // non-HttpOnly aionui-csrf-token cookie in x-csrf-token to avoid 403.
+      const csrfToken = resolveCoreCsrfToken();
+      if (csrfToken) {
+        headers['x-csrf-token'] = csrfToken;
+      }
+      const response = await fetch('/logout', {
         method: 'POST',
-        // Logout also needs CSRF token / 登出同样需要 CSRF Token
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers,
         credentials: 'include',
         body: JSON.stringify(withCsrfToken({})),
       });
+      if (!response.ok) {
+        console.error(`Logout request failed with status ${response.status}`);
+      }
     } catch (error) {
       console.error('Logout request failed:', error);
     } finally {
