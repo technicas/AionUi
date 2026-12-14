@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BackendHttpError } from '@/common/adapter/httpBridge';
 import type { TChatConversation } from '@/common/config/storage';
 import type { TTeam } from '@/common/types/team/teamTypes';
 import {
@@ -7,6 +8,10 @@ import {
 } from '@/renderer/pages/team/utils/removeTeamAssistantWithCronCleanup';
 
 describe('removeTeamAssistantWithCronCleanup', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('removes the member cron job before removing the team member', async () => {
     const calls: string[] = [];
     const getConversation = vi.fn(async () => conversation({ extra: { cron_job_id: 'cron-1' } }));
@@ -46,6 +51,107 @@ describe('removeTeamAssistantWithCronCleanup', () => {
 
     expect(removeCronJob).not.toHaveBeenCalled();
     expect(removeAgent).toHaveBeenCalledWith({ team_id: 'team-1', slot_id: 'member-slot' });
+  });
+
+  it('treats a 404 from removeAgent as idempotent success and still cleans up cron first', async () => {
+    const calls: string[] = [];
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const getConversation = vi.fn(async () => conversation({ extra: { cron_job_id: 'cron-1' } }));
+    const removeCronJob = vi.fn(async () => {
+      calls.push('cron');
+    });
+    const removeAgent = vi.fn(async () => {
+      calls.push('team');
+      throw backendError(404, 'NOT_FOUND', 'Agent not found');
+    });
+
+    await expect(
+      removeTeamAssistantWithCronCleanup({
+        team: team(),
+        slot_id: 'member-slot',
+        getConversation,
+        removeCronJob,
+        removeAgent,
+      })
+    ).resolves.toBeUndefined();
+
+    expect(calls).toEqual(['cron', 'team']);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('404'), {
+      team_id: 'team-1',
+      slot_id: 'member-slot',
+    });
+  });
+
+  it('rethrows a non-404 BackendHttpError from removeAgent (409)', async () => {
+    const error = backendError(409, 'TEAM_RUNNING', 'Team is running');
+    await expect(
+      removeTeamAssistantWithCronCleanup({
+        team: team(),
+        slot_id: 'member-slot',
+        getConversation: vi.fn(async () => conversation({ extra: { cron_job_id: 'cron-1' } })),
+        removeCronJob: vi.fn(async () => undefined),
+        removeAgent: vi.fn(async () => {
+          throw error;
+        }),
+      })
+    ).rejects.toBe(error);
+  });
+
+  it('rethrows a non-404 BackendHttpError from removeAgent (500)', async () => {
+    const error = backendError(500, 'INTERNAL', 'boom');
+    await expect(
+      removeTeamAssistantWithCronCleanup({
+        team: team(),
+        slot_id: 'member-slot',
+        getConversation: vi.fn(async () => null),
+        removeCronJob: vi.fn(async () => undefined),
+        removeAgent: vi.fn(async () => {
+          throw error;
+        }),
+      })
+    ).rejects.toBe(error);
+  });
+
+  it('rethrows a plain Error from removeAgent', async () => {
+    const error = new Error('network down');
+    await expect(
+      removeTeamAssistantWithCronCleanup({
+        team: team(),
+        slot_id: 'member-slot',
+        getConversation: vi.fn(async () => null),
+        removeCronJob: vi.fn(async () => undefined),
+        removeAgent: vi.fn(async () => {
+          throw error;
+        }),
+      })
+    ).rejects.toBe(error);
+  });
+
+  it('succeeds when removeAgent returns 404 and there is no cron job', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const removeCronJob = vi.fn();
+    const removeAgent = vi.fn(async () => {
+      throw backendError(404, 'NOT_FOUND', 'Agent not found');
+    });
+
+    await expect(
+      removeTeamAssistantWithCronCleanup({
+        team: team(),
+        slot_id: 'member-slot',
+        getConversation: vi.fn(async () => conversation({ extra: { team_id: 'team-1' } })),
+        removeCronJob,
+        removeAgent,
+      })
+    ).resolves.toBeUndefined();
+
+    expect(removeCronJob).not.toHaveBeenCalled();
+    expect(removeAgent).toHaveBeenCalledWith({ team_id: 'team-1', slot_id: 'member-slot' });
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('404'), {
+      team_id: 'team-1',
+      slot_id: 'member-slot',
+    });
   });
 
   it('removes leader and member cron jobs before removing the team', async () => {
@@ -96,6 +202,15 @@ describe('removeTeamAssistantWithCronCleanup', () => {
     expect(removeTeam).toHaveBeenCalledWith({ id: 'team-1' });
   });
 });
+
+function backendError(status: number, code: string, message: string): BackendHttpError {
+  return new BackendHttpError({
+    method: 'DELETE',
+    path: '/api/teams/team-1/agents/member-slot',
+    status,
+    body: { success: false, code, error: message },
+  });
+}
 
 function conversation(overrides?: Partial<TChatConversation>): TChatConversation {
   return {

@@ -1,3 +1,4 @@
+import { isBackendHttpError } from '@/common/adapter/httpBridge';
 import type { TChatConversation } from '@/common/config/storage';
 import type { TTeam } from '@/common/types/team/teamTypes';
 import { resolveCronJobId } from '@/renderer/pages/cron/cronUtils';
@@ -38,7 +39,20 @@ export async function removeTeamAssistantWithCronCleanup({
     }
   }
 
-  await removeAgent({ team_id: team.id, slot_id });
+  try {
+    await removeAgent({ team_id: team.id, slot_id });
+  } catch (error) {
+    // Treat a missing member as an idempotent delete so the caller still
+    // refreshes the team roster and clears stale tabs (#3261 / #3237).
+    if (isBackendHttpError(error) && error.status === 404) {
+      console.warn('removeAgent returned 404; treating as idempotent removal', {
+        team_id: team.id,
+        slot_id,
+      });
+      return;
+    }
+    throw error;
+  }
 }
 
 export async function removeTeamWithCronCleanup({
