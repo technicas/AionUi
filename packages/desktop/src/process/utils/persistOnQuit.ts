@@ -15,9 +15,24 @@ import { app } from 'electron';
 const DEFAULT_FLUSH_TIMEOUT_MS = 5000;
 
 const pending = new Set<Promise<unknown>>();
+const beforeQuitHooks = new Set<() => void>();
 let installed = false;
 let flushing = false;
 let abandoned = false;
+
+/**
+ * Register a callback that runs synchronously at the start of before-quit,
+ * before pending writes are inspected. Used by modules whose writes can be
+ * scheduled at quit time (e.g. debounced window bounds) so they join the
+ * drain window instead of racing it.
+ */
+export const registerBeforeQuitPersistence = (hook: () => void): (() => void) => {
+  ensureHandlerInstalled();
+  beforeQuitHooks.add(hook);
+  return () => {
+    beforeQuitHooks.delete(hook);
+  };
+};
 
 /**
  * Drain writes, including any registered while an earlier batch is settling.
@@ -49,22 +64,45 @@ export const flushPersistedWrites = async (timeoutMs: number = DEFAULT_FLUSH_TIM
   }
 };
 
+const runBeforeQuitHooks = (): void => {
+  for (const hook of beforeQuitHooks) {
+    try {
+      hook();
+    } catch (error) {
+      console.error('[AionUi] before-quit persistence hook failed:', error);
+    }
+  }
+};
+
+// Drive a quit-time drain loop. Whenever writes are still pending — including
+// writes registered after an earlier batch settled (e.g. during backend
+// shutdown) — it re-drains and only then calls app.quit(). That final quit
+// re-enters before-quit, so any write registered in the tiny gap is handled by
+// another round. Timeouts mark the flush abandoned so the next quit passes.
+const requestQuitFlush = (): void => {
+  if (flushing) return;
+  flushing = true;
+  void (async () => {
+    try {
+      while (!abandoned && pending.size > 0) {
+        const settled = await flushPersistedWrites();
+        if (!settled) break;
+      }
+    } finally {
+      flushing = false;
+      app.quit();
+    }
+  })();
+};
+
 const ensureHandlerInstalled = (): void => {
   if (installed) return;
   installed = true;
   app.on('before-quit', (event) => {
-    if (flushing) {
-      if (pending.size > 0 && !abandoned) {
-        event.preventDefault();
-      }
-      return;
-    }
-    if (pending.size === 0 || abandoned) return;
-    flushing = true;
+    runBeforeQuitHooks();
+    if (abandoned || pending.size === 0) return;
     event.preventDefault();
-    void flushPersistedWrites().finally(() => {
-      app.quit();
-    });
+    requestQuitFlush();
   });
 };
 
@@ -84,6 +122,7 @@ export const trackPersistedWrite = (promise: Promise<unknown>): Promise<unknown>
 /** Test-only helper to reset module state between cases. */
 export const __resetPersistOnQuitForTests = (): void => {
   pending.clear();
+  beforeQuitHooks.clear();
   installed = false;
   flushing = false;
   abandoned = false;

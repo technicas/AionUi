@@ -6,9 +6,9 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 const store: Map<string, unknown> = new Map();
 const subscribers: Map<string, Set<(value: unknown) => void>> = new Map();
 
-// Real subscriber-registry mock mirroring configService: set() writes the store
-// then synchronously notifies subscribers for that key (as the real service does
-// before its await), so the hook's subscription is the single update path.
+// Subscriber-registry mock mirroring configService: set() writes the store and
+// notifies subscribers only after the request succeeds, so the hook subscription
+// is the single update path.
 vi.mock('@/common/config/configService', () => {
   // defer whenReady so the module-level fire doesn't race with store init
   const whenReady = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -71,5 +71,19 @@ describe('useFontSizes', () => {
     expect(result.current.fontSizes.chat).toBe(22); // clamped to max
     expect(configService.set).toHaveBeenCalledWith('ui.fontSize.chat', 22);
     expect(document.documentElement.style.getPropertyValue('--chat-font-size')).toBe('22px');
+  });
+
+  it('keeps the applied CSS variable when persistence fails', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = renderHook(() => useFontSizes());
+    await waitFor(() => expect(result.current.fontSizes.chat).toBe(14));
+    vi.mocked(configService.set).mockRejectedValueOnce(new Error('save failed'));
+    await act(async () => {
+      await result.current.setFontSize('chat', 22);
+    });
+    expect(result.current.fontSizes.chat).toBe(14);
+    expect(document.documentElement.style.getPropertyValue('--chat-font-size')).toBe('14px');
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });

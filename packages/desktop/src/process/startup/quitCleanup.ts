@@ -56,19 +56,21 @@ async function runQuitCleanup(deps: QuitCleanupDeps): Promise<void> {
   const cleanup = async () => {
     deps.disposeCronResumeListener();
 
-    // The pending writes can use the backend; stopping it first loses them.
-    await deps.flushPendingWrites?.().catch((err) => deps.logError('[App] Failed to flush pending writes:', err));
-
     // Destroy the pet windows IMMEDIATELY — the user has quit, so the pet
     // must vanish from screen right away. Backend shutdown can take seconds
     // (graceful SIGTERM), so the two run in parallel instead of sequentially:
     // awaiting stopBackend first left the pet visible through the whole
-    // backend teardown.
+    // backend teardown. The pet must also not wait for pending writes.
     const petDestroyed = Promise.resolve()
       .then(() => deps.destroyPetWindow())
       .catch(() => {
         /* pet not initialized */
       });
+
+    // The pending writes can use the backend; stopping it first loses them.
+    if (deps.flushPendingWrites) {
+      await deps.flushPendingWrites().catch((err) => deps.logError('[App] Failed to flush pending writes:', err));
+    }
 
     await Promise.all([
       petDestroyed,

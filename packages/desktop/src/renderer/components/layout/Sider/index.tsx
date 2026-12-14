@@ -110,7 +110,9 @@ const Sider: React.FC<SiderProps> = ({ onSessionClick, collapsed = false }) => {
   };
 
   const handleQuickThemeToggle = () => {
-    void setTheme(theme === 'dark' ? 'light' : 'dark');
+    void setTheme(theme === 'dark' ? 'light' : 'dark').catch((error) => {
+      console.error('[Sider] Failed to switch theme:', error);
+    });
   };
 
   const handleLogout = useCallback(async () => {

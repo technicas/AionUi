@@ -182,6 +182,62 @@ describe('config persistence', () => {
     expect(configService.get('theme.activeId')).toBe('custom');
   });
 
+  it('allows subscribers to queue another save while being notified', async () => {
+    fetchMock.mockImplementation(async () => json(null));
+    const observed: unknown[] = [];
+    configService.subscribe('theme.activeId', (value) => {
+      if (value === 'dark') void configService.set('language', 'zh-CN');
+    });
+    configService.subscribe('language', (value) => observed.push(value));
+
+    await configService.set('theme.activeId', 'dark');
+    await new Promise<void>((resolve) => setImmediate(resolve));
+
+    expect(observed).toEqual(['zh-CN']);
+    expect(configService.get('language')).toBe('zh-CN');
+  });
+
+  it('keeps local state consistent when a subscriber calls setLocal during notification', async () => {
+    fetchMock.mockResolvedValue(json(null));
+    const observed: unknown[] = [];
+    configService.subscribe('theme.activeId', () => {
+      configService.setLocal('ui.fontSize.app', 18);
+    });
+    configService.subscribe('ui.fontSize.app', (value) => observed.push(value));
+
+    await configService.set('theme.activeId', 'dark');
+
+    expect(configService.get('theme.activeId')).toBe('dark');
+    expect(configService.get('ui.fontSize.app')).toBe(18);
+    expect(observed).toEqual([18]);
+  });
+
+  it('removes a key from cache and notifies after a successful delete', async () => {
+    configService.setLocal('theme.activeId', 'custom');
+    const subscriber = vi.fn();
+    configService.subscribe('theme.activeId', subscriber);
+    fetchMock.mockResolvedValue(json(null));
+
+    await configService.remove('theme.activeId');
+
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ 'theme.activeId': null });
+    expect(configService.get('theme.activeId')).toBeUndefined();
+    expect(subscriber).toHaveBeenCalledWith(undefined);
+  });
+
+  it('deletes and notifies cache keys missing from a completed initialization response', async () => {
+    configService.setLocal('theme.activeId', 'custom');
+    const subscriber = vi.fn();
+    configService.subscribe('theme.activeId', subscriber);
+    fetchMock.mockResolvedValue(json({ language: 'en-US' }));
+
+    await configService.initialize();
+
+    expect(configService.get('theme.activeId')).toBeUndefined();
+    expect(subscriber).toHaveBeenCalledWith(undefined);
+    expect(configService.get('language')).toBe('en-US');
+  });
+
   it('does not send a queued save after reset and ignores an earlier save completion', async () => {
     const response = deferred<Response>();
     fetchMock.mockReturnValue(response.promise);

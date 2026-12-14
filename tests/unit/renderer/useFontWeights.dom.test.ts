@@ -1,9 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 
-// Subscriber-registry mock mirroring configService: set() writes the store then
-// synchronously notifies subscribers for that key (as the real service does
-// before its await), so the hook's subscription is the single update path.
+// Subscriber-registry mock mirroring configService: set() writes the store and
+// notifies subscribers only after the request succeeds, so the hook subscription
+// is the single update path.
 const store: Map<string, unknown> = new Map();
 const subscribers: Map<string, Set<(value: unknown) => void>> = new Map();
 
@@ -84,5 +84,19 @@ describe('useFontWeights', () => {
     });
     expect(configService.set).toHaveBeenCalledWith('ui.fontWeight.app', '');
     expect(document.documentElement.style.getPropertyValue('--app-font-weight')).toBe('');
+  });
+
+  it('keeps the applied CSS variable when persistence fails', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = renderHook(() => useFontWeights());
+    await waitFor(() => expect(result.current.fontWeights.chat).toBe(''));
+    vi.mocked(configService.set).mockRejectedValueOnce(new Error('save failed'));
+    await act(async () => {
+      await result.current.setFontWeight('chat', '600');
+    });
+    expect(result.current.fontWeights.chat).toBe('');
+    expect(document.documentElement.style.getPropertyValue('--chat-font-weight')).toBe('');
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });

@@ -13,7 +13,7 @@
 
 import { screen } from 'electron';
 import type { BrowserWindow } from 'electron';
-import { trackPersistedWrite } from './persistOnQuit';
+import { registerBeforeQuitPersistence, trackPersistedWrite } from './persistOnQuit';
 
 export type WindowBounds = {
   x?: number;
@@ -127,4 +127,16 @@ export const attachWindowBoundsPersistence = (
     }
     saveNow();
   });
+
+  // Electron emits before-quit before windows close, so a bounds change still
+  // inside the debounce window would otherwise register its write after the
+  // quit drain. Flush it synchronously from the before-quit hook so it is
+  // tracked as pending when persistOnQuit decides whether to drain.
+  const unregisterBeforeQuit = registerBeforeQuitPersistence(() => {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    saveNow();
+  });
+  win.on('closed', unregisterBeforeQuit);
 };

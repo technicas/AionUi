@@ -27,8 +27,9 @@ export function normalizeAssistantOrder(value: readonly string[] | undefined): s
 
 /**
  * Persist an assistant order through the shared client-preferences endpoint.
- * `configService.set` updates its reactive cache before the request completes,
- * so restore the previous cache value if the request fails.
+ * `configService.set` publishes to its reactive cache only after the request
+ * succeeds; the explicit `setLocal` restore stays as a defensive rollback if a
+ * failure raced with another update.
  */
 export async function persistAssistantOrder(nextOrder: readonly string[]): Promise<void> {
   const previousOrder = configService.get(ASSISTANT_ENABLED_ORDER_CONFIG_KEY);

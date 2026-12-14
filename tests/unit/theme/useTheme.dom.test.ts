@@ -2,10 +2,11 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Theme } from '@/common/theme/types';
 
-const { changedOnMock, configGetMock, setActiveThemeMock } = vi.hoisted(() => ({
+const { changedOnMock, configGetMock, setActiveThemeMock, subscribeMock } = vi.hoisted(() => ({
   changedOnMock: vi.fn(() => vi.fn()),
   configGetMock: vi.fn(),
   setActiveThemeMock: vi.fn(),
+  subscribeMock: vi.fn(() => vi.fn()),
 }));
 
 vi.mock('@/common/config/configService', () => ({
@@ -13,7 +14,7 @@ vi.mock('@/common/config/configService', () => ({
     get: configGetMock,
     whenReady: vi.fn().mockResolvedValue(undefined),
     isInitialized: () => true,
-    subscribe: () => () => {},
+    subscribe: subscribeMock,
   },
 }));
 
@@ -76,5 +77,24 @@ describe('useTheme selection', () => {
     await expect(act(async () => result.current[1]('dark'))).rejects.toThrow('save failed');
 
     expect(result.current[0]?.appearance).toBe('light');
+  });
+
+  it('subscribes to persisted theme keys and unsubscribes on unmount', async () => {
+    subscribeMock.mockClear();
+    const offs: Array<ReturnType<typeof vi.fn>> = [];
+    subscribeMock.mockImplementation(() => {
+      const off = vi.fn();
+      offs.push(off);
+      return off;
+    });
+
+    const { unmount } = renderHook(() => useTheme());
+    await waitFor(() => expect(subscribeMock).toHaveBeenCalledWith('theme.activeId', expect.any(Function)));
+    expect(subscribeMock).toHaveBeenCalledWith('theme.userThemes', expect.any(Function));
+
+    unmount();
+
+    expect(offs).toHaveLength(2);
+    for (const off of offs) expect(off).toHaveBeenCalledTimes(1);
   });
 });

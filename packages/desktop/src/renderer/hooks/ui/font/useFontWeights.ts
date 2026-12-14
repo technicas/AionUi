@@ -72,15 +72,15 @@ export const useFontWeights = (): UseFontWeights => {
 
   const setFontWeight = useCallback(async (key: FontWeightKey, weight: string) => {
     const normalized = sanitizeFontWeight(weight);
-    // Single update path: configService.set writes the cache and notifies
-    // subscribers synchronously (before its await), so the key subscription
-    // registered in the effect immediately re-reads + re-applies. No optimistic
-    // setState here, to avoid a double-apply.
+    // Single update path: configService.set notifies subscribers after the
+    // write is persisted, so the key subscription registered in the effect
+    // re-reads + re-applies the saved value. No optimistic setState here, to
+    // avoid a double-apply.
     try {
       await configService.set(fontWeightConfigKey(key), normalized);
     } catch (error) {
-      // Persistence failed: the synchronous notify already updated state + CSS
-      // vars, so the last-applied value stays in effect — only durability is lost.
+      // Persistence failed: the committed cache is unchanged, so the previous
+      // value stays applied (only durability is lost).
       console.error('Failed to persist font weight:', error);
     }
   }, []);
