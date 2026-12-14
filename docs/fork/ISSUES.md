@@ -170,7 +170,11 @@
 | BUG-131 | 缺陷 | 启动扫描的 nvm 路径被前置到用户 PATH 之前（上游 PR #4403） | 中 | open（待修，P2） | 上游 AionUi PR #4403（open）；P5-457 设计：`index.ts:122-147`nvm bins 未排序、子串去重、前置到 PATH；PR 新增`process/startup/nvmPath.ts`（数值倒序、整项去重、追加在后）；Windows 不受影响。 [详情](./bugs/BUG-131.md) |
 | BUG-132 | 缺陷 | AionCore /api/fs 严格沙箱 AIONUI_FS_ALLOWED_ROOTS（上游 PR #1050） | 中 | open（待修，P2） | 上游 AionCore PR #1050（open，不可直接 apply，需手工移植）；P5-458 设计：strict 模式 + 必须补 A `ChatFileRef::Local`越界读取、B 既有越界项目`resolve_reference` 绕过、C temp/upload 说明；分三阶段。 [详情](./bugs/BUG-132.md) |
 | BUG-134 | 缺陷 | AionCore Antigravity 粘性历史 stream-interrupted 错误误判回合失败（上游 PR #1060） | 中 | open（待修，P2） | 上游 AionCore PR #1060（open）；P5-462 设计：`antigravity/translate.rs:76-152` `Result`仅按`status != SUCCESS` 判错，不区分本回合是否已完成回复；PR 增加两个 step_index、`is_stale_interrupted_signature`四条件守卫 +`Notice`（须在 TurnResult 前），`wire.rs:163-180`补`finished_reason`（仅 schema）；与 BUG-130 互补不可替代。 [详情](./bugs/BUG-134.md) |
-| BUG-135 | 缺陷 | aionrs microcompact 清除最新未消费工具结果（上游 PR #269） | 低 | open（待修，P2；默认关闭） | 上游 aionrs PR #269（open）；P5-462 设计：本地 `crates/aion-agent/src/compact/micro.rs:62-70,78-112,165-177`不区分是否已消费，引擎`engine.rs:611-690,891,1152-1166` 下 micro 在 provider 请求前清最新工具批；`micro_enabled` 默认 false（`crates/aion-config/src/compact.rs:87`）；PR 新增 `unconsumed_tool_result_ids` 保护。 [详情](./bugs/BUG-135.md) |
+| BUG-135 | 缺陷 | aionrs microcompact 清除最新未消费工具结果（上游 PR #269） | 低 | open（待修，P2；默认关闭） | 上游 aionrs PR #269（open）；P5-462 设计：本地 `crates/aion-agent/src/compact/micro.rs:62-70,78-112,165-177`不区分是否已消费，引擎`engine.rs:611-690,891,1152-1166` 下 micro 在 provider 请求前清最新工具批；`micro_enabled` 默认 false（`crates/aion-config/src/compact.rs:87`）；PR 新增 `unconsumed_tool_result_ids`保护。 [详情](./bugs/BUG-135.md) |
+| BUG-136 | 缺陷 | 数据库恢复路径加固：启动锁未覆盖 recovery、恢复不归档 WAL/sidecar、失败不关池（上游 PR #1034 第一批） | 高 | open（待修，P1） | 上游 AionCore PR #1034（open）+ AionUi issue #4339（根因未定）；P5-465 调研：AionCore`bf7f52a7` `database.rs`锁仅在`try_init_file_staged:268-278`、`recover_and_retry:991-1023` 只 rename 主库、`run_migrations_staged`/`ensure_system_user` 失败不关池、`maybe_copy_legacy_database:220-231` 锁失败 warn 继续；需 PR 的锁外提 + 完整归档 fsync/marker/回滚 + pool.close。 [详情](./bugs/BUG-136.md) |
+| BUG-137 | 缺陷 | 内置 SQLite 3.46.0 处于官方 WAL-reset 数据损坏修复前版本（应升 ≥3.51.3） | 高 | open（待修，方案未定，风险高） | 上游 AionCore PR #1034（open，vendor 3.51.3 方案）；P5-465 调研：`Cargo.lock:3772-3775` `libsqlite3-sys 0.30.1`= SQLite 3.46.0；官方 WAL-reset bug 影响 3.7.0–3.51.2、3.51.3 修复；本地 5 连接 + 池周期回收 + #4339 外部连接属合理触发场景（未证明根因）；方案 vendor patch vs 升级依赖，未验证。 [详情](./bugs/BUG-137.md) |
+| BUG-138 | 缺陷 | legacy 数据库拷贝用裸`fs::copy`：丢已提交 WAL 并删除孤立 sidecar（应改 Online Backup API） | 中 | open（待修，P2） | 上游 AionCore PR #1034（open）；P5-465 调研：`database.rs:209-262` `maybe_copy_legacy_database` `fs::copy`（`:236`）仅主文件、`:256-257`直接删目标`-wal/-shm`；改 rusqlite Online Backup 快照 + quick_check + `persist_noclobber`+ 孤立 sidecar 归档；需改`db_lifecycle.rs` 旧测试。 [详情](./bugs/BUG-138.md) |
+| BUG-139 | 缺陷 | provider 配置局部更新 SELECT→merge→UPDATE 并发覆盖（应改单条 UPDATE…RETURNING） | 低 | open（待修，P2） | 上游 AionCore PR #1034（open）；P5-465 调研：`sqlite_provider.rs:104-161`先`find_by_id`→`merge_update`（`:164-197`）→整行 `UPDATE`（`:113`），并发 PUT 丢字段；PR 改单条 `UPDATE … RETURNING \*`（`Option<Option<T>>`用`is_some()` 标志）；与 #4339 损坏无直接关系。 [详情](./bugs/BUG-139.md) |
 
 <a id="bug-001"></a>
 
@@ -2031,6 +2035,7 @@ fixed（2026-12-14）：aionrs `6edbab0a3` 已随 v0.2.18（`9109ee0`）进入 A
 - 状态：fixed（单测验证，真机待验；AionCore `8eca7738`）
 - 修复：启动 `quick_check`→失败升级 `integrity_check`、`wal_checkpoint(TRUNCATE)`；损坏时把 `.db/-wal/-shm` 复制到 `*.startup-backup-<ms>` 并拒绝在未校验库上运行；`AIONUI_DB_STARTUP_CHECK=0/false/no/off` 可关闭，默认开。
 - 复发判据：重启后数据再丢失且启动日志无 `Database WAL checkpointed at startup` / `...checkpoint was busy at startup...`（均带 `wal_bytes_before/after`）；损坏时无 `Database startup self-check failed; refusing to continue...` 日志或 `*.startup-backup-<ms>` 目录。
+- 后续加固（2026-12-15 P5-465 调研，状态不变）：本项仅为启动检测/取证；恢复路径加固（锁覆盖恢复、归档 db/wal/shm/journal + fsync + marker + 回滚、失败关池、legacy 锁失败处理）见 [BUG-136](./bugs/BUG-136.md)；SQLite 3.46.0 → ≥3.51.3（官方 WAL-reset 修复）见 [BUG-137](./bugs/BUG-137.md)。
 
 <a id="bug-074"></a>
 
