@@ -2654,6 +2654,7 @@ export type I18nKey =
   | 'settings.webui.accountInfo'
   | 'settings.webui.allowRemote'
   | 'settings.webui.allowRemoteDesc'
+  | 'settings.webui.allowRemoteUnavailable'
   | 'settings.webui.browserNotSupported'
   | 'settings.webui.browserNotSupportedDesc'
   | 'settings.webui.changePassword'

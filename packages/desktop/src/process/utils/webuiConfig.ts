@@ -10,7 +10,7 @@ import * as path from 'path';
 import { networkInterfaces } from 'os';
 import { getSystemDir } from './initStorage';
 import { httpRequest } from '@/common/adapter/httpBridge';
-import { startWebHost, type WebHostHandle } from '@aionui/web-host';
+import { REMOTE_WEBUI_REQUIRES_AUTH_MESSAGE, startWebHost, type WebHostHandle } from '@aionui/web-host';
 import { getDataPath } from './utils';
 
 const WEBUI_CONFIG_FILE = 'webui.config.json';
@@ -52,6 +52,14 @@ async function writeWebUIDesktopEnabled(enabled: boolean): Promise<void> {
     await httpRequest<void>('PUT', '/api/settings/client', { [DESKTOP_WEBUI_ENABLED_KEY]: enabled });
   } catch (error) {
     console.error('[WebUI] Failed to reconcile webui.desktop.enabled on backend:', error);
+  }
+}
+
+async function writeWebUIDesktopAllowRemote(allowRemote: boolean): Promise<void> {
+  try {
+    await httpRequest<void>('PUT', '/api/settings/client', { [DESKTOP_WEBUI_ALLOW_REMOTE_KEY]: allowRemote });
+  } catch (error) {
+    console.error('[WebUI] Failed to reconcile webui.desktop.allowRemote on backend:', error);
   }
 }
 
@@ -216,12 +224,19 @@ const toDesktopHandle = (handle: WebHostHandle, allowRemote: boolean): DesktopWe
  * Settings → "Enable WebUI" IPC handler.
  */
 export async function startDesktopWebUI(opts: { port?: number; allowRemote?: boolean }): Promise<DesktopWebUIHandle> {
-  // If already running, tear down first so we honour the new port / allowRemote.
+  const allowRemote = opts.allowRemote === true;
+  // The desktop backend runs in local (unauthenticated) mode, so exposing it
+  // beyond loopback would allow anonymous LAN access. Fail closed before
+  // stopping an existing server or touching the persisted state.
+  if (allowRemote) {
+    throw new Error(REMOTE_WEBUI_REQUIRES_AUTH_MESSAGE);
+  }
+
+  // If already running, tear down first so we honour the new port.
   if (currentHandle) {
     await stopDesktopWebUI();
   }
 
-  const allowRemote = opts.allowRemote === true;
   const preferredPort = parsePortValue(opts.port) ?? DEFAULT_WEBUI_PORT;
   const sysDir = getSystemDir();
 
@@ -332,5 +347,8 @@ export const restoreDesktopWebUIFromPreferences = async (): Promise<void> => {
     // the Settings page's Switch would render "on" against an empty 25808.
     console.error('[WebUI] Failed to auto-restore from desktop preferences:', error);
     await writeWebUIDesktopEnabled(false);
+    if (allowRemote) {
+      await writeWebUIDesktopAllowRemote(false);
+    }
   }
 };

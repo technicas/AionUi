@@ -489,6 +489,7 @@
   "webui.portDesc": "Web Arayüzü servis dinleme portu",
   "webui.allowRemote": "Uzaktan Erişime İzin Ver",
   "webui.allowRemoteDesc": "Güvenli uzaktan erişim için uzak yazılım/sunucu kullan",
+  "webui.allowRemoteUnavailable": "Yerel arka uç kimlik doğrulamayı zorunlu kılmadığından uzaktan erişim geçici olarak kullanılamıyor. Bu bilgisayardaki yerel adresi kullanın.",
   "webui.viewGuide": "Rehberi Görüntüle",
   "webui.accessInfo": "Erişim URL'leri",
   "webui.localUrl": "Yerel URL",

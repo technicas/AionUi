@@ -498,6 +498,7 @@
   "webui.portDesc": "WebUI service listening port",
   "webui.allowRemote": "Allow Remote Access",
   "webui.allowRemoteDesc": "Use remote software/server for secure remote access",
+  "webui.allowRemoteUnavailable": "Remote access is temporarily unavailable because the local backend does not enforce authentication. Use the local address on this computer instead.",
   "webui.viewGuide": "View Guide",
   "webui.accessInfo": "Access URLs",
   "webui.localUrl": "Local URL",

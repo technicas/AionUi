@@ -410,14 +410,174 @@ describe('static-server', () => {
     expect(h1.networkUrl).toBeUndefined();
     await h1.stop();
 
+    const authBackend = await startMockBackend((_req, res) => {
+      res.writeHead(401, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ success: false, code: 'UNAUTHORIZED' }));
+    });
     const h2 = await startStaticServer({
       staticDir,
-      backendPort: backend.port,
+      backendPort: authBackend.port,
       port: 0,
       allowRemote: true,
     });
     // may still be undefined on CI machines without a LAN interface
     expect(typeof h2.networkUrl === 'string' || h2.networkUrl === undefined).toBe(true);
     await h2.stop();
+    await authBackend.close();
+  });
+});
+
+describe('static-server remote auth probe', () => {
+  const REMOTE_REJECTED = 'Remote WebUI requires an authenticated backend; Local mode can only be served on loopback';
+  let staticDir = '';
+  const servers: Array<{ close: () => Promise<void> }> = [];
+  const handles: StaticServerHandle[] = [];
+
+  const startBackend = async (handler: (req: http.IncomingMessage, res: http.ServerResponse) => void) => {
+    const backend = await startMockBackend(handler);
+    servers.push(backend);
+    return backend;
+  };
+
+  const startServer = async (backendPort: number, allowRemote: boolean, port = 0) => {
+    const handle = await startStaticServer({ staticDir, backendPort, port, allowRemote });
+    handles.push(handle);
+    return handle;
+  };
+
+  beforeEach(async () => {
+    staticDir = await mkRendererFixture();
+  });
+
+  afterEach(async () => {
+    await Promise.all(handles.splice(0).map((handle) => handle.stop()));
+    await Promise.all(servers.splice(0).map((server) => server.close()));
+    await fs.rm(staticDir, { recursive: true, force: true });
+  });
+
+  it('rejects allowRemote when the backend serves local unauthenticated responses', async () => {
+    const backend = await startBackend((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ success: true, data: { 'theme.activeId': 'light' } }));
+    });
+
+    await expect(
+      startStaticServer({ staticDir, backendPort: backend.port, port: 0, allowRemote: true })
+    ).rejects.toThrow(REMOTE_REJECTED);
+  });
+
+  it.each([
+    [401, 'UNAUTHORIZED'],
+    [401, 'USER_CONTEXT_REQUIRED'],
+    [403, 'FORBIDDEN'],
+    [403, 'UNAUTHORIZED'],
+  ])('allows allowRemote when anonymous access is rejected with %i JSON %s', async (status, code) => {
+    const backend = await startBackend((_req, res) => {
+      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ success: false, error: 'denied', code }));
+    });
+
+    const handle = await startServer(backend.port, true);
+    expect(handle.port).toBeGreaterThan(0);
+  });
+
+  it('rejects non-JSON, wrong-status, and malformed error bodies', async () => {
+    const cases: Array<[string, number, string, unknown]> = [
+      ['401 HTML', 401, 'text/html', '<html>login</html>'],
+      ['403 text', 403, 'text/plain', 'Forbidden'],
+      ['401 JSON success true', 401, 'application/json', { success: true, code: 'UNAUTHORIZED' }],
+      ['401 JSON wrong code', 401, 'application/json', { success: false, code: 'OTHER' }],
+      ['401 JSON missing code', 401, 'application/json', { success: false }],
+      ['200 JSON error', 200, 'application/json', { success: false, code: 'UNAUTHORIZED' }],
+      ['500 JSON', 500, 'application/json', { success: false, code: 'UNAUTHORIZED' }],
+    ];
+    await Promise.all(
+      cases.map(async ([, status, contentType, body]) => {
+        const backend = await startBackend((_req, res) => {
+          res.writeHead(status, { 'content-type': contentType });
+          res.end(typeof body === 'string' ? body : JSON.stringify(body));
+        });
+        await expect(
+          startStaticServer({ staticDir, backendPort: backend.port, port: 0, allowRemote: true })
+        ).rejects.toThrow(REMOTE_REJECTED);
+      })
+    );
+  });
+
+  it('rejects redirects and unreachable or port-0 backends', async () => {
+    const redirectBackend = await startBackend((_req, res) => {
+      res.writeHead(302, { location: '/login' });
+      res.end();
+    });
+    await expect(
+      startStaticServer({ staticDir, backendPort: redirectBackend.port, port: 0, allowRemote: true })
+    ).rejects.toThrow(REMOTE_REJECTED);
+
+    const placeholder = await startMockBackend((_req, res) => res.end());
+    const freePort = placeholder.port;
+    await placeholder.close();
+    await expect(startStaticServer({ staticDir, backendPort: freePort, port: 0, allowRemote: true })).rejects.toThrow(
+      REMOTE_REJECTED
+    );
+    await expect(startStaticServer({ staticDir, backendPort: 0, port: 0, allowRemote: true })).rejects.toThrow(
+      REMOTE_REJECTED
+    );
+  });
+
+  it('probes /api/settings/client on loopback without cookies or authorization', async () => {
+    const probed: Array<{ url?: string; method?: string; headers: http.IncomingHttpHeaders }> = [];
+    const backend = await startBackend((req, res) => {
+      probed.push({ url: req.url, method: req.method, headers: req.headers });
+      res.writeHead(401, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ success: false, code: 'UNAUTHORIZED' }));
+    });
+
+    await startServer(backend.port, true);
+
+    expect(probed).toHaveLength(1);
+    expect(probed[0].url).toBe('/api/settings/client');
+    expect(probed[0].method).toBe('GET');
+    expect(probed[0].headers.host).toBe(`127.0.0.1:${backend.port}`);
+    expect(probed[0].headers.cookie).toBeUndefined();
+    expect(probed[0].headers.authorization).toBeUndefined();
+  });
+
+  it('leaves no listener behind when the remote probe rejects', async () => {
+    const backend = await startBackend((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ success: true }));
+    });
+    const placeholder = await startMockBackend((_req, res) => res.end());
+    const freePort = placeholder.port;
+    await placeholder.close();
+
+    await expect(
+      startStaticServer({ staticDir, backendPort: backend.port, port: freePort, allowRemote: true })
+    ).rejects.toThrow(REMOTE_REJECTED);
+
+    await expect(
+      new Promise<void>((resolve, reject) => {
+        const socket = http.request({ host: '127.0.0.1', port: freePort, path: '/' }, (res) => {
+          res.resume();
+          resolve();
+        });
+        socket.on('error', reject);
+        socket.end();
+      })
+    ).rejects.toThrow();
+  });
+
+  it('does not probe when allowRemote is false and keeps loopback serving local backends', async () => {
+    const requests: string[] = [];
+    const backend = await startBackend((req, res) => {
+      requests.push(`${req.method} ${req.url}`);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ success: true }));
+    });
+
+    const handle = await startServer(backend.port, false);
+    const response = await fetch(`${handle.localUrl}/api/settings/client`);
+    expect(response.status).toBe(200);
+    expect(requests).toEqual(['GET /api/settings/client']);
   });
 });

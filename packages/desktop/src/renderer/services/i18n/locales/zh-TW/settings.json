@@ -489,6 +489,7 @@
   "webui.portDesc": "WebUI 服務監聽連接埠",
   "webui.allowRemote": "允許遠端存取",
   "webui.allowRemoteDesc": "使用遠端軟體/伺服器可安全遠端存取",
+  "webui.allowRemoteUnavailable": "遠端存取暫時無法使用：本機後端未啟用驗證，請改用本機存取位址。",
   "webui.viewGuide": "查看方式",
   "webui.accessInfo": "存取網址",
   "webui.localUrl": "本機網址",

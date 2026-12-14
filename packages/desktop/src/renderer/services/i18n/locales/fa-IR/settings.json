@@ -489,6 +489,7 @@
   "webui.portDesc": "پورت گوش دادن سرویس WebUI",
   "webui.allowRemote": "اجازه دسترسی ریموت",
   "webui.allowRemoteDesc": "از نرم‌افزار/سرور ریموت برای دسترسی امن ریموت استفاده کنید",
+  "webui.allowRemoteUnavailable": "دسترسی ریموت موقتاً در دسترس نیست زیرا بک‌اند محلی احراز هویت را الزام نمی‌کند. از نشانی محلی روی همین رایانه استفاده کنید.",
   "webui.viewGuide": "مشاهده راهنما",
   "webui.accessInfo": "آدرس‌های دسترسی",
   "webui.localUrl": "آدرس محلی",

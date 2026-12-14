@@ -33,6 +33,38 @@ export type StaticServerHandle = {
 
 const DEFAULT_PORT = 25808;
 
+export const REMOTE_WEBUI_REQUIRES_AUTH_MESSAGE =
+  'Remote WebUI requires an authenticated backend; Local mode can only be served on loopback';
+
+/** Refuse a remote listener unless the backend actually enforces authentication. */
+async function assertRemoteBackendRequiresAuth(backendPort: number): Promise<void> {
+  const message = REMOTE_WEBUI_REQUIRES_AUTH_MESSAGE;
+  let response: Response;
+  try {
+    // Do not send cookies, runtime tokens or any other local credentials.
+    response = await fetch(`http://127.0.0.1:${backendPort}/api/settings/client`, {
+      credentials: 'omit',
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch (error) {
+    throw new Error(message, { cause: error });
+  }
+  if (![401, 403].includes(response.status) || !response.headers.get('content-type')?.includes('application/json')) {
+    await response.body?.cancel().catch(() => {});
+    throw new Error(message);
+  }
+  let body: { success?: unknown; code?: unknown };
+  try {
+    body = (await response.json()) as { success?: unknown; code?: unknown };
+  } catch (error) {
+    throw new Error(message, { cause: error });
+  }
+  if (body.success !== false || !['UNAUTHORIZED', 'FORBIDDEN', 'USER_CONTEXT_REQUIRED'].includes(String(body.code))) {
+    throw new Error(message);
+  }
+}
+
 // Ranges that are non-internal IPv4 yet never a reachable LAN address, so we
 // must never advertise them as the WebUI access URL even when they are the only
 // non-loopback interface present:
@@ -162,6 +194,7 @@ function peekWsRoute(buf: Buffer): boolean | null {
 export async function startStaticServer(opts: StaticServerOptions): Promise<StaticServerHandle> {
   const port = opts.port ?? DEFAULT_PORT;
   const allowRemote = opts.allowRemote === true;
+  if (allowRemote) await assertRemoteBackendRequiresAuth(opts.backendPort);
   const host = allowRemote ? '0.0.0.0' : '127.0.0.1';
 
   // The HTTP server listens only on loopback — user traffic hits the outer

@@ -14,6 +14,7 @@
  * has no way to start a WebUI wrapper around itself.
  */
 
+import { REMOTE_WEBUI_REQUIRES_AUTH_MESSAGE } from '@aionui/web-host';
 import { ipcBridge } from '@/common';
 import {
   startDesktopWebUI,
@@ -84,6 +85,9 @@ export function initWebuiBridge(): void {
   });
 
   ipcBridge.webui.start.provider(async (params) => {
+    if (params?.allowRemote === true) {
+      throw new Error(REMOTE_WEBUI_REQUIRES_AUTH_MESSAGE);
+    }
     await maybeSeedInitialPassword();
     const handle = await startDesktopWebUI({
       port: params?.port,

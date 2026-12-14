@@ -489,6 +489,7 @@
   "webui.portDesc": "WebUI サービスのリスニングポート",
   "webui.allowRemote": "リモートアクセスを許可",
   "webui.allowRemoteDesc": "リモートソフト/サーバーで安全にリモートアクセス",
+  "webui.allowRemoteUnavailable": "ローカルバックエンドが認証を強制していないため、リモートアクセスは一時的に利用できません。このコンピューターのローカルアドレスを使用してください。",
   "webui.viewGuide": "ガイドを見る",
   "webui.accessInfo": "アクセスURL",
   "webui.localUrl": "ローカルURL",

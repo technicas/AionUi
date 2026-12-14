@@ -489,6 +489,7 @@
   "webui.portDesc": "WebUI 서비스 리스닝 포트",
   "webui.allowRemote": "원격 접근 허용",
   "webui.allowRemoteDesc": "원격 소프트웨어/서버로 안전한 원격 접근",
+  "webui.allowRemoteUnavailable": "로컬 백엔드가 인증을 강제하지 않아 원격 접근을 일시적으로 사용할 수 없습니다. 이 컴퓨터의 로컬 주소를 사용하세요.",
   "webui.viewGuide": "가이드 보기",
   "webui.accessInfo": "접근 URL",
   "webui.localUrl": "로컬 URL",

@@ -498,6 +498,7 @@
   "webui.portDesc": "WebUI 服务监听端口",
   "webui.allowRemote": "允许远程访问",
   "webui.allowRemoteDesc": "使用远程软件/服务器可安全远程访问",
+  "webui.allowRemoteUnavailable": "远程访问暂不可用：本地后端未启用鉴权，请使用本机访问地址。",
   "webui.viewGuide": "查看方式",
   "webui.accessInfo": "访问地址",
   "webui.localUrl": "本地地址",

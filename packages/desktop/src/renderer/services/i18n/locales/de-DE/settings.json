@@ -479,6 +479,7 @@
   "webui.portDesc": "WebUI-Dienst-Abhörport",
   "webui.allowRemote": "Remote-Zugriff erlauben",
   "webui.allowRemoteDesc": "Remote-Software/Server für sicheren Remote-Zugriff verwenden",
+  "webui.allowRemoteUnavailable": "Remote-Zugriff ist vorübergehend nicht verfügbar, da das lokale Backend keine Authentifizierung erzwingt. Bitte die lokale Adresse auf diesem Computer verwenden.",
   "webui.viewGuide": "Anleitung anzeigen",
   "webui.accessInfo": "Zugangs-URLs",
   "webui.localUrl": "Lokale URL",
