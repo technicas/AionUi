@@ -47,6 +47,7 @@ describe('AuthContext logout CSRF', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.resetModules();
+    delete (window as ElectronWindow).__backendPort;
     document.cookie = 'aionui-csrf-token=; Max-Age=0; path=/';
   });
 
@@ -55,6 +56,7 @@ describe('AuthContext logout CSRF', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.resetModules();
+    delete (window as ElectronWindow).__backendPort;
     (window as ElectronWindow).electronAPI = savedElectronApi;
     document.cookie = 'aionui-csrf-token=; Max-Age=0; path=/';
   });
@@ -133,6 +135,137 @@ describe('AuthContext logout CSRF', () => {
     expect(init.headers ?? {}).not.toHaveProperty('x-csrf-token');
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('403'));
     expect(screen.getByTestId('user')).toHaveTextContent('none');
+  });
+
+  it('refreshes once and retries logout with the rotated CSRF token after a 401', async () => {
+    delete (window as ElectronWindow).electronAPI;
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    document.cookie = 'aionui-csrf-token=initial-token; path=/';
+    const logoutTokens: string[] = [];
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/auth/user') {
+        return jsonResponse(200, { success: true, user: { id: 'u1', username: 'admin' } });
+      }
+      if (url === '/api/auth/refresh') {
+        document.cookie = 'aionui-csrf-token=rotated-token; path=/';
+        return jsonResponse(200, { success: true });
+      }
+      if (url === '/logout') {
+        const headers = (init?.headers ?? {}) as Record<string, string>;
+        logoutTokens.push(headers['x-csrf-token'] ?? '');
+        if (logoutTokens.length === 1) {
+          return jsonResponse(401, { success: false, error: 'Authentication required', code: 'UNAUTHORIZED' });
+        }
+        return jsonResponse(200, { success: true });
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { AuthProvider, useAuth } = await import('@/renderer/hooks/context/AuthContext');
+    const Harness = makeHarness(useAuth);
+    render(
+      <AuthProvider>
+        <Harness />
+      </AuthProvider>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'logout' }));
+
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'));
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
+      '/api/auth/user',
+      '/logout',
+      '/api/auth/refresh',
+      '/logout',
+    ]);
+    expect(logoutTokens).toEqual(['initial-token', 'rotated-token']);
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  it('does not retry logout when refresh fails on 401 and logs that the server session may persist', async () => {
+    delete (window as ElectronWindow).electronAPI;
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    document.cookie = 'aionui-csrf-token=initial-token; path=/';
+    let logoutCalls = 0;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/auth/user') {
+        return jsonResponse(200, { success: true, user: { id: 'u1', username: 'admin' } });
+      }
+      if (url === '/logout') {
+        logoutCalls += 1;
+        return jsonResponse(401, { success: false, error: 'Authentication required', code: 'UNAUTHORIZED' });
+      }
+      if (url === '/api/auth/refresh') {
+        return jsonResponse(401, { success: false, error: 'Invalid refresh token', code: 'UNAUTHORIZED' });
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { AuthProvider, useAuth } = await import('@/renderer/hooks/context/AuthContext');
+    const Harness = makeHarness(useAuth);
+    render(
+      <AuthProvider>
+        <Harness />
+      </AuthProvider>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'logout' }));
+
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'));
+    expect(logoutCalls).toBe(1);
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/auth/user', '/logout', '/api/auth/refresh']);
+    const output = consoleError.mock.calls.map((args) => args.map(String).join(' ')).join('\n');
+    expect(output).toContain('401');
+    expect(output).toMatch(/server session may still be active/i);
+  });
+
+  it('logs the terminal status when the post-refresh logout retry still fails', async () => {
+    delete (window as ElectronWindow).electronAPI;
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    document.cookie = 'aionui-csrf-token=initial-token; path=/';
+    let logoutCalls = 0;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/auth/user') {
+        return jsonResponse(200, { success: true, user: { id: 'u1', username: 'admin' } });
+      }
+      if (url === '/api/auth/refresh') {
+        document.cookie = 'aionui-csrf-token=rotated-token; path=/';
+        return jsonResponse(200, { success: true });
+      }
+      if (url === '/logout') {
+        logoutCalls += 1;
+        if (logoutCalls === 1) {
+          return jsonResponse(401, { success: false, error: 'Authentication required', code: 'UNAUTHORIZED' });
+        }
+        return jsonResponse(403, { success: false, error: 'CSRF token validation failed', code: 'CSRF_INVALID' });
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { AuthProvider, useAuth } = await import('@/renderer/hooks/context/AuthContext');
+    const Harness = makeHarness(useAuth);
+    render(
+      <AuthProvider>
+        <Harness />
+      </AuthProvider>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'logout' }));
+
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'));
+    expect(logoutCalls).toBe(2);
+    const output = consoleError.mock.calls.map((args) => args.map(String).join(' ')).join('\n');
+    expect(output).toContain('403');
+    expect(output).toMatch(/server session may still be active/i);
   });
 
   it('keeps desktop/local logout local-only without fetch', async () => {

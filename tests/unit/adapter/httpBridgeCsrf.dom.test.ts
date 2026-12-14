@@ -12,15 +12,19 @@ import { BackendHttpError, httpPost, httpRequest, resolveCoreCsrfToken } from '@
 
 const CSRF_COOKIE = 'aionui-csrf-token';
 
+type WindowWithPort = { __backendPort?: number };
+
 describe('Core CSRF double-submit transport', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    delete (window as WindowWithPort).__backendPort;
     document.cookie = `${CSRF_COOKIE}=; Max-Age=0; path=/`;
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    delete (window as WindowWithPort).__backendPort;
     document.cookie = `${CSRF_COOKIE}=; Max-Age=0; path=/`;
   });
 
@@ -29,6 +33,11 @@ describe('Core CSRF double-submit transport', () => {
     document.cookie = `${CSRF_COOKIE}=csrf-token-123; path=/`;
 
     expect(resolveCoreCsrfToken()).toBe('csrf-token-123');
+  });
+
+  it('returns the raw cookie value without URL-decoding (Core compares raw cookie to header)', () => {
+    document.cookie = `${CSRF_COOKIE}=abc%2Fdef; path=/`;
+    expect(resolveCoreCsrfToken()).toBe('abc%2Fdef');
   });
 
   it('returns an empty string when the cookie is absent or value empty', () => {
@@ -63,6 +72,44 @@ describe('Core CSRF double-submit transport', () => {
       'x-csrf-token': 'csrf-token-123',
     });
     expect(init.body).toBe(JSON.stringify({ currentPassword: 'OldPass123', newPassword: 'NewPass123' }));
+  });
+
+  it('does not attach x-csrf-token to safe GET requests even when the cookie exists', async () => {
+    document.cookie = `${CSRF_COOKIE}=csrf-token-123; path=/`;
+    const fetchSpy = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { ok: true } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchSpy);
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+
+    await httpRequest('GET', '/api/settings/client');
+
+    const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(init.credentials).toBe('include');
+    expect(init.headers ?? {}).not.toHaveProperty('x-csrf-token');
+  });
+
+  it('keeps default same-origin credentials (not include) for cross-origin Electron renderer requests', async () => {
+    // Electron renderer: window.__backendPort is set and the page origin differs
+    // from http://127.0.0.1:<port> (local AionCore CORS does not allow credentials).
+    (window as WindowWithPort).__backendPort = 13400;
+    const fetchSpy = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { ok: true } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchSpy);
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+
+    await httpRequest('POST', '/api/x', { a: 1 });
+
+    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('http://127.0.0.1:13400/api/x');
+    expect(init.credentials).toBe('same-origin');
   });
 
   it('omits x-csrf-token but still sends credentials include when the cookie is absent', async () => {

@@ -279,25 +279,40 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
       return;
     }
 
-    try {
+    const sendLogout = (): Promise<Response> => {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       // AionCore csrf_middleware does not exempt POST /logout: echo the
       // non-HttpOnly aionui-csrf-token cookie in x-csrf-token to avoid 403.
+      // Re-read the cookie on every attempt in case refresh rotated it.
       const csrfToken = resolveCoreCsrfToken();
       if (csrfToken) {
         headers['x-csrf-token'] = csrfToken;
       }
-      const response = await fetch('/logout', {
+      return fetch('/logout', {
         method: 'POST',
         headers,
         credentials: 'include',
         body: JSON.stringify(withCsrfToken({})),
       });
+    };
+
+    try {
+      let response = await sendLogout();
+      if (response.status === 401) {
+        // Expired access token: auth_middleware rejected before logout_handler
+        // ran (cookies not cleared/blacklisted). Refresh once, then retry.
+        const refreshed = await refreshSession();
+        if (refreshed) {
+          response = await sendLogout();
+        }
+      }
       if (!response.ok) {
-        console.error(`Logout request failed with status ${response.status}`);
+        console.error(
+          `Logout was not confirmed by the server (status ${response.status}); the server session may still be active. Reload the page or clear site data to finish signing out.`
+        );
       }
     } catch (error) {
-      console.error('Logout request failed:', error);
+      console.error('Logout request failed; the server session may still be active:', error);
     } finally {
       setUser(null);
       setStatus('unauthenticated');

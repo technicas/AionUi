@@ -242,23 +242,51 @@ export function resolveCoreCsrfToken(): string {
     return '';
   }
   if (typeof cookieString !== 'string') return '';
-  const prefix = `${CSRF_COOKIE_NAME}=`;
   for (const part of cookieString.split(';')) {
     const entry = part.trim();
-    if (!entry.startsWith(prefix)) continue;
-    const rawValue = entry.slice(prefix.length).trim();
-    if (!rawValue) return '';
-    try {
-      return decodeURIComponent(rawValue);
-    } catch {
-      return rawValue;
-    }
+    const eq = entry.indexOf('=');
+    if (eq <= 0) continue;
+    if (entry.slice(0, eq).trim() !== CSRF_COOKIE_NAME) continue;
+    const rawValue = entry.slice(eq + 1).trim();
+    // AionCore compares the raw cookie value to the header value and emits
+    // 64-char hex; do not URL-decode (decoding a '%' would mismatch).
+    if (rawValue) return rawValue;
   }
   return '';
 }
 
+const CSRF_PROTECTED_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
 function hasCsrfHeader(headers: Record<string, string>): boolean {
   return Object.keys(headers).some((name) => name.toLowerCase() === CSRF_HEADER_NAME);
+}
+
+function deleteCsrfHeader(headers: Record<string, string>): void {
+  for (const name of Object.keys(headers)) {
+    if (name.toLowerCase() === CSRF_HEADER_NAME) delete headers[name];
+  }
+}
+
+/**
+ * Send cookies only when the request is same-origin:
+ * - WebUI browser mode serves the SPA from the same origin (relative URLs) and
+ *   needs the session + CSRF cookies.
+ * - Electron renderers call the local AionCore cross-origin (dev localhost:5173
+ *   / packaged file:// -> http://127.0.0.1:<port>), whose local-mode CORS uses
+ *   `Access-Control-Allow-Origin: *` without credentials; `include` would make
+ *   Chromium reject every API response. Any same-origin target still qualifies.
+ */
+function shouldIncludeCredentials(url: string): boolean {
+  if (isWebUiBrowserMode()) return true;
+  if (typeof window === 'undefined') return false;
+  try {
+    const location = (window as Window & { location?: { origin?: string; href?: string } }).location;
+    const pageOrigin = location?.origin ?? (location?.href ? new URL(location.href).origin : undefined);
+    if (!pageOrigin || pageOrigin === 'null') return false;
+    return new URL(url, pageOrigin).origin === pageOrigin;
+  } catch {
+    return false;
+  }
 }
 
 function sendHttpRequest(
@@ -273,9 +301,7 @@ function sendHttpRequest(
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
-    // Send the session cookie in WebUI browser mode and cross-origin Electron
-    // contexts (AionCore uses cookie-borne auth + CSRF double-submit).
-    credentials: 'include',
+    credentials: shouldIncludeCredentials(url) ? 'include' : 'same-origin',
     signal,
   });
 }
@@ -296,14 +322,20 @@ export async function httpRequest<T>(
     Object.assign(headers, options.headers);
   }
 
-  const attachCsrfHeader = (): void => {
-    if (hasCsrfHeader(headers)) return;
+  // Auto-attach CSRF only to state-changing methods (GET/HEAD/OPTIONS bypass
+  // AionCore's CSRF middleware and would trigger needless CORS preflights).
+  // A caller-provided header is preserved; auto-attached tokens are re-read from
+  // the cookie before a refresh replay so a rotated token is picked up.
+  const callerSuppliedCsrf = hasCsrfHeader(headers);
+  const syncCsrfHeader = (): void => {
+    if (callerSuppliedCsrf || !CSRF_PROTECTED_METHODS.has(method.toUpperCase())) return;
+    deleteCsrfHeader(headers);
     const token = resolveCoreCsrfToken();
     if (token) {
       headers[CSRF_HEADER_NAME] = token;
     }
   };
-  attachCsrfHeader();
+  syncCsrfHeader();
 
   console.debug(
     `[httpBridge] ${method} ${path}`,
@@ -326,7 +358,7 @@ export async function httpRequest<T>(
       const refreshed = await refreshSession();
       if (refreshed) {
         console.debug(`[httpBridge] session refreshed, replaying ${method} ${path}`);
-        attachCsrfHeader();
+        syncCsrfHeader();
         response = await sendHttpRequest(method, path, headers, body, controller?.signal);
       }
     }
