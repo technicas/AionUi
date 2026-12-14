@@ -31,12 +31,17 @@ export async function startWebHost(opts: WebHostOptions): Promise<WebHostHandle>
   // 1. Start backend (M4)
   let backendHandle;
   if (opts.backend.kind === 'ownBackend') {
+    if (opts.backend.local === false && !opts.backend.bootstrapSecret) {
+      throw new Error('bootstrapSecret is required when local=false');
+    }
     backendHandle = await startBackend({
       app: opts.app,
       resolveBackend: opts.backend.resolveBackend,
       dataDir: opts.dataDir,
       logDir: opts.logDir,
       dirs: opts.dirs,
+      local: opts.backend.local,
+      bootstrapSecret: opts.backend.bootstrapSecret,
     });
   } else {
     // useExistingBackend: create a fake handle

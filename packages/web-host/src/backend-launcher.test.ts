@@ -257,6 +257,22 @@ describe('buildSpawnEnv', () => {
     }
   });
 
+  it('strips an inherited AIONCORE_BOOTSTRAP_SECRET unless one is supplied', () => {
+    const prev = process.env.AIONCORE_BOOTSTRAP_SECRET;
+    process.env.AIONCORE_BOOTSTRAP_SECRET = 'inherited-secret';
+    try {
+      expect(buildSpawnEnv({ cacheDir: '/c', workDir: '/w', logDir: '/l' })).not.toHaveProperty(
+        'AIONCORE_BOOTSTRAP_SECRET'
+      );
+      const env = buildSpawnEnv({ cacheDir: '/c', workDir: '/w', logDir: '/l' }, 'launch-secret');
+      expect(env.AIONCORE_BOOTSTRAP_SECRET).toBe('launch-secret');
+      expect(env.AIONUI_CACHE_DIR).toBe('/c');
+    } finally {
+      if (prev === undefined) delete process.env.AIONCORE_BOOTSTRAP_SECRET;
+      else process.env.AIONCORE_BOOTSTRAP_SECRET = prev;
+    }
+  });
+
   it('strips PREBUILDS_ONLY and injects no dir vars when no dir config is provided', () => {
     const keys = ['PREBUILDS_ONLY', 'AIONUI_CACHE_DIR', 'AIONUI_WORK_DIR', 'AIONUI_LOG_DIR'] as const;
     const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
@@ -1549,6 +1565,86 @@ describe('BackendLifecycleManager crash restart', () => {
     });
 
     errorSpy.mockRestore();
+  });
+});
+
+describe('BackendLifecycleManager auth backend options', () => {
+  it('defaults to local mode and strips an inherited bootstrap secret from the child env', async () => {
+    const prev = process.env.AIONCORE_BOOTSTRAP_SECRET;
+    process.env.AIONCORE_BOOTSTRAP_SECRET = 'parent-secret';
+    const child = makeFakeChild();
+    vi.mocked(spawn).mockReturnValue(child as unknown as ChildProcess);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'));
+    try {
+      const mgr = new BackendLifecycleManager(APP_META, () => '/x');
+      const starting = mgr.start('/db');
+      emitListening(child, 55555);
+      await starting;
+      const [, args, options] = vi.mocked(spawn).mock.calls[0];
+      expect(args).toContain('--local');
+      expect(args.join(' ')).not.toContain('parent-secret');
+      expect((options as { env: NodeJS.ProcessEnv }).env).not.toHaveProperty('AIONCORE_BOOTSTRAP_SECRET');
+    } finally {
+      if (prev === undefined) delete process.env.AIONCORE_BOOTSTRAP_SECRET;
+      else process.env.AIONCORE_BOOTSTRAP_SECRET = prev;
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('starts an authenticated backend with the bootstrap secret only in its environment', async () => {
+    const secret = 'ab'.repeat(32);
+    const child = makeFakeChild();
+    vi.mocked(spawn).mockReturnValue(child as unknown as ChildProcess);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'));
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x', { local: false, bootstrapSecret: secret });
+    const starting = mgr.start('/db');
+    emitListening(child, 55555);
+    await starting;
+
+    const [, args, options] = vi.mocked(spawn).mock.calls[0];
+    expect(args).not.toContain('--local');
+    expect((options as { env: NodeJS.ProcessEnv }).env.AIONCORE_BOOTSTRAP_SECRET).toBe(secret);
+    expect(args.join(' ')).not.toContain(secret);
+    expect(JSON.stringify(logSpy.mock.calls)).not.toContain(secret);
+    logSpy.mockRestore();
+    fetchSpy.mockRestore();
+  });
+
+  it('rejects a local:false start without a bootstrap secret before spawning', async () => {
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x', { local: false });
+    await expect(mgr.start('/db')).rejects.toThrow(/bootstrapSecret/);
+    expect(vi.mocked(spawn)).not.toHaveBeenCalled();
+  });
+
+  it('reuses the local and bootstrap secret settings after a crash restart', async () => {
+    vi.useFakeTimers();
+    const child1 = makeFakeChild();
+    const child2 = makeFakeChild();
+    vi.mocked(spawn)
+      .mockReturnValueOnce(child1 as unknown as ChildProcess)
+      .mockReturnValueOnce(child2 as unknown as ChildProcess);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const secret = 'cd'.repeat(32);
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x', { local: false, bootstrapSecret: secret });
+    const starting = mgr.start('/db');
+    emitListening(child1, 55555);
+    await starting;
+    (child1 as unknown as EventEmitter).emit('exit', 1, null);
+    await vi.advanceTimersByTimeAsync(1000);
+    emitListening(child2, 55555);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(vi.mocked(spawn)).toHaveBeenCalledTimes(2);
+    const [, args, options] = vi.mocked(spawn).mock.calls[1];
+    expect(args).not.toContain('--local');
+    expect((options as { env: NodeJS.ProcessEnv }).env.AIONCORE_BOOTSTRAP_SECRET).toBe(secret);
+    expect(args.join(' ')).not.toContain(secret);
+    warnSpy.mockRestore();
+    fetchSpy.mockRestore();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 });
 

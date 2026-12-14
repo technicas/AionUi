@@ -97,6 +97,10 @@ export type BackendLaunchOptions = {
    * process.env and will likely report wrong/empty dirs.
    */
   dirs?: BackendDirConfig;
+  /** Desktop-only trusted access; false spawns an authenticated backend. */
+  local?: boolean;
+  /** Bootstrap secret passed to an authenticated backend via env only. */
+  bootstrapSecret?: string;
 };
 
 export type BackendHandle = {
@@ -223,20 +227,30 @@ export function buildSpawnArgs(config: SpawnConfig): string[] {
  * backend's `/api/system/info` matches what Electron main persists in
  * ProcessEnv('aionui.dir').
  */
-export function buildSpawnEnv(dirs?: BackendDirConfig): NodeJS.ProcessEnv {
+export function buildSpawnEnv(dirs?: BackendDirConfig, bootstrapSecret?: string): NodeJS.ProcessEnv {
   // PREBUILDS_ONLY protects the packaged Electron process's own node-gyp-build
   // natives (see desktop process/index.ts) and must stay scoped to it. Agent
   // CLIs spawned under aioncore (e.g. cursor-agent) ship natives under
   // build/Release only, and node-gyp-build skips that directory for any
   // non-empty value, aborting the agent before the ACP handshake (#4070).
-  const { PREBUILDS_ONLY: _prebuildsOnly, ...parentEnv } = process.env;
-  if (!dirs) return parentEnv;
-  return {
-    ...parentEnv,
-    AIONUI_CACHE_DIR: dirs.cacheDir,
-    AIONUI_WORK_DIR: dirs.workDir,
-    AIONUI_LOG_DIR: dirs.logDir,
-  };
+  //
+  // Drop any inherited bootstrap secret first; only the explicit per-launch
+  // secret for an authenticated backend may reach the child process.
+  const {
+    PREBUILDS_ONLY: _prebuildsOnly,
+    AIONCORE_BOOTSTRAP_SECRET: _inheritedBootstrapSecret,
+    ...parentEnv
+  } = process.env;
+  const env: NodeJS.ProcessEnv = { ...parentEnv };
+  if (dirs) {
+    env.AIONUI_CACHE_DIR = dirs.cacheDir;
+    env.AIONUI_WORK_DIR = dirs.workDir;
+    env.AIONUI_LOG_DIR = dirs.logDir;
+  }
+  if (bootstrapSecret) {
+    env.AIONCORE_BOOTSTRAP_SECRET = bootstrapSecret;
+  }
+  return env;
 }
 
 const AIONCORE_LISTENING_PREFIX = 'AIONCORE_LISTENING ';
@@ -514,11 +528,17 @@ export class BackendLifecycleManager {
   private restartWindowStart = 0;
   private readonly maxRestarts = 3;
   private readonly restartWindowMs = 60_000;
+  private readonly local: boolean;
+  private readonly bootstrapSecret?: string;
 
   constructor(
     private readonly appMeta: AppMetadata,
-    private readonly resolveBackend: BackendBinaryResolver
-  ) {}
+    private readonly resolveBackend: BackendBinaryResolver,
+    options: { local?: boolean; bootstrapSecret?: string } = {}
+  ) {
+    this.local = options.local ?? true;
+    this.bootstrapSecret = options.bootstrapSecret;
+  }
 
   get port(): number {
     return this._port;
@@ -557,6 +577,9 @@ export class BackendLifecycleManager {
     preferredPort?: number,
     launchFlags: BackendLaunchFlags = {}
   ): Promise<number> {
+    if (!this.local && !this.bootstrapSecret) {
+      throw new Error('bootstrapSecret is required when local=false');
+    }
     // Bounded retry loop for the transient "a peer aioncore already owns this
     // data directory" case (Sentry 135525166). The owning peer either finishes
     // startup and keeps running, or a crash-orphan self-exits and releases the
@@ -670,7 +693,7 @@ export class BackendLifecycleManager {
     const args = buildSpawnArgs({
       port: this._port,
       dbPath,
-      local: true,
+      local: this.local,
       parentPid: process.pid,
       logDir,
       workDir: dirs?.workDir,
@@ -694,7 +717,7 @@ export class BackendLifecycleManager {
     try {
       this.childProcess = spawn(binaryPath, args, {
         stdio: ['pipe', 'pipe', 'pipe'],
-        env: buildSpawnEnv(dirs),
+        env: buildSpawnEnv(dirs, this.local ? undefined : this.bootstrapSecret),
         cwd: dirs?.workDir ?? dbPath,
         detached: process.platform !== 'win32',
       });
@@ -1089,7 +1112,10 @@ export class BackendLifecycleManager {
  * directly to preserve current stop/port getter semantics).
  */
 export async function startBackend(opts: BackendLaunchOptions): Promise<BackendHandle> {
-  const manager = new BackendLifecycleManager(opts.app, opts.resolveBackend);
+  const manager = new BackendLifecycleManager(opts.app, opts.resolveBackend, {
+    local: opts.local,
+    bootstrapSecret: opts.bootstrapSecret,
+  });
   const dataDir = opts.dataDir ?? '';
   if (!dataDir) {
     throw new Error('startBackend: dataDir is required');

@@ -327,6 +327,150 @@ describe('static-server', () => {
     expect(json.path).toBe('/api/anything');
   });
 
+  it('strips local-trust and forwarding headers, overwrites x-forwarded-for, and keeps Host/auth/cookie/origin', async () => {
+    let seenHeaders: http.IncomingHttpHeaders = {};
+    const backend = await startMockBackend((req, res) => {
+      seenHeaders = req.headers;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end('{}');
+    });
+    stopBackend = backend.close;
+    handle = await startStaticServer({ staticDir, backendPort: backend.port, port: 0 });
+
+    const response = await new Promise<number>((resolve, reject) => {
+      const request = http.request(
+        {
+          host: '127.0.0.1',
+          port: handle!.port,
+          path: '/api/headers',
+          method: 'GET',
+          headers: {
+            host: 'lan.example:25808',
+            'x-aioncore-bootstrap-secret': 'leaked-bootstrap',
+            'x-aionui-runtime-token': 'leaked-runtime',
+            'x-aionui-user-id': 'spoofed-user',
+            'x-aionui-conversation-id': 'spoofed-conversation',
+            'x-forwarded-for': '203.0.113.9',
+            'x-real-ip': '203.0.113.9',
+            forwarded: 'for=203.0.113.9',
+            'x-forwarded-host': 'evil.example',
+            'x-forwarded-proto': 'https',
+            authorization: 'Bearer user-token',
+            cookie: 'aionui-session=abc',
+            origin: 'http://lan.example:25808',
+          },
+        },
+        (res) => {
+          res.resume();
+          res.on('end', () => resolve(res.statusCode ?? 0));
+        }
+      );
+      request.on('error', reject);
+      request.end();
+    });
+
+    expect(response).toBe(200);
+    for (const name of [
+      'x-aioncore-bootstrap-secret',
+      'x-aionui-runtime-token',
+      'x-aionui-user-id',
+      'x-aionui-conversation-id',
+      'x-real-ip',
+      'forwarded',
+      'x-forwarded-host',
+      'x-forwarded-proto',
+    ]) {
+      expect(seenHeaders[name], name).toBeUndefined();
+    }
+    expect(seenHeaders['x-forwarded-for']).toBe('127.0.0.1');
+    expect(seenHeaders.host).toBe('lan.example:25808');
+    expect(seenHeaders.authorization).toBe('Bearer user-token');
+    expect(seenHeaders.cookie).toBe('aionui-session=abc');
+    expect(seenHeaders.origin).toBe('http://lan.example:25808');
+  });
+
+  it.each(['/ws', '/api/stt/stream'])(
+    'rejects a %s upgrade carrying a forbidden header with 403 and never splices to the backend',
+    async (path) => {
+      let backendConnections = 0;
+      const backend = net.createServer((socket) => {
+        backendConnections += 1;
+        socket.destroy();
+      });
+      backend.listen(0, '127.0.0.1');
+      await once(backend, 'listening');
+      const backendPort = (backend.address() as AddressInfo).port;
+      stopBackend = () => new Promise<void>((resolve) => backend.close(() => resolve()));
+      handle = await startStaticServer({ staticDir, backendPort, port: 0 });
+
+      const { port: publicPort } = handle;
+      const response = await new Promise<string>((resolve, reject) => {
+        const sock = net.connect({ host: '127.0.0.1', port: publicPort }, () => {
+          sock.write(
+            `GET ${path} HTTP/1.1\r\n` +
+              `Host: 127.0.0.1:${publicPort}\r\n` +
+              'Upgrade: websocket\r\n' +
+              'Connection: Upgrade\r\n' +
+              'Sec-WebSocket-Version: 13\r\n' +
+              'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n' +
+              'x-aioncore-bootstrap-secret: leaked\r\n' +
+              '\r\n'
+          );
+        });
+        let buf = '';
+        sock.on('data', (chunk) => {
+          buf += chunk.toString('latin1');
+          if (buf.includes('\r\n\r\n')) {
+            sock.destroy();
+            resolve(buf);
+          }
+        });
+        sock.on('error', reject);
+        setTimeout(() => {
+          sock.destroy();
+          reject(new Error('timeout waiting for 403'));
+        }, 3000).unref();
+      });
+
+      expect(response).toMatch(/^HTTP\/1\.1 403/i);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(backendConnections).toBe(0);
+    }
+  );
+
+  it('bounds a WebSocket header block to 4096 bytes without splicing', async () => {
+    let backendConnections = 0;
+    const backend = net.createServer((socket) => {
+      backendConnections += 1;
+      socket.destroy();
+    });
+    backend.listen(0, '127.0.0.1');
+    await once(backend, 'listening');
+    const backendPort = (backend.address() as AddressInfo).port;
+    stopBackend = () => new Promise<void>((resolve) => backend.close(() => resolve()));
+    handle = await startStaticServer({ staticDir, backendPort, port: 0 });
+
+    const { port: publicPort } = handle;
+    const response = await new Promise<string>((resolve, reject) => {
+      const sock = net.connect({ host: '127.0.0.1', port: publicPort }, () => {
+        sock.write(`GET /ws HTTP/1.1\r\nHost: 127.0.0.1:${publicPort}\r\nX-Big: ${'a'.repeat(5000)}`);
+      });
+      let buf = '';
+      sock.on('data', (chunk) => {
+        buf += chunk.toString('latin1');
+      });
+      sock.on('close', () => resolve(buf));
+      sock.on('error', reject);
+      setTimeout(() => {
+        sock.destroy();
+        resolve(buf);
+      }, 3000).unref();
+    });
+
+    expect(response).toMatch(/^HTTP\/1\.1 431/i);
+    expect(backendConnections).toBe(0);
+  });
+
   it('/login reverse-proxies to backend (no local handler)', async () => {
     const backend = await startMockBackend((req, res) => {
       if (req.url === '/login' && req.method === 'POST') {

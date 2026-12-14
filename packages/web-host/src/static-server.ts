@@ -110,13 +110,50 @@ function getLanIP(): string | null {
   return pickLanIP(networkInterfaces());
 }
 
+const STRIPPED_CLIENT_HEADERS = new Set([
+  'x-aioncore-bootstrap-secret',
+  'x-aionui-runtime-token',
+  'x-aionui-user-id',
+  'x-aionui-conversation-id',
+  'x-forwarded-for',
+  'x-real-ip',
+  'forwarded',
+  'x-forwarded-host',
+  'x-forwarded-proto',
+]);
+
+function normalizeForwardedAddress(address: string | undefined): string | undefined {
+  if (!address) return undefined;
+  return address.startsWith('::ffff:') ? address.slice(7) : address;
+}
+
+function hasForbiddenUpgradeHeader(headerBlock: string): boolean {
+  const lines = headerBlock.split('\r\n');
+  for (let index = 1; index < lines.length; index += 1) {
+    const line = lines[index];
+    const colon = line.indexOf(':');
+    if (colon <= 0) continue;
+    const name = line.slice(0, colon).trim().toLowerCase();
+    if (STRIPPED_CLIENT_HEADERS.has(name)) return true;
+  }
+  return false;
+}
+
 function forwardToBackend(req: IncomingMessage, res: ServerResponse, backendPort: number): void {
+  const headers: http.OutgoingHttpHeaders = { ...req.headers };
+  for (const key of Object.keys(headers)) {
+    if (STRIPPED_CLIENT_HEADERS.has(key.toLowerCase())) delete headers[key];
+  }
+  const remoteAddress = normalizeForwardedAddress(req.socket.remoteAddress);
+  if (remoteAddress) headers['x-forwarded-for'] = remoteAddress;
   const options: http.RequestOptions = {
     hostname: '127.0.0.1',
     port: backendPort,
     path: req.url,
     method: req.method,
-    headers: { ...req.headers, host: `127.0.0.1:${backendPort}` },
+    // Keep the browser-visible Host for same-origin/CSRF checks; the TCP
+    // destination is already 127.0.0.1:backendPort.
+    headers,
   };
   const proxy = http.request(options, (proxyRes) => {
     res.writeHead(proxyRes.statusCode ?? 502, proxyRes.headers);
@@ -281,13 +318,39 @@ export async function startStaticServer(opts: StaticServerOptions): Promise<Stat
       client.removeListener('error', onEarlyError);
       client.removeListener('end', onEarlyEnd);
     };
+    const rejectUpgrade = (statusLine: string): void => {
+      cleanup();
+      client.once('error', () => {});
+      client.end(`${statusLine}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    };
     const onData = (chunk: Buffer): void => {
       peeked = Buffer.concat([peeked, chunk]);
       const decision = peekWsRoute(peeked);
       if (decision === null && peeked.length < PEEK_LIMIT_BYTES) return;
+      if (decision !== true) {
+        cleanup();
+        spliceToTcpEndpoint(client, internalPort, peeked);
+        return;
+      }
+      // Upgrades are spliced at TCP level, so buffer the full header block to
+      // reject local-trust / forwarding headers before the backend sees them.
+      const headerEnd = peeked.indexOf('\r\n\r\n');
+      if (headerEnd < 0) {
+        if (peeked.length > PEEK_LIMIT_BYTES) {
+          rejectUpgrade('HTTP/1.1 431 Request Header Fields Too Large');
+        }
+        return;
+      }
+      if (headerEnd + 4 > PEEK_LIMIT_BYTES) {
+        rejectUpgrade('HTTP/1.1 431 Request Header Fields Too Large');
+        return;
+      }
+      if (hasForbiddenUpgradeHeader(peeked.subarray(0, headerEnd).toString('latin1'))) {
+        rejectUpgrade('HTTP/1.1 403 Forbidden');
+        return;
+      }
       cleanup();
-      const target = decision === true ? opts.backendPort : internalPort;
-      spliceToTcpEndpoint(client, target, peeked);
+      spliceToTcpEndpoint(client, opts.backendPort, peeked);
     };
     const onEarlyError = (): void => {
       cleanup();

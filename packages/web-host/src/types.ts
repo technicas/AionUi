@@ -38,7 +38,16 @@ export type WebHostOptions = {
   dataDir?: string;
   logDir?: string;
   dirs?: BackendSystemDirs;
-  backend: { kind: 'ownBackend'; resolveBackend: BackendBinaryResolver } | { kind: 'useExistingBackend'; port: number };
+  backend:
+    | {
+        kind: 'ownBackend';
+        resolveBackend: BackendBinaryResolver;
+        /** Defaults to true (desktop local mode, unauthenticated). */
+        local?: boolean;
+        /** Required when local is false; passed to the backend via env only. */
+        bootstrapSecret?: string;
+      }
+    | { kind: 'useExistingBackend'; port: number };
 };
 
 /**
