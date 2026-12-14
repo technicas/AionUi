@@ -2012,7 +2012,19 @@ fixed（2026-12-14）：aionrs `6edbab0a3` 已随 v0.2.18（`9109ee0`）进入 A
 - **排队失败候选（H2，推断）**：成员 runtime 约束进 `Failed` 后，`work_coordinator` 将未终结 intent 终结并清队列（`coordinator.rs:1293-1337`），新入队被 `validate_enqueue_constraint` 以 `InvalidRequest("Team slot runtime failed...")` 拒绝（`:1724-1740`）；`Failed` 仅在 retry_failed attach 策略下可重试。`restart_agent_runtime`（`service.rs:2845-2960`）对 Dormant/Failed/SessionStopped member 返回 `RuntimeNotReady`（`:2862-2864,2892-2898`）。
 - **H3**：上游短语 `Queuing failed. Try again later or enter /model to switch models.` 在 AionUi/AionCore/aionrs 三仓 `rg` 均无命中（来源未验证，可能为上游前端文案或 Qoder CLI 输出）；#4343 的 409 更可能来自 config-options 或 restart 端点（上游 v0.2.2 的 `RuntimeNotReady` 也只在 restart 路径）。
 - 需补真机证据：① 409 完整响应体（`error_code`、`details.conversation_id`、`TEAM_MEMBER_RUNTIME_FAILED.reason` 是否出现）；② 触发接口（config-options POST/PUT、restart、send）；③ 失败前后 `MemberRuntimeSnapshot`（Ready/Attaching/Failed/Absent）与 `work_coordinator` constraint；④ `ACP task marked unhealthy...` 日志及 Qoder/ACP stderr；⑤ 客户端重试次数/间隔。
-- 修复方向（候选，待样本确认）：① ACP eviction 时同步 `MemberRuntimeRegistry`（标 Failed/可重建）或 config-options/set_config_option 入口补 `ensure_session_inner` / task 重建；② 区分「运行时确实未就绪」与「task 被 evict 可自愈」的 409，避免 `/model` 持续失败；③ 若确认 H2，Failed 约束下入队给出可恢复提示/允许触发 retry；④ 给 attach/ready/snapshot 补 info 级结构化日志。状态保持 open。
+- 修复方向（候选背景）：① ACP eviction 时同步 `MemberRuntimeRegistry`（标 Failed/可重建）或 config-options/set_config_option 入口补 `ensure_session_inner` / task 重建；② 区分「运行时确实未就绪」与「task 被 evict 可自愈」的 409，避免 `/model` 持续失败；③ 若确认 H2，Failed 约束下入队给出可恢复提示/允许触发 retry；④ 给 attach/ready/snapshot 补 info 级结构化日志。状态保持 open。
+- **修复设计（P5-429 定稿，方案 B：入口 preflight 轻量版，待后端实施；详述 [bugs/BUG-074.md](./bugs/BUG-074.md)）**：
+  - 范围：仅改 `crates/aionui-team/src/service.rs` 的 `get_conversation_config_options`（`:2049-2068`）与 `set_conversation_config_option`（`:2070-2147`）；在 `member_runtime_is_starting` 判断处新增 helper `ensure_member_runtime_consistent_for_config`；无新错误码/schema/API 变更，不选 A（全量 ensure 阻塞）、C（跨层 evict 回调）、D（adapter warmup 绕过 provisioner）、E（event_loop 失败分支）。
+  - 规则（按 `published_session(team_id)` 存在性 + `member_runtimes().snapshot(slot_id)` + `task_manager.get_task(conversation_id)`）：
+    1. 无已发布 session → `Ready`（无副作用）；
+    2. snapshot `Attaching`/`Removing` → `Repairing`（调用方返回现有 `TeamError::MemberRuntimeStarting` / `TEAM_MEMBER_RUNTIME_STARTING`）；
+    3. snapshot `Ready` 且 `get_task(conversation_id).is_none()` → `reserve_repair(slot_id)` + 广播 `Pending`（`broadcast_agent_runtime_status`）+ `spawn_attach_agent_process_bg(..., notify_leader=false)` → `Repairing`；
+    4. `Ready` 且 task 存在 → `Ready` 放行；`reserve_repair` 返回 `ReserveAttach::AlreadyReady` → `Ready`；`SessionStopped` → `RuntimeNotReady` 保持；
+    5. `Absent`（Dormant）/ `Failed` → 保持现状（不自动唤起）。
+  - TOCTOU 兜底：`conversation_port.get_config_options` / `set_config_option` 返回 `TeamError::RuntimeNotReady` 时再跑一次 helper；若 `Repairing` 返回 `MemberRuntimeStarting`，否则原样返回（兼容现有测试）；`set_config_option` 不提前持久化 model。
+  - 测试方案（`service.rs` 单测 7 条，后端实施时补）：① `config_options_repairs_evicted_ready_member`（Ready+无 task → Starting 并触发 repair）；② `Ready`+有 task 正常放行；③ `set_model` evict 后返回 Starting 且不提前持久化；④ Dormant 行为不变；⑤ TOCTOU mock `RuntimeNotReady` → 触发 repair 返回 Starting；⑥ 并发 GET 只发起一次 repair；⑦ 既有 `config_options_returns_snapshot_without_creating_team_session` 与 `config_options_reports_runtime_not_ready_for_member_conversation` 保持通过。
+  - 风险与边界：误杀（仅 Ready+task 缺失才 repair，Dormant/Failed/无 session 不唤起，活跃回合/Failed 约束不误触发）；重入（依赖 `reserve_repair` 原子转换，并发只 spawn 一次，失败走既有 Failed 发布）；BUG-048 交互（不动 `event_loop` 失败分支/投递重试，repair 不产生新投递/副作用，`notify_leader=false`）；**前端 GET 侧对 `TEAM_MEMBER_RUNTIME_STARTING` 的重试待确认**（需确认模型选择器/设置页是否自动重试，否则首次切模型需手动再试）。H2 排队失败/Failed 约束不在本设计范围。
+- 详情：见 [bugs/BUG-074.md](./bugs/BUG-074.md)（P5-434 建档）。
 
 <a id="bug-075"></a>
 
