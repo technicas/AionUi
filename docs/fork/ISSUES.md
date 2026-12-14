@@ -2959,8 +2959,9 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 
 **验证**
 
-- RED / GREEN 见提交记录。
-- 单测：`quitCleanup.test.ts` 全量通过。
+- 修复提交：`093394a50`（`fix(quit): destroy pet window in parallel with backend shutdown (BUG-114)`）；档案提交：`5dfd9b39a`。
+- RED：修复前 2 failed / 3 passed——首用例 `calls` 缺少 `destroy-pet`；「后端永不 resolve 时 pet 仍被销毁」`destroyPetWindow` 调用 0 次。
+- GREEN：`quitCleanup.test.ts` 5 passed；`bun x tsc --noEmit` exit 0；`bun run lint` exit 0（926 既定 warnings）；oxfmt 已跑。
 - 真机未验（MT-094）。
 
 **复发判据**
