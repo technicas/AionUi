@@ -15,6 +15,7 @@ type QuitCleanupDeps = {
   markExplicitQuit: () => void;
   destroyTray: () => void;
   disposeCronResumeListener: () => void;
+  runBeforeQuitHooks?: () => void;
   flushPendingWrites?: () => Promise<unknown>;
   stopBackend: () => Promise<void>;
   destroyPetWindow: () => Promise<void> | void;
@@ -66,6 +67,10 @@ async function runQuitCleanup(deps: QuitCleanupDeps): Promise<void> {
       .catch(() => {
         /* pet not initialized */
       });
+
+    // Persisters that schedule writes at quit time (e.g. debounced window
+    // bounds) must register them before the flush snapshot is taken.
+    deps.runBeforeQuitHooks?.();
 
     // The pending writes can use the backend; stopping it first loses them.
     if (deps.flushPendingWrites) {

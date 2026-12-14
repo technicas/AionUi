@@ -64,7 +64,7 @@ export const flushPersistedWrites = async (timeoutMs: number = DEFAULT_FLUSH_TIM
   }
 };
 
-const runBeforeQuitHooks = (): void => {
+const runAllBeforeQuitHooks = (): void => {
   for (const hook of beforeQuitHooks) {
     try {
       hook();
@@ -72,6 +72,25 @@ const runBeforeQuitHooks = (): void => {
       console.error('[AionUi] before-quit persistence hook failed:', error);
     }
   }
+};
+
+let hooksRanInCurrentEvent = false;
+let hookEventEpoch = 0;
+
+/**
+ * Run registered before-quit hooks at most once per before-quit event.
+ * Shared by quitCleanup (before its flush) and this module's own listener so
+ * the ordering of the two listeners does not matter; the dedupe flag resets in
+ * a microtask, allowing a later before-quit event to run the hooks again.
+ */
+export const runBeforeQuitHooks = (): void => {
+  if (hooksRanInCurrentEvent) return;
+  hooksRanInCurrentEvent = true;
+  const epoch = ++hookEventEpoch;
+  queueMicrotask(() => {
+    if (hookEventEpoch === epoch) hooksRanInCurrentEvent = false;
+  });
+  runAllBeforeQuitHooks();
 };
 
 // Drive a quit-time drain loop. Whenever writes are still pending — including
@@ -126,4 +145,6 @@ export const __resetPersistOnQuitForTests = (): void => {
   installed = false;
   flushing = false;
   abandoned = false;
+  hooksRanInCurrentEvent = false;
+  hookEventEpoch++;
 };

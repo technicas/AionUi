@@ -49,6 +49,42 @@ describe('installQuitCleanup', () => {
     expect(quitApp).toHaveBeenCalledTimes(1);
   });
 
+  it('runs before-quit persistence hooks before flushing pending writes', async () => {
+    let beforeQuitHandler: ((event: BeforeQuitEvent) => void) | undefined;
+    const calls: string[] = [];
+
+    installQuitCleanup({
+      onBeforeQuit: (handler) => {
+        beforeQuitHandler = handler;
+      },
+      quitApp: vi.fn(),
+      setIsQuitting: vi.fn(),
+      markExplicitQuit: vi.fn(),
+      destroyTray: vi.fn(),
+      disposeCronResumeListener: vi.fn(),
+      runBeforeQuitHooks: () => calls.push('hooks'),
+      flushPendingWrites: async () => {
+        calls.push('flush-start');
+        await Promise.resolve();
+        calls.push('flush-end');
+      },
+      stopBackend: async () => {
+        calls.push('stop-backend');
+      },
+      destroyPetWindow: vi.fn(),
+      logInfo: vi.fn(),
+      logWarn: vi.fn(),
+      logError: vi.fn(),
+    });
+
+    beforeQuitHandler?.({ preventDefault: vi.fn() });
+    await flushMicrotasks();
+
+    expect(calls.indexOf('hooks')).toBeGreaterThanOrEqual(0);
+    expect(calls.indexOf('hooks')).toBeLessThan(calls.indexOf('flush-start'));
+    expect(calls.indexOf('flush-end')).toBeLessThan(calls.indexOf('stop-backend'));
+  });
+
   it('destroys pet windows while pending writes are still flushing', async () => {
     let beforeQuitHandler: ((event: BeforeQuitEvent) => void) | undefined;
     let finishWrite: (() => void) | undefined;

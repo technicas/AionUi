@@ -27,7 +27,7 @@ import { startBackendOrExit } from './process/startup/backendStartup';
 import { assertStartupArchitectureCompatible } from './process/startup/architectureCompatibility';
 import { classifyBackendStartupFailure } from './process/startup/backendStartupFailure';
 import { installQuitCleanup } from './process/startup/quitCleanup';
-import { flushPersistedWrites } from './process/utils/persistOnQuit';
+import { flushPersistedWrites, runBeforeQuitHooks } from './process/utils/persistOnQuit';
 import { shouldRegisterBackendStartup } from './process/startup/singleInstanceGating';
 import { ProcessConfig } from './process/utils/initStorage';
 import type { BackendStartupFailureInfo } from './common/types/platform/electron';
@@ -1144,6 +1144,7 @@ installQuitCleanup({
   },
   // Stop aioncore subprocess — backend shutdown kills all agent children
   // transitively (no separate frontend workerTaskManager remains).
+  runBeforeQuitHooks,
   flushPendingWrites: flushPersistedWrites,
   stopBackend: () => backendManager.stop(),
   destroyPetWindow: async () => {

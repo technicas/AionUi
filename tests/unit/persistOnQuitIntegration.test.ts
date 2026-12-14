@@ -60,7 +60,13 @@ vi.mock('electron', () => ({
 }));
 
 import { app } from 'electron';
-import { __resetPersistOnQuitForTests, flushPersistedWrites, trackPersistedWrite } from '@/process/utils/persistOnQuit';
+import {
+  __resetPersistOnQuitForTests,
+  flushPersistedWrites,
+  registerBeforeQuitPersistence,
+  runBeforeQuitHooks,
+  trackPersistedWrite,
+} from '@/process/utils/persistOnQuit';
 import { installQuitCleanup } from '@/process/startup/quitCleanup';
 import { attachWindowBoundsPersistence, loadSavedWindowBounds } from '@/process/utils/windowBounds';
 
@@ -81,6 +87,7 @@ function setup(stopBackend: () => Promise<void> = async () => {}) {
     markExplicitQuit: vi.fn(),
     destroyTray: vi.fn(),
     disposeCronResumeListener: vi.fn(),
+    runBeforeQuitHooks,
     flushPendingWrites: flushPersistedWrites,
     stopBackend: stopBackendMock,
     destroyPetWindow: vi.fn(),
@@ -196,10 +203,37 @@ describe('quit persistence integration', () => {
     const record = fireBeforeQuit();
     expect(record.prevented).toBe(true);
     expect(persist).toHaveBeenCalledWith({ x: 12, y: 34, width: 1200, height: 800 });
+    await tick();
     expect(stopBackend).not.toHaveBeenCalled();
+    expect(quitEvents.some((event) => !event.prevented)).toBe(false);
 
     finishPersist?.();
     await vi.waitFor(() => expect(stopBackend).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(appQuit).toHaveBeenCalled());
+    expect(quitEvents.some((event) => !event.prevented)).toBe(true);
+  });
+
+  it('drains hook-registered writes before stopping the backend', async () => {
+    const { stopBackend } = setup();
+    let finishHookWrite: (() => void) | undefined;
+    let hookWrites = 0;
+    registerBeforeQuitPersistence(() => {
+      hookWrites += 1;
+      if (hookWrites > 1) return;
+      trackPersistedWrite(
+        new Promise<void>((resolve) => {
+          finishHookWrite = resolve;
+        })
+      );
+    });
+
+    fireBeforeQuit();
+    await tick();
+    expect(stopBackend).not.toHaveBeenCalled();
+    expect(quitEvents.some((event) => !event.prevented)).toBe(false);
+
+    finishHookWrite?.();
+    await vi.waitFor(() => expect(stopBackend).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(quitEvents.some((event) => !event.prevented)).toBe(true));
   });
 });
