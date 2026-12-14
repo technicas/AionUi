@@ -18,6 +18,8 @@
  * that script.
  */
 
+import { bootstrapSecretHeaders, parseResetPasswordPayload, type ResetPasswordPayload } from './bootstrapSecret.js';
+
 export type EnsureAdminPasswordDeps = {
   fetch: typeof fetch;
   log: (msg: string) => void;
@@ -39,16 +41,17 @@ export type EnsureAdminPasswordOptions = {
    * = `bun run resetpass`. Defaults to the packaged form.
    */
   resetCommand?: string;
+  /**
+   * Per-launch bootstrap secret for an authenticated (local:false) backend.
+   * When present, reset-password carries it in a header and the local-only
+   * internal users endpoint is not queried.
+   */
+  bootstrapSecret?: string;
 };
 
 type AuthStatus = {
   needs_setup?: boolean;
   data?: { needs_setup?: boolean };
-};
-
-type ResetPasswordResponse = {
-  data?: { new_password?: string };
-  new_password?: string;
 };
 
 type SystemUserResponse = {
@@ -103,6 +106,7 @@ export async function ensureAdminPassword(
   const intervalMs = opts.statusPollIntervalMs ?? 500;
   const resetCmd = opts.resetCommand ?? 'aionui-web resetpass';
   const base = `http://127.0.0.1:${opts.backendPort}`;
+  const authMode = Boolean(opts.bootstrapSecret);
 
   let status: AuthStatus;
   try {
@@ -115,24 +119,33 @@ export async function ensureAdminPassword(
   const needsSetup = status.needs_setup ?? status.data?.needs_setup ?? false;
 
   if (!needsSetup) {
-    const username = await fetchAdminUsername(deps, opts.backendPort);
+    const username = authMode ? 'admin' : await fetchAdminUsername(deps, opts.backendPort);
     deps.log(`[aionui-web] Log in with username "${username}". Forgot the password? Run \`${resetCmd}\`.`);
     return;
   }
 
   try {
-    const resetRes = await deps.fetch(`${base}/api/webui/reset-password`, { method: 'POST' });
+    const resetRes = await deps.fetch(`${base}/api/webui/reset-password`, {
+      method: 'POST',
+      headers: bootstrapSecretHeaders(opts.bootstrapSecret),
+    });
     if (!resetRes.ok) {
-      deps.warn(`[aionui-web] /api/webui/reset-password returned ${resetRes.status} — run \`${resetCmd}\``);
+      if (resetRes.status === 401 || resetRes.status === 403) {
+        deps.warn(
+          `[aionui-web] /api/webui/reset-password returned ${resetRes.status} — the backend may be older and not accept the bootstrap secret; upgrade aioncore with this release, or run \`${resetCmd}\` offline.`
+        );
+      } else {
+        deps.warn(`[aionui-web] /api/webui/reset-password returned ${resetRes.status} — run \`${resetCmd}\``);
+      }
       return;
     }
-    const payload = (await resetRes.json()) as ResetPasswordResponse;
-    const newPassword = payload.data?.new_password ?? payload.new_password;
+    const payload = parseResetPasswordPayload((await resetRes.json()) as ResetPasswordPayload);
+    const newPassword = payload.newPassword;
     if (!newPassword) {
       deps.warn(`[aionui-web] /api/webui/reset-password returned no new_password — run \`${resetCmd}\``);
       return;
     }
-    const username = await fetchAdminUsername(deps, opts.backendPort);
+    const username = payload.username ?? (authMode ? 'admin' : await fetchAdminUsername(deps, opts.backendPort));
     deps.log(`[aionui-web] Generated initial admin password: ${newPassword}`);
     deps.log(`[aionui-web] Log in with username "${username}" and change it from the UI.`);
   } catch (err) {

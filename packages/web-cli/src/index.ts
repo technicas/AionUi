@@ -6,6 +6,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openBrowserUrl, shouldAutoOpenBrowser } from './browser.js';
+import {
+  bootstrapSecretHeaders,
+  buildOwnBackendOptions,
+  generateBootstrapSecret,
+  parseResetPasswordPayload,
+  type ResetPasswordPayload,
+} from './bootstrapSecret.js';
 import { ensureAdminPassword } from './ensureAdminPassword.js';
 
 // tarball layout:
@@ -196,6 +203,9 @@ async function runStart(flags: Map<string, string | true>): Promise<void> {
     console.log('');
     console.log('Press Ctrl+C to stop.');
   } else {
+    // Per-launch bootstrap secret for the authenticated backend; it only
+    // travels to the child via env and to reset-password via header.
+    const bootstrapSecret = generateBootstrapSecret();
     const handle = await startWebHost({
       app: {
         version,
@@ -213,10 +223,7 @@ async function runStart(flags: Map<string, string | true>): Promise<void> {
         workDir: dataDir,
         logDir,
       },
-      backend: {
-        kind: 'ownBackend',
-        resolveBackend: () => backendBin,
-      },
+      backend: buildOwnBackendOptions(() => backendBin, bootstrapSecret),
     });
 
     currentHandle = handle;
@@ -230,7 +237,7 @@ async function runStart(flags: Map<string, string | true>): Promise<void> {
     // backend and print plaintext credentials. Failure must not abort startup —
     // the user can always fall back to running resetpass manually.
     await ensureAdminPassword(
-      { backendPort: handle.backendPort, resetCommand: RESET_COMMAND },
+      { backendPort: handle.backendPort, resetCommand: RESET_COMMAND, bootstrapSecret },
       {
         fetch: (...args) => fetch(...args),
         log: (msg) => console.log(msg),
@@ -291,6 +298,7 @@ async function runResetPassword(flags: Map<string, string | true>): Promise<void
 
   console.log(`[aionui-web] resetting admin password in ${dataDir}`);
 
+  const bootstrapSecret = generateBootstrapSecret();
   const handle = await startWebHost({
     app: {
       version,
@@ -307,7 +315,7 @@ async function runResetPassword(flags: Map<string, string | true>): Promise<void
     dataDir,
     logDir,
     dirs: { cacheDir: dataDir, workDir: dataDir, logDir },
-    backend: { kind: 'ownBackend', resolveBackend: () => backendBin },
+    backend: buildOwnBackendOptions(() => backendBin, bootstrapSecret),
   });
   currentHandle = handle;
 
@@ -334,18 +342,21 @@ async function runResetPassword(flags: Map<string, string | true>): Promise<void
 
     const res = await fetch(`http://127.0.0.1:${handle.backendPort}/api/webui/reset-password`, {
       method: 'POST',
+      headers: bootstrapSecretHeaders(bootstrapSecret),
     });
     if (!res.ok) {
-      console.error(`[aionui-web] /api/webui/reset-password returned ${res.status}`);
+      if (res.status === 401 || res.status === 403) {
+        console.error(
+          `[aionui-web] /api/webui/reset-password returned ${res.status} — the backend may be older and not accept the bootstrap secret; upgrade aioncore with this release.`
+        );
+      } else {
+        console.error(`[aionui-web] /api/webui/reset-password returned ${res.status}`);
+      }
       process.exit(1);
     }
-    const payload = (await res.json()) as {
-      data?: { new_password?: string; username?: string };
-      new_password?: string;
-      username?: string;
-    };
-    const newPassword = payload.data?.new_password ?? payload.new_password;
-    const username = payload.data?.username ?? payload.username ?? 'admin';
+    const payload = parseResetPasswordPayload((await res.json()) as ResetPasswordPayload);
+    const newPassword = payload.newPassword;
+    const username = payload.username ?? 'admin';
     if (!newPassword) {
       console.error('[aionui-web] reset-password response missing new_password');
       process.exit(1);

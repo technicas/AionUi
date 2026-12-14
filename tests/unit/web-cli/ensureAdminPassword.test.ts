@@ -232,4 +232,76 @@ describe('ensureAdminPassword', () => {
 
     expect(warns.some((w) => w.includes('bun run resetpass'))).toBe(true);
   });
+
+  it('sends the bootstrap secret header and trusts the reset username without internal user lookup', async () => {
+    const secret = 'a'.repeat(64);
+    const { deps, calls, logs, warns } = makeDeps({
+      handlers: [
+        () => mockResponse(200, { needs_setup: true }),
+        () => mockResponse(200, { data: { new_password: 'Pw', username: 'reset-admin' } }),
+      ],
+    });
+
+    await ensureAdminPassword({ backendPort: 25808, bootstrapSecret: secret }, deps);
+
+    expect(calls).toHaveLength(2);
+    expect(calls[1].url).toBe('http://127.0.0.1:25808/api/webui/reset-password');
+    expect(new Headers(calls[1].init?.headers).get('x-aioncore-bootstrap-secret')).toBe(secret);
+    expect(logs).toContain('[aionui-web] Generated initial admin password: Pw');
+    expect(logs.some((m) => m.includes('username "reset-admin"'))).toBe(true);
+    expect(warns).toEqual([]);
+    expect([...logs, ...warns].join('\n')).not.toContain(secret);
+  });
+
+  it('accepts a top-level username and falls back to admin in auth mode when absent', async () => {
+    const secret = 'b'.repeat(64);
+    const top = makeDeps({
+      handlers: [
+        () => mockResponse(200, { needs_setup: true }),
+        () => mockResponse(200, { new_password: 'Pw', username: 'top-user' }),
+      ],
+    });
+    await ensureAdminPassword({ backendPort: 25808, bootstrapSecret: secret }, top.deps);
+    expect(top.logs.some((m) => m.includes('username "top-user"'))).toBe(true);
+    expect(top.calls).toHaveLength(2);
+
+    const fallback = makeDeps({
+      handlers: [() => mockResponse(200, { needs_setup: true }), () => mockResponse(200, { new_password: 'Pw' })],
+    });
+    await ensureAdminPassword({ backendPort: 25808, bootstrapSecret: secret }, fallback.deps);
+    expect(fallback.logs.some((m) => m.includes('username "admin"'))).toBe(true);
+    expect(fallback.calls).toHaveLength(2);
+  });
+
+  it.each([401, 403])(
+    'explains an older backend or missing bootstrap support when reset-password returns %i',
+    async (status) => {
+      const secret = 'c'.repeat(64);
+      const { deps, warns, logs } = makeDeps({
+        handlers: [() => mockResponse(200, { needs_setup: true }), () => mockResponse(status, 'denied')],
+      });
+
+      await ensureAdminPassword({ backendPort: 25808, bootstrapSecret: secret }, deps);
+
+      const output = warns.join('\n');
+      expect(output).toContain(`/api/webui/reset-password returned ${status}`);
+      expect(output).toMatch(/bootstrap/i);
+      expect(output).toMatch(/older|upgrade/i);
+      expect(output).not.toContain(secret);
+      expect(logs).toEqual([]);
+    }
+  );
+
+  it('skips the local-only internal user lookup when already provisioned in auth mode', async () => {
+    const { deps, calls, logs, warns } = makeDeps({
+      handlers: [() => mockResponse(200, { needs_setup: false })],
+    });
+
+    await ensureAdminPassword({ backendPort: 25808, bootstrapSecret: 'd'.repeat(64) }, deps);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('http://127.0.0.1:25808/api/auth/status');
+    expect(logs.some((m) => m.includes('username "admin"'))).toBe(true);
+    expect(warns).toEqual([]);
+  });
 });

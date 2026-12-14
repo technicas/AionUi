@@ -9,8 +9,8 @@
  *
  * Env vars:
  *   AIONUI_PORT           : static server port (default 33000)
- *   AIONUI_HOST           : listen host; 0.0.0.0/--remote currently rejected (BUG-145 P0)
- *   AIONUI_ALLOW_REMOTE   : "1"/"true" to expose to LAN (currently rejected until P1 auth backend)
+ *   AIONUI_HOST           : listen host; 0.0.0.0 implies --remote
+ *   AIONUI_ALLOW_REMOTE   : "1"/"true" to expose to LAN (authenticated backend)
  *   AIONUI_DATA_DIR       : override userData path (default Electron-compatible)
  *   AIONUI_LOG_DIR        : override log dir (default <dataDir>/logs)
  *   AIONUI_STATIC_DIR     : override static dir (default out/renderer)
@@ -26,6 +26,13 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { startWebHost } from '@aionui/web-host';
 import { openBrowserUrl, shouldAutoOpenBrowser } from '../packages/web-cli/src/browser.js';
+import {
+  bootstrapSecretHeaders,
+  buildOwnBackendOptions,
+  generateBootstrapSecret,
+  parseResetPasswordPayload,
+  type ResetPasswordPayload,
+} from '../packages/web-cli/src/bootstrapSecret.js';
 
 // Aligned with packages/desktop/src/common/config/constants.ts WEBUI_DEFAULT_PORT.
 const DEFAULT_PORT = (() => {
@@ -183,35 +190,11 @@ function augmentPathWithNvm(): void {
   }
 }
 
-/**
- * Read the WebUI admin username from backend. Returns 'admin' as a best-effort
- * fallback — useful when the backend is unreachable or the SQLite users row
- * has not been seeded yet.
- */
-async function fetchAdminUsername(backendPort: number): Promise<string> {
-  try {
-    const res = await fetch(`http://127.0.0.1:${backendPort}/api/auth/internal/users/system`);
-    if (!res.ok) return 'admin';
-    const json = (await res.json()) as { data?: { username?: string } };
-    return json.data?.username || 'admin';
-  } catch {
-    return 'admin';
-  }
-}
-
 async function main(): Promise<void> {
   augmentPathWithNvm();
   runPackageIfNeeded();
   const port = resolvePort();
   const allowRemote = resolveAllowRemote();
-  if (allowRemote) {
-    // BUG-145 P0: web-host refuses remote binding while the backend runs in local
-    // (unauthenticated) mode. Fail fast before spawning the backend.
-    // TODO(BUG-145 P1): re-evaluate once the authenticated backend is available.
-    throw new Error(
-      `Remote WebUI is disabled until the backend enforces authentication (BUG-145). Use loopback with an SSH tunnel: ssh -L ${port}:127.0.0.1:${port} <user>@<host>`
-    );
-  }
   const autoOpenBrowser = shouldAutoOpenBrowser({
     allowRemote,
     env: process.env,
@@ -231,6 +214,7 @@ async function main(): Promise<void> {
   console.log('[webui] backend bin:', backendBin);
   console.log(`[webui] launching  : port=${port} allowRemote=${allowRemote}`);
 
+  const bootstrapSecret = generateBootstrapSecret();
   const handle = await startWebHost({
     app: {
       version: '0.0.0',
@@ -251,10 +235,7 @@ async function main(): Promise<void> {
       workDir: workDir,
       logDir,
     },
-    backend: {
-      kind: 'ownBackend',
-      resolveBackend: () => backendBin,
-    },
+    backend: buildOwnBackendOptions(() => backendBin, bootstrapSecret),
   });
 
   console.log('');
@@ -263,12 +244,9 @@ async function main(): Promise<void> {
   if (handle.networkUrl) console.log(`  Network: ${handle.networkUrl}`);
 
   // If SQLite has no admin yet (fresh install), seed one via backend and print
-  // the plaintext credentials. Mirrors webuiBridge.ts:maybeSeedInitialPassword
-  // for the Electron path — SQLite is now the single source of truth.
-  //
-  // Username is surfaced explicitly: legacy dev databases may have the seeded
-  // user as `system` instead of `admin`, and Electron users can rename it via
-  // Settings. Always read it from the backend rather than assuming a value.
+  // the plaintext credentials. The authenticated backend gates reset-password
+  // with the per-launch bootstrap secret; its response carries the username
+  // (older cores without that field fall back to `admin`).
   try {
     const statusRes = await fetch(`http://127.0.0.1:${handle.backendPort}/api/auth/status`);
     if (statusRes.ok) {
@@ -276,12 +254,21 @@ async function main(): Promise<void> {
       if (status.needs_setup === true) {
         const resetRes = await fetch(`http://127.0.0.1:${handle.backendPort}/api/webui/reset-password`, {
           method: 'POST',
+          headers: bootstrapSecretHeaders(bootstrapSecret),
         });
-        if (resetRes.ok) {
-          const payload = (await resetRes.json()) as { data?: { new_password?: string } };
-          const initialPassword = payload.data?.new_password;
+        if (!resetRes.ok) {
+          if (resetRes.status === 401 || resetRes.status === 403) {
+            console.warn(
+              `[webui] /api/webui/reset-password returned ${resetRes.status} — the backend may be older and not accept the bootstrap secret; upgrade aioncore with this release.`
+            );
+          } else {
+            console.warn(`[webui] /api/webui/reset-password returned ${resetRes.status}`);
+          }
+        } else {
+          const payload = parseResetPasswordPayload((await resetRes.json()) as ResetPasswordPayload);
+          const initialPassword = payload.newPassword;
           if (initialPassword) {
-            const adminUsername = await fetchAdminUsername(handle.backendPort);
+            const adminUsername = payload.username ?? 'admin';
             console.log('');
             console.log(`Initial admin username: ${adminUsername}`);
             console.log(`Initial admin password: ${initialPassword}`);
@@ -289,10 +276,10 @@ async function main(): Promise<void> {
           }
         }
       } else {
-        // Credentials already exist; just remind the user what username to use.
-        const adminUsername = await fetchAdminUsername(handle.backendPort);
+        // Credentials already exist. In auth mode the local-only internal users
+        // endpoint is unavailable, so use the default username.
         console.log('');
-        console.log(`Login username: ${adminUsername}`);
+        console.log('Login username: admin');
         console.log('(forgot the password? run `bun run resetpass` to generate a new one)');
       }
     }
