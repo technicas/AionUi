@@ -39,6 +39,25 @@
 | 2.2.2-fork.29 | 2026-12-13 | `a2d63a903` | `35c72719`    | AionUi `f4e151ec4..572042d19`（5 提交；本版新增 `d69b51540` 项目浏览器相对链接、`4892db1b8` BUG-110 台账、`572042d19` MT-090）+ 版本号提交；AionCore `e7dfad68..35c72719`（1 个测试提交）                                                                                                                                                 | `d47c3c3ffd03fbb70175bb5c643f264acc68916a60ad9cddeea6624efe80e6fd`（正式包，本地构建） |
 | 2.2.2-fork.30 | 2026-12-14 | `950705307` | `35c72719`    | AionUi `572042d19..5a0c9da26`（4 提交；本版新增 `502652d8d` 预览链接改新 tab、`5a0c9da26` BUG-110 台账）+ 版本号提交；AionCore 无新提交（bundle 复用 p192）                                                                                                                                                                               | `d7de1c4b06863a5017884832f36ad262bc55ecc47aa4abf9e6e59ab29d496990`（正式包，本地构建） |
 | 2.2.2-fork.31 | 2026-12-14 | `8525c6352` | `1b1473f8`    | AionUi `795ba857d..423e0ec52`（11 提交：BUG-111 多图预览箭头稠密索引修复 + 台账/MT-091、MT-077/089/090 真机通过记录、Agent 文档先行/发布一致性规则）+ 版本号提交；AionCore 无运行时提交（bundle 复用 p192）                                                                                                                               | `b89a9a702cc6a21bf683d9e9c482388b147ee8f5986c05e4c75c770a8804ce03`（正式包，本地构建） |
+| 2.2.2-fork.32 | 2026-12-15 | `46bd5f211` | `1b1473f8`    | AionUi `5fa191387..c35a051c0`（5 提交：BUG-112 附件无文字发送禁用+提示修复、websearch 格式化、MT-091 passed/BUG-111 verified、BUG-112 台账/MT-092、BUG-063 诊断档案）+ 版本号提交；AionCore 无运行时提交（bundle 复用 p192）                                                                                                              | `f0c810e67c1da12d900ddab970cd24ea9e4b96f1f82b8683cffe6d4e28c80eee`（正式包，本地构建） |
+
+## 2026-12-15
+
+### 03:37 正式包 2.2.2-fork.32（BUG-112 附件无文字发送修复）
+
+- 基线：代码基线 `c35a051c0` / 出包提交 `46bd5f211`（AionUi，本地，未推送）+ AionCore `1b1473f8`（构建开始时工作区干净；打包期间另一会话在 AionCore 工作区改动 5 个文件，未进入本包——bundle 复用 p192）
+- 内容（AionUi `5fa191387..c35a051c0`，5 提交）：
+  - `65aef806b` BUG-112：新会话页仅粘贴附件、无文字时禁用发送并显示 `guid.attachmentNeedsText` 提示（en `Type a message to send attachments` / zh `请先输入文字再发送附件`），`handleSend` 二次守卫不建空会话；无附件无文字仍可开始聊天；含 i18n 与测试
+  - `c8ba3731a` websearch 文件格式化（gate）；`2adb48fdc` MT-091 CUA passed、BUG-111 verified、建档 BUG-112；`f29d2189f` BUG-112 台账与 MT-092；`c35a051c0` BUG-063 诊断档案（保持 open，未改代码）
+- 版本：根 `package.json` → `2.2.2-fork.32`（提交 `46bd5f211`）
+- AionCore bundle：复用 p192（AionCore 无运行时提交，未重编；sha256 `4ad7433ff21d99349763a3624cb4a528d1d8f2dc18df0bd8e36e62013e3e6938`，100,641,280 B，aionrs v0.2.18）
+- 安装包：`D:\AionUi\.build\pack-out-p1160\AionUi-2.2.2-fork.32-win-x64.exe` 193,142,488 B
+- sha256：`f0c810e67c1da12d900ddab970cd24ea9e4b96f1f82b8683cffe6d4e28c80eee`
+- 迁移：45 个迁移文件（`ls crates/aionui-db/migrations/*.sql | wc -l`），本包无新增迁移
+- 包内验证（实际输出）：latest.yml → `2.2.2-fork.32`；主程序 FileVersion → `2.2.2-fork.32`（ProductVersion 2.2.2.0）；asar `package.json` → `name=AionUi version=2.2.2-fork.32`；asar 内 `attachmentNeedsText` ×8、en 提示 ×4、zh 提示 ×2；包内 aioncore sha256 与 p192 一致
+- 构建说明：首轮 WMI 构建（03:25:20 起，Vite 产物 03:25:49）在 electron-builder packaging 阶段因 TLS 失败（`Client network socket disconnected before secure TLS connection was established`，日志保留 `%TEMP%/aionui-fork32-nsis-attempt1.log`）；核对 electron-v37.10.3 缓存 zip 完好、代理端口可连、镜像站 200 后重试，WMI PID 53356，重试日志 `%TEMP%/aionui-fork32-nsis.log` 含 `✅ Build completed!`，完成标记 `aionui-fork32-nsis.exit` = `exit=0`，重试复用 Vite 产物（`Using cached Vite build output`），electron-builder 记录 `using cached artifact label=electron`，重试阶段约 5 分钟（app.asar 03:33:31、exit 03:37:39）
+- warning：首轮完整构建 3（含 Vite chunk 提示，与 fork.31 同为 3）；重试无 Vite 阶段 2
+- App：本轮未在构建前另存 `D:\AionUi\App` 快照（未核对 diff）；构建流程未包含任何对 App 的写入操作
 
 ## 2026-12-14
 
