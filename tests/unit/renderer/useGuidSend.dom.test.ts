@@ -8,6 +8,12 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IMcpServer } from '@/common/config/storage';
 import { useGuidSend, type GuidSendDeps } from '@/renderer/pages/guid/hooks/useGuidSend';
+import { uploadFileRef } from '@/common/types/chatFile';
+
+const messageMocks = vi.hoisted(() => ({
+  warning: vi.fn(),
+  error: vi.fn(),
+}));
 
 const createConversationInvokeMock = vi.fn();
 const swrMutateMock = vi.fn();
@@ -37,10 +43,7 @@ vi.mock('@/renderer/utils/workspace/workspaceHistory', () => ({
 }));
 
 vi.mock('@arco-design/web-react', () => ({
-  Message: {
-    warning: vi.fn(),
-    error: vi.fn(),
-  },
+  Message: messageMocks,
 }));
 
 const createDeps = (): GuidSendDeps => ({
@@ -76,10 +79,13 @@ const createDeps = (): GuidSendDeps => ({
 
 describe('useGuidSend', () => {
   beforeEach(() => {
+    sessionStorage.clear();
     createConversationInvokeMock.mockReset();
     createConversationInvokeMock.mockResolvedValue({ id: 'conv-1' });
     swrMutateMock.mockReset();
     swrMutateMock.mockResolvedValue(undefined);
+    messageMocks.warning.mockClear();
+    messageMocks.error.mockClear();
   });
 
   it('passes selected mode into assistant conversation overrides when creating a preset ACP conversation', async () => {
@@ -377,5 +383,51 @@ describe('useGuidSend', () => {
     expect(deps.navigate).toHaveBeenCalledWith('/conversation/conv-1');
     expect(setItemSpy).not.toHaveBeenCalledWith('aionrs_initial_message_conv-1', expect.anything());
     setItemSpy.mockRestore();
+  });
+
+  it.each([
+    { name: 'ACP', backend: 'claude', key: 'acp_initial_message_conv-1' },
+    { name: 'aionrs', backend: 'aionrs', key: 'aionrs_initial_message_conv-1' },
+  ])('blocks an attachment-only send on the $name path without creating a conversation', async ({ backend, key }) => {
+    const deps = createDeps();
+    deps.input = '   ';
+    deps.files = [uploadFileRef('/tmp/pasted.png')];
+    deps.selectedAssistantBackend = backend;
+    if (backend === 'aionrs') {
+      deps.current_model = { provider_id: 'openai', model: 'gemini-2.5-pro', use_model: 'gemini-2.5-pro' } as never;
+    }
+
+    const { result } = renderHook(() => useGuidSend(deps));
+
+    expect(result.current.isButtonDisabled).toBe(true);
+
+    await act(async () => {
+      await result.current.handleSend();
+    });
+
+    expect(createConversationInvokeMock).not.toHaveBeenCalled();
+    expect(deps.navigate).not.toHaveBeenCalled();
+    expect(messageMocks.warning).toHaveBeenCalledWith('Type a message to send attachments');
+    expect(sessionStorage.getItem(key)).toBeNull();
+  });
+
+  it('keeps sending when text and attachments are both present', async () => {
+    const deps = createDeps();
+    deps.input = 'hello';
+    deps.files = [uploadFileRef('/tmp/pasted.png')];
+
+    const { result } = renderHook(() => useGuidSend(deps));
+
+    expect(result.current.isButtonDisabled).toBe(false);
+
+    await act(async () => {
+      await result.current.handleSend();
+    });
+
+    expect(createConversationInvokeMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(sessionStorage.getItem('acp_initial_message_conv-1') ?? 'null')).toMatchObject({
+      input: 'hello',
+      files: deps.files,
+    });
   });
 });

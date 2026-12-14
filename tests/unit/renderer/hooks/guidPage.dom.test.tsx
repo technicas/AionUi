@@ -8,6 +8,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LayoutContext } from '@/renderer/hooks/context/LayoutContext';
+import { uploadFileRef } from '@/common/types/chatFile';
 
 const {
   modelSelectionMock,
@@ -676,6 +677,27 @@ describe('GuidPage', () => {
 
     // Restore shared mock state for later tests.
     sendMock.isButtonDisabled = false;
+  });
+
+  it('shows an attachment hint when files are attached without text', () => {
+    guidInputMock.input = '';
+    guidInputMock.files = [uploadFileRef('/tmp/pasted.png')];
+
+    render(<GuidPage />);
+
+    expect(capturedGuidInputCardProps.at(-1)?.attachmentHint).toBe('Type a message to send attachments');
+    guidInputMock.files = [];
+  });
+
+  it('does not show the attachment hint once text is present', () => {
+    guidInputMock.input = 'hello';
+    guidInputMock.files = [uploadFileRef('/tmp/pasted.png')];
+
+    render(<GuidPage />);
+
+    expect(capturedGuidInputCardProps.at(-1)?.attachmentHint).toBeUndefined();
+    guidInputMock.input = '';
+    guidInputMock.files = [];
   });
 });
 

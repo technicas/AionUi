@@ -6,6 +6,7 @@
     "create": "帮我做一个精美的个人主页网页，做好后直接打开给我看"
   },
   "selectAssistantHint": "选择一位助手开始任务",
+  "attachmentNeedsText": "请先输入文字再发送附件",
   "workspace": {
     "workInProject": "在项目中工作",
     "optional": "可选",

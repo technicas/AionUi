@@ -36,6 +36,8 @@ type GuidInputCardProps = {
   // Files
   files: string[];
   onRemoveFile: (path: string) => void;
+  /** Shown under the input when the current draft cannot be sent (BUG-112). */
+  attachmentHint?: string;
 
   // Action row
   actionRow: React.ReactNode;
@@ -64,6 +66,7 @@ const GuidInputCard: React.FC<GuidInputCardProps> = ({
   dragHandlers,
   files,
   onRemoveFile,
+  attachmentHint,
   actionRow,
   slashCommandMenu,
   workspaceDir,
@@ -147,6 +150,11 @@ const GuidInputCard: React.FC<GuidInputCardProps> = ({
           </div>
         )}
         <UploadProgressBar source='sendbox' />
+        {attachmentHint && (
+          <div className='mt-4px mb-8px text-12px text-t-secondary' role='status' data-testid='guid-attachment-hint'>
+            {attachmentHint}
+          </div>
+        )}
         {actionRow}
         {slashCommandMenu && <div className='absolute start-0 end-0 top-[calc(100%+4px)] z-70'>{slashCommandMenu}</div>}
       </div>

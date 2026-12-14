@@ -734,6 +734,11 @@ const GuidPage: React.FC = () => {
             dragHandlers={guidInput.dragHandlers}
             files={displayFilePaths}
             onRemoveFile={guidInput.handleRemoveFile}
+            attachmentHint={
+              guidInput.files.length > 0 && guidInput.input.trim().length === 0
+                ? t('guid.attachmentNeedsText', { defaultValue: 'Type a message to send attachments' })
+                : undefined
+            }
             actionRow={actionRowNode}
             slashCommandMenu={slashCommandMenuNode}
             workspaceDir={guidInput.dir}

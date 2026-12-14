@@ -1091,6 +1091,7 @@ export type I18nKey =
   | 'google.mode.autoGemini25Desc'
   | 'google.mode.autoGemini3Desc'
   | 'google.mode.manualDesc'
+  | 'guid.attachmentNeedsText'
   | 'guid.defaultPrompts.cleanup'
   | 'guid.defaultPrompts.create'
   | 'guid.defaultPrompts.understand'

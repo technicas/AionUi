@@ -104,6 +104,15 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
       return;
     }
 
+    // Attachments cannot be sent as an empty message: the backend rejects
+    // empty content before resolving files (`send_message_with_origin`). Keep
+    // the user on the Guid page with a clear hint instead of creating an empty
+    // conversation and silently dropping the files (BUG-112).
+    if (files.length > 0 && input.trim().length === 0) {
+      Message.warning(t('guid.attachmentNeedsText', { defaultValue: 'Type a message to send attachments' }));
+      return;
+    }
+
     const isCustomWorkspace = !!dir;
     const finalWorkspace = dir || '';
 
@@ -339,11 +348,11 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
     t,
   ]);
 
-  // Calculate button disabled state
   // Calculate button disabled state. Empty input is allowed once an assistant is
   // picked — that path creates an empty conversation ("start chat") rather than
-  // sending a message, so the gate only blocks while loading or with no assistant.
-  const isButtonDisabled = loading || !selectedAssistantId;
+  // sending a message, so the gate only blocks while loading, with no assistant,
+  // or with attachments but no text to send them with (BUG-112).
+  const isButtonDisabled = loading || !selectedAssistantId || (files.length > 0 && input.trim().length === 0);
 
   return {
     handleSend,
