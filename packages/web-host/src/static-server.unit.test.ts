@@ -1,10 +1,44 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promises as fs } from 'node:fs';
 import http from 'node:http';
+import net, { type AddressInfo, type Socket } from 'node:net';
+import { once } from 'node:events';
 import os from 'node:os';
 import path from 'node:path';
-import type { AddressInfo } from 'node:net';
 import { startStaticServer, type StaticServerHandle } from './static-server.js';
+
+// candidates let this run even if another local service owns one of the ports.
+async function availableBlockedPort(): Promise<number> {
+  for (const port of [10080, 6697, 6669, 6000]) {
+    const server = net.createServer();
+    const bound = await new Promise<boolean>((resolve) => {
+      server.once('error', () => resolve(false));
+      server.listen(port, '127.0.0.1', () => resolve(true));
+    });
+    if (bound) {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      return port;
+    }
+  }
+  throw new Error('No Fetch-blocked test port could be bound');
+}
+
+function forceOuterPort(blockedPort: number, everyAttempt = false): net.Server[] {
+  const originalListen = net.Server.prototype.listen;
+  const listeners: net.Server[] = [];
+  let forced = false;
+  vi.spyOn(net.Server.prototype, 'listen').mockImplementation(function (this: net.Server, ...args: unknown[]) {
+    if (!listeners.includes(this)) listeners.push(this);
+    // Keep the internal HTTP listener real and ephemeral. Only control the
+    // OS-selected port of the browser-facing TCP listener.
+    if (!(this instanceof http.Server) && args[0] === 0 && (!forced || everyAttempt)) {
+      args[0] = blockedPort;
+      forced = true;
+    }
+    return Reflect.apply(originalListen, this, args) as net.Server;
+  });
+  return listeners;
+}
 
 async function mkRendererFixture(): Promise<string> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ws-static-'));
@@ -36,6 +70,7 @@ describe('static-server', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     if (handle) {
       await handle.stop();
       handle = null;
@@ -45,6 +80,122 @@ describe('static-server', () => {
       stopBackend = null;
     }
     await fs.rm(staticDir, { recursive: true, force: true });
+  });
+
+  it('retries a Fetch-blocked ephemeral listener before advertising the WebUI URL', async () => {
+    const blockedPort = await availableBlockedPort();
+    forceOuterPort(blockedPort);
+    handle = await startStaticServer({ staticDir, backendPort: 1, port: 0 });
+
+    const response = await fetch(`${handle.localUrl}/`);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('<title>root</title>');
+    expect(handle.port).not.toBe(blockedPort);
+  });
+
+  it('bounds blocked ephemeral-port retries and closes every startup listener on failure', async () => {
+    const blockedPort = await availableBlockedPort();
+    const listeners = forceOuterPort(blockedPort, true);
+    await expect(
+      startStaticServer({ staticDir, backendPort: 1, port: 0 }).then((started) => {
+        handle = started;
+        return started;
+      })
+    ).rejects.toThrow('Failed to get a fetch-compatible WebUI port');
+    expect(listeners.every((server) => !server.listening)).toBe(true);
+  });
+
+  it('rejects an explicitly configured Fetch-blocked WebUI port', async () => {
+    await expect(
+      startStaticServer({ staticDir, backendPort: 1, port: 10080 }).then((started) => {
+        handle = started;
+        return started;
+      })
+    ).rejects.toThrow('WebUI port 10080 is blocked by Fetch');
+  });
+
+  it('destroys the upstream proxy request when the client disconnects', async () => {
+    const sockets = new Set<Socket>();
+    let resolveClosed: (() => void) | undefined;
+    const backendClosed = new Promise<void>((resolve) => {
+      resolveClosed = resolve;
+    });
+    const backend = http.createServer((req, _res) => {
+      req.on('close', () => resolveClosed?.());
+      req.socket.on('close', () => resolveClosed?.());
+      // never respond; the client will abort mid-request
+    });
+    backend.on('connection', (socket) => {
+      sockets.add(socket);
+      socket.on('close', () => sockets.delete(socket));
+    });
+    await new Promise<void>((resolve) => backend.listen(0, '127.0.0.1', () => resolve()));
+    const backendPort = (backend.address() as AddressInfo).port;
+    stopBackend = async () => {
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((resolve) => backend.close(() => resolve()));
+    };
+    handle = await startStaticServer({ staticDir, backendPort, port: 0 });
+
+    const client = http.request({ host: '127.0.0.1', port: handle.port, path: '/api/stream', method: 'GET' });
+    client.on('error', () => {});
+    client.end();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    client.destroy();
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const outcome = await Promise.race([
+        backendClosed.then(() => 'closed'),
+        new Promise<string>((resolve) => {
+          timer = setTimeout(() => resolve('timeout'), 1000);
+        }),
+      ]);
+      expect(outcome).toBe('closed');
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
+  it.each(['idle', 'websocket'])('bounds shutdown with an open %s connection', async (kind) => {
+    const backendSockets = new Set<Socket>();
+    const backend = net.createServer((socket) => {
+      backendSockets.add(socket);
+      socket.on('close', () => backendSockets.delete(socket));
+      socket.once('data', () =>
+        socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n')
+      );
+    });
+    backend.listen(0, '127.0.0.1');
+    await once(backend, 'listening');
+    const backendPort = (backend.address() as AddressInfo).port;
+    handle = await startStaticServer({ staticDir, backendPort, port: 0 });
+    const client = net.connect(handle.port, '127.0.0.1');
+    await once(client, 'connect');
+    if (kind === 'websocket') {
+      const response = once(client, 'data');
+      client.write('GET /ws HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
+      await response;
+    }
+    const stopping = handle.stop();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const outcome = await Promise.race([
+        stopping.then(() => 'stopped'),
+        new Promise<string>((resolve) => {
+          timer = setTimeout(() => resolve('timeout'), 1500);
+        }),
+      ]);
+      expect(outcome).toBe('stopped');
+      await expect(handle.stop()).resolves.toBeUndefined();
+    } finally {
+      clearTimeout(timer);
+      client.destroy();
+      for (const socket of backendSockets) socket.destroy();
+      await stopping;
+      await new Promise<void>((resolve) => backend.close(() => resolve()));
+      handle = null;
+    }
   });
 
   it('serves static index.html at /', async () => {

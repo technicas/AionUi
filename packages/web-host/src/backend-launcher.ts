@@ -11,7 +11,9 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { mkdirSync, statSync } from 'node:fs';
 import { connect, createServer, type Socket } from 'node:net';
+import { StringDecoder } from 'node:string_decoder';
 import { cleanupRegisteredAgentProcesses } from './agent-process-registry.js';
+import { FETCH_COMPATIBLE_PORT_MAX_ATTEMPTS, isFetchForbiddenPort } from './port-policy.js';
 import type { AppMetadata, BackendBinaryResolver } from './types.js';
 
 type BackendStatus = 'stopped' | 'starting' | 'running' | 'error';
@@ -237,14 +239,6 @@ export function buildSpawnEnv(dirs?: BackendDirConfig): NodeJS.ProcessEnv {
   };
 }
 
-const FETCH_FORBIDDEN_PORTS = new Set([
-  1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104, 109, 110,
-  111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465, 512, 513, 514, 515, 526, 530, 531, 532,
-  540, 548, 554, 556, 563, 587, 601, 636, 989, 990, 993, 995, 1719, 1720, 1723, 2049, 3659, 4045, 5060, 5061, 6000,
-  6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080,
-]);
-
-const FETCH_COMPATIBLE_PORT_MAX_ATTEMPTS = 50;
 const AIONCORE_LISTENING_PREFIX = 'AIONCORE_LISTENING ';
 // Bare, payload-less readiness marker emitted by aioncore once `axum::serve`
 // actually begins serving (see AionCore cmd_server.rs). Authoritative "ready"
@@ -265,10 +259,6 @@ const PEER_RETRY_BACKOFF_MS = [250, 500, 1000, 1500];
 
 function delayMs(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function isFetchForbiddenPort(port: number): boolean {
-  return FETCH_FORBIDDEN_PORTS.has(port);
 }
 
 export function findAvailablePort(
@@ -802,9 +792,14 @@ export class BackendLifecycleManager {
       }, BACKEND_PORT_REPORT_TIMEOUT_MS);
     });
 
+    const stdoutDecoder = new StringDecoder('utf8');
+    let pendingStdout = '';
     this.childProcess.stdout?.on('data', (data: Buffer) => {
       stdoutTail = appendOutputTail(stdoutTail, data);
-      for (const line of data.toString().split('\n')) {
+      pendingStdout += stdoutDecoder.write(data);
+      const lines = pendingStdout.split('\n');
+      pendingStdout = lines.pop() ?? '';
+      for (const line of lines) {
         const trimmed = line.trim();
         const port = parseAioncoreListeningPort(trimmed);
         if (port !== undefined) {
@@ -888,7 +883,6 @@ export class BackendLifecycleManager {
 
     startupSettled = true;
     this._status = 'running';
-    this.restartCount = 0;
     if (healthOrReady.kind === 'ready') {
       console.info(
         `[aioncore] ready signal received on port ${this._port}, elapsed_ms=${Date.now() - startupStartedAt}, data-dir: ${dbPath}`
@@ -1005,7 +999,6 @@ export class BackendLifecycleManager {
       if (this.childProcess !== childProcess || this._status !== 'starting') return;
       if (outcome.kind === 'health' && !outcome.health.ok) return;
       this._status = 'running';
-      this.restartCount = 0;
       const elapsedMs =
         outcome.kind === 'health'
           ? (outcome.health.diagnostics.healthCheckElapsedMs ?? Date.now() - startupStartedAt)

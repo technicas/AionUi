@@ -349,6 +349,43 @@ describe('findAvailablePort', () => {
 });
 
 describe('BackendLifecycleManager.start (success path)', () => {
+  it('reads listening and ready markers split across pipe chunks', async () => {
+    const child = makeFakeChild();
+    vi.mocked(spawn).mockReturnValue(child as unknown as ChildProcess);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'));
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x');
+    const starting = mgr.start('/db');
+    child.stdout?.emit('data', Buffer.from('log message\nAIONCORE_LIST'));
+    child.stdout?.emit('data', Buffer.from('ENING {"host":"127.0.0.1","port":55555}\r'));
+    child.stdout?.emit('data', Buffer.from('\nAIONCORE_RE'));
+    child.stdout?.emit('data', Buffer.from('ADY\n'));
+    const outcome = await Promise.race([
+      starting.then(() => 'resolved'),
+      new Promise<string>((resolve) => setTimeout(() => resolve('timeout'), 300)),
+    ]);
+    expect(outcome).toBe('resolved');
+    await expect(starting).resolves.toBe(55555);
+    expect(mgr.status).toBe('running');
+    fetchSpy.mockRestore();
+  });
+
+  it('decodes multi-byte UTF-8 log lines split across chunks', async () => {
+    const child = makeFakeChild();
+    vi.mocked(spawn).mockReturnValue(child as unknown as ChildProcess);
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'));
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x');
+    const starting = mgr.start('/db');
+    const bytes = Buffer.from('中文日志\nAIONCORE_LISTENING {"host":"127.0.0.1","port":55556}\n', 'utf8');
+    child.stdout?.emit('data', bytes.subarray(0, 2));
+    child.stdout?.emit('data', bytes.subarray(2));
+    await expect(starting).resolves.toBe(55556);
+    expect(logSpy).toHaveBeenCalledWith('[aioncore] 中文日志');
+    expect(logSpy.mock.calls.some(([line]) => String(line).includes('�'))).toBe(false);
+    logSpy.mockRestore();
+    fetchSpy.mockRestore();
+  });
+
   it('lets aioncore choose the backend port and waits for the reported listening event', async () => {
     vi.mocked(createServer).mockImplementation(() => {
       throw new Error('launcher must not pre-bind backend ports');
@@ -1247,6 +1284,34 @@ describe('BackendLifecycleManager.stop', () => {
 });
 
 describe('BackendLifecycleManager crash restart', () => {
+  it('limits repeated crashes even when each replacement reports healthy', async () => {
+    vi.useFakeTimers();
+    const children: ChildProcess[] = [];
+    vi.mocked(spawn).mockImplementation(() => {
+      const child = makeFakeChild();
+      children.push(child);
+      return child;
+    });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'));
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x');
+    const starting = mgr.start('/db');
+    emitListening(children[0], 55555);
+    await starting;
+    for (let retry = 0; retry < 3; retry += 1) {
+      children[retry].emit('exit', 1, null);
+      await vi.advanceTimersByTimeAsync(2 ** retry * 1000);
+      emitListening(children[retry + 1], 55555);
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    children[3].emit('exit', 1, null);
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(children).toHaveLength(4);
+    expect(mgr.status).toBe('error');
+    fetchSpy.mockRestore();
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  });
+
   it('restarts on the existing backend port after an unexpected exit', async () => {
     const child1 = makeFakeChild();
     const child2 = makeFakeChild();
