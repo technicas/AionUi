@@ -130,7 +130,12 @@ function forwardToBackend(req: IncomingMessage, res: ServerResponse, backendPort
       res.destroy();
     }
   });
-  res.once('close', () => proxy.destroy());
+  res.once('close', () => {
+    // 'close' also fires after a normal response finishes; only tear down the
+    // upstream request when the client died before the body was written, so
+    // the backend keep-alive connection can be reused.
+    if (!res.writableFinished) proxy.destroy();
+  });
   req.pipe(proxy);
 }
 

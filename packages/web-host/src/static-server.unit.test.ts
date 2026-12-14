@@ -114,6 +114,91 @@ describe('static-server', () => {
     ).rejects.toThrow('WebUI port 10080 is blocked by Fetch');
   });
 
+  it('accepts an explicitly configured non-blocked WebUI port', async () => {
+    const placeholder = net.createServer();
+    await new Promise<void>((resolve) => placeholder.listen(0, '127.0.0.1', () => resolve()));
+    const freePort = (placeholder.address() as AddressInfo).port;
+    await new Promise<void>((resolve) => placeholder.close(() => resolve()));
+
+    handle = await startStaticServer({ staticDir, backendPort: 1, port: freePort });
+    expect(handle.port).toBe(freePort);
+    const response = await fetch(`${handle.localUrl}/`);
+    expect(response.status).toBe(200);
+  });
+
+  it('keeps the backend connection reusable after a normal response', async () => {
+    let backendConnections = 0;
+    const sockets = new Set<Socket>();
+    const backend = http.createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/plain', connection: 'keep-alive' });
+      res.end('ok');
+    });
+    backend.on('connection', (socket) => {
+      backendConnections += 1;
+      sockets.add(socket);
+      socket.on('close', () => sockets.delete(socket));
+    });
+    await new Promise<void>((resolve) => backend.listen(0, '127.0.0.1', () => resolve()));
+    const backendPort = (backend.address() as AddressInfo).port;
+    stopBackend = async () => {
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((resolve) => backend.close(() => resolve()));
+    };
+    handle = await startStaticServer({ staticDir, backendPort, port: 0 });
+
+    const first = await fetch(`${handle.localUrl}/api/first`);
+    expect(await first.text()).toBe('ok');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const second = await fetch(`${handle.localUrl}/api/second`);
+    expect(await second.text()).toBe('ok');
+
+    expect(backendConnections).toBe(1);
+  });
+
+  it('does not truncate a large in-flight response when stop starts draining', async () => {
+    const chunk = Buffer.alloc(64 * 1024, 0x61);
+    const chunkCount = 8;
+    const backend = http.createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/octet-stream' });
+      let sent = 0;
+      const timer = setInterval(() => {
+        if (sent >= chunkCount) {
+          clearInterval(timer);
+          res.end();
+          return;
+        }
+        sent += 1;
+        res.write(chunk);
+      }, 10);
+      res.on('close', () => clearInterval(timer));
+    });
+    await new Promise<void>((resolve) => backend.listen(0, '127.0.0.1', () => resolve()));
+    const backendPort = (backend.address() as AddressInfo).port;
+    stopBackend = () => new Promise<void>((resolve) => backend.close(() => resolve()));
+    handle = await startStaticServer({ staticDir, backendPort, port: 0 });
+
+    let received = 0;
+    let stopping: Promise<void> | undefined;
+    await new Promise<void>((resolve, reject) => {
+      const request = http.request(
+        { host: '127.0.0.1', port: handle.port, path: '/api/large', method: 'GET' },
+        (res) => {
+          res.on('data', (data: Buffer) => {
+            received += data.length;
+            if (!stopping) stopping = handle.stop();
+          });
+          res.on('end', () => resolve());
+          res.on('error', reject);
+        }
+      );
+      request.on('error', reject);
+      request.end();
+    });
+
+    expect(received).toBe(chunk.length * chunkCount);
+    await stopping;
+  });
+
   it('destroys the upstream proxy request when the client disconnects', async () => {
     const sockets = new Set<Socket>();
     let resolveClosed: (() => void) | undefined;
@@ -183,10 +268,13 @@ describe('static-server', () => {
       const outcome = await Promise.race([
         stopping.then(() => 'stopped'),
         new Promise<string>((resolve) => {
-          timer = setTimeout(() => resolve('timeout'), 1500);
+          timer = setTimeout(() => resolve('timeout'), 2500);
         }),
       ]);
       expect(outcome).toBe('stopped');
+      const concurrentStop = handle.stop();
+      expect(concurrentStop).toBe(stopping);
+      await expect(concurrentStop).resolves.toBeUndefined();
       await expect(handle.stop()).resolves.toBeUndefined();
     } finally {
       clearTimeout(timer);

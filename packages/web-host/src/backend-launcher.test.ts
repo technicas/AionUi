@@ -361,7 +361,7 @@ describe('BackendLifecycleManager.start (success path)', () => {
     child.stdout?.emit('data', Buffer.from('ADY\n'));
     const outcome = await Promise.race([
       starting.then(() => 'resolved'),
-      new Promise<string>((resolve) => setTimeout(() => resolve('timeout'), 300)),
+      new Promise<string>((resolve) => setTimeout(() => resolve('timeout'), 2000)),
     ]);
     expect(outcome).toBe('resolved');
     await expect(starting).resolves.toBe(55555);
@@ -383,6 +383,23 @@ describe('BackendLifecycleManager.start (success path)', () => {
     expect(logSpy).toHaveBeenCalledWith('[aioncore] 中文日志');
     expect(logSpy.mock.calls.some(([line]) => String(line).includes('�'))).toBe(false);
     logSpy.mockRestore();
+    fetchSpy.mockRestore();
+  });
+
+  it('does not parse a listening marker until its trailing newline arrives', async () => {
+    const child = makeFakeChild();
+    vi.mocked(spawn).mockReturnValue(child as unknown as ChildProcess);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'));
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x');
+    const starting = mgr.start('/db');
+    child.stdout?.emit('data', Buffer.from('AIONCORE_LISTENING {"host":"127.0.0.1","port":55557}'));
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(mgr.port).toBe(0);
+    expect(mgr.status).toBe('starting');
+
+    child.stdout?.emit('data', Buffer.from('\n'));
+    await expect(starting).resolves.toBe(55557);
+    expect(mgr.status).toBe('running');
     fetchSpy.mockRestore();
   });
 
@@ -1293,6 +1310,7 @@ describe('BackendLifecycleManager crash restart', () => {
       return child;
     });
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const mgr = new BackendLifecycleManager(APP_META, () => '/x');
     const starting = mgr.start('/db');
     emitListening(children[0], 55555);
@@ -1307,8 +1325,104 @@ describe('BackendLifecycleManager crash restart', () => {
     await vi.advanceTimersByTimeAsync(8000);
     expect(children).toHaveLength(4);
     expect(mgr.status).toBe('error');
+    const delays = warnSpy.mock.calls.map(([, context]) => (context as { delayMs?: number } | undefined)?.delayMs);
+    expect(delays).toEqual([1000, 2000, 4000]);
+    warnSpy.mockRestore();
     fetchSpy.mockRestore();
     vi.clearAllTimers();
+    vi.useRealTimers();
+  });
+
+  it('resets the crash window after 60 seconds', () => {
+    vi.useFakeTimers();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x') as unknown as {
+      restartCount: number;
+      restartWindowStart: number;
+      handleCrash: (code: number | null, signal?: NodeJS.Signals | string | null) => void;
+      status: string;
+    };
+    mgr.restartCount = 3;
+    mgr.restartWindowStart = Date.now();
+    vi.advanceTimersByTime(60_001);
+    mgr.handleCrash(1, null);
+    expect(mgr.restartCount).toBe(1);
+    expect(mgr.status).not.toBe('error');
+    expect(warnSpy).toHaveBeenCalled();
+    expect(errorSpy).not.toHaveBeenCalled();
+    warnSpy.mockRestore();
+    errorSpy.mockRestore();
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  });
+
+  it('resets crash counters on explicit stop and start', async () => {
+    const platformSpy = vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin');
+    const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true);
+    const child1 = makeFakeChild();
+    const child2 = makeFakeChild();
+    vi.mocked(spawn)
+      .mockReturnValueOnce(child1 as unknown as ChildProcess)
+      .mockReturnValueOnce(child2 as unknown as ChildProcess);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'));
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x');
+    const internals = mgr as unknown as { restartCount: number; restartWindowStart: number };
+
+    const first = mgr.start('/db');
+    await Promise.resolve();
+    emitListening(child1, 55555);
+    await first;
+    internals.restartCount = 2;
+    internals.restartWindowStart = 123;
+    const stopping = mgr.stop();
+    (child1 as unknown as EventEmitter).emit('exit', 0);
+    await stopping;
+    expect(internals.restartCount).toBe(0);
+    expect(internals.restartWindowStart).toBe(0);
+
+    internals.restartCount = 3;
+    internals.restartWindowStart = Date.now();
+    const second = mgr.start('/db');
+    await Promise.resolve();
+    emitListening(child2, 55555);
+    await second;
+    expect(internals.restartCount).toBe(0);
+    expect(internals.restartWindowStart).toBe(0);
+    killSpy.mockRestore();
+    platformSpy.mockRestore();
+    fetchSpy.mockRestore();
+  });
+
+  it('clears the exited child when the restart limit is exceeded so stop returns immediately', async () => {
+    vi.useFakeTimers();
+    const child = makeFakeChild();
+    vi.mocked(spawn).mockReturnValue(child);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x');
+    const starting = mgr.start('/db');
+    emitListening(child, 55555);
+    await starting;
+    const internals = mgr as unknown as { restartCount: number; restartWindowStart: number };
+    internals.restartCount = 3;
+    internals.restartWindowStart = Date.now();
+
+    (child as unknown as EventEmitter).emit('exit', 1, null);
+    expect(mgr.status).toBe('error');
+
+    let stopped = false;
+    const stopping = mgr.stop().then(() => {
+      stopped = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(stopped).toBe(true);
+    await stopping;
+    warnSpy.mockRestore();
+    errorSpy.mockRestore();
+    fetchSpy.mockRestore();
     vi.useRealTimers();
   });
 

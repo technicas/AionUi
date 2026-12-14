@@ -542,6 +542,21 @@ export class BackendLifecycleManager {
     preferredPort?: number,
     launchFlags: BackendLaunchFlags = {}
   ): Promise<number> {
+    // A caller-initiated start begins a fresh crash budget; crash restarts use
+    // startWithPeerRetry directly so they keep accumulating within the window.
+    this.restartCount = 0;
+    this.restartWindowStart = 0;
+    return this.startWithPeerRetry(dbPath, logDir, dirs, options, preferredPort, launchFlags);
+  }
+
+  private async startWithPeerRetry(
+    dbPath: string,
+    logDir?: string,
+    dirs?: BackendDirConfig,
+    options?: BackendStartOptions,
+    preferredPort?: number,
+    launchFlags: BackendLaunchFlags = {}
+  ): Promise<number> {
     // Bounded retry loop for the transient "a peer aioncore already owns this
     // data directory" case (Sentry 135525166). The owning peer either finishes
     // startup and keeps running, or a crash-orphan self-exits and releases the
@@ -896,6 +911,8 @@ export class BackendLifecycleManager {
   }
 
   async stop(): Promise<void> {
+    this.restartCount = 0;
+    this.restartWindowStart = 0;
     if (!this.childProcess) return;
     const childProcess = this.childProcess;
     this._status = 'stopped';
@@ -1030,6 +1047,9 @@ export class BackendLifecycleManager {
 
     if (this.restartCount > this.maxRestarts) {
       this._status = 'error';
+      // The child has already exited; drop the reference so a later stop()
+      // does not wait 5s for an exit event that will never fire again.
+      this.childProcess = null;
       console.error('[aioncore] child exited unexpectedly; restart limit exceeded', crashContext);
       return;
     }
@@ -1043,7 +1063,7 @@ export class BackendLifecycleManager {
     setTimeout(() => {
       if (this._status === 'stopped') return;
       this._status = 'starting';
-      this.start(this._lastDbPath, this._lastLogDir, this._lastDirs, this._lastOptions, this._port)
+      this.startWithPeerRetry(this._lastDbPath, this._lastLogDir, this._lastDirs, this._lastOptions, this._port)
         .then(async (port) => {
           if (this._status === 'running') {
             await this._lastOptions?.onReady?.(port);
