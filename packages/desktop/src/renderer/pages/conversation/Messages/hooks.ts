@@ -8,6 +8,7 @@ import { ipcBridge } from '@/common';
 import type { AgentStreamErrorInfo, IMessageText, IMessageTips, TMessage } from '@/common/chat/chatLib';
 import {
   composeMessage,
+  isTextContentReplacement,
   mergeAcpToolCallContent,
   mergeTextMessageContent,
   normalizeAgentStreamError,
@@ -304,6 +305,20 @@ export function composeMessageWithIndex(
         // Complete teammate messages are not streaming chunks — skip if already exists
         if ((message.content as { teammateMessage?: boolean })?.teammateMessage) {
           return list;
+        }
+        // A replace override (finalize rewrite / superseded-segment hide) targets
+        // its segment by msg_id wherever it sits in the list — a multi-segment
+        // reply must be rewritten in place, not appended as a duplicate (BUG-069).
+        if (isTextContentReplacement(message.content)) {
+          const newList = list.slice();
+          newList[existingIdx] = {
+            ...existingMsg,
+            ...message,
+            id: existingMsg.id,
+            created_at: existingMsg.created_at,
+            content: mergeTextMessageContent(existingMsg.content, message.content),
+          } as TMessage;
+          return newList;
         }
       }
     }

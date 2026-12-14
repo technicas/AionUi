@@ -61,6 +61,17 @@ const tokenUsageFromContextUsageFrame = (data: unknown): { usage: TokenUsageData
   return { usage, contextLimit };
 };
 
+/**
+ * A `replace: true` content frame is a final-text override (the relay rewrites
+ * or hides a persisted segment after the terminal frame). It updates an
+ * existing bubble; it never means the turn started streaming again (BUG-069).
+ */
+const isContentReplacementFrame = (message: IResponseMessage): boolean => {
+  if (message.replace === true) return true;
+  const data = message.data;
+  return typeof data === 'object' && data !== null && (data as { replace?: unknown }).replace === true;
+};
+
 export const useAionrsMessage = (
   conversation_id: string,
   options?: {
@@ -424,6 +435,9 @@ export const useAionrsMessage = (
             streamRunningRef.current = false;
             setWaitingResponse(false);
             waitingResponseRef.current = false;
+            setHasActiveTools(false);
+            hasActiveToolsRef.current = false;
+            hasContentInTurnRef.current = false;
             setThought({ subject: '', description: '' });
             onError?.(message as IResponseMessage);
           } else {
@@ -434,8 +448,10 @@ export const useAionrsMessage = (
               setWaitingResponse(false);
               waitingResponseRef.current = false;
             }
-            // Auto-recover streamRunning if content arrives after finish
-            if (!streamRunningRef.current) {
+            // Auto-recover streamRunning if content arrives after finish.
+            // Final-text replace overrides arrive after the terminal frame and
+            // must not flip running back on (BUG-069).
+            if (!streamRunningRef.current && !isContentReplacementFrame(message)) {
               setStreamRunning(true);
               streamRunningRef.current = true;
             }

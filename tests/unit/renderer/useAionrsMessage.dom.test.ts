@@ -288,3 +288,140 @@ describe('useAionrsMessage context usage (BUG-049)', () => {
     expect(result.current.context_limit).toBe(1_000_000);
   });
 });
+
+describe('useAionrsMessage terminal frames (BUG-069 frontend)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetConversationTurnClockForTests();
+    conversationUpdateInvokeMock.mockResolvedValue(undefined);
+    responseStreamHandlerRef.current = undefined;
+  });
+
+  it('merges a live error frame into the message list as an error tip', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+    const { result } = renderHook(() => useAionrsMessage('conv-1'));
+    await waitFor(() => expect(result.current.hasHydratedRunningState).toBe(true));
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'error',
+        msg_id: 'turn-1',
+        turn_id: 'turn-1',
+        data: { message: 'Provider returned an empty final answer', code: 'EMPTY_FINAL' },
+      } as unknown as IResponseMessage);
+    });
+
+    const merged = addOrUpdateMessageMock.mock.calls.at(-1)?.[0] as
+      | { type?: string; msg_id?: string; content?: { type?: string; content?: string } }
+      | undefined;
+    expect(merged?.type).toBe('tips');
+    expect(merged?.msg_id).toBe('turn-1');
+    expect(merged?.content?.type).toBe('error');
+    expect(merged?.content?.content).toBe('Provider returned an empty final answer');
+    expect(result.current.running).toBe(false);
+  });
+
+  it('clears active tool running state when an error terminal arrives', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+    const { result } = renderHook(() => useAionrsMessage('conv-1'));
+    await waitFor(() => expect(result.current.hasHydratedRunningState).toBe(true));
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'tool_group',
+        msg_id: 'turn-1',
+        data: [{ call_id: 'call-1', name: 'bash', status: 'Executing' }],
+      } as unknown as IResponseMessage);
+    });
+    expect(result.current.running).toBe(true);
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'error',
+        msg_id: 'turn-1',
+        data: { message: 'Provider failed' },
+      } as unknown as IResponseMessage);
+    });
+    expect(result.current.running).toBe(false);
+  });
+
+  it('does not restart running when a replace content override arrives after finish', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+    const { result } = renderHook(() => useAionrsMessage('conv-1'));
+    await waitFor(() => expect(result.current.hasHydratedRunningState).toBe(true));
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'start',
+        msg_id: 'turn-1',
+      } as unknown as IResponseMessage);
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'content',
+        msg_id: 'turn-1',
+        data: { content: 'partial' },
+      } as unknown as IResponseMessage);
+    });
+    expect(result.current.running).toBe(true);
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'finish',
+        msg_id: 'turn-1',
+        data: null,
+      } as unknown as IResponseMessage);
+    });
+    expect(result.current.running).toBe(false);
+
+    addOrUpdateMessageMock.mockClear();
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'content',
+        msg_id: 'turn-1',
+        data: { content: 'final answer' },
+        replace: true,
+      } as unknown as IResponseMessage);
+    });
+
+    expect(result.current.running).toBe(false);
+    expect(addOrUpdateMessageMock).toHaveBeenCalledTimes(1);
+    const merged = addOrUpdateMessageMock.mock.calls.at(-1)?.[0] as
+      | { type?: string; content?: { content?: string; replace?: boolean } }
+      | undefined;
+    expect(merged?.type).toBe('text');
+    expect(merged?.content?.content).toBe('final answer');
+    expect(merged?.content?.replace).toBe(true);
+  });
+
+  it('still auto-recovers running for a genuine streaming content frame after finish', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+    const { result } = renderHook(() => useAionrsMessage('conv-1'));
+    await waitFor(() => expect(result.current.hasHydratedRunningState).toBe(true));
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'finish',
+        msg_id: 'turn-1',
+        data: null,
+      } as unknown as IResponseMessage);
+    });
+    expect(result.current.running).toBe(false);
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'content',
+        msg_id: 'turn-1',
+        data: { content: 'late delta' },
+      } as unknown as IResponseMessage);
+    });
+    expect(result.current.running).toBe(true);
+  });
+});
