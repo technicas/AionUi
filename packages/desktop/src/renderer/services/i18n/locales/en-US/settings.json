@@ -1340,6 +1340,7 @@
     "failedBundled": "Preparing {{resource}} failed because the bundled component files are invalid. Reinstall the app or download a fresh package and try again.",
     "failedUnsupported": "{{resource}} is not supported on this platform.",
     "failedUnknown": "Preparing {{resource}} failed. Restart the app and try again. If it continues, reinstall the app or download a fresh package.",
+    "failedOsVersion": "Your macOS version is too old. {{resource}} requires macOS 13.5 or later; core features are unaffected. Please upgrade macOS to use features that depend on it.",
     "failedChecksum": "Verifying {{resource}} failed because the component files may be corrupted. Reinstall the app or download a fresh package and try again."
   },
   "runtimeResource": {

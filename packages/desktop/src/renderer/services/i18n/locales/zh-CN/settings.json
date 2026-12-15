@@ -1341,6 +1341,7 @@
     "failedBundled": "{{resource}} 准备失败，应用内置的组件文件无效。请重新安装应用或重新下载完整安装包后再试。",
     "failedUnsupported": "当前平台暂不支持 {{resource}}。",
     "failedUnknown": "{{resource}} 准备失败。请重新打开应用后再试；如果仍然出现，请重新安装应用或重新下载完整安装包。",
+    "failedOsVersion": "当前系统版本过低，{{resource}} 需要 macOS 13.5 或更高版本才能启动，核心功能不受影响；请升级 macOS 后使用依赖托管 Node 的功能。",
     "failedChecksum": "校验 {{resource}} 失败，组件文件可能已损坏。请重新安装应用或重新下载完整安装包后再试。"
   },
   "runtimeResource": {

@@ -3,20 +3,11 @@
  * Copyright 2025 AionUi (aionui.com)
  * SPDX-License-Identifier: Apache-2.0
  */
-import type { IRuntimeStatusEvent, RuntimeFailureKind } from '@/common/adapter/ipcBridge';
+import type { IRuntimeStatusEvent } from '@/common/adapter/ipcBridge';
+import { isInstallationIntegrityFailure } from './runtimeFailureDialog';
 
 /** ~15s: slightly larger than the ~10.7s self-heal observed in the issue logs. */
 export const RUNTIME_RECONCILE_WINDOW_MS = 15000;
-
-const INSTALLATION_INTEGRITY_FAILURES = new Set<RuntimeFailureKind>([
-  'bundled_resource_missing',
-  'bundled_resource_invalid',
-  'validation_failed',
-]);
-
-function isInstallationIntegrityFailure(kind: RuntimeFailureKind | undefined): boolean {
-  return INSTALLATION_INTEGRITY_FAILURES.has(kind ?? 'unknown');
-}
 
 export type ReconcilerDialogHandle = { close: () => void };
 

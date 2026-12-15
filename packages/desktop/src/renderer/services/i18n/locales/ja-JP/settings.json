@@ -1331,6 +1331,7 @@
     "failedBundled": "Preparing {{resource}} failed because the bundled component files are invalid. Reinstall the app or download a fresh package and try again.",
     "failedUnsupported": "{{resource}} is not supported on this platform.",
     "failedUnknown": "Preparing {{resource}} failed. Restart the app and try again. If it continues, reinstall the app or download a fresh package.",
+    "failedOsVersion": "お使いの macOS バージョンが古すぎます。{{resource}} には macOS 13.5 以降が必要です。コア機能は影響を受けません。macOS をアップグレードしてからご利用ください。",
     "failedChecksum": "{{resource}} の検証に失敗しました。コンポーネントファイルが破損している可能性があります。アプリを再インストールするか、新しいパッケージをダウンロードしてから再度お試しください。"
   },
   "runtimeScope": {

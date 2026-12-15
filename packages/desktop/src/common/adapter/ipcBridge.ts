@@ -651,6 +651,7 @@ export type RuntimeFailureKind =
   | 'bundled_resource_missing'
   | 'bundled_resource_invalid'
   | 'activation_io_failed'
+  | 'os_version_unsupported'
   | 'unknown';
 
 export interface IRuntimeStatusScope {

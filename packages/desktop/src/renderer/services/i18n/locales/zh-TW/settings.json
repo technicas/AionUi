@@ -1331,6 +1331,7 @@
     "failedBundled": "{{resource}} 準備失敗，應用內建的元件檔案無效。請重新安裝應用程式或重新下載完整安裝包後再試。",
     "failedUnsupported": "目前平台暫不支援 {{resource}}。",
     "failedUnknown": "{{resource}} 準備失敗。請重新開啟應用程式後再試；如果仍然出現，請重新安裝應用程式或重新下載完整安裝包。",
+    "failedOsVersion": "目前系統版本過低，{{resource}} 需要 macOS 13.5 或更新版本才能啟動，核心功能不受影響；請升級 macOS 後使用依賴託管 Node 的功能。",
     "failedChecksum": "驗證 {{resource}} 失敗，元件檔案可能已損壞。請重新安裝應用程式或重新下載完整安裝包後再試。"
   },
   "runtimeScope": {

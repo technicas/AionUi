@@ -1329,6 +1329,7 @@
     "failedBundled": "A preparação de {{resource}} falhou porque os arquivos do componente empacotado são inválidos. Reinstale o app ou baixe um pacote novo e tente novamente.",
     "failedUnsupported": "{{resource}} não é compatível com esta plataforma.",
     "failedUnknown": "A preparação de {{resource}} falhou. Reinicie o app e tente novamente. Se continuar, reinstale o app ou baixe um pacote novo.",
+    "failedOsVersion": "Sua versão do macOS é muito antiga. {{resource}} requer macOS 13.5 ou superior; os recursos principais não são afetados. Atualize o macOS para usar os recursos que dependem dele.",
     "failedChecksum": "A verificação de {{resource}} falhou porque os arquivos do componente podem estar corrompidos. Reinstale o app ou baixe um pacote novo e tente novamente."
   },
   "runtimeResource": {

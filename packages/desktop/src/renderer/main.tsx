@@ -107,7 +107,7 @@ import { useAuth } from './hooks/context/AuthContext';
 import { ConversationHistoryProvider } from './hooks/context/ConversationHistoryContext';
 import HOC from './utils/ui/HOC';
 import type { BackendStartupFailureInfo } from '@/common/types/platform/electron';
-import type { IRuntimeStatusEvent, RuntimeFailureKind } from '@/common/adapter/ipcBridge';
+import type { IRuntimeStatusEvent } from '@/common/adapter/ipcBridge';
 import {
   InstallationIntegrityContent,
   InstallationIntegrityModalHost,
@@ -118,6 +118,7 @@ import {
   showInstallationIntegrityModal,
 } from './components/layout/InstallationIntegrityDialog';
 import { createRuntimeInstallationReconciler } from './services/runtime/runtimeInstallationReconciler';
+import { classifyRuntimeFailureDialog, isInstallationIntegrityFailure } from './services/runtime/runtimeFailureDialog';
 
 // Arco ships several locales that predate its newer components: sections such
 // as Form, ColorPicker and the Calendar month/year formats are missing there.
@@ -168,16 +169,6 @@ const arcoLocales: Record<string, typeof enUS> = {
   'es-ES': completeArcoLocale(esES),
   'fr-FR': completeArcoLocale(frFR),
 };
-
-const INSTALLATION_INTEGRITY_FAILURES = new Set<RuntimeFailureKind>([
-  'bundled_resource_missing',
-  'bundled_resource_invalid',
-  'validation_failed',
-]);
-
-function isInstallationIntegrityFailure(kind: RuntimeFailureKind | undefined): boolean {
-  return INSTALLATION_INTEGRITY_FAILURES.has(kind ?? 'unknown');
-}
 
 function captureRuntimeInstallationIntegrityFailure(event: IRuntimeStatusEvent): void {
   if (!isInstallationIntegrityFailure(event.failure_kind)) {
@@ -259,11 +250,24 @@ const RuntimeFailureDialogs: React.FC = () => {
         return;
       }
 
-      // Non-integrity failures keep the existing generic error modal (unchanged).
+      // Non-integrity failures: os_version_unsupported gets its own system-version
+      // modal (BUG-147); everything else keeps the existing generic error modal.
       if (event.phase !== 'failed') {
         return;
       }
       const resource = resolveRuntimeResourceLabel(event, t);
+      if (classifyRuntimeFailureDialog(event.failure_kind) === 'os_version_unsupported') {
+        modal.error({
+          title: t('common.error'),
+          content: (
+            <InstallationIntegrityContent description={t('settings.runtimeStatus.failedOsVersion', { resource })} />
+          ),
+          okText: t('common.confirm'),
+          closable: false,
+          maskClosable: false,
+        });
+        return;
+      }
       modal.error({
         title: t('common.error'),
         content: <InstallationIntegrityContent description={t('settings.runtimeStatus.failedUnknown', { resource })} />,

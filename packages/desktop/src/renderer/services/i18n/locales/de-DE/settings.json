@@ -1295,6 +1295,7 @@
     "failedBundled": "Vorbereitung von {{resource}} fehlgeschlagen, da die gebündelten Komponentendateien ungültig sind. App neu installieren oder ein frisches Paket herunterladen und erneut versuchen.",
     "failedUnsupported": "{{resource}} wird auf dieser Plattform nicht unterstützt.",
     "failedUnknown": "Vorbereitung von {{resource}} fehlgeschlagen. App neu starten und erneut versuchen. Falls weiterhin Problem besteht, App neu installieren oder ein frisches Paket herunterladen.",
+    "failedOsVersion": "Ihre macOS-Version ist zu alt. {{resource}} erfordert macOS 13.5 oder neuer; Kernfunktionen sind nicht betroffen. Bitte aktualisieren Sie macOS, um Funktionen zu nutzen, die davon abhängen.",
     "failedChecksum": "Überprüfung von {{resource}} fehlgeschlagen, da die Komponentendateien möglicherweise beschädigt sind. App neu installieren oder ein frisches Paket herunterladen und erneut versuchen."
   },
   "runtimeResource": {

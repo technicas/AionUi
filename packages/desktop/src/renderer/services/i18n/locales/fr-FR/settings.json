@@ -1329,6 +1329,7 @@
     "failedBundled": "La préparation d'{{resource}} a échoué car les fichiers de composants fournis ne sont pas valides. Réinstallez l'application ou téléchargez un nouveau package et réessayez.",
     "failedUnsupported": "{{resource}} n'est pas pris en charge sur cette plateforme.",
     "failedUnknown": "La préparation d'{{resource}} a échoué. Redémarrez l'application et réessayez. Si cela continue, réinstallez l'application ou téléchargez un nouveau package.",
+    "failedOsVersion": "Votre version de macOS est trop ancienne. {{resource}} nécessite macOS 13.5 ou version ultérieure ; les fonctions principales ne sont pas affectées. Veuillez mettre à jour macOS pour utiliser les fonctionnalités qui en dépendent.",
     "failedChecksum": "La vérification de {{resource}} a échoué car les fichiers des composants peuvent être corrompus. Réinstallez l'application ou téléchargez un nouveau package et réessayez."
   },
   "runtimeResource": {

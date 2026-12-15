@@ -2434,6 +2434,7 @@ export type I18nKey =
   | 'settings.runtimeStatus.failedChecksum'
   | 'settings.runtimeStatus.failedDownload'
   | 'settings.runtimeStatus.failedHttp'
+  | 'settings.runtimeStatus.failedOsVersion'
   | 'settings.runtimeStatus.failedTimeout'
   | 'settings.runtimeStatus.failedUnknown'
   | 'settings.runtimeStatus.failedUnsupported'
