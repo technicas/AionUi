@@ -941,6 +941,26 @@ MT-119 结论：选一个：通过 / 失败
 
 **失败时记录**：包版本与是否含 AionCore `d9df90ee`（fork.37 不含）；是否出现重复卡片/重复执行；Lark 发卡请求体 `uuid` 是否存在及同段重试是否一致；卡片回调 `channel_processed_messages.message_id` 实际值与是否被误吞；`aioncore.log` 中 `channel segment delivered`/`dropping replayed inbound message (already processed)` 原文与时间；飞书开放平台版本与回调 payload 样本（隐去用户内容）。
 
+### aionrs 终态 context usage 喂数与日志（BUG-037 Phase 1，P5-719）
+
+> 注：本条按 Lead P5-719 指令在文档先行阶段预建，属 MT 台账「只记录已修复并出包的内容」规则的例外；真机通过前状态保持 pending、BUG-037 保持 partial（Phase 1 已实施、Phase 2 咨询未做）。
+
+| ID     | 关联                                                                                                      | 测试步骤                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 预期结果                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 状态    | 验证版本                                                   |
+| ------ | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------- |
+| MT-120 | BUG-037 Phase 1（P5-719 实施：UsageLatch + AionrsAgentManager 终态喂数 + info；Phase 2 咨询未做；待真机） | 前置：含 P5-719 AionCore 提交的新包（**fork.37 不含，需后续新包**）；使用 aionrs 后端会话与可查看 `aioncore.log`。步骤：1) 用 aionrs 后端完成至少一轮有内容的对话；2) 查看 `aioncore.log` 是否出现 `Aionrs context usage latched`，核对 conversation_id/percent/source/context_usage/context_window/recorded；3) 核算 percent 是否约等于 `round(context_usage*100/context_window)`，且与界面/现有 usage 帧的 used/size 一致；4) 长会话/`/compact` 后继续对话，观察 context_usage 下降时 percent 随日志更新（本轮不预期出现 consult 调度日志）；5) 如可构造 context_window=0/缺失场景，确认无 panic 且 recorded=false、既有 percent 不被覆盖。 | 1) 每轮 aionrs 终态输出一条 info `Aionrs context usage latched`，字段含 conversation_id/percent/source/context_usage/context_window/recorded=true；2) percent 为整数百分比且与 context_usage/context_window 一致，不再恒为 None；3) `source` 为 provider_exact 或 local_projected（与 aionrs context_status 一致）；4) window=0/usage=0 时 recorded=false、percent 缺失、无 panic 且不覆盖旧值；5) AcpContextUsage 帧仍先于 Finish、无重复/丢失；6) Phase 1 不触发 consult/强制压缩（无 `compact consult:` 调度日志属预期）。 | pending | —（需含 P5-719 AionCore 提交的新包；fork.37 不含；待真机） |
+
+**MT-120 可粘贴提示词**（如有 aionrs 会话与人工协助时整段粘贴）：
+
+```text
+请协助验证 BUG-037 Phase 1（aionrs 终态 context usage 喂数，需 aionrs 后端会话与 aioncore.log）：1) 用 aionrs 完整跑一轮对话；2) 在日志中查找 `Aionrs context usage latched` 并记录 conversation_id/percent/source/context_usage/context_window/recorded；3) 核算 percent 与 context_usage/context_window 是否一致；4) 长对话或 /compact 后再看一次 percent 是否随占用变化；5) 提供上述日志原文与界面上下文用量显示截图/数值。
+MT-120 终态日志=每轮有 Aionrs context usage latched 且字段齐全 / 缺失或 percent 恒空
+MT-120 percent一致=percent≈round(context_usage*100/context_window) / 数值不符
+MT-120 window0忽略=无 panic、recorded=false、不覆盖旧值 / panic 或覆盖
+MT-120 结论：选一个：通过 / 失败
+```
+
+**失败时记录**：包版本与是否含 P5-719 AionCore 提交（fork.37 不含）；aionrs 会话轮次与模型/provider；`aioncore.log` 中 `Aionrs context usage latched` 原文与字段值；`AcpContextUsage` 帧 used/size 与 percent 对照；context_status.source 实际值；是否出现意外 consult 日志；如为 window=0 场景记录触发条件。
+
 ## 已通过
 
 | ID         | 关联 | 结论 | 验证版本 |
