@@ -98,7 +98,7 @@ function setHidden(hidden: boolean) {
   docStub.dispatch('visibilitychange');
 }
 
-async function loadBridge() {
+async function loadBridge(options: { throwOnConstruct?: boolean } = {}) {
   vi.stubGlobal('window', Object.assign(fakeWindow, winStub));
   vi.stubGlobal('document', Object.assign(fakeDocument, docStub));
   vi.stubGlobal('WebSocket', FakeWebSocket as unknown as typeof WebSocket);
@@ -106,7 +106,7 @@ async function loadBridge() {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
   FakeWebSocket.instances = [];
-  FakeWebSocket.throwOnConstruct = false;
+  FakeWebSocket.throwOnConstruct = options.throwOnConstruct ?? false;
   const bridge = await import('@/common/adapter/httpBridge');
   const events: Array<{ state: string; timestamp: number }> = [];
   const unsubscribe = bridge
@@ -231,6 +231,92 @@ describe('httpBridge realtime.connectionState (BUG-150 follow-up)', () => {
 
     expect(bridge.getRealtimeConnectionState()).toBe('disconnected');
     expect(events.map((event) => event.state)).toEqual(['reconnecting', 'disconnected']);
+  });
+
+  it('stays silently connecting when initial socket construction throws', async () => {
+    const { bridge, events } = await loadBridge({ throwOnConstruct: true });
+
+    expect(bridge.getRealtimeConnectionState()).toBe('connecting');
+    expect(events).toEqual([]);
+    expect(FakeWebSocket.instances).toHaveLength(0);
+
+    FakeWebSocket.throwOnConstruct = false;
+    vi.advanceTimersByTime(1000);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    FakeWebSocket.instances[0].dispatchOpen();
+    expect(bridge.getRealtimeConnectionState()).toBe('connected');
+    expect(events.map((event) => event.state)).toEqual(['connected']);
+  });
+
+  it('stays reconnecting and retries when reconnect socket construction throws', async () => {
+    const { bridge, events } = await loadBridge();
+    FakeWebSocket.instances[0].dispatchOpen();
+    events.length = 0;
+
+    FakeWebSocket.instances[0].dispatchClose();
+    expect(events.map((event) => event.state)).toEqual(['reconnecting']);
+
+    FakeWebSocket.throwOnConstruct = true;
+    vi.advanceTimersByTime(1000);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(bridge.getRealtimeConnectionState()).toBe('reconnecting');
+    expect(events.map((event) => event.state)).toEqual(['reconnecting']);
+
+    FakeWebSocket.throwOnConstruct = false;
+    vi.advanceTimersByTime(2000);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    FakeWebSocket.instances[1].dispatchOpen();
+    expect(events.map((event) => event.state)).toEqual(['reconnecting', 'connected']);
+  });
+
+  it('dispatches reconnected before connectionState connected on reconnect', async () => {
+    const { bridge } = await loadBridge();
+    const order: string[] = [];
+    const offReconnected = bridge.wsEmitter('realtime.reconnected').on(() => order.push('reconnected'));
+    const offState = bridge
+      .wsEmitter<{ state: string }>('realtime.connectionState')
+      .on((payload) => order.push(`state:${payload.state}`));
+
+    FakeWebSocket.instances[0].dispatchOpen();
+    expect(order).toEqual(['state:connected']);
+
+    order.length = 0;
+    FakeWebSocket.instances[0].dispatchClose();
+    order.length = 0;
+    vi.advanceTimersByTime(1000);
+    FakeWebSocket.instances[1].dispatchOpen();
+    expect(order).toEqual(['reconnected', 'state:connected']);
+
+    offReconnected();
+    offState();
+  });
+
+  it('does not overwrite a newer connected socket when an old 1008 refresh fails', async () => {
+    const { bridge, events } = await loadBridge();
+    FakeWebSocket.instances[0].dispatchOpen();
+    events.length = 0;
+
+    let resolveRefresh: ((value: boolean) => void) | undefined;
+    refreshSessionMock.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveRefresh = resolve;
+        })
+    );
+    FakeWebSocket.instances[0].dispatchClose(1008);
+    expect(bridge.getRealtimeConnectionState()).toBe('reconnecting');
+
+    bridge.wsSend('fs', {});
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    FakeWebSocket.instances[1].dispatchOpen();
+    expect(bridge.getRealtimeConnectionState()).toBe('connected');
+
+    resolveRefresh?.(false);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(bridge.getRealtimeConnectionState()).toBe('connected');
+    expect(events.map((event) => event.state)).toEqual(['reconnecting', 'connected']);
   });
 
   it('returns to reconnecting after 1008 refresh succeeds and connected on reopen', async () => {

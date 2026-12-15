@@ -785,7 +785,7 @@ async function handleWsAuthClose(): Promise<void> {
     ensureWs();
     return;
   }
-  if (wsHasOpened) {
+  if (wsHasOpened && ws === null) {
     setWsConnectionState('disconnected');
   }
 }
