@@ -73,7 +73,8 @@
   "errors": {
     "missingFilePath": "Falta la ruta del archivo",
     "openWithoutPath": "No se puede abrir: no se proporcionó la ruta del archivo",
-    "conversionFailed": "Error de conversión"
+    "conversionFailed": "Error de conversión",
+    "unsupportedEncoding": "Codificación de archivo no compatible: no se pudo identificar la codificación del texto. Ábrelo en un editor del sistema."
   },
   "office": {
     "installLinkText": "Abrir guía de instalación de officecli",
@@ -154,6 +155,10 @@
     "agentFirstUseTitle": "El agente está usando el navegador integrado",
     "agentFirstUseContent": "Puede abrir páginas, hacer clic y leer contenido en este panel. Tu sesión se conserva.",
     "agentFirstUseAction": "Abrir ajustes"
+  },
+  "encoding": {
+    "saveUnmappable": "El contenido incluye caracteres que no se pueden representar en la codificación original del archivo ({{encoding}}); no se guardó nada. Elimina esos caracteres o usa un editor externo.",
+    "badgeHint": "Este archivo usa {{encoding}}; al guardar se escribe en la misma codificación."
   },
   "saveConflict": "No se pudo guardar: este archivo cambió en el disco después de que lo abrieras. Vuelve a cargarlo para ver los otros cambios; tus ediciones siguen aquí, sin guardar.",
   "persistQuotaExceeded": "El almacenamiento local está lleno, así que ya no se pueden recordar las pestañas abiertas de este proyecto. Cierra algunas pestañas o borra los datos del sitio.",

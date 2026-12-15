@@ -14,7 +14,10 @@ import {
 import type { PreviewContextValue } from '@/renderer/pages/conversation/Preview/context/PreviewContext';
 import { resolvePreviewPayload, upgradeFileRef } from '@/renderer/utils/file/previewPayload';
 import { getCurrentProject } from '@/renderer/pages/conversation/explorer/currentProjectStore';
+import { classifyPreviewError, previewErrorToI18nKey } from '@/renderer/utils/previewError';
+import { Message } from '@arco-design/web-react';
 import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 
 const getFileNameFromPath = (file_path: string): string => {
   const normalized = file_path.replace(/\\/g, '/');
@@ -29,6 +32,7 @@ const getPreviewLanguage = (file_name: string): string => {
 type OpenPreview = PreviewContextValue['openPreview'];
 
 const useLocalFilePreviewWith = (openPreview: OpenPreview | undefined, workspace?: string) => {
+  const { t } = useTranslation();
   return useCallback(
     async (file_path: string, reference?: LocalFileLinkReference) => {
       // Surfaces that can render without a preview provider (tool cards in tests,
@@ -72,11 +76,19 @@ const useLocalFilePreviewWith = (openPreview: OpenPreview | undefined, workspace
             sizeBytes: payload.sizeBytes,
             thresholdBytes: payload.thresholdBytes,
             lastModified: payload.lastModified,
+            encoding: payload.encoding,
+            bom: payload.bom,
           },
           // Links/chips open a new tab; the source document stays where it was.
           { replace: false }
         );
-      } catch {
+      } catch (error) {
+        // BUG-151: an unrecognized text encoding is a real preview error, not a
+        // missing file — tell the user explicitly instead of opening a missing tab.
+        if (classifyPreviewError(error) === 'unsupported_encoding') {
+          Message.error(t(previewErrorToI18nKey('unsupported_encoding')));
+          return;
+        }
         openPreview(
           '',
           contentType,
@@ -97,7 +109,7 @@ const useLocalFilePreviewWith = (openPreview: OpenPreview | undefined, workspace
         );
       }
     },
-    [openPreview, workspace]
+    [openPreview, workspace, t]
   );
 };
 

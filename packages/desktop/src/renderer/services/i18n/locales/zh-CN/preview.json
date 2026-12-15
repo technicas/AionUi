@@ -75,7 +75,8 @@
   "errors": {
     "missingFilePath": "未提供文件路径",
     "openWithoutPath": "无法打开：未提供文件路径",
-    "conversionFailed": "转换失败"
+    "conversionFailed": "转换失败",
+    "unsupportedEncoding": "不支持的文件编码：无法识别该文件的文本编码，请用系统编辑器打开。"
   },
   "office": {
     "installLinkText": "打开 officecli 安装说明",
@@ -156,6 +157,10 @@
     "agentFirstUseTitle": "Agent 正在使用应用内浏览器",
     "agentFirstUseContent": "它可以在这个面板里打开网页、点击和读取内容。你的登录状态会被保留。",
     "agentFirstUseAction": "前往设置"
+  },
+  "encoding": {
+    "saveUnmappable": "内容包含无法用原文件编码（{{encoding}}）表示的字符，未保存。请移除这些字符或改用外部编辑器。",
+    "badgeHint": "该文件使用 {{encoding}} 编码，保存时按原编码写回。"
   },
   "saveConflict": "保存失败：该文件在你打开后已被改动。可重新加载查看其他改动——你的编辑仍在，尚未保存。",
   "persistQuotaExceeded": "本地存储已满，无法再记住该项目打开的标签页。请关闭一些标签页或清理站点数据。",

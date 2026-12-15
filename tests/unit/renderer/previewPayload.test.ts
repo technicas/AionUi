@@ -15,11 +15,20 @@
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-const h = vi.hoisted(() => ({ readContent: vi.fn(), getContentMetadata: vi.fn(), resolveRef: vi.fn() }));
+const h = vi.hoisted(() => ({
+  readContent: vi.fn(),
+  readTextContent: vi.fn(),
+  getContentMetadata: vi.fn(),
+  resolveRef: vi.fn(),
+}));
 
 vi.mock('@/common', () => ({
   ipcBridge: {
-    fs: { readContent: { invoke: h.readContent }, getContentMetadata: { invoke: h.getContentMetadata } },
+    fs: {
+      readContent: { invoke: h.readContent },
+      readTextContent: { invoke: h.readTextContent },
+      getContentMetadata: { invoke: h.getContentMetadata },
+    },
     project: { resolveRef: { invoke: h.resolveRef } },
   },
 }));
@@ -52,6 +61,7 @@ const meta = (size: number, lastModified = 1_700_000_000_000) => ({
 
 beforeEach(() => {
   h.readContent.mockReset().mockResolvedValue('content');
+  h.readTextContent.mockReset().mockResolvedValue({ content: 'content', encoding: 'utf-8', bom: false });
   h.getContentMetadata.mockReset().mockResolvedValue(meta(10));
 });
 
@@ -75,8 +85,11 @@ describe('resolvePreviewPayload', () => {
   ])('reads %s as utf8 when within the ceiling', async (_label, contentType) => {
     const out = await resolvePreviewPayload(ref, contentType);
 
-    expect(h.readContent).toHaveBeenCalledWith({ file: ref, encoding: 'utf8' });
+    expect(h.readTextContent).toHaveBeenCalledWith({ file: ref });
+    expect(h.readContent).not.toHaveBeenCalled();
     expect(out.content).toBe('content');
+    expect(out.encoding).toBe('utf-8');
+    expect(out.bom).toBe(false);
     expect(out.oversized).toBe(false);
     expect(out.thresholdBytes).toBe(TEXT_CEILING);
   });
@@ -148,7 +161,7 @@ describe('resolvePreviewPayload', () => {
 
       const out = await resolvePreviewPayload(ref, 'code');
 
-      expect(h.readContent).toHaveBeenCalled();
+      expect(h.readTextContent).toHaveBeenCalled();
       expect(out.oversized).toBe(false);
     });
 
@@ -164,14 +177,57 @@ describe('resolvePreviewPayload', () => {
 
     await expect(resolvePreviewPayload(ref, 'code')).rejects.toThrow('not found');
     expect(h.readContent).not.toHaveBeenCalled();
+    expect(h.readTextContent).not.toHaveBeenCalled();
   });
 
   it('normalizes a null content read to an empty string', async () => {
-    h.readContent.mockResolvedValue(null);
+    h.readTextContent.mockResolvedValue({ content: null, encoding: 'utf-8', bom: false });
 
     const out = await resolvePreviewPayload(ref, 'code');
 
     expect(out.content).toBe('');
+  });
+
+  it('carries the detected encoding and BOM from the text route', async () => {
+    h.readTextContent.mockResolvedValue({ content: '<?php 中文', encoding: 'gbk', bom: false });
+
+    const out = await resolvePreviewPayload(ref, 'php');
+
+    expect(out.content).toBe('<?php 中文');
+    expect(out.encoding).toBe('gbk');
+    expect(out.bom).toBe(false);
+  });
+
+  it('falls back to the legacy utf8 read when the text route is missing (404)', async () => {
+    h.readTextContent.mockRejectedValue(
+      Object.assign(new Error('Backend POST /api/fs/content/text failed (404)'), {
+        name: 'BackendHttpError',
+        status: 404,
+        code: 'NOT_FOUND',
+      })
+    );
+    h.readContent.mockResolvedValue('legacy body');
+
+    const out = await resolvePreviewPayload(ref, 'code');
+
+    expect(h.readContent).toHaveBeenCalledWith({ file: ref, encoding: 'utf8' });
+    expect(out.content).toBe('legacy body');
+    expect(out.encoding).toBe('utf-8');
+    expect(out.bom).toBe(false);
+  });
+
+  it('does not fall back on 422 UNSUPPORTED_ENCODING', async () => {
+    h.readTextContent.mockRejectedValue(
+      Object.assign(new Error('unsupported'), {
+        name: 'BackendHttpError',
+        status: 422,
+        code: 'UNSUPPORTED_ENCODING',
+      })
+    );
+    h.readContent.mockResolvedValue('should not be called');
+
+    await expect(resolvePreviewPayload(ref, 'code')).rejects.toMatchObject({ code: 'UNSUPPORTED_ENCODING' });
+    expect(h.readContent).not.toHaveBeenCalled();
   });
 });
 

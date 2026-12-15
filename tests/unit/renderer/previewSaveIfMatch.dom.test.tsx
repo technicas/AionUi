@@ -24,6 +24,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
   writeContent: vi.fn(),
   getContentMetadata: vi.fn(),
+  readTextContent: vi.fn(),
 }));
 
 vi.mock('@/common', () => ({
@@ -38,6 +39,7 @@ vi.mock('@/common', () => ({
       readFile: { invoke: async () => null },
       getImageBase64: { invoke: async () => null },
       readContent: { invoke: async () => null },
+      readTextContent: { invoke: h.readTextContent },
     },
   },
 }));
@@ -108,6 +110,7 @@ beforeEach(() => {
     type: 'file',
     lastModified: OPEN_MTIME + 5_000,
   });
+  h.readTextContent.mockReset().mockResolvedValue({ content: 'reloaded', encoding: 'utf-8', bom: false });
 });
 
 afterEach(() => {
@@ -205,5 +208,44 @@ describe('save carries the If-Match taken when the tab opened', () => {
 
     expect(h.writeContent).toHaveBeenCalledTimes(1);
     expect(lastIfMatch()).toBeUndefined();
+  });
+});
+
+describe('save writes back in the tab encoding (BUG-151)', () => {
+  it('sends encoding and bom from tab metadata on save', async () => {
+    mount();
+    openTab({ encoding: 'gbk', bom: false });
+
+    await editAndSave();
+
+    expect(h.writeContent).toHaveBeenCalledWith(
+      expect.objectContaining({ file: fileRef, data: 'edited body', encoding: 'gbk', bom: false })
+    );
+  });
+
+  it('defaults to utf-8/false for tabs without encoding metadata', async () => {
+    mount();
+    openTab();
+
+    await editAndSave();
+
+    expect(h.writeContent).toHaveBeenCalledWith(expect.objectContaining({ encoding: 'utf-8', bom: false }));
+  });
+
+  it('reloadTabContent refreshes content and encoding metadata from the text route', async () => {
+    mount();
+    openTab({ encoding: 'utf-8', bom: false });
+    h.readTextContent.mockResolvedValue({ content: 'from disk', encoding: 'gb18030', bom: true });
+
+    let ok = false;
+    await act(async () => {
+      ok = await ctx.reloadTabContent(ctx.activeTabId as string);
+    });
+
+    expect(ok).toBe(true);
+    const tab = ctx.tabs.find((t) => t.id === ctx.activeTabId);
+    expect(tab?.content).toBe('from disk');
+    expect(tab?.metadata?.encoding).toBe('gb18030');
+    expect(tab?.metadata?.bom).toBe(true);
   });
 });

@@ -5,7 +5,8 @@
  */
 
 import { ipcBridge } from '@/common';
-import type { ChatFileRef } from '@/common/types/chatFile';
+import type { ChatFileRef, TextEncoding } from '@/common/types/chatFile';
+import { isBackendHttpError } from '@/common/adapter/httpBridge';
 import type { PreviewContentType } from '@/common/types/office/preview';
 import { getClientBusinessSetting } from '@/renderer/services/clientBusinessSettings';
 
@@ -118,6 +119,63 @@ export type PreviewPayload = {
    * no size gate.
    */
   lastModified: number;
+  /**
+   * Detected text encoding and BOM presence (BUG-151). Only meaningful for text
+   * preview types; defaults to utf-8/false for images, content-free and oversized
+   * tabs. Carried into tab metadata so save writes back in the same encoding.
+   */
+  encoding: TextEncoding;
+  bom: boolean;
+};
+
+const TEXT_ENCODINGS: readonly TextEncoding[] = ['utf-8', 'utf-16le', 'utf-16be', 'gbk', 'gb18030'];
+
+const normalizeTextEncoding = (value: unknown): TextEncoding =>
+  typeof value === 'string' && (TEXT_ENCODINGS as readonly string[]).includes(value)
+    ? (value as TextEncoding)
+    : 'utf-8';
+
+/**
+ * Whether a failed text-read means the backend predates `POST /api/fs/content/text`
+ * (BUG-151) and the caller should fall back to the legacy utf8 read.
+ */
+const isMissingTextContentRoute = (error: unknown): boolean =>
+  isBackendHttpError(error) && (error.status === 404 || error.code === 'NOT_FOUND');
+
+/**
+ * Read a text preview with encoding detection, falling back to the legacy
+ * `POST /api/fs/content` utf8 read on old backends that lack the new route.
+ *
+ * A 422 `UNSUPPORTED_ENCODING` is deliberately NOT a fallback trigger: the new
+ * backend recognized the route and could not decode the file, so retrying the
+ * legacy strict-utf8 route would only produce the old generic failure.
+ */
+const readLegacyTextPreview = async (
+  fileRef: ChatFileRef
+): Promise<{ content: string; encoding: TextEncoding; bom: boolean }> => {
+  const content = await ipcBridge.fs.readContent.invoke({ file: fileRef, encoding: 'utf8' });
+  return { content: content ?? '', encoding: 'utf-8', bom: false };
+};
+
+export const readTextPreview = async (
+  fileRef: ChatFileRef
+): Promise<{ content: string; encoding: TextEncoding; bom: boolean }> => {
+  // Bridge without the new route (older frontend/host build): behave like an
+  // old backend and use the legacy strict-utf8 read.
+  if (typeof ipcBridge.fs.readTextContent?.invoke !== 'function') {
+    return readLegacyTextPreview(fileRef);
+  }
+  try {
+    const result = await ipcBridge.fs.readTextContent.invoke({ file: fileRef });
+    return {
+      content: result?.content ?? '',
+      encoding: normalizeTextEncoding(result?.encoding),
+      bom: Boolean(result?.bom),
+    };
+  } catch (error) {
+    if (!isMissingTextContentRoute(error)) throw error;
+    return readLegacyTextPreview(fileRef);
+  }
 };
 
 /**
@@ -175,6 +233,8 @@ export const resolvePreviewPayload = async (
     sizeBytes,
     thresholdBytes,
     lastModified: metadata.lastModified,
+    encoding: 'utf-8' as TextEncoding,
+    bom: false,
   };
 
   // Oversized, or a type that renders without content: read nothing.
@@ -188,11 +248,11 @@ export const resolvePreviewPayload = async (
     return { ...base, content: content ?? '' };
   }
 
-  const content = await Promise.race([
-    ipcBridge.fs.readContent.invoke({ file: fileRef, encoding: 'utf8' }),
+  const preview = await Promise.race([
+    readTextPreview(fileRef),
     new Promise<never>((_, reject) => setTimeout(() => reject(new Error('File read timeout')), TEXT_READ_TIMEOUT_MS)),
   ]);
-  return { ...base, content: content ?? '' };
+  return { ...base, content: preview.content, encoding: preview.encoding, bom: preview.bom };
 };
 
 /**

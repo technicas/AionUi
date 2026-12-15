@@ -33,6 +33,19 @@ export type ChatFileRef =
  */
 export type ContentEncoding = 'utf8' | 'base64' | 'dataurl';
 
+/**
+ * Text encoding recognized by the file text endpoint (BUG-151). Mirrors the
+ * aioncore `TextEncoding` serde rename (kebab/lowercase strings).
+ */
+export type TextEncoding = 'utf-8' | 'utf-16le' | 'utf-16be' | 'gbk' | 'gb18030';
+
+/** Result of `POST /api/fs/content/text` — decoded text plus its on-disk encoding. */
+export type ReadTextContentResult = {
+  content: string;
+  encoding: TextEncoding;
+  bom: boolean;
+};
+
 /** Build a project-scoped file ref from an Explorer tree node's identity. */
 export const projectFileRef = (pe_id: string, relative_path: string): ChatFileRef => ({
   kind: 'project',

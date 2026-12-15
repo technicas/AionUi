@@ -73,7 +73,8 @@
   "errors": {
     "missingFilePath": "Dateipfad fehlt",
     "openWithoutPath": "Öffnen nicht möglich: Dateipfad ist nicht angegeben",
-    "conversionFailed": "Konvertierung fehlgeschlagen"
+    "conversionFailed": "Konvertierung fehlgeschlagen",
+    "unsupportedEncoding": "Nicht unterstützte Dateikodierung: Die Textkodierung der Datei konnte nicht erkannt werden. Öffnen Sie sie in einem Systemeditor."
   },
   "office": {
     "installLinkText": "officecli-Installationsanleitung öffnen",
@@ -154,6 +155,10 @@
     "agentFirstUseTitle": "Der Agent nutzt den integrierten Browser",
     "agentFirstUseContent": "Er kann in diesem Bereich Seiten öffnen, klicken und Inhalte lesen. Deine Anmeldung bleibt erhalten.",
     "agentFirstUseAction": "Einstellungen öffnen"
+  },
+  "encoding": {
+    "saveUnmappable": "Der Inhalt enthält Zeichen, die in der ursprünglichen Dateikodierung ({{encoding}}) nicht dargestellt werden können; es wurde nichts gespeichert. Entfernen Sie diese Zeichen oder verwenden Sie einen externen Editor.",
+    "badgeHint": "Diese Datei verwendet {{encoding}}; beim Speichern wird sie in derselben Kodierung zurückgeschrieben."
   },
   "saveConflict": "Speichern fehlgeschlagen: Diese Datei wurde auf der Festplatte geändert, nachdem Sie sie geöffnet haben. Neu laden, um die anderen Änderungen zu sehen — Ihre Bearbeitungen sind noch da, ungespeichert.",
   "persistQuotaExceeded": "Der lokale Speicher ist voll, offene Tabs dieses Projekts können nicht mehr gemerkt werden. Schließen Sie einige Tabs oder löschen Sie die Websitedaten.",

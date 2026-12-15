@@ -183,6 +183,18 @@ const PreviewPanel: React.FC = () => {
       messageApi.error(t('preview.saveConflict'));
       return;
     }
+    if (outcome.kind === 'unmappable') {
+      // BUG-151: the edit has characters the file's original encoding cannot
+      // represent. The backend refused the write; the tab stays dirty.
+      messageApi.error(
+        t('preview.encoding.saveUnmappable', {
+          encoding: outcome.encoding ?? 'UTF-8',
+          defaultValue:
+            'The content contains characters that cannot be represented in the original file encoding ({{encoding}}); nothing was saved.',
+        })
+      );
+      return;
+    }
     messageApi.error(outcome.detail ? `${t('common.saveFailed')}: ${outcome.detail}` : t('common.saveFailed'));
   }, [saveContent, messageApi, t]);
 
@@ -424,6 +436,14 @@ const PreviewPanel: React.FC = () => {
       const outcome = classifySaveOutcome(undefined, error);
       if (outcome.kind === 'conflict') {
         messageApi.error(t('preview.saveConflict'));
+      } else if (outcome.kind === 'unmappable') {
+        messageApi.error(
+          t('preview.encoding.saveUnmappable', {
+            encoding: outcome.encoding ?? 'UTF-8',
+            defaultValue:
+              'The content contains characters that cannot be represented in the original file encoding ({{encoding}}); nothing was saved.',
+          })
+        );
       } else {
         const detail = outcome.kind === 'failed' ? outcome.detail : undefined;
         messageApi.error(detail ? `${t('common.saveFailed')}: ${detail}` : t('common.saveFailed'));
@@ -1245,6 +1265,7 @@ const PreviewPanel: React.FC = () => {
             viewMode={viewMode}
             isSplitScreenEnabled={isSplitScreenEnabled}
             file_name={metadata?.file_name || activeTab.title}
+            encoding={metadata?.encoding}
             showOpenInSystemButton={showOpenInSystemButton}
             hasFilePath={Boolean(metadata?.file_path)}
             refreshState={refreshStateToken(refreshState)}

@@ -132,6 +132,8 @@ export const usePreviewLauncher = () => {
               sizeBytes: payload.sizeBytes,
               thresholdBytes: payload.thresholdBytes,
               lastModified: payload.lastModified,
+              encoding: payload.encoding,
+              bom: payload.bom,
             });
             return;
           } catch (error) {

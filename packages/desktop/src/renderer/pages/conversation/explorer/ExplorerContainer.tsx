@@ -37,7 +37,7 @@ import type { PreviewContentType } from '@/common/types/office/preview';
 import { copyText } from '@/renderer/utils/ui/clipboard';
 import { emitter } from '@/renderer/utils/emitter';
 import { projectFileRef } from '@/common/types/chatFile';
-import type { ChatFileRef } from '@/common/types/chatFile';
+import type { ChatFileRef, TextEncoding } from '@/common/types/chatFile';
 import type { FileOrFolderItem } from '@/renderer/utils/file/fileTypes';
 import { resolvePreviewPayload } from '@/renderer/utils/file/previewPayload';
 
@@ -122,6 +122,8 @@ export type ExplorerPreviewPayload = {
     sizeBytes?: number;
     thresholdBytes?: number;
     lastModified?: number;
+    encoding?: TextEncoding;
+    bom?: boolean;
   };
 };
 
@@ -169,6 +171,8 @@ export const buildExplorerPreviewPayload = async (
       sizeBytes: payload.sizeBytes,
       thresholdBytes: payload.thresholdBytes,
       lastModified: payload.lastModified,
+      encoding: payload.encoding,
+      bom: payload.bom,
     },
   };
 };

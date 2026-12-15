@@ -4,6 +4,7 @@ import {
   canOpenInSystem,
   classifySaveOutcome,
   dirtyTabsInBatch,
+  encodingBadgeLabel,
   isOpenableFileRef,
   shouldOfferOpenInSystem,
   shouldShowDownload,
@@ -257,5 +258,40 @@ describe('classifySaveOutcome and bare refusals', () => {
   it('a conflict still wins over the refusal check', () => {
     const conflict = Object.assign(new Error('save refused'), { name: 'SaveRefusedError', status: 409 });
     expect(classifySaveOutcome(undefined, conflict)).toEqual({ kind: 'conflict' });
+  });
+});
+
+describe('encodingBadgeLabel (BUG-151)', () => {
+  it('labels non-UTF-8 encodings and hides the badge for utf-8/unknown', () => {
+    expect(encodingBadgeLabel('gbk')).toBe('GBK');
+    expect(encodingBadgeLabel('gb18030')).toBe('GB18030');
+    expect(encodingBadgeLabel('utf-16le')).toBe('UTF-16LE');
+    expect(encodingBadgeLabel('utf-16be')).toBe('UTF-16BE');
+    expect(encodingBadgeLabel('utf-8')).toBeUndefined();
+    expect(encodingBadgeLabel(undefined)).toBeUndefined();
+  });
+});
+
+const backendHttpError = (status: number, code: string, details?: unknown): Error => {
+  const err = new Error(`Backend PUT failed (${status})`);
+  Object.assign(err, { name: 'BackendHttpError', status, code, details });
+  return err;
+};
+
+describe('classifySaveOutcome — ENCODING_UNMAPPABLE (BUG-151)', () => {
+  it('returns a dedicated unmappable outcome carrying the encoding', () => {
+    const outcome = classifySaveOutcome(undefined, backendHttpError(422, 'ENCODING_UNMAPPABLE', { encoding: 'gbk' }));
+    expect(outcome).toEqual({ kind: 'unmappable', encoding: 'gbk' });
+  });
+
+  it('omits encoding when the error details do not carry one', () => {
+    const outcome = classifySaveOutcome(undefined, backendHttpError(422, 'ENCODING_UNMAPPABLE'));
+    expect(outcome).toEqual({ kind: 'unmappable', encoding: undefined });
+  });
+
+  it('still classifies 409 as conflict and other errors as failed', () => {
+    expect(classifySaveOutcome(undefined, backendHttpError(409, 'CONFLICT'))).toEqual({ kind: 'conflict' });
+    const failed = classifySaveOutcome(undefined, backendHttpError(500, 'INTERNAL_ERROR'));
+    expect(failed.kind).toBe('failed');
   });
 });

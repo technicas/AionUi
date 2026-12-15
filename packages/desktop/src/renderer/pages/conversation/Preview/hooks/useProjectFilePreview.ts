@@ -9,7 +9,10 @@ import type { LocalFileLinkReference } from '@/renderer/components/Markdown/mark
 import { usePreviewContext } from '@/renderer/pages/conversation/Preview/context/PreviewContext';
 import { getFileTypeInfo } from '@/renderer/utils/file/fileType';
 import { resolvePreviewPayload } from '@/renderer/utils/file/previewPayload';
+import { classifyPreviewError, previewErrorToI18nKey } from '@/renderer/utils/previewError';
+import { Message } from '@arco-design/web-react';
 import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 
 const getFileName = (relativePath: string): string => {
   const normalized = relativePath.replace(/\\/g, '/');
@@ -33,6 +36,7 @@ const getLanguage = (fileName: string): string => {
  */
 export const useProjectFilePreview = () => {
   const { openPreview } = usePreviewContext();
+  const { t } = useTranslation();
 
   return useCallback(
     async (pe_id: string, relative_path: string, reference?: LocalFileLinkReference) => {
@@ -61,11 +65,17 @@ export const useProjectFilePreview = () => {
             sizeBytes: payload.sizeBytes,
             thresholdBytes: payload.thresholdBytes,
             lastModified: payload.lastModified,
+            encoding: payload.encoding,
+            bom: payload.bom,
           },
           // Links open a new tab; the source document stays where it was.
           { replace: false }
         );
-      } catch {
+      } catch (error) {
+        if (classifyPreviewError(error) === 'unsupported_encoding') {
+          Message.error(t(previewErrorToI18nKey('unsupported_encoding')));
+          return;
+        }
         openPreview(
           '',
           contentType,
@@ -78,6 +88,6 @@ export const useProjectFilePreview = () => {
         );
       }
     },
-    [openPreview]
+    [openPreview, t]
   );
 };

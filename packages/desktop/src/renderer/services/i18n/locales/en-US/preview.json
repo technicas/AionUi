@@ -75,7 +75,8 @@
   "errors": {
     "missingFilePath": "File path is missing",
     "openWithoutPath": "Unable to open: file path is not provided",
-    "conversionFailed": "Conversion failed"
+    "conversionFailed": "Conversion failed",
+    "unsupportedEncoding": "Unsupported file encoding: the file's text encoding could not be identified. Open it in a system editor."
   },
   "office": {
     "installLinkText": "Open officecli install guide",
@@ -156,6 +157,10 @@
     "agentFirstUseTitle": "The agent is using the in-app browser",
     "agentFirstUseContent": "It can open pages, click and read content in this panel. Your sign-in state is kept between sessions.",
     "agentFirstUseAction": "Open settings"
+  },
+  "encoding": {
+    "saveUnmappable": "The content contains characters that cannot be represented in the original file encoding ({{encoding}}); nothing was saved. Remove those characters or use an external editor.",
+    "badgeHint": "This file uses {{encoding}}; saving writes it back in the same encoding."
   },
   "saveConflict": "Could not save: this file changed on disk since you opened it. Reload to see the other changes — your edits are still here, unsaved.",
   "persistQuotaExceeded": "Local storage is full, so open tabs can no longer be remembered for this project. Close some tabs or clear site data.",

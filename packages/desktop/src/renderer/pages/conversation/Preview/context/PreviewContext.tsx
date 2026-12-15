@@ -6,7 +6,7 @@
 
 import { ipcBridge } from '@/common';
 import type { PreviewContentType } from '@/common/types/office/preview';
-import type { ChatFileRef, ContentEncoding } from '@/common/types/chatFile';
+import type { ChatFileRef, ContentEncoding, TextEncoding } from '@/common/types/chatFile';
 import { chatFileRefKey, isChatFileRef } from '@/common/types/chatFile';
 import { emitter } from '@/renderer/utils/emitter';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -18,6 +18,7 @@ import { peKey } from '@/renderer/pages/conversation/explorer/explorerModel';
 import { reflessTabKey } from './reflessTabKey';
 import { onPreviewWatchChange, reconcilePreviewWatch, resetPreviewWatch } from './previewWatchStore';
 import { resolveWatchablePreviewPath, useLocalPreviewFileWatch } from './useLocalPreviewFileWatch';
+import { readTextPreview } from '@/renderer/utils/file/previewPayload';
 
 /** DOM 片段数据结构 / DOM snippet data structure */
 export interface DomSnippet {
@@ -59,6 +60,11 @@ export interface PreviewMetadata {
   // Last-known mtime, the If-Match condition for save-time conflict detection.
   // openPreview copies it into fileMtimeRef, which is this field's only purpose.
   lastModified?: number;
+  // 文本预览识别出的原文件编码与 BOM 标记（BUG-151）；保存时按原编码写回。
+  // Original text encoding and BOM flag detected on read (BUG-151); save writes
+  // the edit back in the same encoding. Absent on legacy tabs -> utf-8/false.
+  encoding?: TextEncoding;
+  bom?: boolean;
   targetLine?: number; // 打开文件后定位到的目标行 / Target line to reveal after opening
   targetColumn?: number; // 打开文件后定位到的目标列 / Target column to reveal after opening
   targetAnchor?: string; // 打开文件后滚动到的普通锚点 / Plain fragment to scroll to after opening
@@ -1113,13 +1119,36 @@ export const PreviewProvider: React.FC<{ children: React.ReactNode }> = ({ child
     // there is nothing to fetch here; their reload paths live in the viewers.
     if (CONTENT_FREE_PREVIEW_TYPES.has(tab.content_type)) return false;
 
-    const encoding: ContentEncoding = tab.content_type === 'image' ? 'dataurl' : 'utf8';
     try {
-      const content = await ipcBridge.fs.readContent.invoke({ file: fileRef, encoding });
+      let content: string | null;
+      let nextEncoding: TextEncoding | undefined;
+      let nextBom: boolean | undefined;
+      if (tab.content_type === 'image') {
+        const encoding: ContentEncoding = 'dataurl';
+        content = await ipcBridge.fs.readContent.invoke({ file: fileRef, encoding });
+      } else {
+        const preview = await readTextPreview(fileRef);
+        content = preview.content;
+        nextEncoding = preview.encoding;
+        nextBom = preview.bom;
+      }
       if (content == null) return false;
 
       setTabs((prev) =>
-        prev.map((t) => (t.id === tabId ? { ...t, content, originalContent: content, isDirty: false } : t))
+        prev.map((t) =>
+          t.id === tabId
+            ? {
+                ...t,
+                content,
+                originalContent: content,
+                isDirty: false,
+                metadata:
+                  nextEncoding !== undefined && t.metadata
+                    ? { ...t.metadata, encoding: nextEncoding, bom: nextBom }
+                    : t.metadata,
+              }
+            : t
+        )
       );
 
       // Best-effort: a stale timestamp only costs one rejected save, which the user
@@ -1179,7 +1208,17 @@ export const PreviewProvider: React.FC<{ children: React.ReactNode }> = ({ child
           // PUT /content：带 If-Match(上次已知 mtime) 乐观并发，冲突后端返 409
           // PUT /content: optimistic concurrency via If-Match (last-known mtime); backend returns 409 on conflict
           const ifMatch = fileMtimeRef.current.get(saveKey);
-          const success = await ipcBridge.fs.writeContent.invoke({ file: fileRef, data: tab.content, ifMatch });
+          // BUG-151: write back in the encoding the file was read in. Legacy tabs
+          // without encoding metadata keep the old utf-8/no-BOM behavior.
+          const encoding = tab.metadata?.encoding ?? 'utf-8';
+          const bom = tab.metadata?.bom ?? false;
+          const success = await ipcBridge.fs.writeContent.invoke({
+            file: fileRef,
+            data: tab.content,
+            ifMatch,
+            encoding,
+            bom,
+          });
 
           if (success) {
             setTabs((prevTabs) =>

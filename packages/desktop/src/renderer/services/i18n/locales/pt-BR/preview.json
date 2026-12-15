@@ -73,7 +73,8 @@
   "errors": {
     "missingFilePath": "O caminho do arquivo está ausente",
     "openWithoutPath": "Não é possível abrir: o caminho do arquivo não foi fornecido",
-    "conversionFailed": "A conversão falhou"
+    "conversionFailed": "A conversão falhou",
+    "unsupportedEncoding": "Codificação de arquivo não suportada: não foi possível identificar a codificação do texto. Abra-o em um editor do sistema."
   },
   "office": {
     "installLinkText": "Abrir guia de instalação do officecli",
@@ -154,6 +155,10 @@
     "agentFirstUseTitle": "O agente está usando o navegador interno",
     "agentFirstUseContent": "Ele pode abrir páginas, clicar e ler conteúdo neste painel. Seu login é preservado.",
     "agentFirstUseAction": "Abrir configurações"
+  },
+  "encoding": {
+    "saveUnmappable": "O conteúdo contém caracteres que não podem ser representados na codificação original do arquivo ({{encoding}}); nada foi salvo. Remova esses caracteres ou use um editor externo.",
+    "badgeHint": "Este arquivo usa {{encoding}}; ao salvar, ele é gravado na mesma codificação."
   },
   "saveConflict": "Não foi possível salvar: este arquivo mudou no disco depois que você o abriu. Recarregue para ver as outras alterações — suas edições continuam aqui, não salvas.",
   "persistQuotaExceeded": "O armazenamento local está cheio, então as abas abertas deste projeto não podem mais ser lembradas. Feche algumas abas ou limpe os dados do site.",

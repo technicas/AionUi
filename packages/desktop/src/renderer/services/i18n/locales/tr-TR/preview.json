@@ -73,7 +73,8 @@
   "errors": {
     "missingFilePath": "Dosya yolu eksik",
     "openWithoutPath": "Açılamadı: dosya yolu sağlanmadı",
-    "conversionFailed": "Dönüştürme başarısız"
+    "conversionFailed": "Dönüştürme başarısız",
+    "unsupportedEncoding": "Desteklenmeyen dosya kodlaması: metin kodlaması tanımlanamadı. Dosyayı sistem düzenleyicisinde açın."
   },
   "office": {
     "installLinkText": "officecli kurulum kılavuzunu aç",
@@ -154,6 +155,10 @@
     "agentFirstUseTitle": "Aracı uygulama içi tarayıcıyı kullanıyor",
     "agentFirstUseContent": "Bu panelde sayfa açabilir, tıklayabilir ve içerik okuyabilir. Oturum bilgileriniz korunur.",
     "agentFirstUseAction": "Ayarları aç"
+  },
+  "encoding": {
+    "saveUnmappable": "İçerik, dosyanın özgün kodlamasında ({{encoding}}) gösterilemeyen karakterler içeriyor; hiçbir şey kaydedilmedi. Bu karakterleri kaldırın veya harici bir düzenleyici kullanın.",
+    "badgeHint": "Bu dosya {{encoding}} kodlamasını kullanır; kaydederken aynı kodlamayla yazılır."
   },
   "saveConflict": "Kaydedilemedi: bu dosya siz açtıktan sonra diskte değişti. Diğer değişiklikleri görmek için yeniden yükleyin — düzenlemeleriniz kaydedilmemiş olarak duruyor.",
   "persistQuotaExceeded": "Yerel depolama dolu, bu proje için açık sekmeler artık hatırlanamıyor. Bazı sekmeleri kapatın veya site verilerini temizleyin.",

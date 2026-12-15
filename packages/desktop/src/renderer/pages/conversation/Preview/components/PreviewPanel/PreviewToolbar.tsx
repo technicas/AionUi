@@ -8,7 +8,8 @@ import { iconColors } from '@/renderer/styles/colors';
 import { Close } from '@icon-park/react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { shouldShowDownload } from './previewToolbarUtils';
+import type { TextEncoding } from '@/common/types/chatFile';
+import { encodingBadgeLabel, shouldShowDownload } from './previewToolbarUtils';
 
 /**
  * PreviewToolbar 组件属性
@@ -68,6 +69,12 @@ interface PreviewToolbarProps {
    * because they are the only way the user reaches the file.
    */
   hasNoRenderableContent?: boolean;
+
+  /**
+   * 文本文件识别出的编码（BUG-151）；非 UTF-8 时在工具栏显示编码徽标。
+   * Detected text encoding (BUG-151); non-UTF-8 shows a badge in the toolbar.
+   */
+  encoding?: TextEncoding;
 
   /**
    * 文件是否在磁盘上（有 file_path）。
@@ -176,6 +183,7 @@ const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
   viewMode,
   isSplitScreenEnabled,
   file_name,
+  encoding,
   showOpenInSystemButton,
   hasNoRenderableContent = false,
   hasFilePath,
@@ -203,6 +211,7 @@ const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
   // The download rule keys off "is the file on disk", so use hasFilePath rather
   // than showOpenInSystemButton (which now also covers bare-fileRef tabs).
   const showDownload = shouldShowDownload(content_type, hasFilePath);
+  const encodingBadge = encodingBadgeLabel(encoding);
 
   const toolbarBtn =
     'flex items-center gap-2px px-8px py-3px rd-4px cursor-pointer transition-colors duration-150 text-12px font-medium text-t-secondary hover:text-t-primary hover:bg-3';
@@ -307,6 +316,18 @@ const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
             </div>
           )}
           {leftExtra}
+          {encodingBadge && (
+            <span
+              data-testid='preview-encoding-badge'
+              className='text-11px leading-16px px-6px rd-3px bg-3 text-t-secondary whitespace-nowrap'
+              title={t('preview.encoding.badgeHint', {
+                encoding: encodingBadge,
+                defaultValue: 'This file uses {{encoding}}; saving writes it back in the same encoding.',
+              })}
+            >
+              {encodingBadge}
+            </span>
+          )}
         </div>
 
         <div className='flex items-center gap-4px flex-shrink-0'>

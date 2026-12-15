@@ -98,7 +98,7 @@ import type {
 import type { AgentMetadata } from '@/renderer/utils/model/agentTypes';
 import type { Theme } from '@/common/theme/types';
 import type { AttachFolderRequest, ProjectDetailDto, ProjectEntryDto } from '@/common/types/project';
-import type { ChatFileRef, ContentEncoding } from '@/common/types/chatFile';
+import type { ChatFileRef, ContentEncoding, ReadTextContentResult, TextEncoding } from '@/common/types/chatFile';
 import type { ProtocolDetectionRequest, ProtocolDetectionResponse } from '../utils/protocolDetector';
 import {
   buildCreateConversationBody,
@@ -927,12 +927,28 @@ export const fs = {
   // Read a file addressed by ChatFileRef; `encoding` selects text (utf8) vs image
   // data URL (dataurl) vs raw base64. Backend: POST /api/fs/content → String.
   readContent: httpPost<string, { file: ChatFileRef; encoding: ContentEncoding }>('/api/fs/content'),
+  /**
+   * Read a text file with encoding detection (BUG-151). Returns decoded content
+   * plus the recognized encoding/BOM flag. Newer backends only; callers fall back
+   * to `readContent` utf8 when this route is absent (404).
+   */
+  readTextContent: httpPost<ReadTextContentResult, { file: ChatFileRef }>('/api/fs/content/text'),
   // Write a file addressed by ChatFileRef. Optimistic concurrency: when `ifMatch`
   // (last-known mtime ms) is set it travels as the `If-Match` header, and a stale
   // value yields 409 Conflict (surfaced as BackendHttpError.status). PUT /api/fs/content.
-  writeContent: httpPut<boolean, { file: ChatFileRef; data: string; ifMatch?: number }>(
+  // BUG-151: optional `encoding`/`bom` write the text back in its original encoding
+  // (omitted means the legacy UTF-8 / no-BOM behavior).
+  writeContent: httpPut<
+    boolean,
+    { file: ChatFileRef; data: string; ifMatch?: number; encoding?: TextEncoding; bom?: boolean }
+  >(
     '/api/fs/content',
-    ({ file, data }) => ({ file, data }),
+    ({ file, data, encoding, bom }) => {
+      const body: { file: ChatFileRef; data: string; encoding?: TextEncoding; bom?: boolean } = { file, data };
+      if (encoding !== undefined) body.encoding = encoding;
+      if (bom !== undefined) body.bom = bom;
+      return body;
+    },
     ({ ifMatch }) => (ifMatch != null ? { 'If-Match': String(ifMatch) } : undefined)
   ),
   // Metadata for a ChatFileRef-addressed file; backend snake_case is mapped to the

@@ -14,7 +14,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 // Record ipcBridge.fs calls + script their returns per test.
-const h = vi.hoisted(() => ({ readContent: vi.fn(), getContentMetadata: vi.fn() }));
+const h = vi.hoisted(() => ({ readContent: vi.fn(), readTextContent: vi.fn(), getContentMetadata: vi.fn() }));
 
 // Isolate the container module from React/UI + WS/IPC side effects; the builder
 // under test is a pure async fn needing only fs.readContent + fs.getContentMetadata.
@@ -23,7 +23,11 @@ vi.mock('@/renderer/pages/conversation/Preview', () => ({ usePreviewContext: () 
 vi.mock('@/common', () => ({
   ipcBridge: {
     project: { get: { invoke: () => Promise.resolve() } },
-    fs: { readContent: { invoke: h.readContent }, getContentMetadata: { invoke: h.getContentMetadata } },
+    fs: {
+      readContent: { invoke: h.readContent },
+      readTextContent: { invoke: h.readTextContent },
+      getContentMetadata: { invoke: h.getContentMetadata },
+    },
   },
 }));
 vi.mock('@/renderer/pages/conversation/explorer/monitorTransport', () => ({ initExplorerRuntime: () => ({}) }));
@@ -93,15 +97,15 @@ describe('buildExplorerPreviewPayload', () => {
     expect(out.metadata.thresholdBytes).toBeUndefined();
   });
 
-  it('text: reads utf8 content over /content', async () => {
+  it('text: reads utf8 content over /content/text', async () => {
     h.getContentMetadata.mockReset().mockResolvedValue(meta(7));
-    h.readContent.mockReset().mockResolvedValue('# hello');
+    h.readTextContent.mockReset().mockResolvedValue({ content: '# hello', encoding: 'utf-8', bom: false });
     const out = await buildExplorerPreviewPayload('peA', 'notes/readme.md');
 
-    expect(h.readContent).toHaveBeenCalledWith({
+    expect(h.readTextContent).toHaveBeenCalledWith({
       file: { kind: 'project', pe_id: 'peA', relative_path: 'notes/readme.md' },
-      encoding: 'utf8',
     });
+    expect(h.readContent).not.toHaveBeenCalled();
     expect(out.contentType).toBe('markdown');
     expect(out.content).toBe('# hello');
     expect(out.metadata.fileRef).toEqual({ kind: 'project', pe_id: 'peA', relative_path: 'notes/readme.md' });
@@ -114,7 +118,7 @@ describe('buildExplorerPreviewPayload', () => {
 
   it('code: reads utf8 and stays editable', async () => {
     h.getContentMetadata.mockReset().mockResolvedValue(meta(3));
-    h.readContent.mockReset().mockResolvedValue('x=1');
+    h.readTextContent.mockReset().mockResolvedValue({ content: 'x=1', encoding: 'utf-8', bom: false });
     const out = await buildExplorerPreviewPayload('peA', 'main.py');
     expect(out.contentType).toBe('code');
     expect(out.content).toBe('x=1');
@@ -135,9 +139,11 @@ describe('buildExplorerPreviewPayload', () => {
   it('oversized text: reads no content and marks the tab read-only', async () => {
     h.getContentMetadata.mockReset().mockResolvedValue(meta(TEXT_CEILING + 1));
     h.readContent.mockReset();
+    h.readTextContent.mockReset();
     const out = await buildExplorerPreviewPayload('peA', 'logs/huge.log');
 
     expect(h.readContent).not.toHaveBeenCalled();
+    expect(h.readTextContent).not.toHaveBeenCalled();
     expect(out.content).toBe('');
     expect(out.metadata.oversized).toBe(true);
     expect(out.metadata.sizeBytes).toBe(TEXT_CEILING + 1);
@@ -147,10 +153,10 @@ describe('buildExplorerPreviewPayload', () => {
 
   it('text at exactly the ceiling is not oversized (boundary is >, not >=)', async () => {
     h.getContentMetadata.mockReset().mockResolvedValue(meta(TEXT_CEILING));
-    h.readContent.mockReset().mockResolvedValue('x');
+    h.readTextContent.mockReset().mockResolvedValue({ content: 'x', encoding: 'utf-8', bom: false });
     const out = await buildExplorerPreviewPayload('peA', 'logs/exact.log');
 
-    expect(h.readContent).toHaveBeenCalled();
+    expect(h.readTextContent).toHaveBeenCalled();
     expect(out.metadata.oversized).toBe(false);
   });
 
@@ -179,10 +185,27 @@ describe('buildExplorerPreviewPayload', () => {
   // the backend skips conflict detection and silently overwrites.
   it('carries lastModified from the same metadata call that decided the size', async () => {
     h.getContentMetadata.mockReset().mockResolvedValue(meta(12, 1_777_000_000_123));
-    h.readContent.mockReset().mockResolvedValue('body');
+    h.readTextContent.mockReset().mockResolvedValue({ content: 'body', encoding: 'utf-8', bom: false });
     const out = await buildExplorerPreviewPayload('peA', 'notes/a.txt');
 
     expect(out.metadata.lastModified).toBe(1_777_000_000_123);
     expect(h.getContentMetadata).toHaveBeenCalledTimes(1); // one round trip, not two
+  });
+});
+
+describe('buildExplorerPreviewPayload — encoding passthrough (BUG-151)', () => {
+  it('carries the detected encoding and BOM flag into metadata', async () => {
+    h.getContentMetadata.mockReset().mockResolvedValue(meta(443));
+    h.readTextContent.mockReset().mockResolvedValue({ content: '<?php 中文', encoding: 'gbk', bom: false });
+
+    const out = await buildExplorerPreviewPayload('peA', '2.php');
+
+    expect(h.readTextContent).toHaveBeenCalledWith({
+      file: { kind: 'project', pe_id: 'peA', relative_path: '2.php' },
+    });
+    expect(out.content).toBe('<?php 中文');
+    expect(out.metadata.encoding).toBe('gbk');
+    expect(out.metadata.bom).toBe(false);
+    expect(out.metadata.editable).toBe(true);
   });
 });

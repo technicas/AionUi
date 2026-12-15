@@ -4,7 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { ChatFileRef } from '@/common/types/chatFile';
+import type { ChatFileRef, TextEncoding } from '@/common/types/chatFile';
+import { isBackendHttpError } from '@/common/adapter/httpBridge';
 
 /**
  * Decide whether to show the download button in the preview toolbar.
@@ -134,12 +135,33 @@ export const dirtyTabsInBatch = <T extends ClosableTab>(batch: readonly T[]): T[
  */
 export const batchNeedsCloseConfirm = (batch: readonly ClosableTab[]): boolean => dirtyTabsInBatch(batch).length > 0;
 
+/**
+ * Human-readable label for an encoding badge (BUG-151). Only non-UTF-8 files show
+ * a badge; UTF-8 is the default and needs no callout.
+ */
+export const encodingBadgeLabel = (encoding?: TextEncoding): string | undefined => {
+  switch (encoding) {
+    case 'gbk':
+      return 'GBK';
+    case 'gb18030':
+      return 'GB18030';
+    case 'utf-16le':
+      return 'UTF-16LE';
+    case 'utf-16be':
+      return 'UTF-16BE';
+    default:
+      return undefined;
+  }
+};
+
 /** What the UI should tell the user after attempting a save. */
 export type SaveOutcome =
   /** Written to disk. Nothing to report. */
   | { kind: 'saved' }
   /** The file changed on disk since this tab read it; the write was refused. */
   | { kind: 'conflict' }
+  /** The text cannot be represented in the file's original encoding (BUG-151). */
+  | { kind: 'unmappable'; encoding?: string }
   /** Anything else — carries a message to append. */
   | { kind: 'failed'; detail?: string };
 
@@ -159,6 +181,12 @@ export const classifySaveOutcome = (result: boolean | undefined, error?: unknown
   if (error !== undefined && error !== null) {
     // A 409 is the interesting one: it means conflict detection worked and the
     // file moved under us, which needs different wording than a generic failure.
+    // BUG-151: the edit contains characters the file's original encoding cannot
+    // represent; the backend refused the write and left the file untouched.
+    if (isBackendHttpError(error) && error.code === 'ENCODING_UNMAPPABLE') {
+      const details = error.details as { encoding?: unknown } | undefined;
+      return { kind: 'unmappable', encoding: typeof details?.encoding === 'string' ? details.encoding : undefined };
+    }
     const status = (error as { status?: unknown }).status;
     if (status === 409) return { kind: 'conflict' };
     // A bare refusal carries no explanation. Passing its own text through as

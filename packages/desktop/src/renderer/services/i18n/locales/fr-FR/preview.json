@@ -73,7 +73,8 @@
   "errors": {
     "missingFilePath": "Chemin du fichier manquant",
     "openWithoutPath": "Impossible d'ouvrir : le chemin du fichier n'est pas fourni",
-    "conversionFailed": "Échec de la conversion"
+    "conversionFailed": "Échec de la conversion",
+    "unsupportedEncoding": "Encodage de fichier non pris en charge : l'encodage du texte n'a pas pu être identifié. Ouvrez-le dans un éditeur système."
   },
   "office": {
     "installLinkText": "Guide d'installation d'OfficeCli ouvert",
@@ -154,6 +155,10 @@
     "agentFirstUseTitle": "L'agent utilise le navigateur intégré",
     "agentFirstUseContent": "Il peut ouvrir des pages, cliquer et lire du contenu dans ce panneau. Votre connexion est conservée.",
     "agentFirstUseAction": "Ouvrir les paramètres"
+  },
+  "encoding": {
+    "saveUnmappable": "Le contenu contient des caractères qui ne peuvent pas être représentés dans l'encodage d'origine du fichier ({{encoding}}) ; rien n'a été enregistré. Supprimez ces caractères ou utilisez un éditeur externe.",
+    "badgeHint": "Ce fichier utilise {{encoding}} ; l'enregistrement conserve le même encodage."
   },
   "saveConflict": "Échec de l'enregistrement : ce fichier a changé sur le disque depuis que vous l'avez ouvert. Rechargez pour voir les autres modifications — vos modifications sont toujours là, non enregistrées.",
   "persistQuotaExceeded": "Le stockage local est plein : les onglets ouverts de ce projet ne peuvent plus être mémorisés. Fermez des onglets ou effacez les données du site.",
