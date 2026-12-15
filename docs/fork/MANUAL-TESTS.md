@@ -922,6 +922,25 @@ MT-118 结论：选一个：通过 / 失败
 
 **失败时记录**：包版本与是否含 AionCore `bd44c911` 与 follow-up `4ecec9d1`（fork.37 不含）；被暂停槽位是 teammate 还是 Lead；`run_agent_turn` 次数与是否出现重复副作用；`aioncore.log` 中 `team batch abandoned after side-effecting turn failure`/`team batch turn start will retry after backoff`/`team batch start retries exhausted; messages abandoned without pausing slot`/`team batch delivery failure will retry after backoff`/`team batch delivery retry limit reached; messages abandoned and slot paused`/`side-effect failure notice skipped because no lead exists`/`side-effect failure notice skipped because the failed slot is the lead` 原文与时间；Lead 邮箱通知原文；投递失败计数/暂停状态变化；Antigravity 版本与回合失败原因（`result` 帧/退出码/错误文本）。
 
+### 渠道出站 Lark uuid 幂等与卡片回调稳定 ID（BUG-023 P1，P5-716）
+
+> 注：本条按 Lead P5-716 指令在文档先行阶段预建，属 MT 台账「只记录已修复并出包的内容」规则的例外；真机通过前状态保持 pending、BUG-023 保持 fixing/partial。
+
+| ID     | 关联                                                   | 测试步骤                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 预期结果                                                                                                                                                                                                                                                                                                                                                                     | 状态    | 验证版本                                                   |
+| ------ | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------- |
+| MT-119 | BUG-023（P5-716 实施 P1；不含内容级去重与 P2；待真机） | 前置：含 P5-716 AionCore 提交的新包（**fork.37 不含，需后续新包**）；绑定飞书渠道的会话与可查看 AionCore 日志。步骤：1) 发起会分多段的出站/REST 回合，观察日志与抓包中 Lark 发卡请求体是否携带 `uuid`；2) 构造发送响应丢失/失败后重试，观察同一 turn/segment 首次与重试的 `uuid` 是否一致、不同段是否不同、群内是否只出现一张卡；3) 点击飞书交互卡片按钮触发回调，检查 `aioncore.log` 中 `channel_processed_messages` 对应 message*id 是否为稳定值（非 `card*<时间戳>`）；4) 平台重复回调同一卡片事件（可选重启 Core 后再重放），观察是否只执行一次且日志出现 `dropping replayed inbound message (already processed)`；5) 点击同一卡片的不同按钮/触发不同卡片事件，观察不会被互相吞掉。 | 1) Lark 发送请求体含请求级 `uuid`；同一 turn/segment 首次与重试复用同一 `uuid`，不同段 `uuid` 不同；2) 歧义重试不产生重复卡，`SegmentDeduper` 2s 窗口语义不变；3) 卡片回调合成 ID 稳定（2.0 事件基于 `event_id`，无 `event_id` 时基于卡片消息/操作者/action 的确定性回退）；4) 同一卡片事件重复回调只执行一次，不同卡片事件正常执行不被误吞；5) 日志无敏感 prompt/卡片正文。 | pending | —（需含 P5-716 AionCore 提交的新包；fork.37 不含；待真机） |
+
+**MT-119 可粘贴提示词**（如有飞书机器人与人工协助时整段粘贴）：
+
+```text
+请协助验证 BUG-023 P1（出站 Lark uuid 幂等 + 卡片回调稳定 ID，需绑定飞书的会话与 aioncore.log）：1) 发一条会分多段的回复，观察是否出现重复卡片/重复消息；2) 若可抓包或看日志，记录 Lark 发卡请求是否带 uuid，同段重试是否一致、不同段是否不同；3) 点击交互卡片按钮，记录该回调是否只执行一次，重复点击/平台重放同一事件时是否被去重；4) 点击同一卡片的不同按钮，确认各自都正常执行；5) 提供 aioncore.log 中 `channel segment delivered` / `dropping replayed inbound message (already processed)` 相关行与 message_id。
+MT-119 出站uuid幂等=请求含uuid且同段重试一致、无重复卡 / 无uuid或重试重复发卡
+MT-119 卡片稳定ID=同事件重放只执行一次且不同事件不误吞 / 重复执行或误吞
+MT-119 结论：选一个：通过 / 失败
+```
+
+**失败时记录**：包版本与是否含 P5-716 AionCore 提交（fork.37 不含）；是否出现重复卡片/重复执行；Lark 发卡请求体 `uuid` 是否存在及同段重试是否一致；卡片回调 `channel_processed_messages.message_id` 实际值与是否被误吞；`aioncore.log` 中 `channel segment delivered`/`dropping replayed inbound message (already processed)` 原文与时间；飞书开放平台版本与回调 payload 样本（隐去用户内容）。
+
 ## 已通过
 
 | ID         | 关联 | 结论 | 验证版本 |
