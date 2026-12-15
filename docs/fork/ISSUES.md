@@ -88,6 +88,7 @@
 | BUG-053 | 缺陷 | aionrs Spawn 子代理绕过审批与工作区约束                                                         | 高     | fixed（真机已验证，2026-12-14 fork.30）                                               | 修复 aionrs `6edbab0a3`：子代理注册表 `spawner.rs:232,240` 的 Write/Edit 改用 `new_with_policy(None, cwd, write_allow_paths)`，两处调用点（`:81-85,172-176`）传 `base_config.tools.write_allow_paths`；`auto_approve=true` 保留并注释理由（子代理无法应答审批，改由写边界限爆，`:73-76,163-166`）。版本 `6a2ab35a`（0.2.17）+ `9109ee0`（0.2.18，含 #4314 观测），AionCore `e7dfad68` 升级依赖；构建 checkout `…\checkouts\aionrs-da6eee6deb628026\9109ee0` 复核 `rev=9109ee0`。测试 aion-agent 453 passed（后端实跑）、aionui-ai-agent lib 1080 passed（第三次；前两次无关 flake，见 P5-380）。残余：ExecCommand 只设 cwd（shell 可 `cd ..` 或写绝对路径）、Read 无边界、Grep/Glob 接受绝对 path、最终文件名含空格的路径不在本次范围（与 BUG-108 无关）。迁移说明：workspace 外写入由「任意写」变「拒绝（除非 write_allow_paths）」，属有意行为变更。 [详情](#bug-053)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | REQ-031 | 需求 | 行内文件/目录路径右键菜单增加「复制路径」「复制相对路径」                                       | 中     | verified                                                                              | 用户 2026-12-11 真机核实：复制路径/复制相对路径均正常。实现 `7d0735945`，建档 `521438844`。 [详情](#req-031)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | REQ-032 | 需求 | 内置联网搜索 MCP（websearch v0）：`web_search` / `web_fetch` + 后端降级链                       | 高     | 已实现待验证                                                                          | AionUi 本地 `b29aeba39..d63503288`（9 提交，websearch v0）+ 复核修复 `163eb7600`/`3a28e5e6e`/`ae0b76d0f`/`3cedcb99d`/`f1590b32f` + 死锁修复 `becb0768b` + 中止契约 `b36ee44d5`；9 files / 60 passed，tsc exit 0。代码事实 + 单测，**未真机验证**（P5-224）。 [详情](#req-032)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| REQ-033 | 需求 | teammate 上下文/轮次超阈值提醒 Leader 清空                                                      | 中     | partial（文档先行，待实施）                                                           | 方案 A：AionCore 按槽位内存计数成功完成回合，首次 15 轮、之后每 +10 轮跨阈值写 Lead 提醒并 Background 唤醒一次；`team_clear_agent_context` 成功（Completed）重置；不自动清空。已按用户拍板落文档（P5-726），代码未实施。 [详情](#req-033)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | BUG-054 | 缺陷 | 团队邮箱 read_unread_and_mark 并发 database is locked（上游 #4359）                             | 高     | fixed（单测验证，真机待验）                                                           | 上游 #4359；`8ed4fecf`：`crates/aionui-db/src/repository/sqlite_team.rs:204` 显式 `BEGIN IMMEDIATE`（注释 `:197-203`），read+mark 原子；未真机复现并发。 [详情](#bug-054)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | BUG-055 | 缺陷 | 微信渠道把文件发送协议当纯文本发出（上游 #4331，已并入 BUG-087）                                | 高     | duplicate                                                                             | 重复条目，主条目见 [BUG-087](#bug-087)。上游 #4331；`crates/aionui-channel/src/plugins/weixin/plugin.rs:155-166`（只取 `message.text`，无媒体上传）；事实（代码已核对；未复现）；建议：补媒体上传与文件消息发送。 [详情](#bug-055)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | BUG-056 | 缺陷 | 飞书语音转文字（post 富文本）被丢弃（上游 #4362）                                               | 高     | fixed（单测验证，真机待验）                                                           | 上游 #4362；`4ae258d5`：`crates/aionui-channel/src/plugins/lark/plugin.rs:931-940` 新增 `"post"` 分支，`post_to_plain_text:840`；测试 `extract_post_content_returns_plain_text:1157`；未真机复现。 [详情](#bug-056)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -1679,6 +1680,70 @@ fixed（2026-12-14）：aionrs `6edbab0a3` 已随 v0.2.18（`9109ee0`）进入 A
 **状态**
 
 已实现待验证（2026-12-12）。真机验证见 P5-224；人工验收见 MT-068、MT-069–MT-074。
+
+<a id="req-033"></a>
+
+### REQ-033 teammate 上下文/轮次超阈值提醒 Leader 清空
+
+**描述**
+
+团队运行中单个 teammate 的上下文窗口会随回合数持续累积；目前没有任何按成员的轮次计数，Lead 无法自动发现「该清上下文」的成员，只能在派活前凭经验手动调用 `team_clear_agent_context`。清空能力本身已存在（MCP LeadOnly 工具 `team_clear_agent_context`、HTTP `POST /api/teams/{id}/agents/{slot_id}/context-reset`、前端团队页按钮），缺的是阈值感知与提醒。
+
+**用户拍板结论**
+
+按 P5-725 推荐方案 A 实施（用户 2026-12-15 拍板）：
+
+- 只提醒、不自动清空；是否调用 `team_clear_agent_context` 由 Lead 决定。
+- 计数口径：**仅回合成功终态 +1**；失败/取消不计。
+- 默认开启；阈值首次 15 轮，之后每 +10 轮（15/25/35…），每阈值仅提醒一次，不刷屏。
+- 提醒走主动唤醒：写 Lead 系统/member 通知消息并唤醒 Lead 一次 Background turn。
+- 清空成功（`reset_status=Completed`）时重置该槽计数；`NotApplied` 不重置。
+- 本期不做前端 UI，不做占用百分比触发（留 Phase 2）。
+
+**方案 A 要点（待实施）**
+
+- **内存计数（AionCore `crates/aionui-team/src/scheduler/mod.rs`）**：`AgentSlot` 新增 `completed_turns`、`last_context_advisory_turn`（或等价字段），仅在回合成功终态 +1（失败/取消不计）。成员/session 重建时新槽自然归零。计数字段及其访问 API 的具体命名由实施时定并在回写本条目。
+- **阈值与配置**：默认首次 15 轮、步长 10；常量默认 + 环境变量覆盖（候选 `AIONUI_TEAM_CONTEXT_ADVISORY_TURNS` 默认 15、`AIONUI_TEAM_CONTEXT_ADVISORY_STEP` 默认 10；`0` 禁用；默认开启；非法值回退默认）。环境变量名与解析细节**待实施确认**，落地后回写本节。
+- **触发**：回合成功终态更新计数后，若未禁用且达到下一阈值（15、25、35…），仅在跨阈值时写一次提醒并推进 `last_context_advisory_turn` 到该阈值；同一阈值不重复提醒。
+- **提醒通道（主动唤醒）**：仿 `session.rs` 的 `notify_leader_failed_after_side_effect` 新增 `notify_leader_context_reset_advisory`：
+  - 写 Lead 的 mailbox 消息（`from=成员 slot_id`、member/系统通知类型，含成员名、slot_id、已完成回合数、建议调用 `team_clear_agent_context(slot_id=...)`；注明 aionrs 后端不支持清空、ACP 成员需空闲/无排队）；不写敏感内容。
+  - 新增 `WorkSource::ContextResetAdvisory`（Background lane、`resumes_paused_slot=false`、`requires_mailbox_message=true`），经 `wake_leader_after_recovery_message` 唤醒 Lead 一次；Lead 自身不提醒；团队无 Lead 时跳过；paused Lead 不复活。
+  - 不自动清空：由 Lead 在成员空闲时自行调用 `team_clear_agent_context`（保留现有权限、busy/unsupported 检查与提示投影）。
+- **计数重置**：`clear_agent_context_inner` 成功且 `reset_status=Completed` 时调用 scheduler 重置该槽计数；`reset_status=NotApplied` 不重置。
+- **可观测日志（候选原文，待实施确认）**：
+  - `team context reset advisory written`（info；字段建议 `team_id`/`slot_id`/`turns`/`threshold`）
+  - `team context counter reset`（clear 成功后重置计数）
+
+**不做 / 已知限制**
+
+- 不自动清空上下文（只建议，由 Lead 决策；避免误清）。
+- 不做前端 UI（团队页不展示轮次/提醒）。
+- 不做上下文占用百分比触发（Phase 2；当前仅 ACP 有 `context_usage`，aionrs 无暴露）。
+- aionrs 成员不支持清空（`team_clear_agent_context` 返回 `Unsupported`），提醒文案仅注明；不按后端抑制提醒。
+- 每跨一次阈值会唤醒 Lead 一次 Background turn（LLM 调用成本）；由阈值 15 + 步长 10 + 每阈值单次控制。
+- 计数为进程内内存态，AionCore 重启/成员 session 重建后归零（与「清空后重新计数」口径一致）。
+
+**验证方式 / 测试清单（实施时 RED→GREEN）**
+
+1. 计数：成功回合 +1；失败/取消不计。
+2. 阈值：第 15 轮提醒一次；第 16–24 轮不重复；第 25 轮再提醒一次；步长推进正确。
+3. 配置：`TURNS=0`（或禁用）不提醒；非法值回退默认；自定义阈值/步长生效。
+4. 通道：Lead 收到 mailbox 提醒且被唤醒一次；Lead 自身回合不提醒；无 Lead 跳过；paused Lead 不复活（`WorkSource::ContextResetAdvisory` 属性测试，`resumes_paused_slot=false`、`requires_mailbox_message=true`）。
+5. 重置：`team_clear_agent_context` 返回 `Completed` 后计数归零，下一轮从 0 重新计；`NotApplied` 不重置。
+6. 文案：提醒含成员名、slot_id、轮次数、`team_clear_agent_context(slot_id=...)` 建议及 aionrs 不支持/ACP 需空闲说明。
+7. 日志：出现上述关键词及字段（以实施后原文回写为准）。
+8. e2e：团队流程集成测试覆盖提醒写 mailbox 与唤醒路径。
+
+**复发判据**
+
+- 成员连续成功完成回合达到 15 的倍数阈值（15/25/…）时，`aioncore.log` 无 `team context reset advisory written`（以实施回写后的实际关键词为准）或 Lead 未收到提醒/未被唤醒。
+- 未达阈值或同一阈值内重复收到提醒；失败/取消回合被计入。
+- `team_clear_agent_context` 成功（`Completed`）后计数未归零，或 `NotApplied` 时被错误归零。
+- Lead 自身收到自己的提醒，或 paused Lead 被提醒唤醒。
+
+**状态**
+
+文档先行（2026-12-15，P5-726）。方案 A 尚未实施；以上代码位置、env 名、日志原文为设计候选，实施后须回写本节与 `FEATURES.md` / `features/context-reset-advisory.md`。人工验收见 MT-122。
 
 <a id="bug-054"></a>
 
