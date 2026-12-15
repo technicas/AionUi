@@ -1,5 +1,7 @@
 # teammate 上下文/轮次超阈值提醒（REQ-033）
 
+> **superseded（2026-12-15，P5-738）：本文档对应的 REQ-033 已由 [REQ-034](./team-context-compact-or-clear.md) 取代。** 旧「回合计数 15/25/35 + 写 Lead 通知 + Background 唤醒」实现（AionCore `638b1adb`）随 fork.39 发布后不再维护，将在 REQ-034 实施中整体移除（含 `AIONUI_TEAM_CONTEXT_ADVISORY_*` 配置、`WorkSource::ContextResetAdvisory` 与 MT-122）。以下内容仅作历史记录保留；当前有效方案见 `features/team-context-compact-or-clear.md` 与 [ISSUES.md](../ISSUES.md#req-034)。
+
 关联：REQ-033（见 [ISSUES.md](../ISSUES.md#req-033)）。设计依据：P5-725 方案 A（用户 2026-12-15 拍板）。**状态：已实施 AionCore `638b1adb`（父 `92ba5450`，9 文件 +917/−0，无 AI 签名）+ 单测通过，待 MT-122 真机**；代码事实与行号基于 `638b1adb` 提交对象（2026-12-15）。P5-731 静态复核 + lib/定向复跑通过（无阻断，`%TEMP%\p731\report.md`）。
 
 ## 1. 解决什么问题、用户如何感知

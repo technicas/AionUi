@@ -1,6 +1,6 @@
 # 会话压缩咨询（Compaction Consult）
 
-关联：REQ-021 / REQ-023（见 [ISSUES.md](../ISSUES.md#req-023)）。代码事实截至 AionUi/AionCore 本地 HEAD `d45683119` / AionCore 工作树（2026-12-12 读取）。
+关联：REQ-021 / REQ-023（见 [ISSUES.md](../ISSUES.md#req-023)）。**团队（非 Lead 团队成员会话）范围的三选一扩展（`[COMPACT_NOW]`/`[CLEAR_NOW]`/`NO_COMPACT`，选 CLEAR 自动清空）见 REQ-034 与 [team-context-compact-or-clear.md](./team-context-compact-or-clear.md)**——现有阈值/行为（60%/75%/step 0/60s/不可见/禁工具/抢占）在该扩展中保持不变，普通单会话仍按本文。代码事实截至 AionUi/AionCore 本地 HEAD `d45683119` / AionCore 工作树（2026-12-12 读取）。
 
 ## 1. 解决什么问题、用户如何感知
 
