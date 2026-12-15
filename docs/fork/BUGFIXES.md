@@ -155,4 +155,4 @@
 - 状态列沿用 ISSUES.md（含 `fixed（待真机验证）` 等限定词）。
 - 无详述条目的「根因」列指向 ISSUES 对应锚点；如需展开，按维护规则补 `bugs/BUG-<n>.md`。
 - 上游新增、尚未修复的 BUG-054–BUG-082 不在本档案（见 ISSUES 的上游对照 G 节）。
-- 未修复但已评估：BUG-087（微信文件发送仅文本出站、入站媒体丢弃，上游 #4331，已评估待排期，见 ISSUES `#bug-087`）；BUG-094（自定义 Anthropic 头依赖 aionrs，`#bug-094`）；BUG-078（hooks 转义保持 open；测试缺口已于 `109d882e` 补齐，待 Windows 真机 agy 词法拆分验证）；BUG-121（AionCore #1063 微信渠道 restore 跳过不补触发，仅 AionPro，待修，见 [./bugs/BUG-121.md](./bugs/BUG-121.md)）；BUG-122（AionCore #1040 aionrs Windows Skill 空列表，P2，待修，见 [./bugs/BUG-122.md](./bugs/BUG-122.md)）。
+- 未修复但已评估：BUG-087（微信文件发送仅文本出站、入站媒体丢弃，上游 #4331，已评估待排期，见 ISSUES `#bug-087`）；BUG-094（自定义 Anthropic 头依赖 aionrs，`#bug-094`）；BUG-078（hooks 转义保持 open；测试缺口已于 `109d882e` 补齐，待 Windows 真机 agy 词法拆分验证）；BUG-121（AionCore #1063 微信渠道 restore 跳过不补触发，仅 AionPro，待实施（P5-677/P5-684 文档先行已落盘），见 [./bugs/BUG-121.md](./bugs/BUG-121.md)）；BUG-122（AionCore #1040 aionrs Windows Skill 空列表，P2，待修，见 [./bugs/BUG-122.md](./bugs/BUG-122.md)）。

@@ -859,6 +859,25 @@ MT-115 结论：选一个：通过 / 失败
 
 **失败时记录**：包版本与是否含 AionCore `f4d06261`；执行的完整命令与 `<data-dir>`；改密完成时间与 `/ws` 断开时间；`aioncore.log` 中 `realtime session revalidation wiring`/`realtime session revalidation started`/`websocket session revalidation closed connection`/`session revalidation unavailable; retrying next interval`/`websocket connection closed` 原文（含时间戳）；浏览器 DevTools close code/reason 与 `realtime.error` 原文；前端是否跳登录/是否循环重连；改密前后 `/api/auth/user`、`/api/auth/refresh` 状态码；`--local` 对照结果（如执行）。
 
+### 微信渠道 owner 登录后自动恢复（BUG-121，仅 AionPro）
+
+| ID     | 关联                                                   | 测试步骤                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 预期结果                                                                                                                                                                                                                                                                                                                                                                       | 状态    | 验证版本                                        |
+| ------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | ----------------------------------------------- |
+| MT-116 | BUG-121（AionCore 实施待回写；上游 #1063；仅 AionPro） | 前置：**AionPro 身份模式**（非 Local/WebUi），已有微信渠道绑定（已扫码并验证过能收发）；可查看 AionCore 日志；准备好 AionPro 账号登录流程。步骤：1) 场景 A（已有 owner）：退出 AionUi，重启应用，观察启动日志 `stage=channel.restore` 与渠道状态（此时不登录 WebUI/不手动开关）；2) 场景 B（owner 未创建/首次登录）：用全新或移除 aionpro 用户的数据目录启动 AionUi（或重启时日志显示等待 owner），然后经 AionPro 正常登录成为 owner；3) 登录后从微信向已绑定会话发送一条消息；4) 在渠道设置中手动关闭微信开关，退出并重启应用，确认保持关闭；5) 观察日志中无 `skipping channel plugin restore until an owner user is available` 单独结束的现象（应有后续 restore/reconcile 记录）。 | 场景 A：有 active aionpro owner 时重启即自动恢复（日志出现恢复/启动记录，无仅 `skipping...` 后无下文）；场景 B：owner 首次登录后自动触发 restore（无需手动开关），微信消息进入助手并有回复；日志出现 `restoring enabled plugins`/`plugin restored` 或明确的 `BOOTSTRAP_DEGRADED_CHANNEL_RESTORE` 原因；手动关闭（enabled=false）重启后仍保持关闭；渠道设置页状态与运行态一致。 | pending | —（需含 BUG-121 AionCore 实现的新包；尚未构建） |
+
+**MT-116 可粘贴提示词**（AionPro 真机，配合人工执行重启/登录/微信发送；可在能查看日志的 AionPro 会话中整段粘贴）：
+
+```text
+请协助验证 BUG-121（仅 AionPro：微信渠道 owner 登录后自动恢复，需配合人工重启与微信发消息）：1) 在已有微信绑定且 owner 已存在的 AionPro 环境重启 AionUi，不登录、不手动开关，观察日志是否出现 channel.restore 相关恢复记录（不应只有 skipping channel plugin restore until an owner user is available 后无下文）；2) 用 owner 未创建/首次登录的环境启动后正常经 AionPro 登录，观察是否自动触发恢复；3) 登录后从微信发一条消息，确认助手收到并回复；4) 手动关闭微信开关后重启，确认仍保持关闭；5) 把日志中与 channel.restore/channel.reconcile/plugin restored/BOOTSTRAP_DEGRADED_CHANNEL_RESTORE 有关的原文贴出。完成后在回复最后固定输出以下五行（不要省略、不要改写字段名；带「选一个」的字段必须二选一，不能原样照抄模板）：
+MT-116 场景A已有owner重启=自动恢复 / 未恢复
+MT-116 场景B首次登录补触发=自动恢复 / 未恢复
+MT-116 微信消息收发=收到并回复 / 未收到
+MT-116 手动关闭保持关闭=保持关闭 / 被自动开启
+MT-116 结论：选一个：通过 / 失败
+```
+
+**失败时记录**：包版本与是否含 BUG-121 AionCore 实现提交；AionPro 环境与数据目录；启动/登录时间线；`aioncore.log` 中 `channel.restore`/`skipping channel plugin restore until an owner user is available`/`restoring enabled plugins`/`plugin restored`/`BOOTSTRAP_DEGRADED_CHANNEL_RESTORE`/`channel.reconcile`/`periodic channel reconcile failed` 原文；外部用户 provisioning/外部 session 请求时间；渠道行 `enabled/status`（设置页或 DB）；手动开关前后日志；微信消息时间与是否到达助手。
+
 ## 已通过
 
 | ID         | 关联 | 结论 | 验证版本 |
