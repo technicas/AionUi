@@ -833,7 +833,7 @@
       "taskCreateEmpty": "Crear tarea",
       "taskUpdate": "Tarea {{id}} → {{status}}",
       "taskId": "Tarea {{id}}",
-      "stopTask": "Detener tarea {{detail}}",
+      "stopTask": "Detener tarea {{id}}",
       "stopTaskEmpty": "Comando detener tarea",
       "message": "Mensaje {{detail}}",
       "messageEmpty": "Mensaje",

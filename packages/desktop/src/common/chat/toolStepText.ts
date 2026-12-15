@@ -96,30 +96,6 @@ const SIMPLE_KINDS: Record<string, SimpleKindSpec> = {
     enTemplate: (detail) => `List files ${detail}`,
     enEmpty: 'List files command',
   },
-  agent: {
-    templateKey: 'conversation.toolSteps.label.agent',
-    emptyKey: 'conversation.toolSteps.label.agentEmpty',
-    enTemplate: (detail) => `Agent ${detail}`,
-    enEmpty: 'Agent',
-  },
-  task_create: {
-    templateKey: 'conversation.toolSteps.label.taskCreate',
-    emptyKey: 'conversation.toolSteps.label.taskCreateEmpty',
-    enTemplate: (detail) => `Create task ${detail}`,
-    enEmpty: 'Create task',
-  },
-  stop_task: {
-    templateKey: 'conversation.toolSteps.label.stopTask',
-    emptyKey: 'conversation.toolSteps.label.stopTaskEmpty',
-    enTemplate: (detail) => `Stop task ${detail}`,
-    enEmpty: 'Stop task command',
-  },
-  monitor: {
-    templateKey: 'conversation.toolSteps.label.monitor',
-    emptyKey: 'conversation.toolSteps.label.monitorEmpty',
-    enTemplate: (detail) => `Monitor ${detail}`,
-    enEmpty: 'Monitor',
-  },
 };
 
 const nonEmptyDetail = (label: ToolStepLabelDto): string | undefined => {
@@ -193,17 +169,41 @@ export function formatToolLabel(label: ToolStepLabelDto | undefined, t: TFunctio
     };
   }
 
-  if (label.kind === 'message') {
-    const name = detail
-      ? t('conversation.toolSteps.label.messageTo', {
-          to: detail,
-          defaultValue: `Message ${detail}`,
-        })
-      : t('conversation.toolSteps.label.messageEmpty', { defaultValue: 'Message' });
+  // Backend TaskStop carries the task id in `task_id` (detail is always None).
+  if (label.kind === 'stop_task') {
+    const taskId = typeof label.task_id === 'string' && label.task_id.trim().length > 0 ? label.task_id : undefined;
+    if (!taskId) return undefined;
+    const name = t('conversation.toolSteps.label.stopTask', {
+      id: taskId,
+      defaultValue: `Stop task ${taskId}`,
+    });
     return { name: appendActionCount(name, label, t) };
   }
 
-  const spec = SIMPLE_KINDS[label.kind];
+  // Agent/Task description and TaskCreate subject are model-authored text: show
+  // them verbatim; without text fall back to the legacy name (e.g. "Task").
+  if (label.kind === 'agent' || label.kind === 'task_create') {
+    if (!detail) return undefined;
+    return { name: appendActionCount(detail, label, t) };
+  }
+
+  if (label.kind === 'message') {
+    if (!detail) return undefined;
+    const name = t('conversation.toolSteps.label.messageTo', {
+      to: detail,
+      defaultValue: `Message ${detail}`,
+    });
+    return { name: appendActionCount(name, label, t) };
+  }
+
+  // Bash/Monitor descriptions are model-authored; legacy renders them bare.
+  // Monitor follows the Run templates (the backend legacy uses "Run ...").
+  if (detail && label.detail_source === 'description' && (label.kind === 'run' || label.kind === 'monitor')) {
+    return { name: appendActionCount(detail, label, t) };
+  }
+
+  const kind = label.kind === 'monitor' ? 'run' : label.kind;
+  const spec = SIMPLE_KINDS[kind];
   if (!spec) return undefined;
 
   const name = detail

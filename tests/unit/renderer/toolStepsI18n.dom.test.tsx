@@ -330,6 +330,53 @@ describe('tool step UI localization (REQ-035)', () => {
     expect(screen.getByText('Read old.rs')).toBeInTheDocument();
   });
 
+  it('renders stop_task from backend task_id instead of losing the id', () => {
+    i18nState.locale = 'zh-CN';
+    render(
+      <MessageToolCall
+        message={
+          {
+            id: 'stop-task',
+            conversation_id: 'conversation-1',
+            type: 'tool_call',
+            content: {
+              call_id: 'st-1',
+              name: 'Stop task b4p422pva',
+              args: {},
+              status: 'completed',
+              label: { kind: 'stop_task', task_id: 'b4p422pva' },
+            },
+          } as never
+        }
+      />
+    );
+    expect(screen.getByText('停止任务 b4p422pva')).toBeInTheDocument();
+  });
+
+  it('renders description-sourced run labels as bare model text', () => {
+    i18nState.locale = 'zh-CN';
+    render(
+      <MessageToolCall
+        message={
+          {
+            id: 'desc-run',
+            conversation_id: 'conversation-1',
+            type: 'tool_call',
+            content: {
+              call_id: 'dr-1',
+              name: 'Inspect config',
+              args: {},
+              status: 'completed',
+              label: { kind: 'run', detail: 'Inspect config', detail_source: 'description' },
+            },
+          } as never
+        }
+      />
+    );
+    expect(screen.getByText('Inspect config')).toBeInTheDocument();
+    expect(screen.queryByText('执行 Inspect config')).not.toBeInTheDocument();
+  });
+
   it.each(Object.keys(LOCALES))('%s defines all toolSteps keys as non-empty translations', (locale) => {
     const messages = LOCALES[locale];
     for (const key of TOOL_STEP_KEYS) {

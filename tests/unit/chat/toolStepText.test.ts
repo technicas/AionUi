@@ -70,7 +70,7 @@ const ALL_KINDS: ToolStepLabelDto[] = [
   { kind: 'agent', detail: 'investigate' },
   { kind: 'task_create', detail: 'Audit config' },
   { kind: 'task_update', task_id: '3', status: 'completed' },
-  { kind: 'stop_task', detail: 'task-9' },
+  { kind: 'stop_task', task_id: 'task-9' },
   { kind: 'message', detail: 'worker-1' },
   { kind: 'monitor', detail: 'build' },
 ];
@@ -95,13 +95,86 @@ describe('formatToolLabel (REQ-035 Part 2 stage A)', () => {
     expect(formatToolLabel({ kind: 'run' }, zh)?.name).toBe('执行命令');
     expect(formatToolLabel({ kind: 'read', detail: 'a.rs' }, zh)?.name).toBe('读取 a.rs');
     expect(formatToolLabel({ kind: 'list_files', detail: 'src' }, zh)?.name).toBe('列出文件 src');
-    expect(formatToolLabel({ kind: 'stop_task', detail: 'task-9' }, zh)?.name).toBe('停止任务 task-9');
+    expect(formatToolLabel({ kind: 'stop_task', task_id: 'task-9' }, zh)?.name).toBe('停止任务 task-9');
     expect(formatToolLabel({ kind: 'task_update', task_id: '3', status: 'completed' }, zh)?.name).toBe(
       '任务 3 → 已完成'
     );
     expect(formatToolLabel({ kind: 'task_update', task_id: '3' }, zh)?.name).toBe('任务 3');
     expect(formatToolLabel({ kind: 'message', detail: 'worker-1' }, zh)?.name).toBe('发送消息给 worker-1');
-    expect(formatToolLabel({ kind: 'message' }, zh)?.name).toBe('消息');
+    expect(formatToolLabel({ kind: 'message' }, zh)).toBeUndefined();
+  });
+
+  it('aligns en-US templates and empty fallbacks with legacy_name', () => {
+    const en = translatorFor('en-US');
+    expect(formatToolLabel({ kind: 'run', detail_source: 'command', detail: 'cargo test' }, en)?.name).toBe(
+      'Run cargo test'
+    );
+    expect(formatToolLabel({ kind: 'run', detail_source: 'description', detail: 'Run the test suite' }, en)?.name).toBe(
+      'Run the test suite'
+    );
+    expect(formatToolLabel({ kind: 'run' }, en)?.name).toBe('Run command');
+    expect(formatToolLabel({ kind: 'read' }, en)?.name).toBe('Read command');
+    expect(formatToolLabel({ kind: 'edit' }, en)?.name).toBe('Edit command');
+    expect(formatToolLabel({ kind: 'write' }, en)?.name).toBe('Write command');
+    expect(formatToolLabel({ kind: 'search' }, en)?.name).toBe('Search command');
+    expect(formatToolLabel({ kind: 'glob' }, en)?.name).toBe('Glob command');
+    expect(formatToolLabel({ kind: 'fetch' }, en)?.name).toBe('Fetch command');
+    expect(formatToolLabel({ kind: 'skill' }, en)?.name).toBe('Skill command');
+    expect(formatToolLabel({ kind: 'list_files' }, en)?.name).toBe('List files command');
+    expect(formatToolLabel({ kind: 'stop_task', task_id: 'b4p422pva' }, en)?.name).toBe('Stop task b4p422pva');
+    expect(formatToolLabel({ kind: 'task_update', task_id: '3', status: 'completed' }, en)?.name).toBe(
+      'Task 3 → completed'
+    );
+    expect(formatToolLabel({ kind: 'task_update', task_id: '3' }, en)?.name).toBe('Task 3');
+    expect(formatToolLabel({ kind: 'message', detail: 'worker-1' }, en)?.name).toBe('Message worker-1');
+    expect(formatToolLabel({ kind: 'run', detail: 'echo hi', action_count: 2 }, en)?.name).toBe(
+      'Run echo hi · 2 actions'
+    );
+  });
+
+  it('renders description-sourced run/monitor and agent/task_create as bare model text in every locale', () => {
+    for (const locale of ['en-US', 'zh-CN', 'ja-JP', 'ru-RU']) {
+      const t = translatorFor(locale);
+      expect(formatToolLabel({ kind: 'run', detail: 'Inspect config', detail_source: 'description' }, t)?.name).toBe(
+        'Inspect config'
+      );
+      expect(formatToolLabel({ kind: 'monitor', detail: 'Watch build', detail_source: 'description' }, t)?.name).toBe(
+        'Watch build'
+      );
+      expect(formatToolLabel({ kind: 'agent', detail: 'investigate the crash' }, t)?.name).toBe(
+        'investigate the crash'
+      );
+      expect(formatToolLabel({ kind: 'task_create', detail: 'Audit config' }, t)?.name).toBe('Audit config');
+    }
+    const en = translatorFor('en-US');
+    expect(formatToolLabel({ kind: 'run', detail: 'Run the test suite', detail_source: 'description' }, en)?.name).toBe(
+      'Run the test suite'
+    );
+    const zh = translatorFor('zh-CN');
+    expect(formatToolLabel({ kind: 'run', detail: 'Inspect config', detail_source: 'description' }, zh)?.name).toBe(
+      'Inspect config'
+    );
+  });
+
+  it('falls back to legacy (undefined) for empty detail on agent/task_create/message/stop_task', () => {
+    const en = translatorFor('en-US');
+    expect(formatToolLabel({ kind: 'agent' }, en)).toBeUndefined();
+    expect(formatToolLabel({ kind: 'agent', detail: '   ' }, en)).toBeUndefined();
+    expect(formatToolLabel({ kind: 'task_create' }, en)).toBeUndefined();
+    expect(formatToolLabel({ kind: 'message' }, en)).toBeUndefined();
+    expect(formatToolLabel({ kind: 'stop_task' }, en)).toBeUndefined();
+    expect(formatToolLabel({ kind: 'stop_task', detail: 'ignored-detail' }, en)).toBeUndefined();
+  });
+
+  it('treats monitor like run (command template, runEmpty fallback) in every locale', () => {
+    const en = translatorFor('en-US');
+    const zh = translatorFor('zh-CN');
+    expect(formatToolLabel({ kind: 'monitor', detail: 'build', detail_source: 'command' }, en)?.name).toBe('Run build');
+    expect(formatToolLabel({ kind: 'monitor', detail: 'build', detail_source: 'command' }, zh)?.name).toBe(
+      '执行 build'
+    );
+    expect(formatToolLabel({ kind: 'monitor' }, en)?.name).toBe('Run command');
+    expect(formatToolLabel({ kind: 'monitor' }, zh)?.name).toBe('执行命令');
   });
 
   it('keeps model text verbatim as data', () => {

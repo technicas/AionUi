@@ -838,7 +838,7 @@
       "taskCreateEmpty": "Criar tarefa",
       "taskUpdate": "Tarefa {{id}} → {{status}}",
       "taskId": "Tarefa {{id}}",
-      "stopTask": "Parar tarefa {{detail}}",
+      "stopTask": "Parar tarefa {{id}}",
       "stopTaskEmpty": "Comando parar tarefa",
       "message": "Mensagem {{detail}}",
       "messageEmpty": "Mensagem",

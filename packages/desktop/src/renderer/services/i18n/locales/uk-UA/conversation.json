@@ -848,7 +848,7 @@
       "taskCreateEmpty": "Створити задачу",
       "taskUpdate": "Задача {{id}} → {{status}}",
       "taskId": "Задача {{id}}",
-      "stopTask": "Зупинити задачу {{detail}}",
+      "stopTask": "Зупинити задачу {{id}}",
       "stopTaskEmpty": "Команда зупинки задачі",
       "message": "Повідомлення {{detail}}",
       "messageEmpty": "Повідомлення",

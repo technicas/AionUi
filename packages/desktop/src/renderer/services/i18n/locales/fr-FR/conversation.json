@@ -832,7 +832,7 @@
       "taskCreateEmpty": "Créer une tâche",
       "taskUpdate": "Tâche {{id}} → {{status}}",
       "taskId": "Tâche {{id}}",
-      "stopTask": "Arrêter la tâche {{detail}}",
+      "stopTask": "Arrêter la tâche {{id}}",
       "stopTaskEmpty": "Commande d'arrêt de tâche",
       "message": "Message {{detail}}",
       "messageEmpty": "Message",

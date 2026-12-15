@@ -832,7 +832,7 @@
       "taskCreateEmpty": "建立任務",
       "taskUpdate": "任務 {{id}} → {{status}}",
       "taskId": "任務 {{id}}",
-      "stopTask": "停止任務 {{detail}}",
+      "stopTask": "停止任務 {{id}}",
       "stopTaskEmpty": "停止任務命令",
       "message": "傳送訊息 {{detail}}",
       "messageEmpty": "訊息",

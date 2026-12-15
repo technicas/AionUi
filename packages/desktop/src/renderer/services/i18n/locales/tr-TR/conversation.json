@@ -834,7 +834,7 @@
       "taskCreateEmpty": "Görev oluştur",
       "taskUpdate": "Görev {{id}} → {{status}}",
       "taskId": "Görev {{id}}",
-      "stopTask": "Görevi durdur {{detail}}",
+      "stopTask": "Görevi durdur {{id}}",
       "stopTaskEmpty": "Görev durdurma komutu",
       "message": "Mesaj {{detail}}",
       "messageEmpty": "Mesaj",

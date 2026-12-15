@@ -837,7 +837,7 @@
       "taskCreateEmpty": "Create task",
       "taskUpdate": "Task {{id}} → {{status}}",
       "taskId": "Task {{id}}",
-      "stopTask": "Stop task {{detail}}",
+      "stopTask": "Stop task {{id}}",
       "stopTaskEmpty": "Stop task command",
       "message": "Message {{detail}}",
       "messageEmpty": "Message",

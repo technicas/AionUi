@@ -832,7 +832,7 @@
       "taskCreateEmpty": "작업 생성",
       "taskUpdate": "작업 {{id}} → {{status}}",
       "taskId": "작업 {{id}}",
-      "stopTask": "작업 중지 {{detail}}",
+      "stopTask": "작업 중지 {{id}}",
       "stopTaskEmpty": "작업 중지 명령",
       "message": "메시지 {{detail}}",
       "messageEmpty": "메시지",

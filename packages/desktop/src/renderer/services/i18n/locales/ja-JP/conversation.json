@@ -832,7 +832,7 @@
       "taskCreateEmpty": "タスク作成",
       "taskUpdate": "タスク {{id}} → {{status}}",
       "taskId": "タスク {{id}}",
-      "stopTask": "タスク停止 {{detail}}",
+      "stopTask": "タスク停止 {{id}}",
       "stopTaskEmpty": "タスク停止コマンド",
       "message": "メッセージ {{detail}}",
       "messageEmpty": "メッセージ",

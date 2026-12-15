@@ -833,7 +833,7 @@
       "taskCreateEmpty": "Aufgabe erstellen",
       "taskUpdate": "Aufgabe {{id}} → {{status}}",
       "taskId": "Aufgabe {{id}}",
-      "stopTask": "Aufgabe stoppen {{detail}}",
+      "stopTask": "Aufgabe stoppen {{id}}",
       "stopTaskEmpty": "Aufgabe-stoppen-Befehl",
       "message": "Nachricht {{detail}}",
       "messageEmpty": "Nachricht",

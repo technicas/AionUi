@@ -837,7 +837,7 @@
       "taskCreateEmpty": "创建任务",
       "taskUpdate": "任务 {{id}} → {{status}}",
       "taskId": "任务 {{id}}",
-      "stopTask": "停止任务 {{detail}}",
+      "stopTask": "停止任务 {{id}}",
       "stopTaskEmpty": "停止任务命令",
       "message": "发送消息 {{detail}}",
       "messageEmpty": "消息",

@@ -832,7 +832,7 @@
       "taskCreateEmpty": "ایجاد وظیفه",
       "taskUpdate": "وظیفه {{id}} → {{status}}",
       "taskId": "وظیفه {{id}}",
-      "stopTask": "توقف وظیفه {{detail}}",
+      "stopTask": "توقف وظیفه {{id}}",
       "stopTaskEmpty": "دستور توقف وظیفه",
       "message": "پیام {{detail}}",
       "messageEmpty": "پیام",
