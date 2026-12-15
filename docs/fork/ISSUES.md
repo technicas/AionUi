@@ -1851,24 +1851,27 @@ partial（已实施 AionCore `c33fc8e9`，2026-12-15；单测/静态检查通过
 - 测试：组件测试断言 zh-CN 显示「查看步骤 · N」及中文展开面板（输入/输出/加载中…/加载完整输出失败），en-US 显示原文；13 locale 键存在且非空断言（仿 `teamLeaderI18n.test.ts`）。
 - 复发判据：非 en-US locale 下工具步骤区再出现固定英文 `View Steps`/`Loading...`/`Failed to load full output`/`Input`/`Output`；任一 13 locale 缺 `conversation.toolSteps.*` 键；`i18n-keys.d.ts` 与 en-US 不同步。
 
-**Part 2：后端固定步骤标签结构化（方案 A；阶段 A 已实施，阶段 B 待实施，阶段 C 后续）**
+**Part 2：后端固定步骤标签结构化（方案 A；阶段 A/B 已实施，阶段 C 后续）**
 
 - 设计正文已落盘：[docs/fork/features/tool-step-labels.md](./features/tool-step-labels.md)（P5-745 只读设计 `%TEMP%\req035-part2-design\report.md` + Lead 采纳决定）。
 - 方案 A：**additive 结构化字段 + 保留 legacy 英文渲染字段**；不改 DB schema、无迁移；新字段必须 `Option` + `skip_serializing_if = "Option::is_none"`（防 json_patch 删除）；字段统一 snake_case。
 - 阶段 A（已实施）：AionCore `d7b224c7`（22 文件 +1265/−60，无 AI 签名）在 `aionui-session/src/event.rs` 定义 `ToolStepLabel`/`ToolStepKind` 16 kind（run/read/edit/write/search/glob/fetch/skill/list_files/agent/task_create/task_update/stop_task/message/monitor/raw；kind 必填其余 Option+skip_none），`claude.rs`/`codex_conn.rs` 双出 label 与 legacy `name`（逐字节不变），`tool_call.rs`/`session_agent.rs` 首帧透传 label、终态/增量帧不带 label/null，`stamp_tool_name` 保留 label，`aionui-db` 补 merge-patch 存留测试；AionUi `4f5ed027a`（22 文件 +1178/−45）+ 修复 `90a856830`（16 文件 +167/−47）：`toolStepText.ts` 纯 formatter `formatToolLabel(label,t)`、`normalizeToolCall`/`chatLib` 可选 label/progress、`MessageToolGroupSummary`/`MessageToolCall` 用 `t` 实时渲染、13 locale 各 35 个 `conversation.toolSteps.label.*` 键；stop_task 读 `task_id` 插值 `{{id}}`。
 - 阶段 A 拍板口径（P5-750）：`stop_task` 读 `task_id`（缺则回退 legacy）；`detail_source=description` 且 detail 非空（run/monitor/agent）显示裸 detail；`agent`/`task_create` 裸 detail、空回退 legacy；`message` detail 非空走 messageTo、空回退 legacy；`monitor` 归一 run 模板；其余 en-US 模板对齐 `legacy_name`；`action_count>1` 追加本地化 ` · {{n}} actions`；模型文本不翻译；老消息无 label 逐字节 legacy；未用键保留非空。
 - 阶段 A 验证：RED（后端 session 定向 `1 passed; 5 failed; 655 filtered` / codex `3 passed; 3 failed` / agent `0 passed; 1 failed; 1127 filtered`；前端 `Tests 5 failed | 21 passed (26)`）→ GREEN（前端 6 定向文件 `Tests 62 passed (62)`、相关 messageList 2 文件 21 passed；AionCore session lib `661 passed`、ai-agent lib `1128 passed`、db lib `396 passed`）；`tsc --noEmit`/`check-i18n.js`/`oxfmt --check`/`oxlint` exit 0、`clippy -p aionui-session -p aionui-ai-agent -- -D warnings` exit 0。复核：P5-749 不通过（`stop_task` 字段错配阻断 + `detail_source`/en-US 低项）→ P5-750 修复 → P5-751 通过（自跑 vitest 62 passed、check-i18n/tsc/oxfmt exit 0、AionCore session 661 passed）。
-- 阶段 B（待实施）：工作流卡/roster/tool_group 结构化 `progress`（`background_task`/`workflow`；`ToolGroupEntry.progress`）；前端按 locale 渲染，legacy fallback。
+- 阶段 B（已实施，本地提交尚未出包，待 MT-125 真机）：AionCore `7a88b691`（15 文件 +1172/−17，无 AI 签名）增 `ToolProgress`（`background_task`/`workflow`，无 null）、`WorkflowAgentProgress` 增 `phase_index`/`phase_title`、`ToolGroupEntryProgress` 9 扁平字段、`ToolCallEventData.progress`/`ToolGroupEntry.progress`，`workflow_progress.rs` 单一数据源双出 legacy + progress（description 空/空白/等于 tool_name 省略且不 elide；tokens 有值之和、全缺省省略键，前端 `— tok`、legacy 仍 `0 tok`；phases 声明 ∪ agent 引用按 index 升序去重；model 原值）、背景流/落库透传（merge-patch 保留测试、background_stream 测试）；AionUi `18d551565`（23 文件 +940/−26）+ `42527e10c`（4 文件 +303/−16）增 `formatToolProgress`/`formatToolGroupEntryProgress`、roster 按 `phase_index` 分组（unmatched 追加最后）、`MessageToolCall`/`MessageToolGroupSummary`/`MessageToolGroup` 用 `formatted ?? legacy` 实时 `t` 渲染、13 locale `conversation.toolSteps.workflow.*` 14 键 + `i18n-keys.d.ts` 同步、缺 tokens 显示 `— tok`、缺 model `?`、老卡 legacy 英文 fallback。
+  - 测试与复核：后端 RED `20 passed; 6 failed; 1112 filtered` → GREEN ai-agent lib `1138 passed`、conversation background_stream `27 passed`、db 定向 `2 passed`、legacy 18 测试原样通过当前 24；前端实现者最终 8 文件 `92 passed`、相关 messageList `21 passed`；`check-i18n`/`tsc`/`oxfmt` exit 0、clippy 3 crate `-D warnings` exit 0；P5-757 独立复核**通过无阻断**（`%TEMP%\verify-req035-2b\report.md`；自跑 Rust 定向全 passed + fmt/clippy exit 0、vitest 7 文件 `88 passed`、check-i18n/tsc/oxfmt exit 0）。
+  - 低项 4 条（P5-757，非阻断待后续）：①json_patch 嵌套 progress 缺省键残留，重载可能短暂旧 phase/label；②unmatched agent 追加最后 phase 后，与 legacy BTreeMap 最前略有差异；③`WorkflowPhaseProgress.title` 后端必填前端可选；④`phase_title` 无 index 时 index=0、`formatClock` 缺省 `00:00`、background desc 不截断。
+  - 风险/未验证：MT-125 真机 pending；真实 CLI Workflow 捕获、真实 i18next 切换、13 locale 人工校对、payload 实测、全量门禁未跑；详见 `features/tool-step-labels.md` §10。
 - 阶段 C（后续排期，本期不做）：ACP 前端硬编码词（File Edit/File Read/Shell Command/Pending/In Progress、`buildParamSummary` 的 `in`）与 antigravity subagent 文案。
 - 状态词：`task_update.status` 等映射已知值（completed/in_progress/pending 等）本地化 + 未知回退原文。
 - 不翻译：模型文本（description/subject/phase title/agent label/文件名/命令/pattern/url）一律原样作为数据插入。
 - 老消息（无 label/progress）逐字节走现有 legacy 英文路径，不做回溯重译；13 locale 新文案由前端工程师补齐并**标注待人工校对**。
-- 验收：MT-125 真机（阶段 A 新会话标签随语言切换、TaskStop 保留任务 id/description 裸文本、老会话保持英文；阶段 B 工作流卡/roster 随语言；混合列表不串；记录语言切换与截图）；版本口径「需含 AionCore `d7b224c7` + AionUi `90a856830` 的新包；fork.40 不含」，不提前占下一版本号。
-- 风险/未验证：阶段 A 未出包未真机（MT-125 pending）；13 locale 待人工校对；真实 i18next 切换/插值、真实 CLI 多 Running 帧/迟到帧、渠道仅消费 legacy `name`/`status`（已核实）未真机；全量门禁未跑。
+- 验收：MT-125 真机（阶段 A 新会话标签随语言切换、TaskStop 保留任务 id/description 裸文本、老会话保持英文；阶段 B 工作流卡/roster 随语言、缺 tokens `— tok`/缺 model `?`、老卡 fallback；混合列表不串；记录语言切换与截图）；版本口径「需含 AionCore `d7b224c7`+`7a88b691` + AionUi `90a856830`+`42527e10c` 的新包；fork.40 不含」，不提前占下一版本号。
+- 风险/未验证：阶段 A/B 未出包未真机（MT-125 pending）；13 locale 待人工校对；真实 i18next 切换/插值、真实 CLI 多 Running 帧/迟到帧、真实 CLI Workflow 捕获、渠道仅消费 legacy `name`/`status`（已核实）、payload 体积未真机；阶段 B 低项 4 条见 `features/tool-step-labels.md` §10.3；全量门禁未跑。
 
 **FEATURES 说明**
 
-`FEATURES.md` 已按 Lead P5-742 指令新增 REQ-035 行并链接 `features/tool-step-labels.md`（Part 1 已实施待 MT-124；Part 2 阶段 A 已实施待出包/MT-125、阶段 B 待实施）。
+`FEATURES.md` 已按 Lead P5-742 指令新增 REQ-035 行并链接 `features/tool-step-labels.md`（Part 1 已实施待 MT-124；Part 2 阶段 A/B 已实施待出包/MT-125、阶段 C 后续）。
 
 **实施与验证（Part 1，2026-12-15）**
 
@@ -1882,7 +1885,7 @@ partial（已实施 AionCore `c33fc8e9`，2026-12-15；单测/静态检查通过
 
 **状态**
 
-partial（Part 1 已实施 AionUi `40a06964e`，2026-12-15；单测/静态检查通过，待 MT-124 真机；Part 2 阶段 A 已实施 AionCore `d7b224c7` + AionUi `4f5ed027a`/`90a856830`，本地提交尚未出包，待 MT-125 真机；阶段 B 待实施，阶段 C 后续排期）。人工验收：Part 1 见 MT-124（需含 AionUi `40a06964e` 的新包；fork.40 起包含），Part 2 见 MT-125（需含 AionCore `d7b224c7` + AionUi `90a856830` 的新包；fork.40 不含）。
+partial（Part 1 已实施 AionUi `40a06964e`，2026-12-15；单测/静态检查通过，待 MT-124 真机；Part 2 阶段 A 已实施 AionCore `d7b224c7` + AionUi `4f5ed027a`/`90a856830`，阶段 B 已实施 AionCore `7a88b691` + AionUi `18d551565`/`42527e10c`（P5-757 复核通过无阻断，含 4 条非阻断低项），均本地提交尚未出包，待 MT-125 真机；阶段 C 后续排期）。人工验收：Part 1 见 MT-124（需含 AionUi `40a06964e` 的新包；fork.40 起包含），Part 2 见 MT-125（需含 AionCore `d7b224c7`+`7a88b691` + AionUi `90a856830`+`42527e10c` 的新包；fork.40 不含）。
 
 <a id="bug-054"></a>
 

@@ -1,6 +1,6 @@
 # 工具步骤标签结构化与多语言（REQ-035 Part 2，方案 A）
 
-关联：REQ-035（见 [ISSUES.md](../ISSUES.md#req-035)），Part 1 见 `ISSUES.md` REQ-035 实施与验证。设计依据：P5-745 只读设计（`%TEMP%\req035-part2-design\report.md`，2026-12-15）与 Lead 采纳决定（P5-746 文档先行）。**状态：阶段 A 已实施（本地提交，尚未出包；fork.40 不含）——AionCore `d7b224c7` + AionUi `4f5ed027a` / 修复 `90a856830`；阶段 B 待实施；阶段 C 后续排期**。Part 1 已实施 AionUi `40a06964e`，待 MT-124。事实基线：AionCore `d7b224c7`、AionUi `90a856830`（2026-12-15）；下文 §2/§3 行号基于设计基线 `c33fc8e9`/`403bd30b6`，实施后行号见 §9。
+关联：REQ-035（见 [ISSUES.md](../ISSUES.md#req-035)），Part 1 见 `ISSUES.md` REQ-035 实施与验证。设计依据：P5-745 只读设计（`%TEMP%\req035-part2-design\report.md`，2026-12-15）与 Lead 采纳决定（P5-746 文档先行）。**状态：阶段 A 已实施（本地提交，尚未出包；fork.40 不含）——AionCore `d7b224c7` + AionUi `4f5ed027a` / 修复 `90a856830`；阶段 B 已实施（本地提交，尚未出包；fork.40 不含）——AionCore `7a88b691`（15 文件 +1172/−17）+ AionUi `18d551565`（23 文件 +940/−26）+ `42527e10c`（4 文件 +303/−16），P5-757 复核通过；阶段 C 后续排期**。版本口径：**需含 AionCore `d7b224c7`+`7a88b691`、AionUi `90a856830`+`42527e10c` 的新包；fork.40 不含**，不提前占版本号。Part 1 已实施 AionUi `40a06964e`，待 MT-124。事实基线：AionCore `7a88b691`、AionUi `42527e10c`（2026-12-15）；下文 §2/§3 行号基于设计基线 `c33fc8e9`/`403bd30b6`，实施后行号见 §9/§10。
 
 ## 1. 解决什么问题、用户如何感知
 
@@ -49,7 +49,7 @@
 - **单一 helper 双出** `(label, legacy_name)`：legacy 英文 `name` 由同一 label 渲染（保留逗号/空格/`→`/`command`/`actions` 逐字节一致），避免双写漂移；现有 claude/codex legacy 测试继续钉死字节，新增 label 断言。
 - `name` 字段继续按现状填充并走 `stamp_tool_name`；`label` 只在首帧带出，后续终态/增量帧缺省（json_patch 保留；live 前端浅合并只覆盖显式键）。Rust 测试钉住 `terminal_frame_does_not_include_label_or_null`。现有 `description` 语义不变。
 
-### 3.2 工作流进度卡与 tool_group（阶段 B）
+### 3.2 工作流进度卡与 tool_group（阶段 B，最终落地 schema）
 
 legacy `description`/`output` 保留不动；同一帧增可选结构化 `progress: Option<ToolProgress>`（`#[serde(default, skip_serializing_if = "Option::is_none")]`）：
 
@@ -58,25 +58,28 @@ legacy `description`/`output` 保留不动；同一帧增可选结构化 `progre
   "kind": "background_task",
   "task_kind": "bg_task" | "subagent",
   "task_id": "bdyspm202",
-  "description": "Sleep 15 seconds", // 模型/参数文本，仅在 desc != tool_name 时非空
+  "description": "Sleep 15 seconds", // 模型/参数文本，仅在非空且 != tool_name 时带出；原样不 elide
   "elapsed_ms": 9000
 }
 "progress": {
   "kind": "workflow",
-  "phase": { "title": "Run", "index": 1, "done": 1, "known": 2 },
-  "agent_label": "run:A",
+  "phase": { "title": "Run", "index": 1, "done": 1, "known": 2 }, // focus agent 解析；缺省省略
+  "agent_label": "run:A", // 缺省省略
   "agents_count": 2,
-  "tokens": 2000, // u64；null 渲染 "—"
+  "tokens": 2000, // 所有有值 agent tokens 之和；全缺省则键省略（前端渲染 "— tok"，legacy 仍 "0 tok"）
   "elapsed_ms": 9000,
-  "phases": [ { "index": 1, "title": "Run", "done": 1, "known": 2 } ],
-  "agents": [ { "label": "run:A", "model": "opus-4-8", "done": true, "tokens": 2000,
+  "phases": [ { "index": 1, "title": "Run", "done": 1, "known": 2 } ], // 声明 phases ∪ agent 引用且标题可解析，按 index 升序去重
+  "agents": [ { "label": "run:A", "model": "claude-opus-4-8", "done": true, "tokens": 2000,
                 "tool_calls": 3, "last_tool": { "name": "Read", "summary": "/a/b/x.ts" },
-                "duration_ms": 1234 } ]
+                "duration_ms": 1234, "phase_index": 1, "phase_title": "Run" } ]
 }
 ```
 
-- `ToolGroupEntry` 增可选 `progress: Option<ToolGroupEntryProgress>`（agent 字段 + `phase_index/title`），legacy `description` 保留；`persist_tool_group` 整数组全量替换，字段随数组落库。
-- 前端优先用 `progress` 渲染标题与展开 roster（`elapsed_ms` 本地格式化 mm:ss，tokens 按现有 `fmt_tokens` 规则格式化为 `1.2k` 等，`—`/`?` 保留符号或按 locale 文案）；无 `progress` 走 legacy `description`/`output` 文本。
+- `ToolGroupEntry` 增可选 `progress: Option<ToolGroupEntryProgress>`（与 `WorkflowAgentProgress` 同 9 个扁平字段：`label/model/done/tokens/tool_calls/last_tool/duration_ms/phase_index/phase_title`），legacy `description` 保留；`persist_tool_group` 整数组全量替换，字段随数组落库。
+- 序列化：`ToolProgress` 内部标签 `kind` snake_case；所有可选字段 `Option` + `skip_serializing_if = "Option::is_none"`（无 null 输出）；`WorkflowPhaseProgress.title` 后端必填，前端 DTO 可选仅防御。
+- 后端单一数据源：`workflow_progress.rs` `render_progress` 与 legacy `render_description/render_output/render_entries` 共用 focus agent/phase progress/last tool/agent progress 的同一 ledger 数据；`background_task.description` 空/纯空白/等于 `tool_name` 时省略，legacy headline 仍 `elide_middle(...,48)`；workflow `model` 保留原始值，前端 `shortModel` 取尾段去 `claude-` 前缀（缺省 `?`）。
+- 前端渲染：`formatToolProgress`/`formatToolGroupEntryProgress`（`toolStepText.ts`）按当前 `t` 实时格式化，缺/未知 progress 返回 undefined，组件 `formatted ?? legacy`；roster 按 `phases` 顺序分组（phase 行 + 匹配 `phase_index` 的 agent，保留原序），未匹配 agent 追加在最后 phase 之后；`tokens` 缺省 `—`（`formatTokenValue`，`>=1000` 显示 `x.xk`）；`last_tool` 有 summary 用 `lastTool` 模板否则原名，无 last_tool 时 `tool_calls>0` 显示 toolsCount，再 duration `x.xs`；`formatClock` 缺省 `00:00`。
+- `progress` 仅在卡帧/tool_group 带出（`take_emission`、`render_entries`）；终态/普通 `tool_call` 帧 `progress: None` 不出键（不删已存字段）。
 - 每次 500ms 节流刷新重复携带结构化 roster：字段限短字符串（summary 仍按 `elide_middle(...,48)`），体积与现有 description/output 同量级（推断，需实测 payload）。
 
 ### 3.3 兼容与存储约束
@@ -111,11 +114,11 @@ legacy `description`/`output` 保留不动；同一帧增可选结构化 `progre
 
 ## 5. 阶段范围与不做项
 
-| 阶段  | 范围                                                                                                                                                                                                                                                                                                                                                                              | 本期                                                                                                           |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| **A** | 直接工具步骤标签：AionCore `ToolCallEventData.label`（kind 枚举 + detail/detail_source/task_id/status/action_count；legacy name 由同一 helper 渲染逐字节不变）+ `claude.rs`/`codex_conn.rs` 产出；AionUi 纯 formatter + `normalizeToolCall` + `MessageToolGroupSummary`/`MessageToolCall` + 13 locale（`conversation.toolSteps.label.*` 整句模板，插值避免 `count` 复数键）+ 测试 | 已实施（AionCore `d7b224c7` + AionUi `4f5ed027a` / `90a856830`，本地提交未出包；fork.40 不含；待 MT-125 真机） |
-| **B** | 工作流卡/roster/tool_group 结构化 `progress`（`background_task`/`workflow`；`ToolGroupEntry.progress`）；前端按 locale 渲染，legacy fallback                                                                                                                                                                                                                                      | 待实施（待 Lead 放行）                                                                                         |
-| **C** | ACP 前端硬编码词（`File Edit`/`File Read`/`Shell Command`/`Pending`/`In Progress`、`buildParamSummary` 的 `in`）与 antigravity subagent 文案（`subagent_display_name` 等）                                                                                                                                                                                                        | 后续排期，本期不做                                                                                             |
+| 阶段  | 范围                                                                                                                                                                                                                                                                                                                                                                              | 本期                                                                                                                          |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **A** | 直接工具步骤标签：AionCore `ToolCallEventData.label`（kind 枚举 + detail/detail_source/task_id/status/action_count；legacy name 由同一 helper 渲染逐字节不变）+ `claude.rs`/`codex_conn.rs` 产出；AionUi 纯 formatter + `normalizeToolCall` + `MessageToolGroupSummary`/`MessageToolCall` + 13 locale（`conversation.toolSteps.label.*` 整句模板，插值避免 `count` 复数键）+ 测试 | 已实施（AionCore `d7b224c7` + AionUi `4f5ed027a` / `90a856830`，本地提交未出包；fork.40 不含；待 MT-125 真机）                |
+| **B** | 工作流卡/roster/tool_group 结构化 `progress`（`background_task`/`workflow`；`ToolGroupEntry.progress`）；前端按 locale 渲染，legacy fallback                                                                                                                                                                                                                                      | 已实施（AionCore `7a88b691` + AionUi `18d551565`/`42527e10c`，本地提交未出包；fork.40 不含；P5-757 复核通过；待 MT-125 真机） |
+| **C** | ACP 前端硬编码词（`File Edit`/`File Read`/`Shell Command`/`Pending`/`In Progress`、`buildParamSummary` 的 `in`）与 antigravity subagent 文案（`subagent_display_name` 等）                                                                                                                                                                                                        | 后续排期，本期不做                                                                                                            |
 
 - 本期明确不做：DB schema 迁移；老消息回溯重译/启发式英文解析；模型自由文本翻译；aionrs 工具原生名翻译；`MessageAcpToolCall` 固定词（阶段 C）。
 - 不提前占版本号；验收版本口径写「需含新提交的新包；fork.40 不含」。
@@ -157,7 +160,7 @@ legacy `description`/`output` 保留不动；同一帧增可选结构化 `progre
 - **payload 体积**：工作流 500ms 刷新重复携带 roster（与 legacy 文本同量级为推断，需实测）。
 - **模型文本预期**：description/subject/phase title 等保持原语言；若用户期望全 locale 界面需产品确认（Lead 已决定不翻译）。
 - **compact 截断**：detail 截断 96 字符远小于 4096 预览阈值（推断安全，未真机）；`startup_recovery` 保留新字段需测试。
-- **未验证**：阶段 A 已实施（阶段 B/C 未实施）；模型真实输出分布、ACP 第三方 `title` 全集、aionrs 工具名集合、WS/DB 真实 payload 体积、真实 i18next 语言切换、真实 CLI 多 Running 帧/迟到帧、真机 MT-125 均未验证；13 locale 文案待人工校对。
+- **未验证**：阶段 A/B 已实施（阶段 C 未实施）；模型真实输出分布、ACP 第三方 `title` 全集、aionrs 工具名集合、WS/DB 真实 payload 体积、真实 i18next 语言切换、真实 CLI 多 Running 帧/迟到帧、真实 CLI Workflow 捕获、真机 MT-125 均未验证；13 locale 文案待人工校对；全量门禁未跑。
 
 ## 9. 实施记录（阶段 A，2026-12-15）
 
@@ -183,3 +186,30 @@ legacy `description`/`output` 保留不动；同一帧增可选结构化 `progre
 - 未真机验证 MT-125（pending）；尚未出包（**fork.40 不含**，版本口径「需含新提交的新包；fork.40 不含」，不提前占下一版本号）。
 - 13 locale 新文案待人工校对；真实 i18next 语言切换/插值未在桌面验证（测试用 mock `t`）；真实 CLI 多 Running 帧 / 迟到 Running 帧对 label 存留未抓包；渠道仅消费 legacy `name`/`status`（`message_service.rs:238-241`，已核实不消费 label）。
 - 未跑全量门禁；阶段 B 未实施；阶段 C 后续排期；未改 DB schema/无迁移。
+
+## 10. 实施记录（阶段 B，2026-12-15）
+
+### 10.1 提交与改动域
+
+- 后端：AionCore `7a88b691 feat(agent): add structured workflow progress for cards and tool groups (REQ-035 Part 2B)`（父 `d7b224c7`，15 文件 +1172/−17，无 AI 签名）。
+- 前端：AionUi `18d551565 feat(i18n): render workflow progress from structured fields (REQ-035 Part 2 stage B)`（23 文件 +940/−26）+ 补正 `42527e10c fix(i18n): group workflow roster agents by phase (REQ-035 Part 2 stage B)`（4 文件 +303/−16）。
+- 后端要点：`protocol/events/tool_call.rs` 增 `BackgroundTaskKind`、`ToolProgress`（internally tagged `kind`：`background_task`/`workflow`）、`WorkflowPhaseProgress`、`WorkflowAgentProgress`（含 `phase_index`/`phase_title`）、`WorkflowToolSummary`、`ToolGroupEntryProgress`（9 扁平字段）与 `ToolCallEventData.progress`/`ToolGroupEntry.progress`（`default + skip_serializing_if=None`；无 null）；`workflow_progress.rs` 单一 ledger 数据源同时产出 legacy 渲染与 `progress`（description 空/纯空白/等于 `tool_name` 省略且不 elide；tokens 为有值之和、全缺省省略；phases 声明 ∪ agent 引用按 index 升序去重；`render_entries` 附 entry progress）；`session_agent.rs`/`background_stream.rs`/`stream_relay.rs` 透传并落库/转发；其它构造点 `progress: None`。
+- 前端要点：`toolStepText.ts` 新增 `formatToolProgress`/`formatToolGroupEntryProgress`（background headline/clock；workflow 标题/roster phase 分组，未匹配 agent 追加最后；`shortModel`/`— tok`/`?`/`lastTool`/`toolsCount`/`x.xs`；缺/未知 progress 返回 undefined）；`chatLib.ts`/`normalizeToolCall.ts` 透传 `progress`/`groupEntryProgress`；`MessageToolCall`/`MessageToolGroupSummary`/`MessageToolGroup` 全部 `formatted ?? legacy`，`useTranslation().t` 实时渲染；13 locale `conversation.toolSteps.workflow.*` 14 键（`bgTask/subagent/headlineWithDesc/headline/headlineWithClock/phaseWithProgress/agentsCount/tokens/toolsCount/seconds/phaseLine/agentLine/phaseTag/lastTool`）+ `i18n-keys.d.ts` 同步。
+
+### 10.2 测试与复核证据
+
+- 后端：RED `workflow_progress` 定向 `20 passed; 6 failed; 1112 filtered`；GREEN ai-agent lib `1138 passed`（`final_agent_lib.log`）、conversation background_stream `27 passed`、db 定向 `2 passed`（含 `upsert_message_merge_patch_retains_tool_progress`）；`workflow_progress.rs` legacy 18 条测试原样保留、当前 24 条；`cargo fmt --all -- --check` exit 0、`clippy -p aionui-ai-agent -p aionui-conversation -p aionui-db -- -D warnings` exit 0（复核自跑）。
+- 前端：实现者定向 7 文件 `86 passed` → phase 分组补正 RED `3 failed | 20 passed (23)` → `51 passed`，最终 8 文件 `92 passed`（`%TEMP%\req035-part2-b-frontend*` 日志）；相关 `messageList` 2 文件 `21 passed`；`node scripts/check-i18n.js` exit 0（仅既有 warning）、`tsc --noEmit` exit 0、`oxfmt --check` 9 改动文件 exit 0、`oxlint` 0 errors（6 条 no-shadow warning 在 `MessageToolGroup.tsx` 既有代码）。
+- P5-757 只读独立复核（`%TEMP%\verify-req035-2b\report.md`）：**通过，无阻断**；前后端 progress 字段契约逐项一致、legacy 字节未变、无 null 输出、phase 分组与 fallback 正确；自跑 Rust 定向全 passed + fmt/clippy exit 0、AionUi 定向 vitest 7 文件 `88 passed`、check-i18n/tsc/oxfmt exit 0、oxlint 0 errors。
+
+### 10.3 低项/观察（P5-757，非阻断，记录待后续）
+
+1. **DB json_patch 嵌套 progress 缺省键残留**：`sqlite_conversation.rs` merge-patch 对对象递归合并，若某帧 `phase`/`agent_label` 有值、后续 focus 变化的帧缺省（skip None），DB 旧键保留；live WS 为整对象替换，重载后可能短暂显示上一帧 phase/label（agents 数组整体替换仍正确）。现有 DB 测试仅覆盖终态整省 progress。
+2. **unmatched agent 排序与 legacy 不同**：legacy `render_output` 用 `BTreeMap<Option<u32>>` 把无 phase agent 排在最前；新前端将 unmatched 追加在最后 phase 之后（`toolStepProgress.test.ts` 固化新顺序），视觉上可能看似归入最后 phase。
+3. **`WorkflowPhaseProgress.title` 后端必填 vs 前端 DTO 可选**：仅前端防御性，线上不会缺省，无功能影响。
+4. **小边界**：focus agent 有 `phase_title` 但 `phase_index=None` 时 `phase.index = 0`（仅描述不用于分组）；`formatClock` 缺省 `00:00` 而非回退 legacy（后端卡帧恒带 `elapsed_ms`）；background 结构化 description 原样不截断（legacy headline elide 48 字符）。
+
+### 10.4 风险与未验证（阶段 B 剩余）
+
+- MT-125 真机 pending；尚未出包（**fork.40 不含**；版本口径「需含 AionCore `d7b224c7`+`7a88b691`、AionUi `90a856830`+`42527e10c` 的新包」，不提前占下一版本号）。
+- 真实 CLI Workflow 捕获/真实工作流卡与 roster 语言切换/重载后 DB 行渲染未真机；真实 i18next 切换/插值未在桌面验证（测试 mock `t`）；13 locale 文案待人工校对；payload 体积未实测；全量门禁未跑（仅定向 + fmt + clippy 相关 crate）；阶段 C 后续排期；未改 DB schema/无迁移。
