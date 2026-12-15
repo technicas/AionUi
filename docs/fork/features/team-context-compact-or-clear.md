@@ -1,6 +1,6 @@
 # 团队成员会话压缩/清空/不动三选一咨询（REQ-034）
 
-关联：REQ-034（见 [ISSUES.md](../ISSUES.md#req-034)，取代 REQ-033）。设计依据：P5-737 只读设计（`%TEMP%\p737\report.md`，2026-12-15）+ 用户 2026-12-15 拍板。**状态：partial（已实施 AionCore `c33fc8e9`，父 `638b1adb`，21 文件 +1356/−904，无 AI 签名；fork.40 真机日志级已验证 MT-123 步骤 1/2/3、不通知 Lead、旧 REQ-033 字符串 0；步骤 4–9 与 MT-124 未验证。另：**方向 A 咨询 prompt 调整已实施（AionCore `f6253bea`，2026-12-16，本地提交、尚未出包；fork.41 不含；按用户要求暂不打包），P5-764 独立复核通过无阻断，待含新提交的新包 + MT-123 步骤 10 真机验证；版本口径「需含新提交的新包；fork.41 不含」**）**；代码事实与行号基于 `c33fc8e9` 提交对象（2026-12-15）。P5-741 静态复核 + 定向复跑通过（无阻断，`%TEMP%\p741\report.md`）。旧 REQ-033（`features/context-reset-advisory.md`，AionCore `638b1adb` 回合计数/Lead 通知）已 superseded，已在 `c33fc8e9` 中整体移除；fork.39 仍含旧实现，fork.40/新包起为 REQ-034 新实现。
+关联：REQ-034（见 [ISSUES.md](../ISSUES.md#req-034)，取代 REQ-033）。设计依据：P5-737 只读设计（`%TEMP%\p737\report.md`，2026-12-15）+ 用户 2026-12-15 拍板。**状态：partial（已实施 AionCore `c33fc8e9`，父 `638b1adb`，21 文件 +1356/−904，无 AI 签名；fork.40 真机日志级已验证 MT-123 步骤 1/2/3、不通知 Lead、旧 REQ-033 字符串 0；步骤 4–9 与 MT-124 未验证。另：**方向 A 咨询 prompt 调整已实施（AionCore `f6253bea`，2026-12-16，fork.42 起包含），P5-764 独立复核通过无阻断，待 MT-123 步骤 10 真机验证；版本口径「fork.42 起包含」**）**；代码事实与行号基于 `c33fc8e9` 提交对象（2026-12-15）。P5-741 静态复核 + 定向复跑通过（无阻断，`%TEMP%\p741\report.md`）。旧 REQ-033（`features/context-reset-advisory.md`，AionCore `638b1adb` 回合计数/Lead 通知）已 superseded，已在 `c33fc8e9` 中整体移除；fork.39 仍含旧实现，fork.40/新包起为 REQ-034 新实现。
 
 ## 1. 解决什么问题、用户如何感知
 
@@ -98,7 +98,7 @@
 
 ## 9. 方向 A：咨询 prompt 改为空闲/收尾优先 CLEAR（已实施，2026-12-16；P5-762 文档先行 → P5-763 实施 → P5-764 复核）
 
-- **状态**：**已实施（AionCore `f6253bea`，父 `7a88b691`，`crates/aionui-ai-agent/src/compact_policy.rs` 1 文件 +40/−2，无 AI 签名；本地提交、尚未出包；fork.41 不含；按用户要求暂不打包）**；P5-764 独立复核通过无阻断（`%TEMP%\verify-req034-prompt-a\report.md`）；待含新提交的新包 + MT-123 步骤 10 真机验证。版本口径：**需含新提交的新包；fork.41 不含**；不提前占版本号。
+- **状态**：**已实施（AionCore `f6253bea`，父 `7a88b691`，`crates/aionui-ai-agent/src/compact_policy.rs` 1 文件 +40/−2，无 AI 签名；fork.42 起包含）**；P5-764 独立复核通过无阻断（`%TEMP%\verify-req034-prompt-a\report.md`）；待 MT-123 步骤 10 真机验证。版本口径：**fork.42 起包含，待 MT-123 步骤 10 真机**。
 - **变更原因（真机观察）**：fork.40 真机日志（`2026-12-15.aioncore.log` 与 `2026-12-16.aioncore.log`）中三次 `offer_clear=true` 咨询：13:10:41Z conv `8bc0fec8` `model approved compaction` result=compact_now；13:29:18Z conv `84c6f3c8` `model chose clear` result=clear_now；16:01:53Z conv `286b0cfb` `model approved compaction` result=compact_now（2/3 选 COMPACT、1/3 选 CLEAR）。模型整体偏 COMPACT，用户在需要空闲/收尾成员释放上下文时未得到 CLEAR，因此决定将 prompt 调整为方向 A（空闲/收尾优先 CLEAR）。
 - **新 prompt（`offer_clear=true` 分支定稿，`{occupancy}` 保持原逻辑 `percent%` 或 `unknown`）**：
 
@@ -117,4 +117,4 @@ Context compaction check. Current context occupancy is {occupancy}. Reply with e
 - **实现**：`consult_prompt` 的 `offer_clear=true` 分支文案改为 §9 定稿（`percent` → `{n}%`、`None` → `unknown` 逻辑不变）；`offer_clear=false` 仍直接返回 `COMPACT_CONSULT_PROMPT` 字节不变；标记解析/过滤、`session_agent` 解析、阈值、日志关键字、CLEAR 执行均未触碰；无 AionUi 代码/i18n/DB 改动。
 - **单测**：`compact_policy.rs` 保留原有 legacy 字节断言并新增方向 A 精确全串断言（72%/unknown）、`CLEAR` 排在 `COMPACT` 前、旧 team 措辞负向、team ≠ legacy。实施 RED（`%TEMP%\p763\red_prompt.log`：`0 passed; 1 failed`）→ GREEN。
 - **复核 P5-764 通过无阻断**（`%TEMP%\verify-req034-prompt-a\report.md`）：新文案与 §9 定稿逐字符一致（515 chars，72% 与 unknown 均一致、无隐藏换行/双空格）；legacy 字节断言保留；diff 仅 `compact_policy.rs`；自跑 `compact_policy` 26 passed、`consult` 22 passed、`team_member_consult` 1 passed；`cargo clippy -p aionui-ai-agent --all-targets -- -D warnings` exit 0、`cargo fmt --all -- --check` exit 0、`git diff --check` exit 0。
-- **未验证**：尚未出包（按用户要求暂不打包）；真机模型在新 prompt 下是否更倾向选 `[CLEAR_NOW]` 未验证（需新包 + MT-123 步骤 10）；未跑全 workspace 门禁（仅定向 lib/clippy/fmt）；AionUi 侧无代码改动。
+- **未验证**：真机模型在新 prompt 下是否更倾向选 `[CLEAR_NOW]` 未验证（需 MT-123 步骤 10，fork.42 起包含）；未跑全 workspace 门禁（仅定向 lib/clippy/fmt）；AionUi 侧无代码改动。
