@@ -504,6 +504,54 @@ describe('tool step UI localization (REQ-035)', () => {
     expect(screen.queryByText('new legacy description')).not.toBeInTheDocument();
   });
 
+  it('groups workflow roster agents by phase_index in the rendered output', () => {
+    i18nState.locale = 'en-US';
+    const progress = {
+      kind: 'workflow',
+      elapsed_ms: 1000,
+      phases: [
+        { index: 1, title: 'Run', done: 1, known: 2 },
+        { index: 2, title: 'Check', done: 0, known: 1 },
+      ],
+      agents: [
+        { label: 'agentB', done: false, tokens: 2, phase_index: 2 },
+        { label: 'agentA', done: true, tokens: 1, phase_index: 1 },
+        { label: 'orphan', done: false, tokens: 3 },
+      ],
+    };
+    render(
+      <MessageToolCall
+        message={
+          {
+            id: 'wf-group',
+            conversation_id: 'conversation-1',
+            type: 'tool_call',
+            content: {
+              call_id: 'wf-group-1',
+              name: 'Workflow',
+              args: {},
+              status: 'completed',
+              description: 'legacy',
+              output: 'legacy roster',
+              progress,
+            },
+          } as never
+        }
+      />
+    );
+    fireEvent.click(screen.getByText('Workflow'));
+    const pre = screen.getByText(
+      (_content, element) =>
+        element?.tagName === 'PRE' &&
+        (element.textContent ?? '').includes('Phase 1  Run   [1/2]') &&
+        (element.textContent ?? '').includes('Phase 2  Check   [0/1]')
+    );
+    const text = pre.textContent ?? '';
+    const order = ['Phase 1  Run', 'agentA', 'Phase 2  Check', 'agentB', 'orphan'].map((part) => text.indexOf(part));
+    expect(order.every((idx) => idx >= 0)).toBe(true);
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
+  });
+
   it.each(Object.keys(LOCALES))('%s defines all toolSteps keys as non-empty translations', (locale) => {
     const messages = LOCALES[locale];
     for (const key of TOOL_STEP_KEYS) {

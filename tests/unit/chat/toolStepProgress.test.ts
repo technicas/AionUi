@@ -140,6 +140,90 @@ describe('formatToolProgress (REQ-035 Part 2 stage B)', () => {
     );
   });
 
+  it('groups roster agents under their phase in legacy order and appends unphased agents last', () => {
+    const en = translatorFor('en-US');
+    const formatted = formatToolProgress(
+      {
+        kind: 'workflow',
+        agents_count: 5,
+        elapsed_ms: 5000,
+        phases: [
+          { index: 1, title: 'Run', done: 1, known: 2 },
+          { index: 2, title: 'Check', done: 0, known: 1 },
+          { index: 3, title: 'Verify', done: 0, known: 0 },
+        ],
+        agents: [
+          { label: 'b', model: 'm2', done: true, tokens: 10, phase_index: 2 },
+          { label: 'a', model: 'm1', done: true, tokens: 20, phase_index: 1 },
+          { label: 'c', model: 'm3', done: false, phase_index: 2 },
+          { label: 'orphan', model: 'm4', done: false },
+          { label: 'd', done: true, phase_index: 1, phase_title: 'Run alt' },
+        ],
+      },
+      en
+    );
+    expect(formatted?.output).toBe(
+      [
+        'Phase 1  Run   [1/2]',
+        '  ✔ a m1 20 tok',
+        '  ✔ d ? — tok',
+        'Phase 2  Check   [0/1]',
+        '  ✔ b m2 10 tok',
+        '  ⋯ c m3 — tok',
+        'Phase 3  Verify   [0/0]',
+        '  ⋯ orphan m4 — tok',
+      ].join('\n')
+    );
+  });
+
+  it('falls back to agent phase_title when the phase entry has no title', () => {
+    const en = translatorFor('en-US');
+    const formatted = formatToolProgress(
+      {
+        kind: 'workflow',
+        elapsed_ms: 0,
+        phases: [{ index: 1, done: 1, known: 1 }],
+        agents: [{ label: 'a', done: true, tokens: 1, phase_index: 1, phase_title: 'FallbackTitle' }],
+      },
+      en
+    );
+    expect(formatted?.output).toBe(['Phase 1  FallbackTitle   [1/1]', '  ✔ a ? 1 tok'].join('\n'));
+  });
+
+  it('keeps original agent order when phases is empty (even if agents carry phase_index)', () => {
+    const en = translatorFor('en-US');
+    const formatted = formatToolProgress(
+      {
+        kind: 'workflow',
+        elapsed_ms: 0,
+        phases: [],
+        agents: [
+          { label: 'second', done: true, tokens: 2, phase_index: 2 },
+          { label: 'first', done: false, tokens: 1, phase_index: 1 },
+        ],
+      },
+      en
+    );
+    expect(formatted?.output).toBe(['  ✔ second ? 2 tok', '  ⋯ first ? 1 tok'].join('\n'));
+  });
+
+  it('renders a single phase with its agents and any unphased agent after it', () => {
+    const en = translatorFor('en-US');
+    const formatted = formatToolProgress(
+      {
+        kind: 'workflow',
+        elapsed_ms: 1000,
+        phases: [{ index: 1, title: 'Run', done: 1, known: 1 }],
+        agents: [
+          { label: 'x', done: false, tokens: 5 },
+          { label: 'a', done: true, tokens: 1, phase_index: 1 },
+        ],
+      },
+      en
+    );
+    expect(formatted?.output).toBe(['Phase 1  Run   [1/1]', '  ✔ a ? 1 tok', '  ⋯ x ? 5 tok'].join('\n'));
+  });
+
   it('shows — for missing tokens, ? for missing model, and handles missing phase', () => {
     const en = translatorFor('en-US');
     const formatted = formatToolProgress(
