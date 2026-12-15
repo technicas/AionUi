@@ -76,7 +76,9 @@ if (win.electronAPI) {
   // Path must be `/ws` — web-host's static-server only proxies WebSocket upgrades under /ws.
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const defaultHost = `${window.location.hostname}:${WEBUI_DEFAULT_PORT}`;
-  const socketUrl = `${protocol}//${window.location.host || defaultHost}/ws`;
+  const withRealtimeHeartbeat = (url: string): string =>
+    /(?:[?&])heartbeat=/.test(url) ? url : `${url}${url.includes('?') ? '&' : '?'}heartbeat=1`;
+  const socketUrl = withRealtimeHeartbeat(`${protocol}//${window.location.host || defaultHost}/ws`);
 
   type QueuedMessage = { name: string; data: unknown };
 

@@ -91,7 +91,9 @@ function createEventTargetStub() {
 const docStub = createEventTargetStub();
 const winStub = createEventTargetStub();
 const fakeDocument = { hidden: false, visibilityState: 'visible' };
-const fakeWindow = { __backendPort: 13400 };
+const fakeWindow: { __backendPort?: number; location?: { protocol: string; host: string } } = {
+  __backendPort: 13400,
+};
 
 function setHidden(hidden: boolean) {
   fakeDocument.hidden = hidden;
@@ -119,6 +121,8 @@ describe('httpBridge WebSocket silent-dead recovery (BUG-150)', () => {
     vi.unstubAllGlobals();
     fakeDocument.hidden = false;
     fakeDocument.visibilityState = 'visible';
+    fakeWindow.__backendPort = 13400;
+    delete fakeWindow.location;
     docStub.listeners.clear();
     winStub.listeners.clear();
   });
@@ -128,6 +132,33 @@ describe('httpBridge WebSocket silent-dead recovery (BUG-150)', () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('appends heartbeat=1 on the desktop and WebUI WS URLs', async () => {
+    await loadBridge();
+    expect(FakeWebSocket.instances[0].url).toBe('ws://127.0.0.1:13400/ws?heartbeat=1');
+
+    vi.resetModules();
+    delete fakeWindow.__backendPort;
+    fakeWindow.location = { protocol: 'https:', host: 'ui.example:8443' };
+    await loadBridge();
+    expect(FakeWebSocket.instances[0].url).toBe('wss://ui.example:8443/ws?heartbeat=1');
+  });
+
+  it('keeps a single heartbeat=1 parameter across reconnects', async () => {
+    await loadBridge();
+    const socket = FakeWebSocket.instances[0];
+    socket.dispatchOpen();
+
+    setHidden(true);
+    vi.advanceTimersByTime(VISIBLE_RECONNECT_MIN_HIDDEN_MS + 1_000);
+    setHidden(false);
+    vi.advanceTimersByTime(1_000);
+
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    const reconnectUrl = FakeWebSocket.instances[1].url;
+    expect(reconnectUrl).toBe('ws://127.0.0.1:13400/ws?heartbeat=1');
+    expect(reconnectUrl.match(/heartbeat=/g)).toHaveLength(1);
   });
 
   it('replies pong to a server ping without dispatching ping to business listeners', async () => {

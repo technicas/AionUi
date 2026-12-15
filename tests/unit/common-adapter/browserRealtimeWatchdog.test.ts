@@ -132,6 +132,23 @@ describe('browser.ts WebSocket silent-dead recovery (BUG-150)', () => {
     vi.restoreAllMocks();
   });
 
+  it('connects with heartbeat=1 and keeps it across reconnects', async () => {
+    await loadBrowserAdapter();
+    expect(FakeWebSocket.instances[0].url).toBe('ws://localhost:25808/ws?heartbeat=1');
+
+    const socket = FakeWebSocket.instances[0];
+    socket.dispatchOpen();
+    setHidden(true);
+    vi.advanceTimersByTime(VISIBLE_RECONNECT_MIN_HIDDEN_MS + 1_000);
+    setHidden(false);
+    vi.advanceTimersByTime(600);
+
+    expect(FakeWebSocket.instances.length).toBeGreaterThanOrEqual(2);
+    const reconnectUrl = FakeWebSocket.instances[1].url;
+    expect(reconnectUrl).toBe('ws://localhost:25808/ws?heartbeat=1');
+    expect(reconnectUrl.match(/heartbeat=/g)).toHaveLength(1);
+  });
+
   it('replies pong to a server ping', async () => {
     await loadBrowserAdapter();
     const socket = FakeWebSocket.instances[0];

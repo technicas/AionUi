@@ -60,12 +60,17 @@ export function getBaseUrl(): string {
   return `http://127.0.0.1:${getBackendPort()}`;
 }
 
+function withRealtimeHeartbeat(url: string): string {
+  if (/(?:[?&])heartbeat=/.test(url)) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}heartbeat=1`;
+}
+
 function getWsUrl(): string {
   if (isWebUiBrowserMode()) {
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${proto}//${window.location.host}/ws`;
+    return withRealtimeHeartbeat(`${proto}//${window.location.host}/ws`);
   }
-  return `ws://127.0.0.1:${getBackendPort()}/ws`;
+  return withRealtimeHeartbeat(`ws://127.0.0.1:${getBackendPort()}/ws`);
 }
 
 // ---------------------------------------------------------------------------
