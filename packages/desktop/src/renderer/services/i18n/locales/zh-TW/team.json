@@ -80,6 +80,12 @@
     "confirmContent": "確定將該成員移出團隊嗎？",
     "confirmContentActive": "該成員正在工作中，確定要強制移除嗎？其目前工作會被中斷。"
   },
+  "setLeader": "設為 Leader",
+  "setLeaderBusy": "團隊執行中，結束後再切換 Leader",
+  "setLeaderAlreadyLeader": "該成員已是 Leader",
+  "setLeaderSuccess": "已更換 Leader",
+  "setLeaderFailed": "更換 Leader 失敗",
+  "setLeaderWarmingUp": "團隊啟動中，請稍後再切換 Leader",
   "emptyState": {
     "subtitle": "描述你的目標，我來協調團隊搞定它",
     "suggestions": {

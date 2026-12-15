@@ -80,6 +80,12 @@
     "confirmContent": "Ce membre est actuellement actif. Forcer la suppression ?",
     "confirmContentActive": "Ce membre est en train de travailler. Le retirer quand même ? Son travail en cours sera interrompu."
   },
+  "setLeader": "Définir comme Leader",
+  "setLeaderBusy": "L'équipe est en cours d'exécution ; réessayez quand elle est inactive",
+  "setLeaderAlreadyLeader": "Ce membre est déjà le Leader",
+  "setLeaderSuccess": "Leader changé",
+  "setLeaderFailed": "Échec du changement de Leader",
+  "setLeaderWarmingUp": "Attendez que l'équipe ait fini de démarrer",
   "emptyState": {
     "subtitle": "Décrivez votre objectif et je mettrai l'équipe au travail",
     "suggestions": {

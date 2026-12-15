@@ -80,6 +80,12 @@
     "confirmContent": "Remove this member from the team?",
     "confirmContentActive": "This member is working. Remove it anyway? Its current work will be interrupted."
   },
+  "setLeader": "Tornar líder",
+  "setLeaderBusy": "A equipe está em execução; tente novamente quando estiver ociosa",
+  "setLeaderAlreadyLeader": "Este membro já é o líder",
+  "setLeaderSuccess": "Líder alterado",
+  "setLeaderFailed": "Falha ao alterar o líder",
+  "setLeaderWarmingUp": "Aguarde a equipe terminar de iniciar",
   "emptyState": {
     "subtitle": "Descreva seu objetivo e farei a equipe trabalhar nisso",
     "suggestions": {

@@ -80,6 +80,12 @@
     "confirmContent": "Remove this member from the team?",
     "confirmContentActive": "This member is working. Remove it anyway? Its current work will be interrupted."
   },
+  "setLeader": "Зробити лідером",
+  "setLeaderBusy": "Команда виконується; повторіть спробу, коли вона буде неактивною",
+  "setLeaderAlreadyLeader": "Цей учасник уже лідер",
+  "setLeaderSuccess": "Лідера змінено",
+  "setLeaderFailed": "Не вдалося змінити лідера",
+  "setLeaderWarmingUp": "Дочекайтеся завершення запуску команди",
   "emptyState": {
     "subtitle": "Опишіть вашу ціль, і я залучу команду до її виконання",
     "suggestions": {

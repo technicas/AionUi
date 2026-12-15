@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TeamAssistant } from '@/common/types/team/teamTypes';
 
@@ -51,6 +51,7 @@ const renderTabs = (
     pendingCounts?: Map<string, number>;
     onTabClick?: (slot_id: string) => void;
     onPendingClick?: (slot_id: string) => void;
+    membershipMutationBusy?: boolean;
   }
 ) =>
   render(
@@ -61,6 +62,7 @@ const renderTabs = (
       team_id='team-1'
       renameAssistant={renameAssistantMock}
       setLeader={setLeaderMock}
+      membershipMutationBusy={extra?.membershipMutationBusy}
     >
       <TeamTabs
         warmingUp={warmingUp}
@@ -201,6 +203,73 @@ describe('TeamTabs', () => {
 
       expect(setLeaderMock).toHaveBeenCalledTimes(1);
       expect(setLeaderMock).toHaveBeenCalledWith('worker-slot');
+    });
+
+    it('disables the action while a membership mutation is busy', () => {
+      renderTabs(false, undefined, new Map(), { membershipMutationBusy: true });
+
+      fireEvent.mouseEnter(screen.getByTestId('team-tab-worker-slot'));
+      const button = screen.getByTestId('team-tab-set-leader-worker-slot');
+
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAttribute('title', 'Team is running; try again when it is idle');
+      fireEvent.click(button);
+      expect(setLeaderMock).not.toHaveBeenCalled();
+    });
+
+    it('uses a starting-up reason instead of running-busy while warming up', () => {
+      renderTabs(true);
+
+      fireEvent.mouseEnter(screen.getByTestId('team-tab-worker-slot'));
+      const button = screen.getByTestId('team-tab-set-leader-worker-slot');
+
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAttribute('title', 'Wait for the team to finish starting');
+      fireEvent.click(button);
+      expect(setLeaderMock).not.toHaveBeenCalled();
+    });
+
+    it('ignores double clicks while the set-leader request is still pending', async () => {
+      let resolveLeader: (() => void) | undefined;
+      setLeaderMock.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveLeader = resolve;
+          })
+      );
+      renderTabs(false);
+
+      fireEvent.mouseEnter(screen.getByTestId('team-tab-worker-slot'));
+      const button = screen.getByTestId('team-tab-set-leader-worker-slot');
+      fireEvent.click(button);
+      fireEvent.click(button);
+
+      expect(setLeaderMock).toHaveBeenCalledTimes(1);
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+
+      await act(async () => {
+        resolveLeader?.();
+      });
+      expect(button).not.toHaveAttribute('aria-disabled');
+    });
+
+    it('supports keyboard activation on the crown button', async () => {
+      renderTabs(false);
+
+      fireEvent.mouseEnter(screen.getByTestId('team-tab-worker-slot'));
+      const button = screen.getByTestId('team-tab-set-leader-worker-slot');
+      expect(button).toHaveAttribute('role', 'button');
+      expect(button).toHaveAttribute('tabindex', '0');
+
+      await act(async () => {
+        fireEvent.keyDown(button, { key: 'Enter' });
+      });
+      await act(async () => {
+        fireEvent.keyDown(button, { key: ' ' });
+      });
+
+      expect(setLeaderMock).toHaveBeenCalledTimes(2);
+      expect(setLeaderMock).toHaveBeenNthCalledWith(1, 'worker-slot');
     });
   });
 });

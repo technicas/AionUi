@@ -2919,6 +2919,7 @@ export type I18nKey =
   | 'team.setLeaderBusy'
   | 'team.setLeaderFailed'
   | 'team.setLeaderSuccess'
+  | 'team.setLeaderWarmingUp'
   | 'team.sider.archive'
   | 'team.sider.archiveFailed'
   | 'team.sider.archiveSuccess'

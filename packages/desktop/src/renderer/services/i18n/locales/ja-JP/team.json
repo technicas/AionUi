@@ -80,6 +80,12 @@
     "confirmContent": "Remove this member from the team?",
     "confirmContentActive": "This member is working. Remove it anyway? Its current work will be interrupted."
   },
+  "setLeader": "Leader に設定",
+  "setLeaderBusy": "チーム実行中です。完了してからもう一度お試しください",
+  "setLeaderAlreadyLeader": "このメンバーはすでに Leader です",
+  "setLeaderSuccess": "Leader を変更しました",
+  "setLeaderFailed": "Leader の変更に失敗しました",
+  "setLeaderWarmingUp": "チームの起動が完了するまでお待ちください",
   "emptyState": {
     "subtitle": "目標を教えてください。チームを調整してタスクを完了します",
     "suggestions": {

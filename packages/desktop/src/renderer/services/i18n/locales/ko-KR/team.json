@@ -80,6 +80,12 @@
     "confirmContent": "Remove this member from the team?",
     "confirmContentActive": "This member is working. Remove it anyway? Its current work will be interrupted."
   },
+  "setLeader": "Leader로 설정",
+  "setLeaderBusy": "팀이 실행 중입니다. 유휴 상태가 되면 다시 시도하세요",
+  "setLeaderAlreadyLeader": "이 멤버는 이미 Leader입니다",
+  "setLeaderSuccess": "Leader가 변경되었습니다",
+  "setLeaderFailed": "Leader 변경에 실패했습니다",
+  "setLeaderWarmingUp": "팀 시작이 완료될 때까지 기다려 주세요",
   "emptyState": {
     "subtitle": "목표를 알려주세요. 팀을 조율해서 완료하겠습니다",
     "suggestions": {

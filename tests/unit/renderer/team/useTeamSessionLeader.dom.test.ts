@@ -90,6 +90,31 @@ describe('useTeamSession.setLeader (#4269)', () => {
     expect(mocks.mutateTeam).toHaveBeenCalledTimes(1);
   });
 
+  it('deduplicates concurrent setLeader calls while a request is in flight', async () => {
+    let resolveRequest: (() => void) | undefined;
+    mocks.setAgentRoleInvoke.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveRequest = resolve;
+        })
+    );
+    const { result } = renderHook(() => useTeamSession(team, 'ready'));
+
+    let first: Promise<void>;
+    let second: Promise<void>;
+    act(() => {
+      first = result.current.setLeader('worker');
+      second = result.current.setLeader('worker');
+    });
+    expect(mocks.setAgentRoleInvoke).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveRequest?.();
+      await Promise.all([first!, second!]);
+    });
+    expect(mocks.mutateTeam).toHaveBeenCalledTimes(1);
+  });
+
   it('does not refetch (and therefore keeps the old leader) when the backend rejects with 409', async () => {
     mocks.setAgentRoleInvoke.mockRejectedValue(conflict());
     const { result } = renderHook(() => useTeamSession(team, 'ready'));

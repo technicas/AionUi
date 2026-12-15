@@ -260,6 +260,8 @@ const TeamTabView: React.FC<TeamTabViewProps> = ({
       {showHoverActions && !isLeader && onSetLeader && (
         <span
           data-testid={`team-tab-set-leader-${slot_id}`}
+          role='button'
+          tabIndex={setLeaderDisabled ? -1 : 0}
           aria-label={t('team.setLeader', { defaultValue: 'Make leader' })}
           aria-disabled={setLeaderDisabled || undefined}
           title={setLeaderDisabled ? setLeaderDisabledReason : t('team.setLeader', { defaultValue: 'Make leader' })}
@@ -269,6 +271,12 @@ const TeamTabView: React.FC<TeamTabViewProps> = ({
               : 'text-[color:var(--text-secondary)] hover:bg-[color:var(--bg-3)] hover:text-[color:var(--warning)]'
           }`}
           onClick={(e) => {
+            e.stopPropagation();
+            if (!setLeaderDisabled) onSetLeader(slot_id);
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
             e.stopPropagation();
             if (!setLeaderDisabled) onSetLeader(slot_id);
           }}
@@ -335,6 +343,7 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
     renameAssistant,
     removeAssistant,
     setLeader,
+    membershipMutationBusy,
     reorderAssistants,
     addAssistant,
     colorOf,
@@ -349,7 +358,26 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
     () => assistants.some((assistant) => (statusMap.get(assistant.slot_id)?.status ?? assistant.status) === 'active'),
     [assistants, statusMap]
   );
-  const setLeaderDisabled = memberOpsDisabled || anyMemberWorking;
+  const [leaderSwapPending, setLeaderSwapPending] = useState(false);
+  const leaderSwapPendingRef = useRef(false);
+  const setLeaderDisabled = memberOpsDisabled || anyMemberWorking || membershipMutationBusy || leaderSwapPending;
+  const handleSetLeader = useCallback(
+    async (slot_id: string) => {
+      if (!setLeader || leaderSwapPendingRef.current) return;
+      if (memberOpsDisabled || anyMemberWorking || membershipMutationBusy) return;
+      leaderSwapPendingRef.current = true;
+      setLeaderSwapPending(true);
+      try {
+        await setLeader(slot_id);
+      } catch {
+        // Caller owns the error toast; only release the in-flight guard here.
+      } finally {
+        leaderSwapPendingRef.current = false;
+        setLeaderSwapPending(false);
+      }
+    },
+    [setLeader, memberOpsDisabled, anyMemberWorking, membershipMutationBusy]
+  );
   const tabsContainerRef = useRef<HTMLDivElement>(null);
   const [showLeftFade, setShowLeftFade] = useState(false);
   const [showRightFade, setShowRightFade] = useState(false);
@@ -449,13 +477,17 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
                       renameAssistant && !memberOpsDisabled ? (sid, name) => void renameAssistant(sid, name) : undefined
                     }
                     onRemove={removeAssistant && !memberOpsDisabled ? (sid) => void removeAssistant(sid) : undefined}
-                    onSetLeader={setLeader ? (sid) => void setLeader(sid) : undefined}
+                    onSetLeader={setLeader ? (sid) => void handleSetLeader(sid) : undefined}
                     setLeaderDisabled={setLeaderDisabled}
                     onPendingClick={onPendingClick}
                     setLeaderDisabledReason={
-                      setLeaderDisabled
-                        ? t('team.setLeaderBusy', { defaultValue: 'Team is running; try again when it is idle' })
-                        : undefined
+                      warmingUp
+                        ? t('team.setLeaderWarmingUp', {
+                            defaultValue: 'Wait for the team to finish starting',
+                          })
+                        : setLeaderDisabled
+                          ? t('team.setLeaderBusy', { defaultValue: 'Team is running; try again when it is idle' })
+                          : undefined
                     }
                   />
                 );

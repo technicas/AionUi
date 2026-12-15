@@ -15,7 +15,7 @@ import type {
   TeammateStatus,
   TTeam,
 } from '@/common/types/team/teamTypes';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { revalidateAcpConfigOptions } from '@/renderer/hooks/agent/useAcpConfigOptions';
 import { getConversationOrNull } from '@/renderer/pages/conversation/utils/conversationCache';
@@ -200,12 +200,28 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
     [team, mutateTeam]
   );
 
+  const setLeaderRequestRef = useRef<Promise<void> | null>(null);
   const setLeader = useCallback(
     async (slot_id: string) => {
       // No optimistic update: the backend rejects active runs and the list
       // snapshot is the only source of truth for `role` (#4269).
-      await ipcBridge.team.setAgentRole.invoke({ team_id: team.id, slot_id, role: 'leader' });
-      await mutateTeam();
+      // Share the in-flight request so rapid double submits issue one PATCH.
+      if (setLeaderRequestRef.current) {
+        await setLeaderRequestRef.current;
+        return;
+      }
+      const request = (async () => {
+        await ipcBridge.team.setAgentRole.invoke({ team_id: team.id, slot_id, role: 'leader' });
+        await mutateTeam();
+      })();
+      setLeaderRequestRef.current = request;
+      try {
+        await request;
+      } finally {
+        if (setLeaderRequestRef.current === request) {
+          setLeaderRequestRef.current = null;
+        }
+      }
     },
     [team.id, mutateTeam]
   );

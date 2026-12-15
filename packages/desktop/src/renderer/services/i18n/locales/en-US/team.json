@@ -91,6 +91,7 @@
   "setLeaderAlreadyLeader": "This member is already the leader",
   "setLeaderSuccess": "Leader changed",
   "setLeaderFailed": "Failed to change the leader",
+  "setLeaderWarmingUp": "Wait for the team to finish starting",
   "currentLeader": "Current leader",
   "pendingPermissionJump": "Pending permission request — click to open this chat",
   "emptyState": {
