@@ -1,6 +1,6 @@
 # 团队成员会话压缩/清空/不动三选一咨询（REQ-034）
 
-关联：REQ-034（见 [ISSUES.md](../ISSUES.md#req-034)，取代 REQ-033）。设计依据：P5-737 只读设计（`%TEMP%\p737\report.md`，2026-12-15）+ 用户 2026-12-15 拍板。**状态：partial（已实施 AionCore `c33fc8e9`，父 `638b1adb`，21 文件 +1356/−904，无 AI 签名；单测通过，待 MT-123 真机）**；代码事实与行号基于 `c33fc8e9` 提交对象（2026-12-15）。P5-741 静态复核 + 定向复跑通过（无阻断，`%TEMP%\p741\report.md`）。旧 REQ-033（`features/context-reset-advisory.md`，AionCore `638b1adb` 回合计数/Lead 通知）已 superseded，已在 `c33fc8e9` 中整体移除；fork.39 仍含旧实现，fork.40/新包起为 REQ-034 新实现。
+关联：REQ-034（见 [ISSUES.md](../ISSUES.md#req-034)，取代 REQ-033）。设计依据：P5-737 只读设计（`%TEMP%\p737\report.md`，2026-12-15）+ 用户 2026-12-15 拍板。**状态：partial（已实施 AionCore `c33fc8e9`，父 `638b1adb`，21 文件 +1356/−904，无 AI 签名；fork.40 真机日志级已验证 MT-123 步骤 1/2/3、不通知 Lead、旧 REQ-033 字符串 0；步骤 4–9 与 MT-124 未验证。另：**方向 A 咨询 prompt 调整为文档先行（2026-12-16，P5-762），尚未实施/待复核/待新包/待真机，版本口径「需含新提交的新包；fork.41 不含」**）**；代码事实与行号基于 `c33fc8e9` 提交对象（2026-12-15）。P5-741 静态复核 + 定向复跑通过（无阻断，`%TEMP%\p741\report.md`）。旧 REQ-033（`features/context-reset-advisory.md`，AionCore `638b1adb` 回合计数/Lead 通知）已 superseded，已在 `c33fc8e9` 中整体移除；fork.39 仍含旧实现，fork.40/新包起为 REQ-034 新实现。
 
 ## 1. 解决什么问题、用户如何感知
 
@@ -12,7 +12,7 @@
 1. **沿用触发与阈值**：与 [compaction-consult.md](./compaction-consult.md) 完全一致——60% 起咨询（`AIONUI_COMPACT_CONSULT_START_PERCENT`）、step 默认 0（`AIONUI_COMPACT_CONSULT_STEP_PERCENT`，每回合询问）、60s 超时（`AIONUI_COMPACT_CONSULT_TIMEOUT_SECS`）、开关 `AIONUI_COMPACT_CONSULT_ENABLED`、75% 强制压缩（`COMPACT_FORCE_PERCENT`，不可配，走 `compact_on_terminal`，不经过三选一）。
 2. **范围资格**：仅「绑定团队 + 当前为非 Lead 团队成员（实时 roster 判定）+ 有 usage 的 ACP 会话」开放 CLEAR 选项。`belongs_to_team` 由 `conversation/session_context.rs:273,480`（`team.is_some()`）经 `factory/acp.rs:156` → `SessionBuildInputs.belongs_to_team` 传入；普通单会话 `belongs_to_team=false`，旧 prompt 字节不变、端口完全不调用（测试断言 offer_calls=0）。Lead、aionrs（无 SessionAgentTask pump/咨询）、antigravity（`factory/antigravity.rs:165-167` `team_context_reset_port: None`）不适用。
    - 资格不用 `conversation.extra.role` 静态判断（换 Leader 不更新 extra）：`team/service.rs:3203-3257` `context_reset_offer_for_conversation` 按 `lookup_team_binding_by_conversation` → user 校验 → `load_owned_team` → 当前 roster 找 `agent.conversation_id` → Lead 返回 false → `context_reset_capability_for_session(...).supported`（`response_builder.rs:86-141`）；查询错误/未绑定 fail-closed false。
-3. **三选一 prompt**：`compact_policy.rs:52` `consult_prompt(percent, offer_clear)`：`offer_clear=false` 直接返回旧 `COMPACT_CONSULT_PROMPT`（测试断言字符串+字节一致）；`offer_clear=true` 含当前占用%与口径——仍在推进任务/上下文有复用价值 → `[COMPACT_NOW]`；任务已结束/无复用价值 → `[CLEAR_NOW]`；不确定 → `NO_COMPACT`；`percent=None` 输出 `unknown`。`session_agent.rs:1193-1206` 在派发前异步查询 offer，写入 `consult_offer_clear`（`session_agent.rs:229`）再 dispatch。
+3. **三选一 prompt**：`compact_policy.rs:52` `consult_prompt(percent, offer_clear)`：`offer_clear=false` 直接返回旧 `COMPACT_CONSULT_PROMPT`（测试断言字符串+字节一致）；`offer_clear=true` 含当前占用%与口径——**原口径（fork.40/fork.41）**：仍在推进任务/上下文有复用价值 → `[COMPACT_NOW]`；任务已结束/无复用价值 → `[CLEAR_NOW]`；不确定 → `NO_COMPACT`；`percent=None` 输出 `unknown`。**方向 A 调整（文档先行，待实施，见 §9）**：改为空闲/收尾优先 CLEAR——`[CLEAR_NOW]` if the current task is finished or there are no unfinished subtasks or pending follow-up, and this context is unlikely to be reused soon (prefer this for an idle team member session)，`[COMPACT_NOW]` only if in the middle of an active task or expect to continue the same work in this context soon。`session_agent.rs:1193-1206` 在派发前异步查询 offer，写入 `consult_offer_clear`（`session_agent.rs:229`）再 dispatch。
 4. **不可见回合与过滤**：沿用现有咨询不可见回合（禁工具、不落库、帧抑制、超时/权限/工具取消、用户消息抢占、standalone 过滤）；`compact_policy.rs:42` `CLEAR_MARKER="[CLEAR_NOW]"`、`:218-219` `answers_clear_now` 仅独立行；`:254` `CompactMarkerFilter` 增 `clear_requested`，`:350-398` 共享 `[C` 前缀（COMPACT 优先）、跨 chunk/EOF、行内不触发，独立行两标记均剥离防泄漏。
 5. **解析**：`session_agent.rs:528-612` `resolve_consult_on_terminal`：`compact = requested || answers_compact_now`；`clear_marker = clear_requested || answers_clear_now`；空非 error 终态保持 in-flight；先 `swap(false)` 取 `consult_offer_clear` 再清 in-flight/epoch；COMPACT 优先于 CLEAR，双标记 warn `compact consult: both COMPACT and CLEAR markers present; choosing COMPACT`；仅 `offer_clear && clear_marker` 返回 `Some(Decision::Clear)`（info `compact consult: model chose clear`，result=`clear_now`），否则 `None`；`offer_clear=false` 时 `[CLEAR_NOW]` 落入 no_answer 无动作；NO/超时/abort/抢占沿用现有处理。
 6. **CLEAR 执行**：`session_agent.rs:3808-3841` `dispatch_team_context_auto_clear`：`consult_clear_dispatched.swap(true)` 一次性防重（下一轮 consult 派发 `:1191` 复位）；只克隆 port + user_id/conversation_id 进 `tokio::spawn`（不持 task/runtime Arc），先 `yield_now()`，再记 `team context auto clear requested` → 调 `reset_team_member_context` → Completed/Skipped/Err 日志；不重试、不排队、不写 mailbox、不唤醒/通知 Lead；deferred result 与 terminal 两路（`:4064-4112`、`:4743-4812`）均调用。
@@ -95,3 +95,18 @@
 - 模型对三选一格式遵从率、claude usage 晚一拍导致百分比滞后、真实 CLI terminate、真实 i18next 复数未验证；`session_agent.rs:1005-1006` 重复 `#[allow(clippy::too_many_arguments)]` 仅冗余（clippy 通过）。
 - `SessionBuildInputs` 转发 `belongs_to_team`/port（antigravity 为 None）；未真机验证 MT-123。
 - 未真机验证（MT-123）；P5-741 未重跑 ai-agent 全 lib 1124（采用 p739 日志并与定向计数交叉核对）。
+
+## 9. 方向 A：咨询 prompt 改为空闲/收尾优先 CLEAR（文档先行，2026-12-16，P5-762）
+
+- **状态**：文档先行（Lead 已定稿；尚未改代码、尚未复核单测、尚未出包、尚未真机）。版本口径：**需含新提交的新包；fork.41 不含**；不提前占版本号。
+- **变更原因（真机观察）**：fork.40 真机日志（`2026-12-15.aioncore.log` 与 `2026-12-16.aioncore.log`）中三次 `offer_clear=true` 咨询：13:10:41Z conv `8bc0fec8` `model approved compaction` result=compact_now；13:29:18Z conv `84c6f3c8` `model chose clear` result=clear_now；16:01:53Z conv `286b0cfb` `model approved compaction` result=compact_now（2/3 选 COMPACT、1/3 选 CLEAR）。模型整体偏 COMPACT，用户在需要空闲/收尾成员释放上下文时未得到 CLEAR，因此决定将 prompt 调整为方向 A（空闲/收尾优先 CLEAR）。
+- **新 prompt（`offer_clear=true` 分支定稿，`{occupancy}` 保持原逻辑 `percent%` 或 `unknown`）**：
+
+```text
+Context compaction check. Current context occupancy is {occupancy}. Reply with exactly one line and nothing else: [CLEAR_NOW] if the current task is finished or there are no unfinished subtasks or pending follow-up, and this context is unlikely to be reused soon (prefer this for an idle team member session), [COMPACT_NOW] only if you are in the middle of an active task or expect to continue the same work in this context soon, or NO_COMPACT if you are not sure. Do not call any tools. Do not explain your answer.
+```
+
+- **与原口径差异**：CLEAR 条件放宽为「任务已结束或无未完成子任务/待跟进且上下文 unlikely to be reused soon」，并显式排在首位、加 `prefer this for an idle team member session` 引导；COMPACT 收窄为「only if 正在进行任务或预期很快继续同一工作」；NO_COMPACT 仍为不确定兜底。
+- **保持不变**：`offer_clear=false`（普通单会话/Lead/aionrs 等）仍逐字节返回 `COMPACT_CONSULT_PROMPT`；标记解析/过滤（`[CLEAR_NOW]`/`[COMPACT_NOW]` 独立行、COMPACT 优先、双标记 warn、NO/超时/抢占）、阈值（60%/75%/step 0/60s）、不可见回合、CLEAR 自动清空语义与不通知 Lead、日志关键字均不变。
+- **影响面**：仅非 Lead 团队成员 ACP 会话且 `offer_clear=true` 分支；代码改动预计仅 AionCore `crates/aionui-ai-agent/src/compact_policy.rs` 的 `consult_prompt(None/Some, true)` 文案及其单测（现有文案断言需同步更新；`offer_clear=false` 字节一致断言保留）；无 AionUi 前端/i18n/DB 改动。
+- **验收**：后端单测先红后绿 + 独立复核 + 新包 + MT-123 补充验收点（见 MANUAL-TESTS MT-123）；真机观察模型是否更倾向在空闲/收尾时选 CLEAR（未验证前不得写成已验证）。
