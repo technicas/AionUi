@@ -880,6 +880,28 @@ MT-116 结论：选一个：通过 / 失败
 
 **失败时记录**：包版本与是否含 AionCore `01b9e812`（fork.36 不含）；AionPro 环境与数据目录；启动/登录时间线；`aioncore.log` 中 `channel.restore`/`skipping channel plugin restore until an owner user is available`/`outcome="pending_owner"`/`starting channel plugin restore for owner`/`outcome="owner_ready"`/`outcome="owner_ambiguous"`/`outcome="owner_suspended"`/`restoring enabled plugins`/`plugin restored`/`BOOTSTRAP_DEGRADED_CHANNEL_RESTORE`/`channel.reconcile`/`periodic channel reconcile failed` 原文；外部用户 provisioning/外部 session 请求时间；渠道行 `enabled/status`（设置页或 DB）；手动开关前后日志；微信消息时间与是否到达助手。
 
+### 托管 Node 旧 macOS 版本提示（BUG-147）
+
+> 注：本条按 Lead P5-703 指令在文档先行阶段预建，属 MT 台账「只记录已修复并出包的内容」规则的例外；真机通过前状态保持 pending、BUG-147 保持 open。
+
+| ID     | 关联                                                                                                                                          | 测试步骤                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 预期结果                                                                                                                                                                                                                   | 状态    | 验证版本                                                                        |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------- |
+| MT-117 | BUG-147（方案 1：AionCore 预检 + `os_version_unsupported` + AionUi 专门弹窗；需含 BUG-147 AionCore 实现的新包，提交哈希待回写；fork.36 不含） | 前置：准备三台环境（如有）：A) macOS 11.x Intel；B) macOS 13.5+（Intel 或 arm64）；C) Windows 10/11。步骤：① macOS 11 启动新包并进入主界面，等待 ≥20s；② 检查是否出现「安装不完整」对话框（不应出现）；③ 检查是否出现「系统版本过低，托管 Node 运行环境需要 macOS 13.5 或更高版本…」专门提示（应出现，且无"重新安装/下载最新版"引导）；④ 在 macOS 11 新建普通会话确认核心聊天可用；⑤ 查看 `aioncore.log` 是否出现 `runtime.prepare` 失败（`failed{os_version_unsupported}`/`BOOTSTRAP_DEGRADED_MANAGED_RUNTIME_PREPARE`）且无 `validation_failed`/`bundled_resource_invalid` 事件；⑥ macOS 13.5+ 启动新包，等待托管 Node 准备完成，检查无「系统版本过低」提示且自定义 Agent/MCP 等依赖 Node 的功能正常；⑦ Windows 启动新包，确认托管 Node 正常、不出现版本过低提示、原失败路径行为不变；⑧（如可）在 macOS 11 上执行本地打包 `prepare-managed-resources`，确认明确失败并提示当前/要求版本。 | A) macOS 11 无安装不完整弹窗、显示系统版本过低专门提示、核心聊天可用、日志仅 `os_version_unsupported`；B) macOS 13.5+ 无版本提示、托管 Node 就绪、Node 功能正常；C) Windows 无回归；D) 旧 macOS 打包明确失败并含版本信息。 | pending | —（需含 BUG-147 AionCore 实现的新包；fork.36 不含，待下一版/fork.37；尚未构建） |
+
+**MT-117 可粘贴提示词**（如有人工协助，可在会话中整段粘贴；多机/日志需人工协助）：
+
+```text
+请协助验证 BUG-147（macOS 旧系统托管 Node 提示，需分别在有 macOS 11、macOS 13.5+ 与 Windows 的机器上操作）：1) macOS 11 启动新包等待 20 秒后，告诉我弹出的对话框标题/正文以及是否出现「重新安装/下载最新版」字样（应显示系统版本过低、不应出现安装不完整）；2) macOS 11 普通聊天是否可用；3) 如可查看日志，告诉我 aioncore.log 中是否有 os_version_unsupported / runtime.prepare 失败，以及是否有 bundled_resource_invalid / validation_failed；4) macOS 13.5+ 启动后是否没有任何版本过低提示、托管 Node 是否就绪、自定义 Agent 或 MCP 是否正常；5) Windows 启动后是否无提示且托管 Node 正常。
+MT-117 macOS11 弹窗=系统版本过低专门提示 / 安装不完整或其它
+MT-117 macOS11 核心功能=正常 / 不可用
+MT-117 macOS11 日志=仅 os_version_unsupported / 含 validation_failed 或 bundled_resource_invalid / 无
+MT-117 macOS13.5+ 回归=无提示且托管 Node 正常 / 异常
+MT-117 Windows 回归=正常无提示 / 异常
+MT-117 结论：选一个：通过 / 失败
+```
+
+**失败时记录**：包版本与是否含 BUG-147 AionCore 实现提交（待回写哈希；fork.36 不含）；macOS 版本/架构（`sw_vers -productVersion`、`uname -m`）；弹窗标题/正文截图或文字；`aioncore.log` 中 `os_version_unsupported`/`validation_failed`/`bundled_resource_invalid`/`runtime.prepare`/`BOOTSTRAP_DEGRADED_MANAGED_RUNTIME_PREPARE` 原文与时间；是否触发 Sentry `aionui.installation_integrity`；macOS 13.5+ 上 `managed node runtime is ready`/`node runtime selected` 日志；Windows 是否出现异常提示；如做旧 macOS 打包，记录 `prepare-managed-resources` 错误输出（stage 与 detail）。
+
 ## 已通过
 
 | ID         | 关联 | 结论 | 验证版本 |

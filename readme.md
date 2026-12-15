@@ -636,7 +636,7 @@ A: All data is stored locally in a SQLite database. Nothing is uploaded to any s
 
 ### System Requirements
 
-- **macOS**: 10.15 or higher
+- **macOS**: 10.15 or higher（注：内置托管 Node 运行环境（Node 24）需要 macOS 13.5 或更高版本（阈值以 Node 24 官方要求为准）；低于该版本时应用本体仍可运行，但依赖托管 Node 的功能不可用，应用内会提示系统版本过低，请升级 macOS 后使用相关功能）
 - **Windows**: Windows 10 or higher
 - **Linux**: Ubuntu 18.04+ / Debian 10+ / Fedora 32+
 - **Memory**: 4GB+ recommended
