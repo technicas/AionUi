@@ -845,6 +845,22 @@
         "in_progress": "진행 중",
         "pending": "대기 중"
       }
+    },
+    "workflow": {
+      "bgTask": "백그라운드 작업 {{taskId}}",
+      "subagent": "서브에이전트 {{taskId}}",
+      "headlineWithDesc": "{{desc}} · {{headline}}",
+      "headline": "{{headline}}",
+      "headlineWithClock": "{{headline}} · {{clock}}",
+      "phaseWithProgress": "{{title}} [{{done}}/{{known}}]",
+      "agentsCount": "에이전트 {{n}}개",
+      "tokens": "{{value}} tok",
+      "toolsCount": "도구 {{n}}개",
+      "seconds": "{{value}}s",
+      "phaseLine": "단계 {{index}}  {{title}}   [{{done}}/{{known}}]",
+      "agentLine": "  {{mark}} {{label}} {{model}} {{tokens}} tok",
+      "phaseTag": "[P{{index}} {{title}}]",
+      "lastTool": "{{name}}: {{summary}}"
     }
   }
 }

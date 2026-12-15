@@ -9,7 +9,7 @@ import type { AcpAvailableCommand } from '@/common/chat/slash/types';
 import type { IResponseMessage } from '../adapter/ipcBridge';
 import { uuid } from '../utils';
 import { sanitizeAcpToolCallContent, sanitizeAcpToolUpdate } from './acpToolCallOutput';
-import type { ToolStepLabelDto, ToolStepProgressDto } from './toolStepText';
+import type { ToolStepLabelDto, ToolStepGroupEntryProgressDto, ToolStepProgressDto } from './toolStepText';
 
 export { sanitizeAcpToolCallContent } from './acpToolCallOutput';
 
@@ -250,8 +250,8 @@ export type IMessageToolGroup = IMessage<
     call_id: string;
     description: string;
     name: string;
-    /** REQ-035 Part 2 stage B reserved structured progress on workflow entries. */
-    progress?: ToolStepProgressDto;
+    /** REQ-035 Part 2 stage B structured progress on workflow entries. */
+    progress?: ToolStepGroupEntryProgressDto;
     render_output_as_markdown: boolean;
     result_display?:
       | string

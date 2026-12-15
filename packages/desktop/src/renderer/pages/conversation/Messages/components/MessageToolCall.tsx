@@ -6,7 +6,7 @@
 
 import type { IMessageToolCall } from '@/common/chat/chatLib';
 import { normalizeToolCall } from '@/common/chat/normalizeToolCall';
-import { formatToolLabel } from '@/common/chat/toolStepText';
+import { formatToolLabel, formatToolProgress } from '@/common/chat/toolStepText';
 import type { NormalizedToolStatus } from '@/common/chat/normalizeToolCall';
 import FileChangesPanel from '@/renderer/components/base/FileChangesPanel';
 import FilePreview from '@/renderer/components/media/FilePreview';
@@ -91,10 +91,12 @@ const MessageToolCall: React.FC<{ message: IMessageToolCall }> = ({ message }) =
     imagePath && isPathInsideWorkspace(imagePath, conversationContext?.workspace) ? imagePath : undefined;
   const outsideImagePath = imagePath && !renderableImagePath ? imagePath : undefined;
 
-  const hasDetail = normalized.input || normalized.output;
   const formattedLabel = formatToolLabel(normalized.label, t);
+  const formattedProgress = formatToolProgress(normalized.progress, t);
   const displayName = formattedLabel?.name ?? normalized.name;
-  const displayDescription = formattedLabel?.description ?? normalized.description;
+  const displayDescription = formattedProgress?.description ?? formattedLabel?.description ?? normalized.description;
+  const displayOutput = formattedProgress?.output ?? normalized.output;
+  const hasDetail = normalized.input || displayOutput;
 
   return (
     <div className='flex flex-col'>
@@ -145,11 +147,11 @@ const MessageToolCall: React.FC<{ message: IMessageToolCall }> = ({ message }) =
               <pre className='tool-detail-content'>{normalized.input}</pre>
             </div>
           )}
-          {normalized.output && (
+          {displayOutput && (
             <div className='tool-detail-section'>
               <div className='tool-detail-label'>{t('conversation.toolSteps.output', { defaultValue: 'Output' })}</div>
               <pre className='tool-detail-content'>
-                <ToolOutputText text={normalized.output} onOpen={handleLocalFileLink} />
+                <ToolOutputText text={displayOutput} onOpen={handleLocalFileLink} />
               </pre>
             </div>
           )}

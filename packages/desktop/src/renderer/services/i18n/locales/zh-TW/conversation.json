@@ -845,6 +845,22 @@
         "in_progress": "進行中",
         "pending": "待處理"
       }
+    },
+    "workflow": {
+      "bgTask": "後台任務 {{taskId}}",
+      "subagent": "子代理 {{taskId}}",
+      "headlineWithDesc": "{{desc}} · {{headline}}",
+      "headline": "{{headline}}",
+      "headlineWithClock": "{{headline}} · {{clock}}",
+      "phaseWithProgress": "{{title}} [{{done}}/{{known}}]",
+      "agentsCount": "{{n}} 個智慧體",
+      "tokens": "{{value}} tok",
+      "toolsCount": "{{n}} 個工具",
+      "seconds": "{{value}}s",
+      "phaseLine": "階段 {{index}}  {{title}}   [{{done}}/{{known}}]",
+      "agentLine": "  {{mark}} {{label}} {{model}} {{tokens}} tok",
+      "phaseTag": "[P{{index}} {{title}}]",
+      "lastTool": "{{name}}: {{summary}}"
     }
   }
 }

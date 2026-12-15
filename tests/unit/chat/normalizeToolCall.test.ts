@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { IMessageAcpToolCall, IMessageToolCall } from '@/common/chat/chatLib';
-import { normalizeAcpToolCall, normalizeToolCall } from '@/common/chat/normalizeToolCall';
+import type { IMessageAcpToolCall, IMessageToolCall, IMessageToolGroup } from '@/common/chat/chatLib';
+import { normalizeAcpToolCall, normalizeToolCall, normalizeToolGroup } from '@/common/chat/normalizeToolCall';
 import { describe, expect, it } from 'vitest';
 
 describe('normalizeAcpToolCall', () => {
@@ -87,5 +87,64 @@ describe('normalizeToolCall label contract (REQ-035 Part 2 stage A)', () => {
     expect(normalized?.name).toBe('Read service.rs');
     expect(normalized?.label).toEqual(label);
     expect(normalized?.progress).toEqual(progress);
+  });
+});
+
+describe('normalizeToolGroup progress contract (REQ-035 Part 2 stage B)', () => {
+  const groupMessage = (entries: Record<string, unknown>[]) =>
+    ({
+      id: 'group-1',
+      conversation_id: 'conv-1',
+      type: 'tool_group',
+      content: entries,
+    }) as unknown as IMessageToolGroup;
+
+  it('keeps legacy output when progress is absent', () => {
+    const normalized = normalizeToolGroup(
+      groupMessage([
+        {
+          call_id: 'c1',
+          name: 'run:A',
+          description: '[P1 Run] · opus-4-8 · 2.0k tok',
+          render_output_as_markdown: false,
+          status: 'Success',
+        },
+      ])
+    );
+    expect(normalized).toStrictEqual([
+      {
+        key: 'c1',
+        name: 'run:A',
+        status: 'completed',
+        description: '[P1 Run] · opus-4-8 · 2.0k tok',
+        input: '[P1 Run] · opus-4-8 · 2.0k tok',
+        output: undefined,
+      },
+    ]);
+    expect('groupEntryProgress' in normalized[0]).toBe(false);
+  });
+
+  it('preserves structured progress on tool_group entries', () => {
+    const progress = {
+      phase_index: 1,
+      phase_title: 'Run',
+      model: 'opus-4-8',
+      done: true,
+      tokens: 2000,
+    };
+    const normalized = normalizeToolGroup(
+      groupMessage([
+        {
+          call_id: 'c2',
+          name: 'run:A',
+          description: 'legacy description',
+          progress,
+          render_output_as_markdown: false,
+          status: 'Success',
+        },
+      ])
+    );
+    expect(normalized[0].description).toBe('legacy description');
+    expect(normalized[0].groupEntryProgress).toEqual(progress);
   });
 });

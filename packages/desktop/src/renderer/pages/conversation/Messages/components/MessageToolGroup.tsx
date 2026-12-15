@@ -6,6 +6,7 @@
 
 import { ipcBridge } from '@/common';
 import type { IMessageToolGroup } from '@/common/chat/chatLib';
+import { formatToolGroupEntryProgress } from '@/common/chat/toolStepText';
 import { iconColors } from '@/renderer/styles/colors';
 import { Alert, Button, Image, Message, Radio, Tag, Tooltip } from '@arco-design/web-react';
 import { Copy, Download, LoadingOne } from '@icon-park/react';
@@ -491,7 +492,8 @@ const MessageToolGroup: React.FC<IMessageToolGroupProps> = ({ message }) => {
   return (
     <div>
       {message.content.map((content, index) => {
-        const { status, call_id, name, description, result_display, confirmationDetails } = content;
+        const { status, call_id, name, description, result_display, confirmationDetails, progress } = content;
+        const displayDescription = formatToolGroupEntryProgress(progress, t)?.description ?? description;
         const isLoading = status !== 'Success' && status !== 'Error' && status !== 'Canceled';
         // status === "Confirming" &&
         if (confirmationDetails) {
@@ -572,13 +574,13 @@ const MessageToolGroup: React.FC<IMessageToolGroupProps> = ({ message }) => {
               }
             />
 
-            {(description || result_display || status === 'Error') && (
+            {(displayDescription || result_display || status === 'Error') && (
               <div className='mt-8px'>
-                {description && (
+                {displayDescription && (
                   <div
                     className={`text-12px text-t-secondary mb-2 ${status === 'Error' ? 'whitespace-pre-wrap break-words' : 'truncate'}`}
                   >
-                    {description}
+                    {displayDescription}
                   </div>
                 )}
                 {result_display && (
@@ -592,7 +594,7 @@ const MessageToolGroup: React.FC<IMessageToolGroupProps> = ({ message }) => {
                 {status === 'Error' && (
                   <div className='mt-4px flex justify-end'>
                     <ButlerDiagnoseButton
-                      errorText={[name, description, typeof result_display === 'string' ? result_display : '']
+                      errorText={[name, displayDescription, typeof result_display === 'string' ? result_display : '']
                         .filter(Boolean)
                         .join('\n')}
                     />

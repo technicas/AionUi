@@ -847,6 +847,22 @@
         "in_progress": "devam ediyor",
         "pending": "bekliyor"
       }
+    },
+    "workflow": {
+      "bgTask": "arka plan görevi {{taskId}}",
+      "subagent": "alt ajan {{taskId}}",
+      "headlineWithDesc": "{{desc}} · {{headline}}",
+      "headline": "{{headline}}",
+      "headlineWithClock": "{{headline}} · {{clock}}",
+      "phaseWithProgress": "{{title}} [{{done}}/{{known}}]",
+      "agentsCount": "{{n}} ajan",
+      "tokens": "{{value}} tok",
+      "toolsCount": "{{n}} araç",
+      "seconds": "{{value}}s",
+      "phaseLine": "Aşama {{index}}  {{title}}   [{{done}}/{{known}}]",
+      "agentLine": "  {{mark}} {{label}} {{model}} {{tokens}} tok",
+      "phaseTag": "[P{{index}} {{title}}]",
+      "lastTool": "{{name}}: {{summary}}"
     }
   }
 }

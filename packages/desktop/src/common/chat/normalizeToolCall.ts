@@ -1,6 +1,6 @@
 import type { IMessageAcpToolCall, IMessageToolCall, IMessageToolGroup } from './chatLib';
 import { getAcpImagePath } from './acpToolCallOutput';
-import type { ToolStepLabelDto, ToolStepProgressDto } from './toolStepText';
+import type { ToolStepLabelDto, ToolStepGroupEntryProgressDto, ToolStepProgressDto } from './toolStepText';
 
 export type NormalizedToolStatus = 'pending' | 'running' | 'completed' | 'error' | 'canceled';
 
@@ -19,8 +19,8 @@ export interface NormalizedToolCall {
   label?: ToolStepLabelDto;
   /** REQ-035 Part 2 stage B reserved structured progress (tool_call). */
   progress?: ToolStepProgressDto;
-  /** REQ-035 Part 2 stage B reserved structured progress (tool_group entry). */
-  groupEntryProgress?: ToolStepProgressDto;
+  /** REQ-035 Part 2 stage B structured progress (tool_group entry). */
+  groupEntryProgress?: ToolStepGroupEntryProgressDto;
 }
 
 const formatValue = (value: unknown): string => {

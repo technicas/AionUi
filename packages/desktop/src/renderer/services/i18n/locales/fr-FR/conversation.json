@@ -845,6 +845,22 @@
         "in_progress": "en cours",
         "pending": "en attente"
       }
+    },
+    "workflow": {
+      "bgTask": "tâche en arrière-plan {{taskId}}",
+      "subagent": "sous-agent {{taskId}}",
+      "headlineWithDesc": "{{desc}} · {{headline}}",
+      "headline": "{{headline}}",
+      "headlineWithClock": "{{headline}} · {{clock}}",
+      "phaseWithProgress": "{{title}} [{{done}}/{{known}}]",
+      "agentsCount": "{{n}} agents",
+      "tokens": "{{value}} tok",
+      "toolsCount": "{{n}} outils",
+      "seconds": "{{value}}s",
+      "phaseLine": "Phase {{index}}  {{title}}   [{{done}}/{{known}}]",
+      "agentLine": "  {{mark}} {{label}} {{model}} {{tokens}} tok",
+      "phaseTag": "[P{{index}} {{title}}]",
+      "lastTool": "{{name}}: {{summary}}"
     }
   }
 }

@@ -20,13 +20,65 @@ export interface ToolStepLabelDto {
   action_count?: number;
 }
 
+/** One workflow phase entry (REQ-035 Part 2 stage B). */
+export interface ToolStepPhaseDto {
+  index?: number;
+  title?: string;
+  done?: number;
+  known?: number;
+}
+
+/** The last tool an agent used, for workflow roster lines. */
+export interface ToolStepLastToolDto {
+  name: string;
+  summary?: string;
+}
+
+/** One workflow roster agent (structured progress). */
+export interface ToolStepAgentDto {
+  label?: string;
+  model?: string;
+  done?: boolean;
+  tokens?: number;
+  tool_calls?: number;
+  last_tool?: ToolStepLastToolDto;
+  duration_ms?: number;
+}
+
 /**
- * Reserved for REQ-035 Part 2 stage B (workflow cards / roster / tool_group
- * progress). Stage A only preserves the field without rendering it.
+ * Structured progress for workflow cards / background tasks (REQ-035 Part 2
+ * stage B). Additive; old messages have no progress and render legacy text.
  */
 export interface ToolStepProgressDto {
   kind: string;
-  [key: string]: unknown;
+  task_kind?: string;
+  task_id?: string;
+  description?: string;
+  elapsed_ms?: number;
+  phase?: ToolStepPhaseDto | null;
+  agent_label?: string;
+  agents_count?: number;
+  tokens?: number;
+  phases?: ToolStepPhaseDto[];
+  agents?: ToolStepAgentDto[];
+}
+
+/** Structured progress for one `tool_group` workflow agent entry. */
+export interface ToolStepGroupEntryProgressDto {
+  label?: string;
+  model?: string;
+  done?: boolean;
+  tokens?: number;
+  tool_calls?: number;
+  last_tool?: ToolStepLastToolDto;
+  duration_ms?: number;
+  phase_index?: number;
+  phase_title?: string;
+}
+
+export interface FormattedToolProgress {
+  description?: string;
+  output?: string;
 }
 
 export interface FormattedToolStepLabel {
@@ -210,4 +262,226 @@ export function formatToolLabel(label: ToolStepLabelDto | undefined, t: TFunctio
     ? t(spec.templateKey, { detail, defaultValue: spec.enTemplate(detail) })
     : t(spec.emptyKey, { defaultValue: spec.enEmpty });
   return { name: appendActionCount(name, label, t) };
+}
+
+const formatClock = (ms: number | undefined): string => {
+  const safe = typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 ? Math.floor(ms) : 0;
+  const secs = Math.floor(safe / 1000);
+  const minutes = Math.floor(secs / 60);
+  return `${String(minutes).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+};
+
+const formatTokenValue = (tokens: number | undefined): string => {
+  if (typeof tokens !== 'number' || !Number.isFinite(tokens)) return '—';
+  return tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : String(tokens);
+};
+
+const shortModel = (model: string | undefined): string => {
+  if (typeof model !== 'string' || model.trim().length === 0) return '?';
+  const tail = model.split('.').pop() ?? model;
+  return tail.replace(/^claude-/, '');
+};
+
+const formatSeconds = (ms: number | undefined): string | undefined => {
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) return undefined;
+  return (ms / 1000).toFixed(1);
+};
+
+const formatAgentTail = (agent: ToolStepAgentDto, t: TFunction): string | undefined => {
+  const bits: string[] = [];
+  const lastTool = agent.last_tool;
+  if (lastTool && typeof lastTool.name === 'string' && lastTool.name.length > 0) {
+    const summary = typeof lastTool.summary === 'string' && lastTool.summary.length > 0 ? lastTool.summary : undefined;
+    if (summary) {
+      bits.push(
+        t('conversation.toolSteps.workflow.lastTool', {
+          name: lastTool.name,
+          summary,
+          defaultValue: `${lastTool.name}: ${summary}`,
+        })
+      );
+    } else {
+      bits.push(lastTool.name);
+    }
+  } else if (typeof agent.tool_calls === 'number' && agent.tool_calls > 0) {
+    bits.push(
+      t('conversation.toolSteps.workflow.toolsCount', {
+        n: agent.tool_calls,
+        defaultValue: `${agent.tool_calls} tools`,
+      })
+    );
+  }
+  const secs = formatSeconds(agent.duration_ms);
+  if (secs !== undefined) {
+    bits.push(t('conversation.toolSteps.workflow.seconds', { value: secs, defaultValue: `${secs}s` }));
+  }
+  return bits.length > 0 ? bits.join('   ') : undefined;
+};
+
+/**
+ * Format structured workflow-card progress (`ToolCallEventData.progress`).
+ * Returns `undefined` for missing/unknown progress so callers render the
+ * legacy `description`/`output` byte-for-byte. Pure; pass the live `t`.
+ */
+export function formatToolProgress(
+  progress: ToolStepProgressDto | undefined,
+  t: TFunction
+): FormattedToolProgress | undefined {
+  if (!progress || typeof progress.kind !== 'string') return undefined;
+
+  if (progress.kind === 'background_task') {
+    const taskId =
+      typeof progress.task_id === 'string' && progress.task_id.trim().length > 0 ? progress.task_id : undefined;
+    if (!taskId) return undefined;
+    if (progress.task_kind !== 'bg_task' && progress.task_kind !== 'subagent') return undefined;
+    const taskWords =
+      progress.task_kind === 'subagent'
+        ? t('conversation.toolSteps.workflow.subagent', {
+            taskId,
+            defaultValue: `subagent ${taskId}`,
+          })
+        : t('conversation.toolSteps.workflow.bgTask', {
+            taskId,
+            defaultValue: `bg task ${taskId}`,
+          });
+    const desc =
+      typeof progress.description === 'string' && progress.description.trim().length > 0
+        ? progress.description
+        : undefined;
+    const base = desc
+      ? t('conversation.toolSteps.workflow.headlineWithDesc', {
+          desc,
+          headline: taskWords,
+          defaultValue: `${desc} · ${taskWords}`,
+        })
+      : t('conversation.toolSteps.workflow.headline', { headline: taskWords, defaultValue: taskWords });
+    const clock = formatClock(progress.elapsed_ms);
+    const description = t('conversation.toolSteps.workflow.headlineWithClock', {
+      headline: base,
+      clock,
+      defaultValue: `${base} · ${clock}`,
+    });
+    return { description };
+  }
+
+  if (progress.kind !== 'workflow') return undefined;
+
+  const parts: string[] = [];
+  const phases = Array.isArray(progress.phases) ? progress.phases : [];
+  if (progress.phase) {
+    const title =
+      typeof progress.phase.title === 'string' && progress.phase.title.length > 0
+        ? progress.phase.title
+        : phases.find((p) => p.index === progress.phase?.index)?.title;
+    if (typeof title === 'string' && title.length > 0) {
+      parts.push(
+        t('conversation.toolSteps.workflow.phaseWithProgress', {
+          title,
+          done: progress.phase.done ?? 0,
+          known: progress.phase.known ?? 0,
+          defaultValue: `${title} [${progress.phase.done ?? 0}/${progress.phase.known ?? 0}]`,
+        })
+      );
+    }
+  }
+  if (typeof progress.agent_label === 'string' && progress.agent_label.length > 0) {
+    parts.push(progress.agent_label);
+  }
+  const agents = Array.isArray(progress.agents) ? progress.agents : [];
+  const agentsCount = typeof progress.agents_count === 'number' ? progress.agents_count : agents.length;
+  parts.push(
+    t('conversation.toolSteps.workflow.agentsCount', {
+      n: agentsCount,
+      defaultValue: `${agentsCount} agents`,
+    })
+  );
+  const tokenValue = formatTokenValue(progress.tokens);
+  parts.push(t('conversation.toolSteps.workflow.tokens', { value: tokenValue, defaultValue: `${tokenValue} tok` }));
+  parts.push(formatClock(progress.elapsed_ms));
+  const description = parts.join(' · ');
+
+  const lines: string[] = [];
+  for (const phase of phases) {
+    if (!phase || typeof phase.title !== 'string' || phase.title.length === 0) continue;
+    lines.push(
+      t('conversation.toolSteps.workflow.phaseLine', {
+        index: phase.index ?? '',
+        title: phase.title,
+        done: phase.done ?? 0,
+        known: phase.known ?? 0,
+        defaultValue: `Phase ${phase.index ?? ''}  ${phase.title}   [${phase.done ?? 0}/${phase.known ?? 0}]`,
+      })
+    );
+  }
+  for (const agent of agents) {
+    if (!agent) continue;
+    const mark = agent.done ? '✔' : '⋯';
+    const label = typeof agent.label === 'string' && agent.label.trim().length > 0 ? agent.label : '?';
+    const model = shortModel(agent.model);
+    const tokens = formatTokenValue(agent.tokens);
+    let line = t('conversation.toolSteps.workflow.agentLine', {
+      mark,
+      label,
+      model,
+      tokens,
+      defaultValue: `  ${mark} ${label} ${model} ${tokens} tok`,
+    });
+    const tail = formatAgentTail(agent, t);
+    if (tail) line += `   ${tail}`;
+    lines.push(line);
+  }
+  return { description, output: lines.join('\n') };
+}
+
+/**
+ * Format structured progress for one `tool_group` workflow agent entry.
+ * Returns `undefined` when absent so callers keep the legacy description.
+ */
+export function formatToolGroupEntryProgress(
+  progress: ToolStepGroupEntryProgressDto | undefined,
+  t: TFunction
+): { description: string } | undefined {
+  if (!progress || typeof progress !== 'object') return undefined;
+  const bits: string[] = [];
+  if (typeof progress.phase_index === 'number') {
+    const title = typeof progress.phase_title === 'string' ? progress.phase_title : '';
+    bits.push(
+      title.length > 0
+        ? t('conversation.toolSteps.workflow.phaseTag', {
+            index: progress.phase_index,
+            title,
+            defaultValue: `[P${progress.phase_index} ${title}]`,
+          })
+        : `[P${progress.phase_index}]`
+    );
+  }
+  bits.push(shortModel(progress.model));
+  const tokenValue = formatTokenValue(progress.tokens);
+  bits.push(t('conversation.toolSteps.workflow.tokens', { value: tokenValue, defaultValue: `${tokenValue} tok` }));
+  if (typeof progress.tool_calls === 'number' && progress.tool_calls > 0) {
+    bits.push(
+      t('conversation.toolSteps.workflow.toolsCount', {
+        n: progress.tool_calls,
+        defaultValue: `${progress.tool_calls} tools`,
+      })
+    );
+  }
+  const lastTool = progress.last_tool;
+  if (lastTool && typeof lastTool.name === 'string' && lastTool.name.length > 0) {
+    const summary = typeof lastTool.summary === 'string' && lastTool.summary.length > 0 ? lastTool.summary : undefined;
+    bits.push(
+      summary
+        ? t('conversation.toolSteps.workflow.lastTool', {
+            name: lastTool.name,
+            summary,
+            defaultValue: `${lastTool.name}: ${summary}`,
+          })
+        : lastTool.name
+    );
+  }
+  const secs = formatSeconds(progress.duration_ms);
+  if (secs !== undefined) {
+    bits.push(t('conversation.toolSteps.workflow.seconds', { value: secs, defaultValue: `${secs}s` }));
+  }
+  return { description: bits.join(' · ') };
 }

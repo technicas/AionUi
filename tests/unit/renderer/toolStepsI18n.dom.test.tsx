@@ -377,6 +377,133 @@ describe('tool step UI localization (REQ-035)', () => {
     expect(screen.queryByText('执行 Inspect config')).not.toBeInTheDocument();
   });
 
+  it('keeps legacy workflow card English for old messages without progress in zh-CN', () => {
+    i18nState.locale = 'zh-CN';
+    const legacyDescription = 'Run [1/2] · run:A · 2 agents · 0 tok · 00:09';
+    const legacyOutput = 'Phase 1  Run   [1/2]';
+    render(
+      <MessageToolCall
+        message={
+          {
+            id: 'wf-old',
+            conversation_id: 'conversation-1',
+            type: 'tool_call',
+            content: {
+              call_id: 'wf-old-1',
+              name: 'Workflow',
+              args: {},
+              status: 'completed',
+              description: legacyDescription,
+              output: legacyOutput,
+            },
+          } as never
+        }
+      />
+    );
+    expect(screen.getByText(legacyDescription)).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Workflow'));
+    expect(
+      screen.getByText((_content, element) => element?.tagName === 'PRE' && element.textContent === legacyOutput)
+    ).toBeInTheDocument();
+  });
+
+  it('renders structured workflow progress and switches language live in MessageToolCall', () => {
+    i18nState.locale = 'zh-CN';
+    const progress = {
+      kind: 'workflow',
+      phase: { title: 'Run', index: 1, done: 1, known: 2 },
+      agent_label: 'run:A',
+      agents_count: 2,
+      tokens: 2000,
+      elapsed_ms: 9000,
+      phases: [{ index: 1, title: 'Run', done: 1, known: 2 }],
+      agents: [{ label: 'run:A', model: 'opus-4-8', done: true, tokens: 2000, tool_calls: 3, duration_ms: 1200 }],
+    };
+    const message = {
+      id: 'wf-new',
+      conversation_id: 'conversation-1',
+      type: 'tool_call',
+      content: {
+        call_id: 'wf-new-1',
+        name: 'Workflow',
+        args: {},
+        status: 'completed',
+        description: 'legacy description must be ignored',
+        output: 'legacy roster must be ignored',
+        progress,
+      },
+    } as never;
+    const { rerender } = render(<MessageToolCall message={message} />);
+    expect(screen.queryByText('legacy description must be ignored')).not.toBeInTheDocument();
+    expect(screen.getByText('Run [1/2] · run:A · 2 个智能体 · 2.0k tok · 00:09')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Workflow'));
+    expect(
+      screen.getByText(
+        (_content, element) =>
+          element?.tagName === 'PRE' &&
+          (element.textContent ?? '').includes('阶段 1  Run   [1/2]') &&
+          (element.textContent ?? '').includes('  ✔ run:A opus-4-8 2.0k tok   3 个工具   1.2s')
+      )
+    ).toBeInTheDocument();
+
+    i18nState.locale = 'en-US';
+    rerender(<MessageToolCall message={message} />);
+    expect(screen.getByText('Run [1/2] · run:A · 2 agents · 2.0k tok · 00:09')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        (_content, element) =>
+          element?.tagName === 'PRE' &&
+          (element.textContent ?? '').includes('Phase 1  Run   [1/2]') &&
+          (element.textContent ?? '').includes('  ✔ run:A opus-4-8 2.0k tok   3 tools   1.2s')
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('renders tool_group mixed old/new entries without cross-contamination', () => {
+    i18nState.locale = 'zh-CN';
+    render(
+      <MessageToolGroupSummary
+        messages={
+          [
+            {
+              id: 'group-1',
+              conversation_id: 'conversation-1',
+              type: 'tool_group',
+              content: [
+                {
+                  call_id: 'g-old',
+                  name: 'old-agent',
+                  description: 'old legacy description',
+                  render_output_as_markdown: false,
+                  status: 'Success',
+                },
+                {
+                  call_id: 'g-new',
+                  name: 'new-agent',
+                  description: 'new legacy description',
+                  progress: {
+                    phase_index: 1,
+                    phase_title: 'Run',
+                    model: 'opus-4-8',
+                    done: true,
+                    tokens: 2000,
+                    tool_calls: 3,
+                  },
+                  render_output_as_markdown: false,
+                  status: 'Success',
+                },
+              ],
+            },
+          ] as never
+        }
+      />
+    );
+    fireEvent.click(screen.getByText('查看步骤 · 2'));
+    expect(screen.getByText('old legacy description')).toBeInTheDocument();
+    expect(screen.getByText('[P1 Run] · opus-4-8 · 2.0k tok · 3 个工具')).toBeInTheDocument();
+    expect(screen.queryByText('new legacy description')).not.toBeInTheDocument();
+  });
+
   it.each(Object.keys(LOCALES))('%s defines all toolSteps keys as non-empty translations', (locale) => {
     const messages = LOCALES[locale];
     for (const key of TOOL_STEP_KEYS) {

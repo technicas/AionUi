@@ -8,7 +8,7 @@ import { ipcBridge } from '@/common';
 import { getAcpImageFileName } from '@/common/chat/acpToolCallOutput';
 import type { NormalizedToolCall, NormalizedToolStatus, ToolMessage } from '@/common/chat/normalizeToolCall';
 import { normalizeToolMessages, hasRunningToolMessages } from '@/common/chat/normalizeToolCall';
-import { formatToolLabel } from '@/common/chat/toolStepText';
+import { formatToolGroupEntryProgress, formatToolLabel, formatToolProgress } from '@/common/chat/toolStepText';
 import LocalImageView from '@/renderer/components/media/LocalImageView';
 import { downloadFileFromPath } from '@/renderer/utils/file/download';
 import { useConversationContextSafe } from '@/renderer/hooks/context/ConversationContext';
@@ -42,9 +42,16 @@ const ToolItemDetail: React.FC<{ item: NormalizedToolCall }> = ({ item }) => {
   const [loadError, setLoadError] = useState(false);
   const displayItem = fullItem ?? item;
   const formattedLabel = formatToolLabel(displayItem.label, t);
+  const formattedProgress = formatToolProgress(displayItem.progress, t);
+  const formattedEntryProgress = formatToolGroupEntryProgress(displayItem.groupEntryProgress, t);
   const displayName = formattedLabel?.name ?? displayItem.name;
-  const displayDescription = formattedLabel?.description ?? displayItem.description;
-  const hasDetail = displayItem.input || displayItem.output || item.truncated || item.imagePath;
+  const displayDescription =
+    formattedProgress?.description ??
+    formattedEntryProgress?.description ??
+    formattedLabel?.description ??
+    displayItem.description;
+  const displayOutput = formattedProgress?.output ?? displayItem.output;
+  const hasDetail = displayItem.input || displayOutput || item.truncated || item.imagePath;
   const [messageApi, messageContext] = Message.useMessage();
   const handleDownloadImage = useCallback(
     async (path: string) => {
@@ -125,11 +132,11 @@ const ToolItemDetail: React.FC<{ item: NormalizedToolCall }> = ({ item }) => {
               <pre className='tool-detail-content'>{displayItem.input}</pre>
             </div>
           )}
-          {displayItem.output && (
+          {displayOutput && (
             <div className='tool-detail-section'>
               <div className='tool-detail-label'>{t('conversation.toolSteps.output', { defaultValue: 'Output' })}</div>
               <pre className='tool-detail-content'>
-                <ToolOutputText text={displayItem.output} onOpen={handleLocalFileLink} />
+                <ToolOutputText text={displayOutput ?? ''} onOpen={handleLocalFileLink} />
               </pre>
             </div>
           )}

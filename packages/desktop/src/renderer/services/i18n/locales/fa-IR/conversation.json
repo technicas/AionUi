@@ -845,6 +845,22 @@
         "in_progress": "در حال انجام",
         "pending": "در انتظار"
       }
+    },
+    "workflow": {
+      "bgTask": "وظیفه پس‌زمینه {{taskId}}",
+      "subagent": "زیرعامل {{taskId}}",
+      "headlineWithDesc": "{{desc}} · {{headline}}",
+      "headline": "{{headline}}",
+      "headlineWithClock": "{{headline}} · {{clock}}",
+      "phaseWithProgress": "{{title}} [{{done}}/{{known}}]",
+      "agentsCount": "{{n}} عامل",
+      "tokens": "{{value}} tok",
+      "toolsCount": "{{n}} ابزار",
+      "seconds": "{{value}}s",
+      "phaseLine": "مرحله {{index}}  {{title}}   [{{done}}/{{known}}]",
+      "agentLine": "  {{mark}} {{label}} {{model}} {{tokens}} tok",
+      "phaseTag": "[P{{index}} {{title}}]",
+      "lastTool": "{{name}}: {{summary}}"
     }
   }
 }
