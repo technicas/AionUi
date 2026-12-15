@@ -63,7 +63,7 @@
 - RED：ai-agent 定向 11 条 `FAILED. 4 passed; 7 failed; 1113 filtered`（`%TEMP%\p739\red_agent.log`）；team 3 条 `0 passed; 3 failed`（`red_team.log`）。
 - GREEN：ai-agent 11 passed（1113 filtered，`green_agent_recheck.log`）；team 3 passed（595 filtered，`green_team_final.log`）；app 2 passed（89 filtered，`green_app.log`）；全 lib：ai-agent `1124 passed`、team lib `598 passed`（含集成合计 `872 passed / 0 failed`，6 ignored）、app lib `91 passed`；clippy 3 crate `-D warnings` exit 0、fmt exit 0、diff-check exit 0。
 - 独立复核：P5-741 通过（无阻断，`%TEMP%\p741\report.md`）；复跑 11 ai-agent / 3 team / 2 app + team lib 598 + app lib 91、fmt/clippy、AionUi 定向 vitest 2 文件 22 passed、check-i18n exit 0。
-- 人工验收：MT-123（pending；需含 AionCore `c33fc8e9` + AionUi `2019faf1e` 的新包；fork.39 不含）；MT-122 已 superseded。
+- 人工验收：MT-123（pending；需含 AionCore `c33fc8e9` + AionUi `2019faf1e` 的新包；fork.40 起包含）；MT-122 已 superseded。
 
 ## 7. 代码地图（基于 `c33fc8e9`）
 
