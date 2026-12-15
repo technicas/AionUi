@@ -185,7 +185,7 @@ legacy `description`/`output` 保留不动；同一帧增可选结构化 `progre
 
 - 未真机验证 MT-125（pending）；尚未出包（**fork.40 不含**，版本口径「需含新提交的新包；fork.40 不含」，不提前占下一版本号）。
 - 13 locale 新文案待人工校对；真实 i18next 语言切换/插值未在桌面验证（测试用 mock `t`）；真实 CLI 多 Running 帧 / 迟到 Running 帧对 label 存留未抓包；渠道仅消费 legacy `name`/`status`（`message_service.rs:238-241`，已核实不消费 label）。
-- 未跑全量门禁；阶段 B 未实施；阶段 C 后续排期；未改 DB schema/无迁移。
+- 未跑全量门禁；阶段 A 时点 B 未实施（现已实施，见 §10）；阶段 C 后续排期；未改 DB schema/无迁移。
 
 ## 10. 实施记录（阶段 B，2026-12-15）
 
