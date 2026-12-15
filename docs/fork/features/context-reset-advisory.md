@@ -59,7 +59,7 @@
   - session 6：`notify_leader_context_reset_advisory_writes_team_system_notice_and_enqueues_wake`、`notify_leader_context_reset_advisory_skips_lead_and_missing_lead`、`successful_turns_feed_context_advisory_and_trigger_once_without_counting_failures`、`context_advisory_disabled_does_not_count_or_notify`、`lead_successful_turns_do_not_emit_self_advisory`、`cancelled_turn_does_not_increment_context_advisory_counter`；
   - service 2：`clear_agent_context_completed_resets_context_advisory_counter`、`clear_agent_context_not_applied_keeps_context_advisory_counter`。
 - 验证数字（`%TEMP%\p728\` 日志 + P5-731 复跑）：RED 定向 11 条 `test result: FAILED. 4 passed; 7 failed; 0 ignored; 0 measured; 597 filtered out`（7 条失败断言：`context_advisory_counter_restarts_from_zero` `Some((0, 0)) vs Some((4, 3))`、`successful_turns_fire_advisory_once_at_15_and_25` `[] vs [(15, 15, 15), (25, 25, 25)]`、通知 `advisory notice must be written to the lead mailbox`、clear Completed `Some((0, 0)) vs Some((4, 4))`、clear NotApplied `Some((0, 0)) vs Some((3, 2))`、feed `Some((0, 0)) vs Some((1, 0))`、cancelled `the cancelled turn must not count`）；GREEN 筛选 `11 passed; 0 failed; 597 filtered; 0.06s`；`cargo test -p aionui-team --lib` `608 passed; 0 failed`（3.11s 复跑）；`cargo test -p aionui-team` 合计 `882 passed / 0 failed`（6 ignored）；`cargo fmt --all -- --check` EXIT=0（P5-731 复跑），clippy/diff-check 实施回报 exit 0（P5-731 未复跑 clippy）。
-- 人工验收：MT-122（需含 AionCore `638b1adb` 的新包；fork.38 不含）。
+- 人工验收：MT-122（fork.39 起包含 AionCore `638b1adb`）。
 
 ## 7. 代码地图（基于 `638b1adb`）
 
