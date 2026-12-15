@@ -807,6 +807,45 @@
     "loading": "Laden...",
     "loadFailed": "Vollständige Ausgabe konnte nicht geladen werden",
     "input": "Eingabe",
-    "output": "Ausgabe"
+    "output": "Ausgabe",
+    "label": {
+      "run": "Ausführen {{detail}}",
+      "runEmpty": "Befehl ausführen",
+      "read": "Lesen {{detail}}",
+      "readEmpty": "Lesebefehl",
+      "edit": "Bearbeiten {{detail}}",
+      "editEmpty": "Bearbeitungsbefehl",
+      "write": "Schreiben {{detail}}",
+      "writeEmpty": "Schreibbefehl",
+      "search": "Suchen {{detail}}",
+      "searchEmpty": "Suchbefehl",
+      "glob": "Glob {{detail}}",
+      "globEmpty": "Glob-Befehl",
+      "fetch": "Abrufen {{detail}}",
+      "fetchEmpty": "Abrufbefehl",
+      "skill": "Skill {{detail}}",
+      "skillEmpty": "Skill-Befehl",
+      "listFiles": "Dateien auflisten {{detail}}",
+      "listFilesEmpty": "Dateien-auflisten-Befehl",
+      "agent": "Agent {{detail}}",
+      "agentEmpty": "Agent",
+      "taskCreate": "Aufgabe erstellen {{detail}}",
+      "taskCreateEmpty": "Aufgabe erstellen",
+      "taskUpdate": "Aufgabe {{id}} → {{status}}",
+      "taskId": "Aufgabe {{id}}",
+      "stopTask": "Aufgabe stoppen {{detail}}",
+      "stopTaskEmpty": "Aufgabe-stoppen-Befehl",
+      "message": "Nachricht {{detail}}",
+      "messageEmpty": "Nachricht",
+      "messageTo": "Nachricht an {{to}}",
+      "monitor": "Überwachen {{detail}}",
+      "monitorEmpty": "Überwachen",
+      "actionCount": "{{n}} Aktionen",
+      "status": {
+        "completed": "abgeschlossen",
+        "in_progress": "in Bearbeitung",
+        "pending": "ausstehend"
+      }
+    }
   }
 }

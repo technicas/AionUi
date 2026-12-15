@@ -806,6 +806,45 @@
     "loading": "در حال بارگذاری...",
     "loadFailed": "بارگذاری خروجی کامل ناموفق بود",
     "input": "ورودی",
-    "output": "خروجی"
+    "output": "خروجی",
+    "label": {
+      "run": "اجرای {{detail}}",
+      "runEmpty": "اجرای دستور",
+      "read": "خواندن {{detail}}",
+      "readEmpty": "دستور خواندن",
+      "edit": "ویرایش {{detail}}",
+      "editEmpty": "دستور ویرایش",
+      "write": "نوشتن {{detail}}",
+      "writeEmpty": "دستور نوشتن",
+      "search": "جستجو {{detail}}",
+      "searchEmpty": "دستور جستجو",
+      "glob": "Glob {{detail}}",
+      "globEmpty": "دستور Glob",
+      "fetch": "دریافت {{detail}}",
+      "fetchEmpty": "دستور دریافت",
+      "skill": "مهارت {{detail}}",
+      "skillEmpty": "دستور مهارت",
+      "listFiles": "فهرست فایل‌ها {{detail}}",
+      "listFilesEmpty": "دستور فهرست فایل‌ها",
+      "agent": "عامل {{detail}}",
+      "agentEmpty": "عامل",
+      "taskCreate": "ایجاد وظیفه {{detail}}",
+      "taskCreateEmpty": "ایجاد وظیفه",
+      "taskUpdate": "وظیفه {{id}} → {{status}}",
+      "taskId": "وظیفه {{id}}",
+      "stopTask": "توقف وظیفه {{detail}}",
+      "stopTaskEmpty": "دستور توقف وظیفه",
+      "message": "پیام {{detail}}",
+      "messageEmpty": "پیام",
+      "messageTo": "پیام به {{to}}",
+      "monitor": "پایش {{detail}}",
+      "monitorEmpty": "پایش",
+      "actionCount": "{{n}} اقدام",
+      "status": {
+        "completed": "تکمیل‌شده",
+        "in_progress": "در حال انجام",
+        "pending": "در انتظار"
+      }
+    }
   }
 }

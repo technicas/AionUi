@@ -811,6 +811,45 @@
     "loading": "加载中…",
     "loadFailed": "加载完整输出失败",
     "input": "输入",
-    "output": "输出"
+    "output": "输出",
+    "label": {
+      "run": "执行 {{detail}}",
+      "runEmpty": "执行命令",
+      "read": "读取 {{detail}}",
+      "readEmpty": "读取命令",
+      "edit": "编辑 {{detail}}",
+      "editEmpty": "编辑命令",
+      "write": "写入 {{detail}}",
+      "writeEmpty": "写入命令",
+      "search": "搜索 {{detail}}",
+      "searchEmpty": "搜索命令",
+      "glob": "匹配文件 {{detail}}",
+      "globEmpty": "匹配文件命令",
+      "fetch": "抓取 {{detail}}",
+      "fetchEmpty": "抓取命令",
+      "skill": "技能 {{detail}}",
+      "skillEmpty": "技能命令",
+      "listFiles": "列出文件 {{detail}}",
+      "listFilesEmpty": "列出文件命令",
+      "agent": "智能体 {{detail}}",
+      "agentEmpty": "智能体",
+      "taskCreate": "创建任务 {{detail}}",
+      "taskCreateEmpty": "创建任务",
+      "taskUpdate": "任务 {{id}} → {{status}}",
+      "taskId": "任务 {{id}}",
+      "stopTask": "停止任务 {{detail}}",
+      "stopTaskEmpty": "停止任务命令",
+      "message": "发送消息 {{detail}}",
+      "messageEmpty": "消息",
+      "messageTo": "发送消息给 {{to}}",
+      "monitor": "监控 {{detail}}",
+      "monitorEmpty": "监控",
+      "actionCount": "{{n}} 个动作",
+      "status": {
+        "completed": "已完成",
+        "in_progress": "进行中",
+        "pending": "待处理"
+      }
+    }
   }
 }

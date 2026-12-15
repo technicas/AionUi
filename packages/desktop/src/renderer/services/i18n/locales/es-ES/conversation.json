@@ -807,6 +807,45 @@
     "loading": "Cargando...",
     "loadFailed": "No se pudo cargar la salida completa",
     "input": "Entrada",
-    "output": "Salida"
+    "output": "Salida",
+    "label": {
+      "run": "Ejecutar {{detail}}",
+      "runEmpty": "Ejecutar comando",
+      "read": "Leer {{detail}}",
+      "readEmpty": "Comando de lectura",
+      "edit": "Editar {{detail}}",
+      "editEmpty": "Comando de edición",
+      "write": "Escribir {{detail}}",
+      "writeEmpty": "Comando de escritura",
+      "search": "Buscar {{detail}}",
+      "searchEmpty": "Comando de búsqueda",
+      "glob": "Glob {{detail}}",
+      "globEmpty": "Comando Glob",
+      "fetch": "Obtener {{detail}}",
+      "fetchEmpty": "Comando de obtención",
+      "skill": "Habilidad {{detail}}",
+      "skillEmpty": "Comando de habilidad",
+      "listFiles": "Listar archivos {{detail}}",
+      "listFilesEmpty": "Comando listar archivos",
+      "agent": "Agente {{detail}}",
+      "agentEmpty": "Agente",
+      "taskCreate": "Crear tarea {{detail}}",
+      "taskCreateEmpty": "Crear tarea",
+      "taskUpdate": "Tarea {{id}} → {{status}}",
+      "taskId": "Tarea {{id}}",
+      "stopTask": "Detener tarea {{detail}}",
+      "stopTaskEmpty": "Comando detener tarea",
+      "message": "Mensaje {{detail}}",
+      "messageEmpty": "Mensaje",
+      "messageTo": "Mensaje a {{to}}",
+      "monitor": "Supervisar {{detail}}",
+      "monitorEmpty": "Supervisar",
+      "actionCount": "{{n}} acciones",
+      "status": {
+        "completed": "completado",
+        "in_progress": "en curso",
+        "pending": "pendiente"
+      }
+    }
   }
 }

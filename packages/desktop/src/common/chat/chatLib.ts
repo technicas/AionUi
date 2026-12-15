@@ -9,6 +9,7 @@ import type { AcpAvailableCommand } from '@/common/chat/slash/types';
 import type { IResponseMessage } from '../adapter/ipcBridge';
 import { uuid } from '../utils';
 import { sanitizeAcpToolCallContent, sanitizeAcpToolUpdate } from './acpToolCallOutput';
+import type { ToolStepLabelDto, ToolStepProgressDto } from './toolStepText';
 
 export { sanitizeAcpToolCallContent } from './acpToolCallOutput';
 
@@ -231,6 +232,10 @@ export type IMessageToolCall = IMessage<
      * 直连工具产生的图片结果（path/mime_type/source），供工具卡片渲染缩略图。
      */
     image?: { path: string; mime_type?: string; source?: string };
+    /** REQ-035 Part 2 additive structured label; absent on old messages. */
+    label?: ToolStepLabelDto;
+    /** REQ-035 Part 2 stage B reserved structured progress. */
+    progress?: ToolStepProgressDto;
   }
 >;
 
@@ -245,6 +250,8 @@ export type IMessageToolGroup = IMessage<
     call_id: string;
     description: string;
     name: string;
+    /** REQ-035 Part 2 stage B reserved structured progress on workflow entries. */
+    progress?: ToolStepProgressDto;
     render_output_as_markdown: boolean;
     result_display?:
       | string

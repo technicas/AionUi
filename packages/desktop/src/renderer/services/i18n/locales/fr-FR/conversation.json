@@ -806,6 +806,45 @@
     "loading": "Chargement...",
     "loadFailed": "Échec du chargement de la sortie complète",
     "input": "Entrée",
-    "output": "Sortie"
+    "output": "Sortie",
+    "label": {
+      "run": "Exécuter {{detail}}",
+      "runEmpty": "Exécuter la commande",
+      "read": "Lire {{detail}}",
+      "readEmpty": "Commande de lecture",
+      "edit": "Modifier {{detail}}",
+      "editEmpty": "Commande de modification",
+      "write": "Écrire {{detail}}",
+      "writeEmpty": "Commande d'écriture",
+      "search": "Rechercher {{detail}}",
+      "searchEmpty": "Commande de recherche",
+      "glob": "Glob {{detail}}",
+      "globEmpty": "Commande Glob",
+      "fetch": "Récupérer {{detail}}",
+      "fetchEmpty": "Commande de récupération",
+      "skill": "Compétence {{detail}}",
+      "skillEmpty": "Commande de compétence",
+      "listFiles": "Lister les fichiers {{detail}}",
+      "listFilesEmpty": "Commande de listage",
+      "agent": "Agent {{detail}}",
+      "agentEmpty": "Agent",
+      "taskCreate": "Créer une tâche {{detail}}",
+      "taskCreateEmpty": "Créer une tâche",
+      "taskUpdate": "Tâche {{id}} → {{status}}",
+      "taskId": "Tâche {{id}}",
+      "stopTask": "Arrêter la tâche {{detail}}",
+      "stopTaskEmpty": "Commande d'arrêt de tâche",
+      "message": "Message {{detail}}",
+      "messageEmpty": "Message",
+      "messageTo": "Message à {{to}}",
+      "monitor": "Surveiller {{detail}}",
+      "monitorEmpty": "Surveiller",
+      "actionCount": "{{n}} actions",
+      "status": {
+        "completed": "terminé",
+        "in_progress": "en cours",
+        "pending": "en attente"
+      }
+    }
   }
 }

@@ -808,6 +808,45 @@
     "loading": "Yükleniyor...",
     "loadFailed": "Tam çıktı yüklenemedi",
     "input": "Girdi",
-    "output": "Çıktı"
+    "output": "Çıktı",
+    "label": {
+      "run": "Çalıştır {{detail}}",
+      "runEmpty": "Komut çalıştır",
+      "read": "Oku {{detail}}",
+      "readEmpty": "Okuma komutu",
+      "edit": "Düzenle {{detail}}",
+      "editEmpty": "Düzenleme komutu",
+      "write": "Yaz {{detail}}",
+      "writeEmpty": "Yazma komutu",
+      "search": "Ara {{detail}}",
+      "searchEmpty": "Arama komutu",
+      "glob": "Glob {{detail}}",
+      "globEmpty": "Glob komutu",
+      "fetch": "Getir {{detail}}",
+      "fetchEmpty": "Getirme komutu",
+      "skill": "Beceri {{detail}}",
+      "skillEmpty": "Beceri komutu",
+      "listFiles": "Dosyaları listele {{detail}}",
+      "listFilesEmpty": "Dosya listeleme komutu",
+      "agent": "Ajan {{detail}}",
+      "agentEmpty": "Ajan",
+      "taskCreate": "Görev oluştur {{detail}}",
+      "taskCreateEmpty": "Görev oluştur",
+      "taskUpdate": "Görev {{id}} → {{status}}",
+      "taskId": "Görev {{id}}",
+      "stopTask": "Görevi durdur {{detail}}",
+      "stopTaskEmpty": "Görev durdurma komutu",
+      "message": "Mesaj {{detail}}",
+      "messageEmpty": "Mesaj",
+      "messageTo": "{{to}} kişisine mesaj",
+      "monitor": "İzle {{detail}}",
+      "monitorEmpty": "İzle",
+      "actionCount": "{{n}} eylem",
+      "status": {
+        "completed": "tamamlandı",
+        "in_progress": "devam ediyor",
+        "pending": "bekliyor"
+      }
+    }
   }
 }

@@ -6,6 +6,7 @@
 
 import type { IMessageToolCall } from '@/common/chat/chatLib';
 import { normalizeToolCall } from '@/common/chat/normalizeToolCall';
+import { formatToolLabel } from '@/common/chat/toolStepText';
 import type { NormalizedToolStatus } from '@/common/chat/normalizeToolCall';
 import FileChangesPanel from '@/renderer/components/base/FileChangesPanel';
 import FilePreview from '@/renderer/components/media/FilePreview';
@@ -91,6 +92,9 @@ const MessageToolCall: React.FC<{ message: IMessageToolCall }> = ({ message }) =
   const outsideImagePath = imagePath && !renderableImagePath ? imagePath : undefined;
 
   const hasDetail = normalized.input || normalized.output;
+  const formattedLabel = formatToolLabel(normalized.label, t);
+  const displayName = formattedLabel?.name ?? normalized.name;
+  const displayDescription = formattedLabel?.description ?? normalized.description;
 
   return (
     <div className='flex flex-col'>
@@ -107,8 +111,8 @@ const MessageToolCall: React.FC<{ message: IMessageToolCall }> = ({ message }) =
           }
           onClick={hasDetail ? () => setExpanded(!expanded) : undefined}
         >
-          <span className='font-medium text-13px'>{normalized.name}</span>
-          {normalized.description && <span className='m-l-4px opacity-80 text-13px'>{normalized.description}</span>}
+          <span className='font-medium text-13px'>{displayName}</span>
+          {displayDescription && <span className='m-l-4px opacity-80 text-13px'>{displayDescription}</span>}
         </span>
         {hasDetail && (
           <span

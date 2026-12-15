@@ -806,6 +806,45 @@
     "loading": "載入中…",
     "loadFailed": "載入完整輸出失敗",
     "input": "輸入",
-    "output": "輸出"
+    "output": "輸出",
+    "label": {
+      "run": "執行 {{detail}}",
+      "runEmpty": "執行命令",
+      "read": "讀取 {{detail}}",
+      "readEmpty": "讀取命令",
+      "edit": "編輯 {{detail}}",
+      "editEmpty": "編輯命令",
+      "write": "寫入 {{detail}}",
+      "writeEmpty": "寫入命令",
+      "search": "搜尋 {{detail}}",
+      "searchEmpty": "搜尋命令",
+      "glob": "匹配檔案 {{detail}}",
+      "globEmpty": "匹配檔案命令",
+      "fetch": "擷取 {{detail}}",
+      "fetchEmpty": "擷取命令",
+      "skill": "技能 {{detail}}",
+      "skillEmpty": "技能命令",
+      "listFiles": "列出檔案 {{detail}}",
+      "listFilesEmpty": "列出檔案命令",
+      "agent": "智慧體 {{detail}}",
+      "agentEmpty": "智慧體",
+      "taskCreate": "建立任務 {{detail}}",
+      "taskCreateEmpty": "建立任務",
+      "taskUpdate": "任務 {{id}} → {{status}}",
+      "taskId": "任務 {{id}}",
+      "stopTask": "停止任務 {{detail}}",
+      "stopTaskEmpty": "停止任務命令",
+      "message": "傳送訊息 {{detail}}",
+      "messageEmpty": "訊息",
+      "messageTo": "傳送訊息給 {{to}}",
+      "monitor": "監控 {{detail}}",
+      "monitorEmpty": "監控",
+      "actionCount": "{{n}} 個動作",
+      "status": {
+        "completed": "已完成",
+        "in_progress": "進行中",
+        "pending": "待處理"
+      }
+    }
   }
 }

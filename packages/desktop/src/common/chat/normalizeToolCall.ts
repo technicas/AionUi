@@ -1,5 +1,6 @@
 import type { IMessageAcpToolCall, IMessageToolCall, IMessageToolGroup } from './chatLib';
 import { getAcpImagePath } from './acpToolCallOutput';
+import type { ToolStepLabelDto, ToolStepProgressDto } from './toolStepText';
 
 export type NormalizedToolStatus = 'pending' | 'running' | 'completed' | 'error' | 'canceled';
 
@@ -14,6 +15,12 @@ export interface NormalizedToolCall {
   messageId?: string;
   conversationId?: string;
   imagePath?: string;
+  /** REQ-035 Part 2 additive structured label; absent on old messages. */
+  label?: ToolStepLabelDto;
+  /** REQ-035 Part 2 stage B reserved structured progress (tool_call). */
+  progress?: ToolStepProgressDto;
+  /** REQ-035 Part 2 stage B reserved structured progress (tool_group entry). */
+  groupEntryProgress?: ToolStepProgressDto;
 }
 
 const formatValue = (value: unknown): string => {
@@ -56,31 +63,34 @@ const getResultDisplayText = (
 
 export function normalizeToolGroup(message: IMessageToolGroup): NormalizedToolCall[] {
   if (!Array.isArray(message.content)) return [];
-  return message.content.map(({ name, call_id, description, confirmationDetails, status, result_display }) => {
-    let desc = typeof description === 'string' ? description.slice(0, 100) : '';
-    const type = confirmationDetails?.type;
-    if (type === 'edit') desc = confirmationDetails.file_name;
-    if (type === 'exec') desc = confirmationDetails.command;
-    if (type === 'info') desc = confirmationDetails.urls?.join(';') || confirmationDetails.title;
-    if (type === 'mcp') desc = confirmationDetails.server_name + ':' + confirmationDetails.tool_name;
+  return message.content.map(
+    ({ name, call_id, description, confirmationDetails, status, result_display, progress }) => {
+      let desc = typeof description === 'string' ? description.slice(0, 100) : '';
+      const type = confirmationDetails?.type;
+      if (type === 'edit') desc = confirmationDetails.file_name;
+      if (type === 'exec') desc = confirmationDetails.command;
+      if (type === 'info') desc = confirmationDetails.urls?.join(';') || confirmationDetails.title;
+      if (type === 'mcp') desc = confirmationDetails.server_name + ':' + confirmationDetails.tool_name;
 
-    let input: string | undefined;
-    if (confirmationDetails) {
-      const { title: _title, type: _type, ...rest } = confirmationDetails;
-      if (Object.keys(rest).length) input = formatValue(rest);
-    } else if (description) {
-      input = description;
+      let input: string | undefined;
+      if (confirmationDetails) {
+        const { title: _title, type: _type, ...rest } = confirmationDetails;
+        if (Object.keys(rest).length) input = formatValue(rest);
+      } else if (description) {
+        input = description;
+      }
+
+      return {
+        key: call_id,
+        name,
+        status: normalizeToolGroupStatus(status),
+        description: desc,
+        input,
+        output: getResultDisplayText(result_display),
+        ...(progress ? { groupEntryProgress: progress } : {}),
+      };
     }
-
-    return {
-      key: call_id,
-      name,
-      status: normalizeToolGroupStatus(status),
-      description: desc,
-      input,
-      output: getResultDisplayText(result_display),
-    };
-  });
+  );
 }
 
 // ===== acp_tool_call → NormalizedToolCall =====
@@ -200,7 +210,7 @@ function normalizeToolCallStatus(status?: string): NormalizedToolStatus {
 }
 
 export function normalizeToolCall(message: IMessageToolCall): NormalizedToolCall | undefined {
-  const { call_id, name, status, input, output, args, description, image } = message.content;
+  const { call_id, name, status, input, output, args, description, image, label, progress } = message.content;
   if (!call_id) return undefined;
 
   const displayInput = input
@@ -217,6 +227,8 @@ export function normalizeToolCall(message: IMessageToolCall): NormalizedToolCall
     input: displayInput,
     output,
     imagePath: image?.path,
+    ...(label ? { label } : {}),
+    ...(progress ? { progress } : {}),
   };
 }
 

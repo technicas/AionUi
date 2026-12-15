@@ -811,6 +811,45 @@
     "loading": "Loading...",
     "loadFailed": "Failed to load full output",
     "input": "Input",
-    "output": "Output"
+    "output": "Output",
+    "label": {
+      "run": "Run {{detail}}",
+      "runEmpty": "Run command",
+      "read": "Read {{detail}}",
+      "readEmpty": "Read command",
+      "edit": "Edit {{detail}}",
+      "editEmpty": "Edit command",
+      "write": "Write {{detail}}",
+      "writeEmpty": "Write command",
+      "search": "Search {{detail}}",
+      "searchEmpty": "Search command",
+      "glob": "Glob {{detail}}",
+      "globEmpty": "Glob command",
+      "fetch": "Fetch {{detail}}",
+      "fetchEmpty": "Fetch command",
+      "skill": "Skill {{detail}}",
+      "skillEmpty": "Skill command",
+      "listFiles": "List files {{detail}}",
+      "listFilesEmpty": "List files command",
+      "agent": "Agent {{detail}}",
+      "agentEmpty": "Agent",
+      "taskCreate": "Create task {{detail}}",
+      "taskCreateEmpty": "Create task",
+      "taskUpdate": "Task {{id}} → {{status}}",
+      "taskId": "Task {{id}}",
+      "stopTask": "Stop task {{detail}}",
+      "stopTaskEmpty": "Stop task command",
+      "message": "Message {{detail}}",
+      "messageEmpty": "Message",
+      "messageTo": "Message {{to}}",
+      "monitor": "Monitor {{detail}}",
+      "monitorEmpty": "Monitor",
+      "actionCount": "{{n}} actions",
+      "status": {
+        "completed": "completed",
+        "in_progress": "in_progress",
+        "pending": "pending"
+      }
+    }
   }
 }

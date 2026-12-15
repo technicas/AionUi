@@ -806,6 +806,45 @@
     "loading": "불러오는 중...",
     "loadFailed": "전체 출력을 불러오지 못했습니다",
     "input": "입력",
-    "output": "출력"
+    "output": "출력",
+    "label": {
+      "run": "실행 {{detail}}",
+      "runEmpty": "명령 실행",
+      "read": "읽기 {{detail}}",
+      "readEmpty": "읽기 명령",
+      "edit": "편집 {{detail}}",
+      "editEmpty": "편집 명령",
+      "write": "쓰기 {{detail}}",
+      "writeEmpty": "쓰기 명령",
+      "search": "검색 {{detail}}",
+      "searchEmpty": "검색 명령",
+      "glob": "Glob {{detail}}",
+      "globEmpty": "Glob 명령",
+      "fetch": "가져오기 {{detail}}",
+      "fetchEmpty": "가져오기 명령",
+      "skill": "스킬 {{detail}}",
+      "skillEmpty": "스킬 명령",
+      "listFiles": "파일 목록 {{detail}}",
+      "listFilesEmpty": "파일 목록 명령",
+      "agent": "에이전트 {{detail}}",
+      "agentEmpty": "에이전트",
+      "taskCreate": "작업 생성 {{detail}}",
+      "taskCreateEmpty": "작업 생성",
+      "taskUpdate": "작업 {{id}} → {{status}}",
+      "taskId": "작업 {{id}}",
+      "stopTask": "작업 중지 {{detail}}",
+      "stopTaskEmpty": "작업 중지 명령",
+      "message": "메시지 {{detail}}",
+      "messageEmpty": "메시지",
+      "messageTo": "{{to}}에게 메시지",
+      "monitor": "모니터링 {{detail}}",
+      "monitorEmpty": "모니터링",
+      "actionCount": "작업 {{n}}개",
+      "status": {
+        "completed": "완료됨",
+        "in_progress": "진행 중",
+        "pending": "대기 중"
+      }
+    }
   }
 }

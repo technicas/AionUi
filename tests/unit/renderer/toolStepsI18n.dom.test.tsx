@@ -210,6 +210,126 @@ describe('tool step UI localization (REQ-035)', () => {
     expect(screen.getByText('输出')).toBeInTheDocument();
   });
 
+  it('keeps legacy English step text for old messages without label in zh-CN', () => {
+    i18nState.locale = 'zh-CN';
+    render(
+      <MessageToolCall
+        message={
+          {
+            id: 'old-call',
+            conversation_id: 'conversation-1',
+            type: 'tool_call',
+            content: {
+              call_id: 'old-1',
+              name: 'Read service.rs',
+              args: {},
+              status: 'completed',
+            },
+          } as never
+        }
+      />
+    );
+    expect(screen.getByText('Read service.rs')).toBeInTheDocument();
+    expect(screen.queryByText('读取 service.rs')).not.toBeInTheDocument();
+  });
+
+  it('renders structured labels in zh-CN and switches live when the locale changes', () => {
+    i18nState.locale = 'zh-CN';
+    const message = {
+      id: 'new-call',
+      conversation_id: 'conversation-1',
+      type: 'tool_call',
+      content: {
+        call_id: 'new-1',
+        name: 'Run cargo test',
+        args: { command: 'cargo test', description: 'cargo test' },
+        status: 'completed',
+        label: { kind: 'run', detail: 'cargo test', detail_source: 'command' },
+      },
+    } as never;
+    const { rerender } = render(<MessageToolCall message={message} />);
+    expect(screen.getByText('执行 cargo test')).toBeInTheDocument();
+
+    i18nState.locale = 'en-US';
+    rerender(<MessageToolCall message={message} />);
+    expect(screen.getByText('Run cargo test')).toBeInTheDocument();
+  });
+
+  it('renders task_update localized status and falls back to raw unknown status', () => {
+    i18nState.locale = 'zh-CN';
+    const { rerender } = render(
+      <MessageToolCall
+        message={
+          {
+            id: 'task-update',
+            conversation_id: 'conversation-1',
+            type: 'tool_call',
+            content: {
+              call_id: 'tu-1',
+              name: 'Task 3 → completed',
+              args: {},
+              status: 'completed',
+              label: { kind: 'task_update', task_id: '3', status: 'completed' },
+            },
+          } as never
+        }
+      />
+    );
+    expect(screen.getByText('任务 3 → 已完成')).toBeInTheDocument();
+
+    rerender(
+      <MessageToolCall
+        message={
+          {
+            id: 'task-update-2',
+            conversation_id: 'conversation-1',
+            type: 'tool_call',
+            content: {
+              call_id: 'tu-2',
+              name: 'Task 3 → blocked',
+              args: {},
+              status: 'completed',
+              label: { kind: 'task_update', task_id: '3', status: 'blocked' },
+            },
+          } as never
+        }
+      />
+    );
+    expect(screen.getByText('任务 3 → blocked')).toBeInTheDocument();
+  });
+
+  it('renders structured labels in MessageToolGroupSummary and keeps old messages legacy in a mixed list', () => {
+    i18nState.locale = 'zh-CN';
+    const oldMessage = {
+      id: 'old-msg',
+      conversation_id: 'conversation-1',
+      type: 'tool_call',
+      content: { call_id: 'old-1', name: 'Read old.rs', args: {}, status: 'completed' },
+    };
+    const newMessage = {
+      id: 'new-msg',
+      conversation_id: 'conversation-1',
+      type: 'tool_call',
+      content: {
+        call_id: 'new-1',
+        name: 'Read new.rs',
+        args: {},
+        status: 'completed',
+        label: { kind: 'read', detail: 'new.rs' },
+      },
+    };
+    const { rerender } = render(<MessageToolGroupSummary messages={[oldMessage, newMessage] as never} />);
+    fireEvent.click(screen.getByText('查看步骤 · 2'));
+    expect(screen.getByText('Read old.rs')).toBeInTheDocument();
+    expect(screen.getByText('读取 new.rs')).toBeInTheDocument();
+    expect(screen.queryByText('读取 old.rs')).not.toBeInTheDocument();
+
+    i18nState.locale = 'en-US';
+    rerender(<MessageToolGroupSummary messages={[oldMessage, newMessage] as never} />);
+    expect(screen.getByText('Read new.rs')).toBeInTheDocument();
+    expect(screen.getByText('Read old.rs')).toBeInTheDocument();
+  });
+
   it.each(Object.keys(LOCALES))('%s defines all toolSteps keys as non-empty translations', (locale) => {
     const messages = LOCALES[locale];
     for (const key of TOOL_STEP_KEYS) {

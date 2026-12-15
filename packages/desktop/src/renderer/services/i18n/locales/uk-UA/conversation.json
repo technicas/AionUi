@@ -822,6 +822,45 @@
     "loading": "Завантаження...",
     "loadFailed": "Не вдалося завантажити повний вивід",
     "input": "Введення",
-    "output": "Виведення"
+    "output": "Виведення",
+    "label": {
+      "run": "Виконати {{detail}}",
+      "runEmpty": "Виконати команду",
+      "read": "Прочитати {{detail}}",
+      "readEmpty": "Команда читання",
+      "edit": "Редагувати {{detail}}",
+      "editEmpty": "Команда редагування",
+      "write": "Записати {{detail}}",
+      "writeEmpty": "Команда запису",
+      "search": "Знайти {{detail}}",
+      "searchEmpty": "Команда пошуку",
+      "glob": "Glob {{detail}}",
+      "globEmpty": "Команда Glob",
+      "fetch": "Отримати {{detail}}",
+      "fetchEmpty": "Команда отримання",
+      "skill": "Навичка {{detail}}",
+      "skillEmpty": "Команда навички",
+      "listFiles": "Список файлів {{detail}}",
+      "listFilesEmpty": "Команда списку файлів",
+      "agent": "Агент {{detail}}",
+      "agentEmpty": "Агент",
+      "taskCreate": "Створити задачу {{detail}}",
+      "taskCreateEmpty": "Створити задачу",
+      "taskUpdate": "Задача {{id}} → {{status}}",
+      "taskId": "Задача {{id}}",
+      "stopTask": "Зупинити задачу {{detail}}",
+      "stopTaskEmpty": "Команда зупинки задачі",
+      "message": "Повідомлення {{detail}}",
+      "messageEmpty": "Повідомлення",
+      "messageTo": "Повідомлення {{to}}",
+      "monitor": "Моніторинг {{detail}}",
+      "monitorEmpty": "Моніторинг",
+      "actionCount": "{{n}} дій",
+      "status": {
+        "completed": "завершено",
+        "in_progress": "у процесі",
+        "pending": "очікує"
+      }
+    }
   }
 }
