@@ -1,6 +1,6 @@
 # 工具步骤标签结构化与多语言（REQ-035 Part 2，方案 A）
 
-关联：REQ-035（见 [ISSUES.md](../ISSUES.md#req-035)），Part 1 见 `ISSUES.md` REQ-035 实施与验证。设计依据：P5-745 只读设计（`%TEMP%\req035-part2-design\report.md`，2026-12-15）与 Lead 采纳决定（P5-746 文档先行）。**状态：阶段 A 已实施（本地提交，尚未出包；fork.40 不含）——AionCore `d7b224c7` + AionUi `4f5ed027a` / 修复 `90a856830`；阶段 B 已实施（本地提交，尚未出包；fork.40 不含）——AionCore `7a88b691`（15 文件 +1172/−17）+ AionUi `18d551565`（23 文件 +940/−26）+ `42527e10c`（4 文件 +303/−16），P5-757 复核通过；阶段 C 后续排期**。版本口径：**需含 AionCore `d7b224c7`+`7a88b691`、AionUi `90a856830`+`42527e10c` 的新包；fork.40 不含**，不提前占版本号。Part 1 已实施 AionUi `40a06964e`，待 MT-124。事实基线：AionCore `7a88b691`、AionUi `42527e10c`（2026-12-15）；下文 §2/§3 行号基于设计基线 `c33fc8e9`/`403bd30b6`，实施后行号见 §9/§10。
+关联：REQ-035（见 [ISSUES.md](../ISSUES.md#req-035)），Part 1 见 `ISSUES.md` REQ-035 实施与验证。设计依据：P5-745 只读设计（`%TEMP%\req035-part2-design\report.md`，2026-12-15）与 Lead 采纳决定（P5-746 文档先行）。**状态：阶段 A 已实施（fork.41 起包含）——AionCore `d7b224c7` + AionUi `4f5ed027a` / 修复 `90a856830`；阶段 B 已实施（fork.41 起包含）——AionCore `7a88b691`（15 文件 +1172/−17）+ AionUi `18d551565`（23 文件 +940/−26）+ `42527e10c`（4 文件 +303/−16），P5-757 复核通过；阶段 C 后续排期**。版本口径：**fork.41 起包含：AionCore `d7b224c7`+`7a88b691`、AionUi `90a856830`+`42527e10c`**，待 MT-125 真机。Part 1 已实施 AionUi `40a06964e`，待 MT-124。事实基线：AionCore `7a88b691`、AionUi `42527e10c`（2026-12-15）；下文 §2/§3 行号基于设计基线 `c33fc8e9`/`403bd30b6`，实施后行号见 §9/§10。
 
 ## 1. 解决什么问题、用户如何感知
 
@@ -114,14 +114,14 @@ legacy `description`/`output` 保留不动；同一帧增可选结构化 `progre
 
 ## 5. 阶段范围与不做项
 
-| 阶段  | 范围                                                                                                                                                                                                                                                                                                                                                                              | 本期                                                                                                                          |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **A** | 直接工具步骤标签：AionCore `ToolCallEventData.label`（kind 枚举 + detail/detail_source/task_id/status/action_count；legacy name 由同一 helper 渲染逐字节不变）+ `claude.rs`/`codex_conn.rs` 产出；AionUi 纯 formatter + `normalizeToolCall` + `MessageToolGroupSummary`/`MessageToolCall` + 13 locale（`conversation.toolSteps.label.*` 整句模板，插值避免 `count` 复数键）+ 测试 | 已实施（AionCore `d7b224c7` + AionUi `4f5ed027a` / `90a856830`，本地提交未出包；fork.40 不含；待 MT-125 真机）                |
-| **B** | 工作流卡/roster/tool_group 结构化 `progress`（`background_task`/`workflow`；`ToolGroupEntry.progress`）；前端按 locale 渲染，legacy fallback                                                                                                                                                                                                                                      | 已实施（AionCore `7a88b691` + AionUi `18d551565`/`42527e10c`，本地提交未出包；fork.40 不含；P5-757 复核通过；待 MT-125 真机） |
-| **C** | ACP 前端硬编码词（`File Edit`/`File Read`/`Shell Command`/`Pending`/`In Progress`、`buildParamSummary` 的 `in`）与 antigravity subagent 文案（`subagent_display_name` 等）                                                                                                                                                                                                        | 后续排期，本期不做                                                                                                            |
+| 阶段  | 范围                                                                                                                                                                                                                                                                                                                                                                              | 本期                                                                                                            |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **A** | 直接工具步骤标签：AionCore `ToolCallEventData.label`（kind 枚举 + detail/detail_source/task_id/status/action_count；legacy name 由同一 helper 渲染逐字节不变）+ `claude.rs`/`codex_conn.rs` 产出；AionUi 纯 formatter + `normalizeToolCall` + `MessageToolGroupSummary`/`MessageToolCall` + 13 locale（`conversation.toolSteps.label.*` 整句模板，插值避免 `count` 复数键）+ 测试 | 已实施（AionCore `d7b224c7` + AionUi `4f5ed027a` / `90a856830`，fork.41 起包含；待 MT-125 真机）                |
+| **B** | 工作流卡/roster/tool_group 结构化 `progress`（`background_task`/`workflow`；`ToolGroupEntry.progress`）；前端按 locale 渲染，legacy fallback                                                                                                                                                                                                                                      | 已实施（AionCore `7a88b691` + AionUi `18d551565`/`42527e10c`，fork.41 起包含；P5-757 复核通过；待 MT-125 真机） |
+| **C** | ACP 前端硬编码词（`File Edit`/`File Read`/`Shell Command`/`Pending`/`In Progress`、`buildParamSummary` 的 `in`）与 antigravity subagent 文案（`subagent_display_name` 等）                                                                                                                                                                                                        | 后续排期，本期不做                                                                                              |
 
 - 本期明确不做：DB schema 迁移；老消息回溯重译/启发式英文解析；模型自由文本翻译；aionrs 工具原生名翻译；`MessageAcpToolCall` 固定词（阶段 C）。
-- 不提前占版本号；验收版本口径写「需含新提交的新包；fork.40 不含」。
+- 验收版本口径：fork.41 起包含（AionCore `d7b224c7`+`7a88b691`、AionUi `90a856830`+`42527e10c`），待 MT-125 真机。
 
 ## 6. 测试计划与验收
 
@@ -183,7 +183,7 @@ legacy `description`/`output` 保留不动；同一帧增可选结构化 `progre
 
 ### 9.4 风险与未验证（阶段 A 剩余）
 
-- 未真机验证 MT-125（pending）；尚未出包（**fork.40 不含**，版本口径「需含新提交的新包；fork.40 不含」，不提前占下一版本号）。
+- 未真机验证 MT-125（pending）；fork.41 起包含（需含新提交的新包），待真机。
 - 13 locale 新文案待人工校对；真实 i18next 语言切换/插值未在桌面验证（测试用 mock `t`）；真实 CLI 多 Running 帧 / 迟到 Running 帧对 label 存留未抓包；渠道仅消费 legacy `name`/`status`（`message_service.rs:238-241`，已核实不消费 label）。
 - 未跑全量门禁；阶段 A 时点 B 未实施（现已实施，见 §10）；阶段 C 后续排期；未改 DB schema/无迁移。
 
@@ -211,5 +211,5 @@ legacy `description`/`output` 保留不动；同一帧增可选结构化 `progre
 
 ### 10.4 风险与未验证（阶段 B 剩余）
 
-- MT-125 真机 pending；尚未出包（**fork.40 不含**；版本口径「需含 AionCore `d7b224c7`+`7a88b691`、AionUi `90a856830`+`42527e10c` 的新包」，不提前占下一版本号）。
+- MT-125 真机 pending；fork.41 起包含（需含 AionCore `d7b224c7`+`7a88b691`、AionUi `90a856830`+`42527e10c` 的新包），待真机。
 - 真实 CLI Workflow 捕获/真实工作流卡与 roster 语言切换/重载后 DB 行渲染未真机；真实 i18next 切换/插值未在桌面验证（测试 mock `t`）；13 locale 文案待人工校对；payload 体积未实测；全量门禁未跑（仅定向 + fmt + clippy 相关 crate）；阶段 C 后续排期；未改 DB schema/无迁移。
