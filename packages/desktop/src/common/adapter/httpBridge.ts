@@ -520,11 +520,30 @@ export function stubProvider<Data, Params = undefined>(name: string, defaultValu
 
 type WsCallback = (data: unknown) => void;
 const REALTIME_RECONNECTED_EVENT = 'realtime.reconnected';
+const REALTIME_CONNECTION_STATE_EVENT = 'realtime.connectionState';
 const wsListeners = new Map<string, Set<WsCallback>>();
 let ws: WebSocket | null = null;
 let wsReconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let wsReconnectAttempt = 0;
 let wsHasOpened = false;
+
+export type RealtimeConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+export type RealtimeConnectionStateEvent = {
+  state: RealtimeConnectionState;
+  timestamp: number;
+};
+
+let wsConnectionState: RealtimeConnectionState = 'connecting';
+
+function setWsConnectionState(next: RealtimeConnectionState): void {
+  if (wsConnectionState === next) return;
+  wsConnectionState = next;
+  dispatchWsEvent(REALTIME_CONNECTION_STATE_EVENT, { state: next, timestamp: Date.now() });
+}
+
+export function getRealtimeConnectionState(): RealtimeConnectionState {
+  return wsConnectionState;
+}
 
 /**
  * BUG-150: AionCore's realtime heartbeat pings every 30s and times out at 60s
@@ -572,6 +591,9 @@ function forceReconnect(reason: string): void {
   if (now - wsLastForcedReconnectAt < WS_FORCE_RECONNECT_COOLDOWN_MS) return;
   wsLastForcedReconnectAt = now;
   console.warn('[ensureWs] forcing reconnect:', reason);
+  if (wsHasOpened) {
+    setWsConnectionState('reconnecting');
+  }
   clearWsWatchdog();
   // Detach first: a half-open TCP socket may never fire close() promptly.
   ws = null;
@@ -655,6 +677,9 @@ function ensureWs(): void {
     ws = new WebSocket(url);
   } catch (e) {
     console.error('[ensureWs] WebSocket constructor threw:', e);
+    if (wsHasOpened) {
+      setWsConnectionState('reconnecting');
+    }
     scheduleWsReconnect();
     return;
   }
@@ -675,6 +700,7 @@ function ensureWs(): void {
     if (isReconnect) {
       dispatchWsEvent(REALTIME_RECONNECTED_EVENT, { timestamp: Date.now() });
     }
+    setWsConnectionState('connected');
   });
 
   current.addEventListener('close', (e) => {
@@ -683,6 +709,9 @@ function ensureWs(): void {
     ws = null;
     clearWsWatchdog();
     wsServerHeartbeatSeen = false;
+    if (wsHasOpened) {
+      setWsConnectionState('reconnecting');
+    }
     if (e.code === WS_CLOSE_POLICY_VIOLATION) {
       // Auth policy violation (expired/missing session). Blindly reconnecting with
       // the same dead cookie is the #4124 loop — refresh once and only reconnect if
@@ -754,6 +783,10 @@ async function handleWsAuthClose(): Promise<void> {
   if (refreshed) {
     wsReconnectAttempt = 0;
     ensureWs();
+    return;
+  }
+  if (wsHasOpened) {
+    setWsConnectionState('disconnected');
   }
 }
 
@@ -791,8 +824,10 @@ type EmitterLike<Params> = {
   emit: Params extends undefined ? () => void : (params: Params) => void;
 };
 
-export function wsEmitter<Params = undefined>(eventName: string): EmitterLike<Params> {
-  return {
+export function wsEmitter<Params = undefined>(
+  eventName: string
+): EmitterLike<Params> & { getState?: () => RealtimeConnectionState } {
+  const emitter: EmitterLike<Params> & { getState?: () => RealtimeConnectionState } = {
     on: (callback: (params: Params) => void) => {
       ensureWs();
       if (!wsListeners.has(eventName)) {
@@ -806,6 +841,10 @@ export function wsEmitter<Params = undefined>(eventName: string): EmitterLike<Pa
     },
     emit: (() => {}) as EmitterLike<Params>['emit'],
   };
+  if (eventName === REALTIME_CONNECTION_STATE_EVENT) {
+    emitter.getState = getRealtimeConnectionState;
+  }
+  return emitter;
 }
 
 export function wsMappedEmitter<Params = undefined>(

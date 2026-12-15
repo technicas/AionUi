@@ -117,6 +117,7 @@ import {
   withResponseMap,
   wsEmitter,
   wsMappedEmitter,
+  type RealtimeConnectionState,
 } from './httpBridge';
 import { fromApiSearchResult, type ApiMessageSearchItem } from './searchMapper';
 import { fromApiSidebar, fromApiSidebarItems } from './sidebarMapper';
@@ -2332,8 +2333,21 @@ export type IRealtimeReconnectedEvent = {
   timestamp: number;
 };
 
+export type { RealtimeConnectionState } from './httpBridge';
+
+export type IRealtimeConnectionStateEvent = {
+  state: RealtimeConnectionState;
+  timestamp: number;
+};
+
+const realtimeConnectionState = wsEmitter<IRealtimeConnectionStateEvent>('realtime.connectionState');
+
+/** Synchronous snapshot; available on the real emitter, falls back for partial mocks. */
 export const realtime = {
   reconnected: wsEmitter<IRealtimeReconnectedEvent>('realtime.reconnected'),
+  connectionState: realtimeConnectionState,
+  getConnectionState: (): RealtimeConnectionState =>
+    (realtimeConnectionState as { getState?: () => RealtimeConnectionState }).getState?.() ?? 'connecting',
 };
 
 export const team = {
