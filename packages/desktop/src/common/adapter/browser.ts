@@ -87,6 +87,12 @@ if (win.electronAPI) {
   // backend restarting) still fires `open`, so resetting the delay there alone
   // would keep the backoff pinned at its minimum forever.
   const STABLE_CONNECTION_MS = 5000;
+  // BUG-150: mirror httpBridge's heartbeat watchdog thresholds (AionCore pings
+  // every 30s, times out at 60s; allow two missed pings before forcing a reconnect).
+  const INBOUND_SILENCE_MS = 90_000;
+  const WATCHDOG_TICK_MS = 15_000;
+  const VISIBLE_RECONNECT_MIN_HIDDEN_MS = 30_000;
+  const FORCE_RECONNECT_COOLDOWN_MS = 5_000;
 
   let socket: WebSocket | null = null;
   let emitterRef: { emit: (name: string, data: unknown) => void } | null = null;
@@ -94,6 +100,12 @@ if (win.electronAPI) {
   let reconnectDelay = BASE_RECONNECT_DELAY;
   let connectedAt = 0;
   let shouldReconnect = true; // Flag to control reconnection
+  let lastInboundAt = 0;
+  let serverHeartbeatSeen = false;
+  let watchdogTimer: number | null = null;
+  let hiddenAt: number | null = null;
+  let lastForcedReconnectAt = 0;
+  let lifecycleInstalled = false;
 
   const messageQueue: QueuedMessage[] = [];
 
@@ -140,6 +152,94 @@ if (win.electronAPI) {
     }, 1000);
   };
 
+  const clearWatchdog = () => {
+    if (watchdogTimer !== null) {
+      window.clearTimeout(watchdogTimer);
+      watchdogTimer = null;
+    }
+  };
+
+  const armWatchdog = () => {
+    clearWatchdog();
+    if (!socket || socket.readyState !== WebSocket.OPEN || !serverHeartbeatSeen) return;
+    watchdogTimer = window.setTimeout(function tick() {
+      watchdogTimer = null;
+      if (!socket || socket.readyState !== WebSocket.OPEN || !serverHeartbeatSeen) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (Date.now() - lastInboundAt > INBOUND_SILENCE_MS) {
+        forceReconnect(socket, 'inbound-silence');
+        return;
+      }
+      watchdogTimer = window.setTimeout(tick, WATCHDOG_TICK_MS);
+    }, WATCHDOG_TICK_MS);
+  };
+
+  const forceReconnect = (currentSocket: WebSocket, reason: string) => {
+    if (!shouldReconnect) return;
+    if (socket !== currentSocket) return;
+    const now = Date.now();
+    if (now - lastForcedReconnectAt < FORCE_RECONNECT_COOLDOWN_MS) return;
+    lastForcedReconnectAt = now;
+    console.warn('[WebSocket] forcing reconnect:', reason);
+    clearWatchdog();
+    serverHeartbeatSeen = false;
+    // Detach first: a half-open TCP socket may never fire close() promptly.
+    socket = null;
+    try {
+      currentSocket.close();
+    } catch {
+      /* ignore close errors */
+    }
+    scheduleReconnect();
+  };
+
+  const reconnectNow = () => {
+    if (!shouldReconnect) return;
+    if (reconnectTimer !== null) {
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
+    connect();
+  };
+
+  const onBecameActive = (source: string, hiddenMs: number) => {
+    if (!shouldReconnect) return;
+    if (!socket || socket.readyState === WebSocket.CLOSED || socket.readyState === WebSocket.CLOSING) {
+      reconnectNow();
+      return;
+    }
+    if (socket.readyState === WebSocket.CONNECTING) return;
+    if (source !== 'visibility' && typeof document !== 'undefined' && document.hidden) return;
+    const hiddenLongEnough = hiddenMs >= VISIBLE_RECONNECT_MIN_HIDDEN_MS;
+    const heartbeatStale = serverHeartbeatSeen && Date.now() - lastInboundAt > INBOUND_SILENCE_MS;
+    if (hiddenLongEnough || heartbeatStale) {
+      forceReconnect(socket, source === 'visibility' ? 'visible-after-hidden' : `${source}-stale`);
+    } else if (serverHeartbeatSeen) {
+      armWatchdog();
+    }
+  };
+
+  const installLifecycleListeners = () => {
+    if (lifecycleInstalled) return;
+    if (typeof window.addEventListener !== 'function') return;
+    lifecycleInstalled = true;
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      if (document.hidden) hiddenAt = Date.now();
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          hiddenAt = Date.now();
+          return;
+        }
+        const hiddenMs = hiddenAt === null ? 0 : Date.now() - hiddenAt;
+        hiddenAt = null;
+        onBecameActive('visibility', hiddenMs);
+      });
+    }
+    window.addEventListener('focus', () => onBecameActive('focus', 0));
+    window.addEventListener('online', () => onBecameActive('online', 0));
+  };
+
   // 3.建立 WebSocket 连接（或复用已有的 OPEN/CONNECTING 状态）
   const connect = () => {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
@@ -160,11 +260,16 @@ if (win.electronAPI) {
     const currentSocket = socket;
 
     currentSocket.addEventListener('open', () => {
+      if (socket !== currentSocket) return;
       connectedAt = Date.now();
+      lastInboundAt = connectedAt;
+      serverHeartbeatSeen = false;
       flushQueue();
     });
 
     currentSocket.addEventListener('message', (event: MessageEvent) => {
+      if (socket !== currentSocket) return;
+      lastInboundAt = Date.now();
       if (!emitterRef) {
         return;
       }
@@ -179,9 +284,11 @@ if (win.electronAPI) {
         // 处理服务端心跳 ping，立即回复 pong 以保持连接
         // Handle server heartbeat ping - respond with pong immediately to keep connection alive
         if (payload.name === 'ping') {
-          if (socket && socket.readyState === WebSocket.OPEN) {
-            socket.send(JSON.stringify({ name: 'pong', data: { timestamp: Date.now() } }));
+          serverHeartbeatSeen = true;
+          if (currentSocket.readyState === WebSocket.OPEN) {
+            currentSocket.send(JSON.stringify({ name: 'pong', data: { timestamp: Date.now() } }));
           }
+          armWatchdog();
           return;
         }
 
@@ -229,11 +336,12 @@ if (win.electronAPI) {
       }
     });
 
-    currentSocket.addEventListener('close', (event: CloseEvent) => {
-      // Only null the outer reference if it still points at this socket.
-      if (socket === currentSocket) {
-        socket = null;
-      }
+    currentSocket.addEventListener('close', () => {
+      // Ignore late close events from a socket already detached by forceReconnect.
+      if (socket !== currentSocket) return;
+      socket = null;
+      clearWatchdog();
+      serverHeartbeatSeen = false;
 
       // Only credit the backoff if the connection actually held for a while.
       // Otherwise an accept-then-immediately-drop server keeps the delay at its
@@ -247,6 +355,7 @@ if (win.electronAPI) {
     });
 
     currentSocket.addEventListener('error', () => {
+      if (socket !== currentSocket) return;
       currentSocket.close();
     });
   };
@@ -297,6 +406,7 @@ if (win.electronAPI) {
     },
   });
 
+  installLifecycleListeners();
   connect();
 
   // Expose reconnection control for login flow

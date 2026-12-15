@@ -20,6 +20,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { createContext } from '@renderer/utils/ui/createContext';
 import {
   DEFAULT_MESSAGE_PAGE_LIMIT,
+  MAX_MESSAGE_PAGE_LIMIT,
   loadConversationAnchorWindow,
   loadConversationMessagePage,
   loadLatestConversationMessages,
@@ -843,6 +844,54 @@ function mergeLoadedPageWithCurrent(conversationId: string, messages: TMessage[]
   return foldSupersededTips(liveOnly.length ? [...mergedMessages, ...liveOnly] : mergedMessages);
 }
 
+/**
+ * Merge an incremental (after-cursor) page into the current list without
+ * dropping or reordering the already-loaded history. Unlike
+ * mergeLoadedPageWithCurrent (which replaces the list with a latest window),
+ * this only upserts incoming rows in place and appends unseen ones.
+ */
+export function mergeIncrementalMessages(
+  conversationId: string,
+  messages: TMessage[],
+  currentList: TMessage[]
+): TMessage[] {
+  if (!messages.length) return currentList;
+
+  const currentById = new Map<string, TMessage>();
+  const currentByKey = new Map<string, TMessage>();
+  for (const message of currentList) {
+    if (message.conversation_id !== conversationId) continue;
+    currentById.set(message.id, message);
+    currentByKey.set(getMessageMergeKey(message), message);
+  }
+  if (currentById.size === 0) return foldSupersededTips([...currentList, ...messages]);
+
+  const incomingById = new Map<string, TMessage>();
+  const incomingByKey = new Map<string, TMessage>();
+  for (const message of messages) {
+    incomingById.set(message.id, message);
+    incomingByKey.set(getMessageMergeKey(message), message);
+  }
+
+  const applied = new Set<string>();
+  const merged = currentList.map((existing) => {
+    if (existing.conversation_id !== conversationId) return existing;
+    const incoming = incomingById.get(existing.id) ?? incomingByKey.get(getMessageMergeKey(existing));
+    if (!incoming) return existing;
+    applied.add(incoming.id);
+    return preferPersistedOrLiveMessage(incoming, existing);
+  });
+
+  const appended = messages.filter((message) => {
+    if (applied.has(message.id)) return false;
+    if (currentById.has(message.id) || currentByKey.has(getMessageMergeKey(message))) return false;
+    applied.add(message.id);
+    return true;
+  });
+
+  return foldSupersededTips(appended.length ? [...merged, ...appended] : merged);
+}
+
 export function prependHistoryMessages(currentList: TMessage[], messages: TMessage[]): TMessage[] {
   if (!messages.length) return currentList;
 
@@ -958,6 +1007,7 @@ export const useMessageLstCache = (key: string) => {
   const list = useMessageList();
   const setLoading = useUpdateMessageListLoading();
   const setPagination = useUpdateMessagePaginationState();
+  const pagination = useMessagePaginationState();
   // Mirrors the current list into a ref so the turnCompleted handler below
   // can inspect it synchronously without re-subscribing to the WS event on
   // every list change (useState's functional updater runs asynchronously,
@@ -966,6 +1016,12 @@ export const useMessageLstCache = (key: string) => {
   useEffect(() => {
     listRef.current = list;
   }, [list]);
+  const paginationRef = useRef(pagination);
+  useEffect(() => {
+    paginationRef.current = pagination;
+  }, [pagination]);
+  const reconcileInFlightRef = useRef(false);
+  const reconcileQueuedRef = useRef(false);
   const loadMessages = useCallback(async (): Promise<TMessage[]> => {
     const result = await loadLatestConversationMessages(key, {
       limit: DEFAULT_MESSAGE_PAGE_LIMIT,
@@ -974,18 +1030,79 @@ export const useMessageLstCache = (key: string) => {
     const messages = result?.items?.map(normalizeDbMessage);
     if (messages && Array.isArray(messages)) {
       update((currentList) => mergeLoadedPageWithCurrent(key, messages, currentList));
-      setPagination({
+      const nextPagination = {
         oldestCursor: result.oldest_cursor ?? undefined,
         newestCursor: result.newest_cursor ?? undefined,
         hasMoreBefore: result.has_more_before,
         hasMoreAfter: result.has_more_after,
         isLoadingBefore: false,
         isLoadingAnchor: false,
-      });
+      };
+      paginationRef.current = nextPagination;
+      setPagination(nextPagination);
       return messages;
     }
     return [];
   }, [key, setPagination, update]);
+  const MAX_RECONCILE_PAGES = 10;
+  const reconcileMissedMessages = useCallback(async (): Promise<void> => {
+    if (!key) return;
+    if (reconcileInFlightRef.current) {
+      reconcileQueuedRef.current = true;
+      return;
+    }
+    reconcileInFlightRef.current = true;
+    try {
+      do {
+        reconcileQueuedRef.current = false;
+        const startingCursor = paginationRef.current.newestCursor;
+        if (!startingCursor) {
+          await loadMessages();
+          continue;
+        }
+        try {
+          const collected: TMessage[] = [];
+          let cursor = startingCursor;
+          let reachedEnd = false;
+          for (let pageIndex = 0; pageIndex < MAX_RECONCILE_PAGES; pageIndex++) {
+            const result = await loadConversationMessagePage(key, {
+              limit: MAX_MESSAGE_PAGE_LIMIT,
+              after: cursor,
+              contentMode: 'compact',
+            });
+            const pageMessages = result?.items?.map(normalizeDbMessage) ?? [];
+            if (pageMessages.length) collected.push(...pageMessages);
+            const nextCursor = result?.newest_cursor ?? cursor;
+            if (!result?.has_more_after || !pageMessages.length || nextCursor === cursor) {
+              reachedEnd = true;
+              cursor = nextCursor;
+              break;
+            }
+            cursor = nextCursor;
+          }
+          if (!reachedEnd) {
+            console.warn('[useMessageLstCache] Catch-up exceeded page limit; falling back to latest window');
+            await loadMessages();
+            continue;
+          }
+          if (collected.length) {
+            update((currentList) => mergeIncrementalMessages(key, collected, currentList));
+          }
+          const nextPagination = {
+            ...paginationRef.current,
+            newestCursor: cursor ?? paginationRef.current.newestCursor,
+            hasMoreAfter: false,
+          };
+          paginationRef.current = nextPagination;
+          setPagination(nextPagination);
+        } catch (error) {
+          console.error('[useMessageLstCache] Failed to reconcile missed messages:', error);
+        }
+      } while (reconcileQueuedRef.current);
+    } finally {
+      reconcileInFlightRef.current = false;
+    }
+  }, [key, loadMessages, setPagination, update]);
 
   useEffect(() => {
     if (!key) return;
@@ -1090,6 +1207,29 @@ export const useMessageLstCache = (key: string) => {
       }
     });
   }, [key, loadMessages]);
+
+  useEffect(() => {
+    if (!key) return;
+    // BUG-150: after a WS reconnect or a long hidden period, pull any messages
+    // persisted while the event stream was dead and merge them incrementally.
+    const unsubReconnected = ipcBridge.realtime.reconnected.on(() => {
+      void reconcileMissedMessages();
+    });
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void reconcileMissedMessages();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+    return () => {
+      unsubReconnected();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+    };
+  }, [key, reconcileMissedMessages]);
 };
 
 export const beforeUpdateMessageList = (fn: (list: TMessage[]) => TMessage[]) => {

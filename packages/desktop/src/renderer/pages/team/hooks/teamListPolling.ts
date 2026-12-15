@@ -31,11 +31,18 @@ export function useAdaptiveTeamListPolling(hasWorkingMember: boolean, mutate: ()
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const isHidden = (): boolean => typeof document !== 'undefined' && document.hidden;
+    const clearTimer = (): void => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
+    };
     const schedule = (): void => {
+      if (cancelled || isHidden()) return;
       timer = setTimeout(async () => {
         if (cancelled) return;
-        const hidden = typeof document !== 'undefined' && document.hidden;
-        if (!hidden) {
+        if (!isHidden()) {
           try {
             await mutate();
           } catch {
@@ -45,10 +52,32 @@ export function useAdaptiveTeamListPolling(hasWorkingMember: boolean, mutate: ()
         if (!cancelled) schedule();
       }, teamListPollInterval(hasWorkingMember));
     };
-    schedule();
+    const onVisibilityChange = (): void => {
+      if (cancelled) return;
+      if (isHidden()) {
+        clearTimer();
+        return;
+      }
+      // BUG-150: a hidden window skips polling; refresh immediately on return
+      // so roster/status badges don't stay stale until the next interval.
+      clearTimer();
+      try {
+        void Promise.resolve(mutate()).catch(() => {});
+      } catch {
+        // Keep polling; the next tick retries.
+      }
+      schedule();
+    };
+    if (!isHidden()) schedule();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
     return () => {
       cancelled = true;
-      if (timer) clearTimeout(timer);
+      clearTimer();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
     };
   }, [hasWorkingMember, mutate]);
 }

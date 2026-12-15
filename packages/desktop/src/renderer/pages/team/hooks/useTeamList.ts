@@ -37,11 +37,17 @@ export function useTeamList() {
     const unsubRenamed = ipcBridge.team.renamed.on(() => {
       void mutate();
     });
+    // BUG-150: a reconnect means team broadcasts may have been missed while the
+    // realtime socket was dead; refresh the snapshot immediately.
+    const unsubReconnected = ipcBridge.realtime.reconnected.on(() => {
+      void mutate();
+    });
     return () => {
       unsubListChanged();
       unsubCreated();
       unsubRemoved();
       unsubRenamed();
+      unsubReconnected();
     };
   }, [mutate]);
 

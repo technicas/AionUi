@@ -20,6 +20,7 @@ vi.mock('@/renderer/hooks/context/AuthContext', () => ({
 vi.mock('@/common', () => ({
   ipcBridge: {
     cron: { removeJob: { invoke: vi.fn() } },
+    realtime: { reconnected: eventChannel },
     team: {
       list: { invoke: vi.fn() },
       remove: { invoke: vi.fn() },

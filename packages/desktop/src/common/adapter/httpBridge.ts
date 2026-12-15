@@ -521,6 +521,102 @@ let wsReconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let wsReconnectAttempt = 0;
 let wsHasOpened = false;
 
+/**
+ * BUG-150: AionCore's realtime heartbeat pings every 30s and times out at 60s
+ * (crates/aionui-realtime/src/types.rs). The client allows two missed pings:
+ * 90s = 3 * 30s, which is also comfortably above the server timeout.
+ */
+export const WS_INBOUND_SILENCE_MS = 90_000;
+export const WS_WATCHDOG_TICK_MS = 15_000;
+export const WS_VISIBLE_RECONNECT_MIN_HIDDEN_MS = 30_000;
+export const WS_FORCE_RECONNECT_COOLDOWN_MS = 5_000;
+
+let wsLastInboundAt = 0;
+let wsServerHeartbeatSeen = false;
+let wsWatchdogTimer: ReturnType<typeof setTimeout> | null = null;
+let wsHiddenAt: number | null = null;
+let wsLastForcedReconnectAt = 0;
+let wsLifecycleInstalled = false;
+
+function clearWsWatchdog(): void {
+  if (wsWatchdogTimer !== null) {
+    clearTimeout(wsWatchdogTimer);
+    wsWatchdogTimer = null;
+  }
+}
+
+function armWsWatchdog(): void {
+  clearWsWatchdog();
+  if (!ws || ws.readyState !== WebSocket.OPEN || !wsServerHeartbeatSeen) return;
+  wsWatchdogTimer = setTimeout(() => {
+    wsWatchdogTimer = null;
+    if (!ws || ws.readyState !== WebSocket.OPEN || !wsServerHeartbeatSeen) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (Date.now() - wsLastInboundAt > WS_INBOUND_SILENCE_MS) {
+      forceReconnect('inbound-silence');
+      return;
+    }
+    armWsWatchdog();
+  }, WS_WATCHDOG_TICK_MS);
+}
+
+function forceReconnect(reason: string): void {
+  const current = ws;
+  if (!current) return;
+  const now = Date.now();
+  if (now - wsLastForcedReconnectAt < WS_FORCE_RECONNECT_COOLDOWN_MS) return;
+  wsLastForcedReconnectAt = now;
+  console.warn('[ensureWs] forcing reconnect:', reason);
+  clearWsWatchdog();
+  // Detach first: a half-open TCP socket may never fire close() promptly.
+  ws = null;
+  wsServerHeartbeatSeen = false;
+  if (current.readyState !== WebSocket.CLOSED && current.readyState !== WebSocket.CLOSING) {
+    try {
+      current.close();
+    } catch {
+      /* ignore close errors */
+    }
+  }
+  scheduleWsReconnect();
+}
+
+function onWsBecameActive(source: string, hiddenMs: number): void {
+  if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+    ensureWs();
+    return;
+  }
+  if (ws.readyState === WebSocket.CONNECTING) return;
+  if (source !== 'visibility' && typeof document !== 'undefined' && document.hidden) return;
+  const hiddenLongEnough = hiddenMs >= WS_VISIBLE_RECONNECT_MIN_HIDDEN_MS;
+  const heartbeatStale = wsServerHeartbeatSeen && Date.now() - wsLastInboundAt > WS_INBOUND_SILENCE_MS;
+  if (hiddenLongEnough || heartbeatStale) {
+    forceReconnect(source === 'visibility' ? 'visible-after-hidden' : `${source}-stale`);
+  } else if (wsServerHeartbeatSeen) {
+    armWsWatchdog();
+  }
+}
+
+function installWsLifecycleListeners(): void {
+  if (wsLifecycleInstalled || typeof window === 'undefined') return;
+  if (typeof window.addEventListener !== 'function') return;
+  wsLifecycleInstalled = true;
+  if (typeof document !== 'undefined') {
+    if (document.hidden) wsHiddenAt = Date.now();
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        wsHiddenAt = Date.now();
+        return;
+      }
+      const hiddenMs = wsHiddenAt === null ? 0 : Date.now() - wsHiddenAt;
+      wsHiddenAt = null;
+      onWsBecameActive('visibility', hiddenMs);
+    });
+  }
+  window.addEventListener('focus', () => onWsBecameActive('focus', 0));
+  window.addEventListener('online', () => onWsBecameActive('online', 0));
+}
+
 function dispatchWsEvent(eventName: string, payload: unknown): void {
   const handlers = wsListeners.get(eventName);
   if (!handlers) return;
@@ -538,9 +634,14 @@ function ensureWs(): void {
     console.debug('[ensureWs] skipped: no window');
     return;
   }
+  installWsLifecycleListeners();
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
     console.debug('[ensureWs] skipped: already open/connecting, readyState=', ws.readyState);
     return;
+  }
+  if (wsReconnectTimer !== null) {
+    clearTimeout(wsReconnectTimer);
+    wsReconnectTimer = null;
   }
 
   const url = getWsUrl();
@@ -554,9 +655,15 @@ function ensureWs(): void {
   }
 
   const current = ws;
+  wsLastInboundAt = 0;
+  wsServerHeartbeatSeen = false;
+  clearWsWatchdog();
 
   current.addEventListener('open', () => {
+    if (ws !== current) return;
     console.debug('[ensureWs] CONNECTED');
+    wsLastInboundAt = Date.now();
+    wsServerHeartbeatSeen = false;
     const isReconnect = wsHasOpened;
     wsHasOpened = true;
     wsReconnectAttempt = 0;
@@ -566,8 +673,11 @@ function ensureWs(): void {
   });
 
   current.addEventListener('close', (e) => {
+    if (ws !== current) return;
     console.debug('[ensureWs] CLOSED code=' + e.code + ' reason=' + e.reason);
-    if (ws === current) ws = null;
+    ws = null;
+    clearWsWatchdog();
+    wsServerHeartbeatSeen = false;
     if (e.code === WS_CLOSE_POLICY_VIOLATION) {
       // Auth policy violation (expired/missing session). Blindly reconnecting with
       // the same dead cookie is the #4124 loop — refresh once and only reconnect if
@@ -580,11 +690,14 @@ function ensureWs(): void {
   });
 
   current.addEventListener('error', (e) => {
+    if (ws !== current) return;
     console.error('[ensureWs] ERROR', e);
     current.close();
   });
 
   current.addEventListener('message', (event: MessageEvent) => {
+    if (ws !== current) return;
+    wsLastInboundAt = Date.now();
     try {
       const msg = JSON.parse(event.data as string) as {
         name?: string;
@@ -593,6 +706,18 @@ function ensureWs(): void {
         payload?: unknown;
       };
       const eventName = msg.name ?? msg.event;
+      if (msg.name === 'ping' || eventName === 'ping') {
+        wsServerHeartbeatSeen = true;
+        if (current.readyState === WebSocket.OPEN) {
+          try {
+            current.send(JSON.stringify({ name: 'pong', data: { timestamp: Date.now() } }));
+          } catch {
+            /* ignore pong send errors */
+          }
+        }
+        armWsWatchdog();
+        return;
+      }
       const payload = msg.data ?? msg.payload;
       console.debug('[WS:msg]', eventName, JSON.stringify(payload).slice(0, 200));
       if (eventName) {

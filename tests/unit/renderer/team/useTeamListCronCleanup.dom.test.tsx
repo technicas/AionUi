@@ -20,6 +20,7 @@ vi.mock('@/common', () => ({
     cron: {
       removeJob: { invoke: vi.fn() },
     },
+    realtime: { reconnected: eventChannel },
     team: {
       list: { invoke: vi.fn() },
       remove: { invoke: vi.fn() },

@@ -69,4 +69,34 @@ describe('team list polling', () => {
     });
     expect(mutate).toHaveBeenCalledTimes(2);
   });
+
+  it('skips polling while hidden and refreshes immediately when visible', async () => {
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', {
+      configurable: true,
+      get: () => hidden,
+    });
+    const mutate = vi.fn(async () => undefined);
+    renderHook(() => useAdaptiveTeamListPolling(false, mutate));
+
+    hidden = true;
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(TEAM_LIST_IDLE_POLL_MS * 2);
+    });
+    expect(mutate).not.toHaveBeenCalled();
+
+    hidden = false;
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(mutate).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(TEAM_LIST_IDLE_POLL_MS);
+    });
+    expect(mutate).toHaveBeenCalledTimes(2);
+  });
 });
