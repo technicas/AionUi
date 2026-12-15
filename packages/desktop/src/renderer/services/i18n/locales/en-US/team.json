@@ -24,6 +24,11 @@
   "noMessages": "No messages yet.",
   "agentNotConfigured": "Assistant not configured yet.",
   "stopAgentFailed": "Failed to stop this assistant. Please try again.",
+  "realtime": {
+    "reconnecting": "Realtime connection lost. Reconnecting…",
+    "disconnected": "Realtime connection unavailable. Check your network or try again later.",
+    "recovered": "Realtime connection restored"
+  },
   "work": {
     "processingWithQueued": "Processing… {{count}} queued",
     "queued": "{{count}} queued",

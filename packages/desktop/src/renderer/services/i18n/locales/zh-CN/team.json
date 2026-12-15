@@ -24,6 +24,11 @@
   "noMessages": "暂无消息。",
   "agentNotConfigured": "助手尚未配置。",
   "stopAgentFailed": "停止该成员失败，请稍后重试",
+  "realtime": {
+    "reconnecting": "实时连接已断开，正在重连…",
+    "disconnected": "实时连接不可用，请检查网络或稍后重试",
+    "recovered": "实时连接已恢复"
+  },
   "work": {
     "processingWithQueued": "正在处理中……已排队 {{count}} 条",
     "queued": "已排队 {{count}} 条",

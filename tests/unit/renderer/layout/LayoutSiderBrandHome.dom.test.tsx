@@ -41,6 +41,10 @@ vi.mock('@/common', () => ({
       logStream: { on: () => () => {} },
     },
     task: { stopAll: { invoke: () => Promise.resolve({ success: false }) } },
+    realtime: {
+      connectionState: { on: () => () => {} },
+      getConnectionState: () => 'connected',
+    },
   },
 }));
 
