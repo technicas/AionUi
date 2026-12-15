@@ -800,5 +800,13 @@
     "progress": "{{completed}}/{{total}}",
     "expand": "Expandir plan",
     "collapse": "Contraer plan"
+  },
+  "toolSteps": {
+    "viewSteps": "Ver pasos",
+    "viewStepsCount": "Ver pasos · {{count}}",
+    "loading": "Cargando...",
+    "loadFailed": "No se pudo cargar la salida completa",
+    "input": "Entrada",
+    "output": "Salida"
   }
 }

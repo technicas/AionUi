@@ -815,5 +815,13 @@
     "progress": "{{completed}}/{{total}}",
     "expand": "Розгорнути план",
     "collapse": "Згорнути план"
+  },
+  "toolSteps": {
+    "viewSteps": "Показати кроки",
+    "viewStepsCount": "Показати кроки · {{count}}",
+    "loading": "Завантаження...",
+    "loadFailed": "Не вдалося завантажити повний вивід",
+    "input": "Введення",
+    "output": "Виведення"
   }
 }

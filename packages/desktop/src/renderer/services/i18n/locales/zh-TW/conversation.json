@@ -799,5 +799,13 @@
     "progress": "{{completed}}/{{total}}",
     "expand": "展開計劃",
     "collapse": "收合計劃"
+  },
+  "toolSteps": {
+    "viewSteps": "查看步驟",
+    "viewStepsCount": "查看步驟 · {{count}}",
+    "loading": "載入中…",
+    "loadFailed": "載入完整輸出失敗",
+    "input": "輸入",
+    "output": "輸出"
   }
 }

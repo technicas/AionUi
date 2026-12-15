@@ -799,5 +799,13 @@
     "progress": "{{completed}}/{{total}}",
     "expand": "Développer le plan",
     "collapse": "Réduire le plan"
+  },
+  "toolSteps": {
+    "viewSteps": "Voir les étapes",
+    "viewStepsCount": "Voir les étapes · {{count}}",
+    "loading": "Chargement...",
+    "loadFailed": "Échec du chargement de la sortie complète",
+    "input": "Entrée",
+    "output": "Sortie"
   }
 }

@@ -804,5 +804,13 @@
     "progress": "{{completed}}/{{total}}",
     "expand": "Expand plan",
     "collapse": "Collapse plan"
+  },
+  "toolSteps": {
+    "viewSteps": "View Steps",
+    "viewStepsCount": "View Steps · {{count}}",
+    "loading": "Loading...",
+    "loadFailed": "Failed to load full output",
+    "input": "Input",
+    "output": "Output"
   }
 }

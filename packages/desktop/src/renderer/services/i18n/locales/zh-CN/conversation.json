@@ -804,5 +804,13 @@
     "progress": "{{completed}}/{{total}}",
     "expand": "展开计划",
     "collapse": "收起计划"
+  },
+  "toolSteps": {
+    "viewSteps": "查看步骤",
+    "viewStepsCount": "查看步骤 · {{count}}",
+    "loading": "加载中…",
+    "loadFailed": "加载完整输出失败",
+    "input": "输入",
+    "output": "输出"
   }
 }

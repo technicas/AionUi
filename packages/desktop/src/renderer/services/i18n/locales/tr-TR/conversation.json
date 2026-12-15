@@ -801,5 +801,13 @@
     "progress": "{{completed}}/{{total}}",
     "expand": "Planı genişlet",
     "collapse": "Planı daralt"
+  },
+  "toolSteps": {
+    "viewSteps": "Adımları görüntüle",
+    "viewStepsCount": "Adımları görüntüle · {{count}}",
+    "loading": "Yükleniyor...",
+    "loadFailed": "Tam çıktı yüklenemedi",
+    "input": "Girdi",
+    "output": "Çıktı"
   }
 }

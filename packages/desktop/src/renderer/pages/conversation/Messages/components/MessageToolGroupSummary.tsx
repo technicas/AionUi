@@ -105,17 +105,25 @@ const ToolItemDetail: React.FC<{ item: NormalizedToolCall }> = ({ item }) => {
       </div>
       {expanded && hasDetail && (
         <div className='tool-detail-panel m-l-20px m-t-4px'>
-          {loadingFull && <div className='tool-detail-label'>Loading...</div>}
-          {loadError && <div className='tool-detail-label'>Failed to load full output</div>}
+          {loadingFull && (
+            <div className='tool-detail-label'>
+              {t('conversation.toolSteps.loading', { defaultValue: 'Loading...' })}
+            </div>
+          )}
+          {loadError && (
+            <div className='tool-detail-label'>
+              {t('conversation.toolSteps.loadFailed', { defaultValue: 'Failed to load full output' })}
+            </div>
+          )}
           {displayItem.input && (
             <div className='tool-detail-section'>
-              <div className='tool-detail-label'>Input</div>
+              <div className='tool-detail-label'>{t('conversation.toolSteps.input', { defaultValue: 'Input' })}</div>
               <pre className='tool-detail-content'>{displayItem.input}</pre>
             </div>
           )}
           {displayItem.output && (
             <div className='tool-detail-section'>
-              <div className='tool-detail-label'>Output</div>
+              <div className='tool-detail-label'>{t('conversation.toolSteps.output', { defaultValue: 'Output' })}</div>
               <pre className='tool-detail-content'>
                 <ToolOutputText text={displayItem.output} onOpen={handleLocalFileLink} />
               </pre>
@@ -148,6 +156,7 @@ const ToolItemDetail: React.FC<{ item: NormalizedToolCall }> = ({ item }) => {
 };
 
 const MessageToolGroupSummary: React.FC<{ messages: ToolMessage[] }> = ({ messages }) => {
+  const { t } = useTranslation();
   const hasRunning = hasRunningToolMessages(messages);
   const [showMore, setShowMore] = useState(hasRunning);
 
@@ -163,7 +172,14 @@ const MessageToolGroupSummary: React.FC<{ messages: ToolMessage[] }> = ({ messag
         <span className='tool-group-summary__icon'>
           {hasRunning ? <Spin size={12} /> : <Checklist theme='outline' size='14' />}
         </span>
-        <span className='tool-group-summary__label'>View Steps {tools.length > 0 ? `· ${tools.length}` : ''}</span>
+        <span className='tool-group-summary__label'>
+          {tools.length > 0
+            ? t('conversation.toolSteps.viewStepsCount', {
+                count: tools.length,
+                defaultValue: `View Steps · ${tools.length}`,
+              })
+            : t('conversation.toolSteps.viewSteps', { defaultValue: 'View Steps' })}
+        </span>
         <span className={`tool-group-summary__arrow${showMore ? ' tool-group-summary__arrow--open' : ''}`}>
           <Right theme='outline' size='12' />
         </span>

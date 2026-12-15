@@ -799,5 +799,13 @@
     "progress": "{{completed}}/{{total}}",
     "expand": "プランを展開",
     "collapse": "プランを折りたたむ"
+  },
+  "toolSteps": {
+    "viewSteps": "ステップを表示",
+    "viewStepsCount": "ステップを表示 · {{count}}",
+    "loading": "読み込み中…",
+    "loadFailed": "完全な出力の読み込みに失敗しました",
+    "input": "入力",
+    "output": "出力"
   }
 }

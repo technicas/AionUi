@@ -799,5 +799,13 @@
     "progress": "{{completed}}/{{total}}",
     "expand": "گسترش برنامه",
     "collapse": "جمع کردن برنامه"
+  },
+  "toolSteps": {
+    "viewSteps": "مشاهده مراحل",
+    "viewStepsCount": "مشاهده مراحل · {{count}}",
+    "loading": "در حال بارگذاری...",
+    "loadFailed": "بارگذاری خروجی کامل ناموفق بود",
+    "input": "ورودی",
+    "output": "خروجی"
   }
 }

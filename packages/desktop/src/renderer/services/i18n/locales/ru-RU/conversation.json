@@ -815,5 +815,13 @@
     "progress": "{{completed}}/{{total}}",
     "expand": "Развернуть план",
     "collapse": "Свернуть план"
+  },
+  "toolSteps": {
+    "viewSteps": "Показать шаги",
+    "viewStepsCount": "Показать шаги · {{count}}",
+    "loading": "Загрузка...",
+    "loadFailed": "Не удалось загрузить полный вывод",
+    "input": "Ввод",
+    "output": "Вывод"
   }
 }
