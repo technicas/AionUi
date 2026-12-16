@@ -681,9 +681,12 @@ const fixedTitle = (kind: HeaderTitleKind, header: TurnActivityHeader, t: TFunct
 export const headerView = (
   header: TurnActivityHeader,
   t: TFunction,
-  options?: { elapsedMs?: number }
+  options?: { elapsedMs?: number; status?: TurnActivityStatus }
 ): TurnActivityHeaderView => {
-  const titleKind = header.title_kind ?? 'Working';
+  // `blocked` is an in-progress permission wait: always surface WaitingApproval
+  // rather than letting a stale/completed title kind leak through.
+  const blocked = options?.status === 'blocked';
+  const titleKind = blocked ? 'WaitingApproval' : (header.title_kind ?? 'Working');
   const titleText =
     typeof header.title_text === 'string' && header.title_text.length > 0 ? header.title_text : undefined;
   const stepCount = typeof header.step_count === 'number' ? header.step_count : 0;
@@ -744,16 +747,17 @@ export const headerView = (
  */
 export const elapsedMs = (activity: TurnActivity, now: number = Date.now()): number => {
   const start = Number.isFinite(activity.started_at_ms) ? activity.started_at_ms : now;
-  const endedAt = activity.ended_at_ms;
-  if (activity.status !== 'running' && typeof endedAt === 'number' && Number.isFinite(endedAt)) {
-    return Math.max(0, endedAt - start);
-  }
-  if (activity.status !== 'running') {
+  if (isTerminalStatus(activity.status)) {
+    const endedAt = activity.ended_at_ms;
+    if (typeof endedAt === 'number' && Number.isFinite(endedAt)) {
+      return Math.max(0, endedAt - start);
+    }
     const headerElapsed = activity.header?.elapsed_ms;
     if (typeof headerElapsed === 'number' && Number.isFinite(headerElapsed)) {
       return Math.max(0, headerElapsed);
     }
   }
+  // running and blocked both use the live absolute start (blocked keeps timing).
   return Math.max(0, now - start);
 };
 
@@ -769,4 +773,7 @@ export const formatElapsedDuration = (ms: number, t: TFunction): string => {
   return `${minutes}${minuteUnit} ${seconds}${secondUnit}`;
 };
 
-export const isTerminalStatus = (status: TurnActivityStatus): boolean => status !== 'running';
+const TERMINAL_STATUSES = new Set<TurnActivityStatus>(['done', 'failed', 'denied', 'stopped']);
+
+/** Only done/failed/denied/stopped stop the clock; `blocked` is in-progress. */
+export const isTerminalStatus = (status: TurnActivityStatus): boolean => TERMINAL_STATUSES.has(status);

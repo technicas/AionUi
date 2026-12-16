@@ -31,7 +31,10 @@ const TurnActivityHeader: React.FC<TurnActivityHeaderProps> = ({ activity, heade
   const { t } = useTranslation();
   const elapsed = useTurnActivityElapsed(activity);
   const terminal = isTerminalStatus(activity.status);
-  const view = useMemo(() => headerView(activity.header, t, { elapsedMs: elapsed }), [activity.header, elapsed, t]);
+  const view = useMemo(
+    () => headerView(activity.header, t, { elapsedMs: elapsed, status: activity.status }),
+    [activity.header, activity.status, elapsed, t]
+  );
   // WorkedFor embeds its duration in the title; other terminal kinds show a separate elapsed chip.
   const showElapsed = shouldShowTurnElapsed(elapsed, terminal) && view.titleKind !== 'WorkedFor';
   const countBadges = useMemo(

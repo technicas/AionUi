@@ -413,3 +413,136 @@ describe('M7 structured progress in row detail', () => {
     expect(text).toContain('Phase A 1/2');
   });
 });
+
+describe('R1 blocked is in-progress: no 0s stopwatch, ticks >=5s, terminal stops', () => {
+  it('shows WaitingApproval with no elapsed at 0s, continues ticking past 5s, and pauses while hidden', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-16T10:00:00.000Z'));
+    const now = Date.now();
+    const blocked = makeActivity({
+      started_at_ms: now,
+      status: 'blocked',
+      header: { title_kind: 'CompletedSteps', title_source: 'Completed', step_count: 2 },
+      blocks: [makeBlock({ id: 'perm:1', kind: 'permission', status: 'blocked' })],
+    });
+    const { rerender } = render(<TurnActivityView activity={blocked} />);
+
+    const title = screen.getByTestId('turn-activity-title');
+    expect(title.textContent).toBe('Waiting for approval');
+    expect(title.getAttribute('data-title-kind')).toBe('WaitingApproval');
+    expect(screen.getByTestId('turn-activity-blocked-hint')).toBeInTheDocument();
+    // Never auto-expanded while waiting for approval.
+    expect(screen.queryByTestId('turn-activity-panel')).not.toBeInTheDocument();
+    // No "0s" stopwatch at the blocking instant or below the 5s threshold.
+    expect(screen.queryByTestId('turn-activity-elapsed')).not.toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(screen.queryByTestId('turn-activity-elapsed')).not.toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getByTestId('turn-activity-elapsed').textContent).toBe('5s');
+
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getByTestId('turn-activity-elapsed').textContent).toBe('6s');
+
+    // Hidden pauses the blocked clock; visible recomputes from the absolute start.
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      vi.advanceTimersByTime(3000);
+    });
+    expect(screen.getByTestId('turn-activity-elapsed').textContent).toBe('6s');
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(screen.getByTestId('turn-activity-elapsed').textContent).toBe('9s');
+
+    // Still blocked after 9s: title stays WaitingApproval and panel remains collapsed.
+    rerender(<TurnActivityView activity={blocked} />);
+    expect(screen.getByTestId('turn-activity-title').textContent).toBe('Waiting for approval');
+    expect(screen.queryByTestId('turn-activity-panel')).not.toBeInTheDocument();
+  });
+
+  it('switches from blocked to done, shows the sub-5s stopped duration, and stops the clock', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-16T10:00:00.000Z'));
+    const now = Date.now();
+    const started = now - 4000;
+    const blocked = makeActivity({
+      started_at_ms: started,
+      status: 'blocked',
+      header: { title_kind: 'WaitingApproval', title_source: 'Status', step_count: 1 },
+      blocks: [makeBlock({ id: 'perm:1', kind: 'permission', status: 'blocked' })],
+    });
+    const { rerender } = render(<TurnActivityView activity={blocked} />);
+    expect(screen.getByTestId('turn-activity-title').textContent).toBe('Waiting for approval');
+    expect(screen.queryByTestId('turn-activity-elapsed')).not.toBeInTheDocument();
+
+    // Permission approved -> backend pushes done + CompletedSteps (elapsed 4s < 5s).
+    rerender(
+      <TurnActivityView
+        activity={{
+          ...blocked,
+          status: 'done',
+          ended_at_ms: now,
+          header: { title_kind: 'CompletedSteps', title_source: 'Completed', step_count: 2 },
+          blocks: [makeBlock({ id: 'perm:1', kind: 'permission', status: 'done' })],
+        }}
+      />
+    );
+    expect(screen.getByTestId('turn-activity-title').textContent).toBe('2 steps');
+    expect(screen.getByTestId('turn-activity-elapsed').textContent).toBe('4s');
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(screen.getByTestId('turn-activity-elapsed').textContent).toBe('4s');
+  });
+
+  it('switches from blocked to denied, shows Denied and the terminal duration, and stops', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-16T10:00:00.000Z'));
+    const now = Date.now();
+    const blocked = makeActivity({
+      started_at_ms: now - 3000,
+      status: 'blocked',
+      header: { title_kind: 'WaitingApproval', title_source: 'Status', step_count: 1 },
+      blocks: [makeBlock({ id: 'perm:1', kind: 'permission', status: 'blocked' })],
+    });
+    const { rerender } = render(<TurnActivityView activity={blocked} />);
+    expect(screen.getByTestId('turn-activity-title').textContent).toBe('Waiting for approval');
+
+    rerender(
+      <TurnActivityView
+        activity={{
+          ...blocked,
+          status: 'denied',
+          ended_at_ms: now,
+          header: {
+            title_kind: 'Denied',
+            title_source: 'Status',
+            step_count: 1,
+            counts: { denied: 1 },
+          },
+          blocks: [makeBlock({ id: 'perm:1', kind: 'permission', status: 'denied' })],
+        }}
+      />
+    );
+    expect(screen.getByTestId('turn-activity-title').textContent).toBe('Denied');
+    expect(screen.getByTestId('turn-activity-count-denied').textContent).toBe('1 denied');
+    expect(screen.getByTestId('turn-activity-elapsed').textContent).toBe('3s');
+    expect(screen.queryByTestId('turn-activity-panel')).not.toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(screen.getByTestId('turn-activity-elapsed').textContent).toBe('3s');
+  });
+});

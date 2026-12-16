@@ -14,6 +14,7 @@ import {
   headerView,
   isNewerRevision,
   isPlanCoveredByActivity,
+  isTerminalStatus,
   normalizeTurnActivity,
   upsertTurnActivity,
   type TurnActivity,
@@ -426,5 +427,55 @@ describe('M5 plan coverage by activity', () => {
     expect(isPlanCoveredByActivity([planActivity], { id: 'plan:other', content: { turn_id: 'turn-9' } })).toBe(false);
     expect(isPlanCoveredByActivity([makeActivity()], { id: 'plan:turn-1', content: {} })).toBe(false);
     expect(isPlanCoveredByActivity([], { id: 'plan:turn-1', content: {} })).toBe(false);
+  });
+});
+
+describe('R1 blocked is non-terminal and never shows a frozen 0s clock', () => {
+  it('treats only done/failed/denied/stopped as terminal', () => {
+    expect(isTerminalStatus('running')).toBe(false);
+    expect(isTerminalStatus('blocked')).toBe(false);
+    expect(isTerminalStatus('done')).toBe(true);
+    expect(isTerminalStatus('failed')).toBe(true);
+    expect(isTerminalStatus('denied')).toBe(true);
+    expect(isTerminalStatus('stopped')).toBe(true);
+  });
+
+  it('keeps timing a blocked activity from started_at_ms and ignores a stale header.elapsed_ms', () => {
+    const blocked = makeActivity({
+      started_at_ms: 1000,
+      status: 'blocked',
+      ended_at_ms: undefined,
+      header: { title_kind: 'WaitingApproval', step_count: 1, elapsed_ms: 0 },
+    });
+    expect(elapsedMs(blocked, 1000)).toBe(0);
+    expect(elapsedMs(blocked, 4000)).toBe(3000);
+    expect(elapsedMs(blocked, 6000)).toBe(5000);
+    expect(elapsedMs(makeActivity({ started_at_ms: 5000, status: 'blocked' }), 1000)).toBe(0);
+  });
+
+  it('forces WaitingApproval in headerView while status is blocked', () => {
+    const staleCompleted = headerView(
+      {
+        title_kind: 'CompletedSteps',
+        title_source: 'Completed',
+        step_count: 3,
+        counts: { failed: 1 },
+        title_text: 'stale',
+      },
+      t,
+      { status: 'blocked' }
+    );
+    expect(staleCompleted.titleKind).toBe('WaitingApproval');
+    expect(staleCompleted.text).toBe('Waiting for approval');
+    expect(staleCompleted.waitingApproval).toBe(true);
+    expect(staleCompleted.verbatim).toBe(false);
+
+    const staleWorkedFor = headerView({ title_kind: 'WorkedFor', title_source: 'Completed', step_count: 0 }, t, {
+      status: 'blocked',
+      elapsedMs: 9000,
+    });
+    expect(staleWorkedFor.text).toBe('Waiting for approval');
+    // Non-blocked statuses keep the completed title kinds.
+    expect(headerView({ title_kind: 'CompletedSteps', step_count: 2 }, t, { status: 'done' }).text).toBe('2 steps');
   });
 });
