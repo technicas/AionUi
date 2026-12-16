@@ -1,6 +1,6 @@
 # Turn Activity：统一活动头与实时分步列表（REQ-037）
 
-关联：REQ-037（见 [ISSUES.md](../ISSUES.md#req-037)）；设计依据 P5-792 只读设计（`%TEMP%\turn-activity-design\report.md`，2026-12-16）与 Lead 确认的 10 个拍板点（见 §1.2）；参考 P5-787/P5-786 Claude Desktop 静态分析。**状态：open（文档先行，待实施；用户已批准「服务端单一折叠器」最优方案，非前端拼装）；版本口径「需含新提交的新包；fork.43 不含」；不提前占版本号**。基线：AionCore 迁移最新 `045_channel_processed_messages.sql`（下一个 `046`）、AionUi HEAD `723b0ed3f`（2026-12-16）；13 locale 清单 `zh-CN/en-US/ja-JP/zh-TW/ko-KR/tr-TR/ru-RU/uk-UA/pt-BR/de-DE/es-ES/fr-FR/fa-IR`。
+关联：REQ-037（见 [ISSUES.md](../ISSUES.md#req-037)）；设计依据 P5-792 只读设计（`%TEMP%\turn-activity-design\report.md`，2026-12-16）与 Lead 确认的 10 个拍板点（见 §1.2）；参考 P5-787/P5-786 Claude Desktop 静态分析。**状态：open（文档先行，待实施；用户已批准「服务端单一折叠器」最优方案，非前端拼装）；版本口径「需含新提交的新包；fork.44 不含（未实施）」；待实施**。基线：AionCore 迁移最新 `045_channel_processed_messages.sql`（下一个 `046`）、AionUi HEAD `723b0ed3f`（2026-12-16）；13 locale 清单 `zh-CN/en-US/ja-JP/zh-TW/ko-KR/tr-TR/ru-RU/uk-UA/pt-BR/de-DE/es-ES/fr-FR/fa-IR`。
 
 ## 1. 背景、目标与拍板点
 
@@ -224,5 +224,5 @@ CREATE INDEX IF NOT EXISTS idx_turn_activities_conv_started
 
 ## 14. 验收标准与关联
 
-- 验收：1) 新 turn 显示统一活动头且标题符合优先级、完成态正确；2) 展开列表覆盖全部块类型与跨后端派生；3) 旧历史/关开关无回归；4) WS 节流/序号/重连/多会话正确；5) 迁移 046/持久化/清理/崩溃恢复正确；6) 隐私无新增泄漏；7) 13 locale/无障碍/性能达标；8) 定向/全量门禁与 MT-128 通过；9) 版本口径「需含新提交的新包；fork.43 不含」。
+- 验收：1) 新 turn 显示统一活动头且标题符合优先级、完成态正确；2) 展开列表覆盖全部块类型与跨后端派生；3) 旧历史/关开关无回归；4) WS 节流/序号/重连/多会话正确；5) 迁移 046/持久化/清理/崩溃恢复正确；6) 隐私无新增泄漏；7) 13 locale/无障碍/性能达标；8) 定向/全量门禁与 MT-128 通过；9) 版本口径「需含新提交的新包；fork.44 不含（未实施）」。
 - 关联：`ISSUES.md` REQ-037；`MANUAL-TESTS.md` MT-128；REQ-035（`ToolStepLabel`/`progress` 复用，[tool-step-labels.md](./tool-step-labels.md)）；BUG-152（渠道/通知无关，旁路不改出站）；REQ-034（隐藏 consult 回合不显示）；P5-787/P5-786（Claude Desktop 参考）。
