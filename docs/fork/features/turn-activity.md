@@ -129,6 +129,7 @@ pub struct TurnActivity {
 3. **Claude 能力矩阵**改为「思考/工具 label 已有；无原生 tool summary/tool_progress」；其他后端派生不变（见 §6）。
 4. **测试/Fixture 更新**：移除对三类帧的必需 fixture；可用真实捕获的 `thinking_tokens`/`task_started`/`task_notification` 脱敏 shape 作参考（`fixture-shape.md`）；阶段 1 验收仍可完成统一活动头/分步列表（标题派生自 thinking/工具标签）。
 5. **未验证项**：如要原生 summary/tool*progress 支持，需用户在真实 Anthropic 模型环境按同命令复测（§13）；源码现状 `claude.rs:852 parse_stream_event` 仅处理 `text_delta`/`thinking_delta`，`* => Vec::new()`，未知顶层帧落 `AdapterSpecific`，本修订不改这些既有路径；`session_agent.rs` translate 也无需新增三类变体。
+6. **权限决议事件补充（P5-810）**：抓帧只覆盖思考/工具三类帧；权限侧 `SessionEvent::PermissionResolved` 已由 `claude_conn.rs`/`acp_conn.rs` 生产（当前仅 `request_id`+`kind`，无 allow/deny），被 `session_agent.rs` `translate_event` 丢弃；阶段 1 权限闭环接线口径见 §3.2/§4/§13（含后端能力与阶段 2 回落清单）。
 
 ## 6. 后端能力矩阵
 
@@ -139,6 +140,8 @@ pub struct TurnActivity {
 | aionrs          | `Thinking`（无 subject/duration）、`ToolCall`（原生 name、无 label/progress）、`ToolResult`                                                                                                                                                                                                   | thinking/tool_call/text_note/status/error                                        | thinking 首行 → 工具原名（不译）                                |
 | ACP lane        | `AgentThoughtChunk`→`Thinking`、`AcpToolCall`（title/kind/content/locations）、`Plan`、`Permission`/`Ask`                                                                                                                                                                                     | thinking/acp tool_call/plan/permission/status/error                              | ACP tool `title`（第三方文本不译）或 thinking 首行              |
 | Antigravity     | `ToolCall`/`Result`（无 `ThoughtDelta`）                                                                                                                                                                                                                                                      | tool_call/status/error（无 thinking 块）                                         | 最近工具名/display name                                         |
+
+权限决议能力（P5-810 口径）：Claude 直连与 ACP 已有 `SessionEvent::PermissionResolved` 生产者（需补 allow/deny 决议字段并接入 translate → `AgentStreamEvent` → `StreamRelay`/tracker `resolve_permission`）；codex/aionrs/antigravity 是否存在显式权限决议事件**未验证**，阶段 1 无法生产者回落阶段 2，期间未决权限保持 `blocked` 至终态、不误标 `done`。
 
 ## 7. 持久化与历史 API
 
