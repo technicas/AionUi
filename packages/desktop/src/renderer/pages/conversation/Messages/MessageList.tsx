@@ -6,6 +6,9 @@
 
 import type { IConversationArtifact } from '@/common/adapter/ipcBridge';
 import type { IMessageAcpToolCall, IMessageToolCall, IMessageToolGroup, TMessage } from '@/common/chat/chatLib';
+import type { TurnActivity } from '@/common/chat/turnActivity';
+import { coveredLegacyMessageIds } from '@/common/chat/turnActivity';
+import { useSessionDisplayMode, resolveSessionDisplayMode } from '@/renderer/hooks/chat/useSessionDisplayMode';
 import { useConversationContextSafe } from '@/renderer/hooks/context/ConversationContext';
 import { useConversationRuntimeView } from '@/renderer/pages/conversation/runtime/useConversationRuntimeView';
 import { getChatSurfaceWidthClass } from '@/renderer/pages/conversation/utils/chatSurfaceWidth';
@@ -37,6 +40,8 @@ import {
   useMessageListLoading,
   useMessagePaginationState,
 } from './hooks';
+import { useTurnActivities } from './hooks/useTurnActivities';
+import TurnActivityView from './components/TurnActivity/TurnActivityView';
 import MessageAgentStatus from './components/MessageAgentStatus';
 import MessageTips from './components/MessageTips';
 import MessageToolCall from './components/MessageToolCall';
@@ -60,7 +65,8 @@ type IMessageVO =
       messages: Array<IMessageToolGroup | IMessageAcpToolCall | IMessageToolCall>;
       sourceMessageIds: string[];
       created_at: number;
-    };
+    }
+  | { type: 'turn_activity'; id: string; activity: TurnActivity; created_at: number };
 type IArtifactVO = { type: 'artifact'; id: string; artifact: IConversationArtifact; created_at: number };
 type IProcessedItem = IMessageVO | IArtifactVO;
 
@@ -356,6 +362,11 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
   const scrollerElementRef = useRef<HTMLDivElement | null>(null);
   const contentElementRef = useRef<HTMLDivElement | null>(null);
 
+  const [sessionDisplayMode] = useSessionDisplayMode();
+  const activityMode = resolveSessionDisplayMode(sessionDisplayMode) === 'activity';
+  const conversationId = conversationContext?.conversation_id;
+  const { activities: turnActivityMap } = useTurnActivities(conversationId, { enabled: activityMode });
+
   // Pre-process message list to group tool outputs into summary cards
   const processedList = useMemo(() => {
     const result: Array<IMessageVO> = [];
@@ -404,8 +415,57 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
       result.push(message);
     };
 
+    const activityList = activityMode ? Object.values(turnActivityMap) : [];
+    const coveredIds = new Set<string>();
+    const activitiesByAnchor = new Map<string, TurnActivity[]>();
+    const unplacedActivities: TurnActivity[] = [];
+    if (activityList.length > 0) {
+      const messageIds = new Set(list.map((message) => message.id));
+      for (const activity of activityList) {
+        const covered = coveredLegacyMessageIds(activity, list);
+        for (const id of covered) coveredIds.add(id);
+        let anchorId: string | undefined;
+        for (const message of list) {
+          if (covered.has(message.id)) {
+            anchorId = message.id;
+            break;
+          }
+        }
+        if (!anchorId && activity.assistant_msg_id && messageIds.has(activity.assistant_msg_id)) {
+          anchorId = activity.assistant_msg_id;
+        }
+        if (!anchorId) {
+          const match = list.find(
+            (message) => message.backend_turn_id === activity.turn_id || message.msg_id === activity.turn_id
+          );
+          if (match) anchorId = match.id;
+        }
+        if (anchorId) {
+          const bucket = activitiesByAnchor.get(anchorId) ?? [];
+          bucket.push(activity);
+          activitiesByAnchor.set(anchorId, bucket);
+        } else {
+          unplacedActivities.push(activity);
+        }
+      }
+    }
+    const createActivityItem = (activity: TurnActivity, createdAt: number): IMessageVO => ({
+      type: 'turn_activity',
+      id: `turn-activity:${activity.turn_id}`,
+      activity,
+      created_at: createdAt,
+    });
+
     for (let i = 0, len = list.length; i < len; i++) {
       const message = list[i];
+      const anchoredActivities = activityMode ? activitiesByAnchor.get(message.id) : undefined;
+      if (anchoredActivities) {
+        for (const activity of anchoredActivities) {
+          result.push(createActivityItem(activity, message.created_at ?? activity.started_at_ms));
+        }
+      }
+      // Activity-summary mode hides only the legacy rows covered by this turn's snapshot.
+      if (activityMode && coveredIds.has(message.id)) continue;
       // Skip hidden and available_commands messages
       if (message.hidden) continue;
       if (message.type === 'available_commands') continue;
@@ -445,6 +505,9 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
       }
       pushStandaloneMessage(message);
     }
+    for (const activity of unplacedActivities) {
+      result.push(createActivityItem(activity, activity.started_at_ms));
+    }
     const visibleArtifacts = artifacts
       .filter((artifact) => {
         if (artifact.kind === 'cron_trigger') return artifact.status === 'active';
@@ -461,7 +524,7 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
     return [...result, ...visibleArtifacts].toSorted(
       (a, b) => getProcessedItemCreatedAt(a) - getProcessedItemCreatedAt(b)
     );
-  }, [artifacts, list]);
+  }, [activityMode, artifacts, list, turnActivityMap]);
 
   // An AI reply can be split into several messages (thinking / multiple text /
   // tool blocks). The hover copy + timestamp row should appear once per turn,
@@ -485,7 +548,10 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
       const item = processedList[i];
       if (
         'type' in item &&
-        (item.type === 'file_summary' || item.type === 'tool_summary' || item.type === 'artifact')
+        (item.type === 'file_summary' ||
+          item.type === 'tool_summary' ||
+          item.type === 'artifact' ||
+          item.type === 'turn_activity')
       ) {
         continue;
       }
@@ -504,7 +570,10 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
     for (const item of processedList) {
       if (
         'type' in item &&
-        (item.type === 'file_summary' || item.type === 'tool_summary' || item.type === 'artifact')
+        (item.type === 'file_summary' ||
+          item.type === 'tool_summary' ||
+          item.type === 'artifact' ||
+          item.type === 'turn_activity')
       ) {
         continue;
       }
@@ -681,6 +750,20 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
 
   const renderItem = (_index: number, item: (typeof processedList)[0]) => {
     const highlighted = matchesTargetMessage(item, highlightedMessageId);
+    if ('type' in item && item.type === 'turn_activity') {
+      return (
+        <div
+          key={item.id}
+          id={`message-${getProcessedItemAnchorId(item)}`}
+          data-testid='turn-activity-item'
+          data-turn-id={item.activity.turn_id}
+          className={`${rowWidthClass} min-w-0 message-item px-8px m-t-10px`}
+          style={highlighted ? highlightStyle : undefined}
+        >
+          <TurnActivityView activity={item.activity} messages={list} conversationId={conversationId} />
+        </div>
+      );
+    }
     if ('type' in item && item.type === 'artifact') {
       return (
         <div

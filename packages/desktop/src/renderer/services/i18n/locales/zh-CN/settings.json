@@ -1447,5 +1447,9 @@
   "chatSendKeyCtrlEnter": "Ctrl/Cmd+Enter 发送",
   "crossSessionMessageDisabledBanner": "跨会话消息已关闭，输入框的 @@ 会话提及不可用。",
   "crossSessionMessageResume": "重新开启",
-  "crossSessionMessageUpdateFailed": "跨会话消息设置更新失败"
+  "crossSessionMessageUpdateFailed": "跨会话消息设置更新失败",
+  "sessionDisplayMode": "会话展示模式",
+  "sessionDisplayModeDesc": "经典模式保持现有的思考卡、工具步骤卡与计划块；活动摘要模式使用统一活动头和可展开分步列表。切换立即生效并会被记住。",
+  "sessionDisplayModeClassic": "经典（默认）",
+  "sessionDisplayModeActivity": "活动摘要"
 }

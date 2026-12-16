@@ -13,6 +13,7 @@ import LanguageSwitcher from '@/renderer/components/settings/LanguageSwitcher';
 import { useCrossSessionMessageEnabled } from '@/renderer/hooks/chat/useCrossSessionMessageEnabled';
 import { normalizeChatSendKey, useChatSendKey } from '@/renderer/hooks/chat/useChatSendKey';
 import { normalizeChatSendMode, useChatSendMode } from '@/renderer/hooks/chat/useChatSendMode';
+import { normalizeSessionDisplayMode, useSessionDisplayMode } from '@/renderer/hooks/chat/useSessionDisplayMode';
 import {
   normalizeTeamParallelColumns,
   TEAM_PARALLEL_COLUMN_OPTIONS,
@@ -65,6 +66,7 @@ const SystemModalContent: React.FC = () => {
   const [teamParallelColumns, setTeamParallelColumns] = useTeamParallelColumns();
   const [chatSendMode, setChatSendMode] = useChatSendMode();
   const [chatSendKey, setChatSendKey] = useChatSendKey();
+  const [sessionDisplayMode, setSessionDisplayMode] = useSessionDisplayMode();
   const [gpuStatus, setGpuStatus] = useState<IGpuStatus | null>(null);
   const [notificationEnabled, setNotificationEnabled] = useState(true);
   const [cronNotificationEnabled, setCronNotificationEnabled] = useState(false);
@@ -495,6 +497,22 @@ const SystemModalContent: React.FC = () => {
           options={[
             { label: t('settings.chatSendModeQueue'), value: 'queue' },
             { label: t('settings.chatSendModeImmediate'), value: 'immediate' },
+          ]}
+        />
+      ),
+    },
+    {
+      key: 'sessionDisplayMode',
+      label: t('settings.sessionDisplayMode'),
+      description: t('settings.sessionDisplayModeDesc'),
+      component: (
+        <Select
+          value={sessionDisplayMode}
+          onChange={(value) => setSessionDisplayMode(normalizeSessionDisplayMode(value))}
+          style={{ width: 180 }}
+          options={[
+            { label: t('settings.sessionDisplayModeClassic'), value: 'classic' },
+            { label: t('settings.sessionDisplayModeActivity'), value: 'activity' },
           ]}
         />
       ),

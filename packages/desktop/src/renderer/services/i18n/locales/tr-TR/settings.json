@@ -1431,5 +1431,9 @@
   "chatSendModeImmediate": "Mevcut tura ekle",
   "crossSessionMessageDisabledBanner": "Sohbetler arası mesajlar kapalı, @@ sohbet etiketi kullanılamıyor.",
   "crossSessionMessageResume": "Yeniden aç",
-  "crossSessionMessageUpdateFailed": "Sohbetler arası mesaj ayarı güncellenemedi"
+  "crossSessionMessageUpdateFailed": "Sohbetler arası mesaj ayarı güncellenemedi",
+  "sessionDisplayMode": "Conversation display mode",
+  "sessionDisplayModeDesc": "Classic keeps the existing thinking cards, tool steps and plans. Activity summary shows a unified activity header and expandable step list. Switching takes effect immediately and is remembered.",
+  "sessionDisplayModeClassic": "Classic (default)",
+  "sessionDisplayModeActivity": "Activity summary"
 }

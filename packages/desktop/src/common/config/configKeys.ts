@@ -44,6 +44,8 @@ export type ConfigKeyMap = {
    * Touch-first devices ignore this and keep Enter as a newline.
    */
   'chat.sendKey': 'enter' | 'ctrlEnter' | undefined;
+  /** REQ-037: conversation stream presentation — classic (default) or activity summary. */
+  'chat.sessionDisplayMode': 'classic' | 'activity' | undefined;
   'skillsMarket.enabled': boolean | undefined;
   'pet.enabled': boolean | undefined;
   'pet.size': number | undefined;

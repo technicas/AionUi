@@ -1433,5 +1433,9 @@
   "chatSendModeImmediate": "現在のターンに挿入",
   "crossSessionMessageDisabledBanner": "会話間メッセージはオフです。入力欄の @@ 会話メンションは使用できません。",
   "crossSessionMessageResume": "再度オンにする",
-  "crossSessionMessageUpdateFailed": "会話間メッセージ設定の更新に失敗しました"
+  "crossSessionMessageUpdateFailed": "会話間メッセージ設定の更新に失敗しました",
+  "sessionDisplayMode": "Conversation display mode",
+  "sessionDisplayModeDesc": "Classic keeps the existing thinking cards, tool steps and plans. Activity summary shows a unified activity header and expandable step list. Switching takes effect immediately and is remembered.",
+  "sessionDisplayModeClassic": "Classic (default)",
+  "sessionDisplayModeActivity": "Activity summary"
 }

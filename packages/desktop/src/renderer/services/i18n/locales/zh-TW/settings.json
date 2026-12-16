@@ -1433,5 +1433,9 @@
   "chatSendModeImmediate": "立即插入目前回合",
   "crossSessionMessageDisabledBanner": "跨對話訊息已關閉，輸入框的 @@ 對話提及不可用。",
   "crossSessionMessageResume": "重新開啟",
-  "crossSessionMessageUpdateFailed": "跨對話訊息設定更新失敗"
+  "crossSessionMessageUpdateFailed": "跨對話訊息設定更新失敗",
+  "sessionDisplayMode": "會話展示模式",
+  "sessionDisplayModeDesc": "經典模式保持現有的思考卡、工具步驟卡與計畫區塊；活動摘要模式使用統一活動頭和可展開分步列表。切換立即生效並會被記住。",
+  "sessionDisplayModeClassic": "經典（預設）",
+  "sessionDisplayModeActivity": "活動摘要"
 }
