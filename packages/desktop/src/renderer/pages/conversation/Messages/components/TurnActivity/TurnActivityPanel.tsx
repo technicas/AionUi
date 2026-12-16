@@ -6,10 +6,11 @@
 
 import type { TurnActivity, TurnActivityBlock } from '@/common/chat/turnActivity';
 import { Button } from '@arco-design/web-react';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import TurnActivityRow from './TurnActivityRow';
 import type { TurnActivityMessageLike } from './TurnActivityRowDetail';
+import { TurnActivityScrollAnchorContext } from './TurnActivityScrollAnchorContext';
 import styles from './TurnActivity.module.css';
 
 type TurnActivityPanelProps = {
@@ -60,7 +61,9 @@ const initialWindowTop = (blockCount: number): number =>
 
 const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, activity, messages, conversationId }) => {
   const { t } = useTranslation();
+  const outerAnchorCapture = useContext(TurnActivityScrollAnchorContext);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const innerAnchorRef = useRef<{ element: HTMLElement; offsetTop: number } | null>(null);
   const pinnedRef = useRef(true);
   const previousSignatureRef = useRef<string>('');
   const [showNewSteps, setShowNewSteps] = useState(false);
@@ -139,6 +142,46 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
     });
   }, []);
 
+  const captureScrollAnchor = useCallback(
+    (element: HTMLElement | null) => {
+      const list = scrollRef.current;
+      if (element && list && blocks.length > WINDOWING_BLOCK_THRESHOLD) {
+        innerAnchorRef.current = {
+          element,
+          offsetTop: element.getBoundingClientRect().top - list.getBoundingClientRect().top,
+        };
+      } else {
+        innerAnchorRef.current = null;
+      }
+      outerAnchorCapture?.(element);
+    },
+    [blocks.length, outerAnchorCapture]
+  );
+
+  // Windowed (>200 blocks) inner list: after an expand/collapse layout change,
+  // keep the clicked row at the same viewport offset and sync the window
+  // scrollTop state so `computeActivityWindow` stays aligned.
+  useLayoutEffect(() => {
+    const anchor = innerAnchorRef.current;
+    const list = scrollRef.current;
+    if (!windowed || !anchor || !list) return;
+    if (list.isConnected && !anchor.element.isConnected) {
+      innerAnchorRef.current = null;
+      return;
+    }
+    const currentOffset = anchor.element.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    const drift = currentOffset - anchor.offsetTop;
+    if (Math.abs(drift) > 0.5) {
+      const nextTop = Math.max(0, list.scrollTop + drift);
+      if (nextTop !== list.scrollTop) {
+        list.scrollTop = nextTop;
+      }
+      const gap = list.scrollHeight - list.scrollTop - list.clientHeight;
+      pinnedRef.current = gap <= FOLLOW_BOTTOM_THRESHOLD_PX;
+      setScrollTop(list.scrollTop);
+    }
+  }, [expandedIds, windowed]);
+
   const { start, end } = useMemo(
     () => computeActivityWindow(blocks.length, scrollTop, viewportHeight),
     [blocks.length, scrollTop, viewportHeight]
@@ -177,29 +220,35 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
       data-testid='turn-activity-panel'
       data-turn-id={activity.turn_id}
     >
-      <div
-        ref={scrollRef}
-        className={`${styles.list} ${windowed ? styles.listWindowed : ''}`}
-        role='list'
-        aria-label={listLabel}
-        onScroll={handleScroll}
-        data-testid='turn-activity-list'
-        data-scroll-mode={windowed ? 'windowed' : 'natural'}
-        data-window-start={windowed ? start : undefined}
-        data-window-end={windowed ? end : undefined}
-      >
-        {topSpacer > 0 && (
-          <div aria-hidden='true' style={{ height: topSpacer, flex: 'none' }} data-testid='turn-activity-window-top' />
-        )}
-        {renderedRows}
-        {bottomSpacer > 0 && (
-          <div
-            aria-hidden='true'
-            style={{ height: bottomSpacer, flex: 'none' }}
-            data-testid='turn-activity-window-bottom'
-          />
-        )}
-      </div>
+      <TurnActivityScrollAnchorContext.Provider value={captureScrollAnchor}>
+        <div
+          ref={scrollRef}
+          className={`${styles.list} ${windowed ? styles.listWindowed : ''}`}
+          role='list'
+          aria-label={listLabel}
+          onScroll={handleScroll}
+          data-testid='turn-activity-list'
+          data-scroll-mode={windowed ? 'windowed' : 'natural'}
+          data-window-start={windowed ? start : undefined}
+          data-window-end={windowed ? end : undefined}
+        >
+          {topSpacer > 0 && (
+            <div
+              aria-hidden='true'
+              style={{ height: topSpacer, flex: 'none' }}
+              data-testid='turn-activity-window-top'
+            />
+          )}
+          {renderedRows}
+          {bottomSpacer > 0 && (
+            <div
+              aria-hidden='true'
+              style={{ height: bottomSpacer, flex: 'none' }}
+              data-testid='turn-activity-window-bottom'
+            />
+          )}
+        </div>
+      </TurnActivityScrollAnchorContext.Provider>
       {(showNewSteps || activity.truncated) && (
         <div className={styles.footer}>
           {showNewSteps ? (

@@ -31,9 +31,10 @@ import {
   Time,
   Tool,
 } from '@icon-park/react';
-import React, { useMemo, useState } from 'react';
+import React, { useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import TurnActivityRowDetail, { type TurnActivityMessageLike } from './TurnActivityRowDetail';
+import { TurnActivityScrollAnchorContext } from './TurnActivityScrollAnchorContext';
 import styles from './TurnActivity.module.css';
 
 type TurnActivityRowProps = {
@@ -203,6 +204,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
   onExpandedChange,
 }) => {
   const { t } = useTranslation();
+  const captureScrollAnchor = useContext(TurnActivityScrollAnchorContext);
   const [internalExpanded, setInternalExpanded] = useState(false);
   const expanded = controlledExpanded ?? internalExpanded;
   const setExpanded = (next: boolean) => {
@@ -246,7 +248,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
         : undefined;
 
   const toggleExpanded = () => setExpanded(!expanded);
-  const handleRowClick = () => {
+  const handleRowClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (!hasDetail) return;
     if (typeof window !== 'undefined' && typeof window.getSelection === 'function') {
       const selection = window.getSelection();
@@ -254,11 +256,13 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
         return;
       }
     }
+    captureScrollAnchor?.(event.currentTarget);
     toggleExpanded();
   };
   const handleRowKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
+      captureScrollAnchor?.(event.currentTarget);
       toggleExpanded();
     }
   };

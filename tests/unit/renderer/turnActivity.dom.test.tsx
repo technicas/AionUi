@@ -34,6 +34,7 @@ import TurnActivityPanel, {
   computeActivityWindow,
 } from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityPanel';
 import TurnActivityRowDetail from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityRowDetail';
+import { TurnActivityScrollAnchorContext } from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityScrollAnchorContext';
 
 const makeBlock = (overrides: Partial<TurnActivityBlock>): TurnActivityBlock => ({
   id: 'block-1',
@@ -1213,5 +1214,66 @@ describe('BUG-155 natural expansion without nested scrollbars', () => {
     expect(bigList.getAttribute('data-window-start')).toBeTruthy();
     expect(bigList.getAttribute('data-window-end')).toBeTruthy();
     big.unmount();
+  });
+});
+
+describe('BUG-156 anchored expand/collapse', () => {
+  it('reports the row header element before toggling via click and keyboard', () => {
+    const capture = vi.fn();
+    render(
+      <TurnActivityScrollAnchorContext.Provider value={capture}>
+        <TurnActivityView activity={makeActivity()} messages={[]} conversationId='conv-1' />
+      </TurnActivityScrollAnchorContext.Provider>
+    );
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const rowToggle = screen.getByTestId('turn-activity-row-toggle');
+
+    fireEvent.click(rowToggle);
+    expect(capture).toHaveBeenLastCalledWith(rowToggle);
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(rowToggle.getAttribute('aria-expanded')).toBe('true');
+
+    fireEvent.click(rowToggle);
+    expect(capture).toHaveBeenLastCalledWith(rowToggle);
+    expect(capture).toHaveBeenCalledTimes(2);
+    expect(rowToggle.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.keyDown(rowToggle, { key: 'Enter' });
+    expect(capture).toHaveBeenLastCalledWith(rowToggle);
+    expect(capture).toHaveBeenCalledTimes(3);
+    expect(rowToggle.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('compensates the windowed inner scroll list and keeps the window start aligned', () => {
+    const blocks = Array.from({ length: 201 }, (_, index) =>
+      makeBlock({
+        id: `anchor-${index}`,
+        seq: index + 1,
+        kind: 'status',
+        title_text: `anchor-row-${index}`,
+        description: `detail-${index}`,
+      })
+    );
+    render(<TurnActivityPanel id='panel-anchor' headerId='h-anchor' activity={makeActivity({ blocks })} />);
+    const list = screen.getByTestId('turn-activity-list');
+    expect(list.getAttribute('data-scroll-mode')).toBe('windowed');
+    Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 201 * 32 });
+    Object.defineProperty(list, 'clientHeight', { configurable: true, value: 360 });
+    list.scrollTop = 5000;
+    fireEvent.scroll(list);
+
+    const toggles = screen.getAllByTestId('turn-activity-row-toggle');
+    const targetToggle = toggles[Math.min(4, toggles.length - 1)];
+    let rectCalls = 0;
+    list.getBoundingClientRect = () => ({ top: 100 }) as DOMRect;
+    targetToggle.getBoundingClientRect = () => ({ top: rectCalls++ === 0 ? 200 : 260 }) as DOMRect;
+
+    fireEvent.click(targetToggle);
+
+    // Capture measured offset 100; post-expand layout offset 160 => drift +60.
+    expect(list.scrollTop).toBe(5060);
+    expect(list.getAttribute('data-window-start')).toBe(String(computeActivityWindow(201, 5060, 360).start));
+    expect(list.getAttribute('data-window-end')).toBe(String(computeActivityWindow(201, 5060, 360).end));
+    expect(screen.getAllByTestId('turn-activity-row-detail').length).toBeGreaterThan(0);
   });
 });

@@ -163,6 +163,7 @@
 | BUG-153 | 活动摘要面板 UI 太丑：圆点+单行文本+▸ 朴素列表，无表格列/图标/分隔/悬浮/状态徽标 | 行实现为 flex 竖排 + 8px 圆点，无 grid 列模板；无 block.kind/工具 label 图标与状态语义；CSS 无行分隔/hover/卡片边框/树形连接线；头部裸行无层次（`TurnActivityRow.tsx`/`TurnActivity.module.css`） | 前端（TurnActivity 视觉层） | fixed（单测验证，待真机 MT-129；fork.45 不含） | [./bugs/BUG-153.md](./bugs/BUG-153.md) |
 | BUG-154 | 活动摘要行只能点右侧箭头展开，点击文字/整行无反应 | 仅 `hasDetail` 时的箭头 `<Button>` 挂 `onClick`；`rowTitle` 为普通 span、无整行点击/role/tabIndex/键盘处理（`TurnActivityRow.tsx:124-205`） | 前端（TurnActivity 交互） | fixed（单测验证，待真机 MT-130；fork.45 不含） | [./bugs/BUG-154.md](./bugs/BUG-154.md) |
 | BUG-155 | 活动摘要面板展开后出现内部滚动条、下方消息像被遮盖：嵌套限高滚动裁切 | `TurnActivity.module.css` fork.45 基线 `.list`(116-123) `max-height:360px;overflow-y:auto`、`.detail`(170-182) `max-height:240px;overflow:auto`、`.toolDetailContent`(246-257) `max-height:200px;overflow:auto` 三层嵌套滚动；`.virtualizedRow` 估算高度与展开高行不一致 | 前端（TurnActivity 布局/滚动） | fixed（单测/DOM 验证，待真机 MT-131；fork.45 不含） | [./bugs/BUG-155.md](./bugs/BUG-155.md) |
+| BUG-156 | 活动行展开时消息列表跳到底部、被点击行向上跑出视野（长详情只看最后几行） | `useAutoScroll.ts:178-190` ResizeObserver 观察 `contentEl`，内容增高即 `scheduleAutoFollow()`；`userScrolledRef` 未因点击行设为 true（`handlePointerDown` 只设 `userInputActiveRef`，`:174-176`），`:97-113` 在底部 gap>2 时 `scrollToBottom('auto')`（`:82-95`）；`MessageList.tsx:846` `overflow-anchor:none`；`TurnActivityRow.tsx:248-258` 切换展开无锚定 | 前端（消息列表滚动/TurnActivity） | fixed（单测/DOM 验证，待真机 MT-132；fork.45 不含） | [./bugs/BUG-156.md](./bugs/BUG-156.md) |
 
 ## 说明
 

@@ -19,6 +19,21 @@ import type { TMessage } from '@/common/chat/chatLib';
 const PROGRAMMATIC_SCROLL_GUARD_MS = 150;
 const AT_BOTTOM_THRESHOLD_PX = 100;
 const FOLLOW_BOTTOM_THRESHOLD_PX = 4;
+const ANCHOR_SETTLE_MS = 1500;
+
+export interface ScrollAnchorState {
+  element: HTMLElement;
+  offsetTop: number;
+}
+
+export const measureScrollAnchorOffset = (element: HTMLElement, scroller: HTMLElement): number =>
+  element.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+
+export const computeScrollAnchorDrift = (
+  anchor: ScrollAnchorState,
+  element: HTMLElement,
+  scroller: HTMLElement
+): number => measureScrollAnchorOffset(element, scroller) - anchor.offsetTop;
 
 interface UseAutoScrollOptions {
   messages: TMessage[];
@@ -36,6 +51,7 @@ interface UseAutoScrollReturn {
   handleScroll: (e: React.UIEvent<HTMLDivElement>) => void;
   handleWheel: (e: React.WheelEvent<HTMLDivElement>) => void;
   handlePointerDown: () => void;
+  beginScrollAnchor: (element: HTMLElement | null) => void;
   showScrollButton: boolean;
   scrollToBottom: (behavior?: ScrollBehavior) => void;
   scrollElementIntoView: (element: HTMLElement | null, options?: ScrollElementIntoViewOptions) => void;
@@ -59,10 +75,75 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
   const initialScrollDoneRef = useRef(false);
   const pendingAutoFollowFrameRef = useRef<number | null>(null);
   const userInputActiveRef = useRef(false);
+  const scrollAnchorRef = useRef<ScrollAnchorState | null>(null);
+  const anchorReleaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const markProgrammaticScroll = useCallback(() => {
     lastProgrammaticScrollTimeRef.current = Date.now();
   }, []);
+
+  const clearAnchorReleaseTimer = useCallback(() => {
+    if (anchorReleaseTimerRef.current !== null) {
+      clearTimeout(anchorReleaseTimerRef.current);
+      anchorReleaseTimerRef.current = null;
+    }
+  }, []);
+
+  const releaseScrollAnchor = useCallback(() => {
+    scrollAnchorRef.current = null;
+    clearAnchorReleaseTimer();
+  }, [clearAnchorReleaseTimer]);
+
+  const refreshAnchorReleaseTimer = useCallback(() => {
+    clearAnchorReleaseTimer();
+    anchorReleaseTimerRef.current = setTimeout(() => {
+      scrollAnchorRef.current = null;
+      anchorReleaseTimerRef.current = null;
+    }, ANCHOR_SETTLE_MS);
+  }, [clearAnchorReleaseTimer]);
+
+  /**
+   * Keeps the anchored row at its captured viewport offset while content
+   * height changes (expand/collapse, async detail load) without auto-following
+   * to the bottom. Returns true when the resize belonged to an anchored gesture.
+   */
+  const maintainScrollAnchor = useCallback(
+    (scroller: HTMLDivElement) => {
+      const anchor = scrollAnchorRef.current;
+      if (!anchor) return false;
+      if (scroller.isConnected && !anchor.element.isConnected) {
+        releaseScrollAnchor();
+        return true;
+      }
+      const drift = computeScrollAnchorDrift(anchor, anchor.element, scroller);
+      if (Math.abs(drift) > 0.5) {
+        const nextTop = Math.max(0, scroller.scrollTop + drift);
+        if (nextTop !== scroller.scrollTop) {
+          scroller.scrollTop = nextTop;
+        }
+        lastScrollTopRef.current = scroller.scrollTop;
+        markProgrammaticScroll();
+      }
+      return true;
+    },
+    [markProgrammaticScroll, releaseScrollAnchor]
+  );
+
+  const beginScrollAnchor = useCallback(
+    (element: HTMLElement | null) => {
+      if (!scrollerEl || !element) return;
+      if (pendingAutoFollowFrameRef.current !== null) {
+        cancelAnimationFrame(pendingAutoFollowFrameRef.current);
+        pendingAutoFollowFrameRef.current = null;
+      }
+      scrollAnchorRef.current = {
+        element,
+        offsetTop: measureScrollAnchorOffset(element, scrollerEl),
+      };
+      refreshAnchorReleaseTimer();
+    },
+    [refreshAnchorReleaseTimer, scrollerEl]
+  );
 
   const updateBottomState = useCallback((element: HTMLDivElement) => {
     const bottomGap = getBottomGap(element);
@@ -83,6 +164,7 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
     (behavior: ScrollBehavior = 'smooth') => {
       if (itemCount <= 0 || !scrollerEl) return;
 
+      releaseScrollAnchor();
       markProgrammaticScroll();
       scrollerEl.scrollTo({
         top: scrollerEl.scrollHeight - scrollerEl.clientHeight,
@@ -91,7 +173,7 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
       userScrolledRef.current = false;
       setShowScrollButton(false);
     },
-    [itemCount, markProgrammaticScroll, scrollerEl]
+    [itemCount, markProgrammaticScroll, releaseScrollAnchor, scrollerEl]
   );
 
   const scheduleAutoFollow = useCallback(() => {
@@ -124,6 +206,7 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
     (element: HTMLElement | null, options?: ScrollElementIntoViewOptions) => {
       if (!element) return;
 
+      releaseScrollAnchor();
       userScrolledRef.current = false;
       setShowScrollButton(false);
       markProgrammaticScroll();
@@ -133,7 +216,7 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
         inline: 'nearest',
       });
     },
-    [markProgrammaticScroll]
+    [markProgrammaticScroll, releaseScrollAnchor]
   );
 
   const handleScroll = useCallback(
@@ -151,6 +234,7 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
         (userInputActiveRef.current || timeSinceGuard >= PROGRAMMATIC_SCROLL_GUARD_MS)
       ) {
         userScrolledRef.current = true;
+        releaseScrollAnchor();
       }
 
       if (pinnedToBottom) {
@@ -162,14 +246,18 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
       lastScrollTopRef.current = currentScrollTop;
       updateBottomState(target);
     },
-    [updateBottomState]
+    [releaseScrollAnchor, updateBottomState]
   );
 
-  const handleWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
-    if (Math.abs(e.deltaY) > 0 || Math.abs(e.deltaX) > 0) {
-      userInputActiveRef.current = true;
-    }
-  }, []);
+  const handleWheel = useCallback(
+    (e: React.WheelEvent<HTMLDivElement>) => {
+      if (Math.abs(e.deltaY) > 0 || Math.abs(e.deltaX) > 0) {
+        userInputActiveRef.current = true;
+        releaseScrollAnchor();
+      }
+    },
+    [releaseScrollAnchor]
+  );
 
   const handlePointerDown = useCallback(() => {
     userInputActiveRef.current = true;
@@ -179,6 +267,11 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
     if (!scrollerEl || !contentEl) return;
 
     const observer = new ResizeObserver(() => {
+      if (maintainScrollAnchor(scrollerEl)) {
+        if (scrollAnchorRef.current) refreshAnchorReleaseTimer();
+        updateBottomState(scrollerEl);
+        return;
+      }
       scheduleAutoFollow();
       updateBottomState(scrollerEl);
     });
@@ -187,7 +280,7 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
     observer.observe(contentEl);
 
     return () => observer.disconnect();
-  }, [contentEl, scheduleAutoFollow, scrollerEl, updateBottomState]);
+  }, [contentEl, maintainScrollAnchor, refreshAnchorReleaseTimer, scheduleAutoFollow, scrollerEl, updateBottomState]);
 
   useEffect(() => {
     if (!scrollerEl || initialScrollDoneRef.current || itemCount === 0) return;
@@ -212,31 +305,35 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
 
     if (!isNewMessage) {
       if (isLastMessageUpdated) {
+        releaseScrollAnchor();
         scheduleAutoFollow();
       }
       return;
     }
 
     if (lastMessage?.position !== 'right') {
+      releaseScrollAnchor();
       scheduleAutoFollow();
       return;
     }
 
+    releaseScrollAnchor();
     userScrolledRef.current = false;
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         scrollToBottom('auto');
       });
     });
-  }, [messages, scheduleAutoFollow, scrollToBottom]);
+  }, [messages, releaseScrollAnchor, scheduleAutoFollow, scrollToBottom]);
 
   useEffect(() => {
     return () => {
       if (pendingAutoFollowFrameRef.current !== null) {
         cancelAnimationFrame(pendingAutoFollowFrameRef.current);
       }
+      clearAnchorReleaseTimer();
     };
-  }, []);
+  }, [clearAnchorReleaseTimer]);
 
   const hideScrollButton = useCallback(() => {
     userScrolledRef.current = false;
@@ -249,6 +346,7 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
     handleScroll,
     handleWheel,
     handlePointerDown,
+    beginScrollAnchor,
     showScrollButton,
     scrollToBottom,
     scrollElementIntoView,

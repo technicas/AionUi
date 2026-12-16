@@ -386,4 +386,182 @@ describe('useAutoScroll', () => {
       inline: 'nearest',
     });
   });
+
+  it('does not auto-follow to bottom when anchored content expands (BUG-156)', () => {
+    const scroller = createScroller({ scrollTop: 600 });
+    const content = createContent();
+    const row = document.createElement('div');
+    let rowContentTop = 840;
+    scroller.getBoundingClientRect = () => ({ top: 100 }) as DOMRect;
+    row.getBoundingClientRect = () => ({ top: rowContentTop - scroller.scrollTop }) as DOMRect;
+    const messages = [createLeftMessage('hello')];
+
+    const { result } = renderHook(() =>
+      useAutoScroll({
+        messages,
+        itemCount: 1,
+      })
+    );
+    attachElements(result, scroller, content);
+    act(() => {
+      vi.runAllTimers();
+    });
+    vi.mocked(scroller.scrollTo).mockClear();
+
+    act(() => {
+      result.current.beginScrollAnchor(row);
+    });
+    scroller.scrollHeight = 1600;
+    act(() => {
+      resizeObserverCallback?.([], {} as ResizeObserver);
+    });
+
+    expect(scroller.scrollTo).not.toHaveBeenCalled();
+    expect(scroller.scrollTop).toBe(600);
+    expect(result.current.showScrollButton).toBe(true);
+  });
+
+  it('compensates scrollTop by the anchored row drift across expand, async growth and collapse (BUG-156)', () => {
+    const scroller = createScroller({ scrollTop: 600 });
+    const content = createContent();
+    const row = document.createElement('div');
+    let rowContentTop = 840;
+    scroller.getBoundingClientRect = () => ({ top: 100 }) as DOMRect;
+    row.getBoundingClientRect = () => ({ top: rowContentTop - scroller.scrollTop }) as DOMRect;
+    const messages = [createLeftMessage('hello')];
+
+    const { result } = renderHook(() =>
+      useAutoScroll({
+        messages,
+        itemCount: 1,
+      })
+    );
+    attachElements(result, scroller, content);
+    act(() => {
+      vi.runAllTimers();
+    });
+    vi.mocked(scroller.scrollTo).mockClear();
+
+    act(() => {
+      result.current.beginScrollAnchor(row);
+    });
+
+    // Expand: row shifts down 60px relative to the scroller.
+    rowContentTop = 900;
+    scroller.scrollHeight = 1600;
+    act(() => {
+      resizeObserverCallback?.([], {} as ResizeObserver);
+    });
+    expect(scroller.scrollTop).toBe(660);
+
+    // Async detail load inside the interaction window: timer refreshes.
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    rowContentTop = 930;
+    scroller.scrollHeight = 1900;
+    act(() => {
+      resizeObserverCallback?.([], {} as ResizeObserver);
+    });
+    expect(scroller.scrollTop).toBe(690);
+
+    // Collapse: row shifts back up.
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    rowContentTop = 900;
+    scroller.scrollHeight = 1600;
+    act(() => {
+      resizeObserverCallback?.([], {} as ResizeObserver);
+    });
+    expect(scroller.scrollTop).toBe(660);
+    expect(scroller.scrollTo).not.toHaveBeenCalled();
+
+    // After the settle window the anchor releases and resize follow resumes.
+    act(() => {
+      vi.advanceTimersByTime(1600);
+    });
+    scroller.scrollHeight = 2200;
+    act(() => {
+      resizeObserverCallback?.([], {} as ResizeObserver);
+      vi.runAllTimers();
+    });
+    expect(scroller.scrollTo).toHaveBeenCalledWith({ top: 1800, behavior: 'auto' });
+  });
+
+  it('keeps streaming and newly appended message auto-follow while anchored (BUG-156)', () => {
+    const scroller = createScroller({ scrollTop: 600 });
+    const content = createContent();
+    const row = document.createElement('div');
+    scroller.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    row.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    const nextAssistantMessage = {
+      ...createLeftMessage('new assistant reply'),
+      id: 'left-message-2',
+      msg_id: 'left-message-2',
+      created_at: 2,
+    };
+    const { result, rerender } = renderHook(
+      ({ messages }) =>
+        useAutoScroll({
+          messages,
+          itemCount: messages.length,
+        }),
+      {
+        initialProps: {
+          messages: [createLeftMessage('hello')] as TMessage[],
+        },
+      }
+    );
+    attachElements(result, scroller, content);
+    act(() => {
+      vi.runAllTimers();
+    });
+    vi.mocked(scroller.scrollTo).mockClear();
+
+    act(() => {
+      result.current.beginScrollAnchor(row);
+    });
+    scroller.scrollHeight = 1500;
+    act(() => {
+      rerender({
+        messages: [createLeftMessage('hello'), nextAssistantMessage],
+      });
+    });
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(scroller.scrollTo).toHaveBeenCalledWith({ top: 1100, behavior: 'auto' });
+  });
+
+  it('releases the anchor when the user wheels, restoring resize follow (BUG-156)', () => {
+    const scroller = createScroller({ scrollTop: 600 });
+    const content = createContent();
+    const row = document.createElement('div');
+    scroller.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    row.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    const afterWheelMessages = [createLeftMessage('hello')];
+    const { result } = renderHook(() =>
+      useAutoScroll({
+        messages: afterWheelMessages,
+        itemCount: 1,
+      })
+    );
+    attachElements(result, scroller, content);
+    act(() => {
+      vi.runAllTimers();
+    });
+    vi.mocked(scroller.scrollTo).mockClear();
+
+    act(() => {
+      result.current.beginScrollAnchor(row);
+      result.current.handleWheel({ deltaX: 0, deltaY: -120 } as React.WheelEvent<HTMLDivElement>);
+    });
+    scroller.scrollHeight = 1500;
+    act(() => {
+      resizeObserverCallback?.([], {} as ResizeObserver);
+      vi.runAllTimers();
+    });
+    expect(scroller.scrollTo).toHaveBeenCalledWith({ top: 1100, behavior: 'auto' });
+  });
 });

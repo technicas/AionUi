@@ -42,6 +42,7 @@ import {
 } from './hooks';
 import { useTurnActivities } from './hooks/useTurnActivities';
 import TurnActivityView from './components/TurnActivity/TurnActivityView';
+import { TurnActivityScrollAnchorContext } from './components/TurnActivity/TurnActivityScrollAnchorContext';
 import MessageAgentStatus from './components/MessageAgentStatus';
 import MessageTips from './components/MessageTips';
 import MessageToolCall from './components/MessageToolCall';
@@ -593,6 +594,7 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
     handleScroll,
     handleWheel,
     handlePointerDown,
+    beginScrollAnchor,
     showScrollButton,
     scrollToBottom,
     scrollElementIntoView,
@@ -848,23 +850,25 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
               onScroll={handleMessageListScroll}
               onWheel={handleWheel}
             >
-              <div
-                ref={setContentRef}
-                data-testid='message-list-content'
-                style={{
-                  overflowAnchor: 'none',
-                  fontFamily: 'var(--chat-font-family, inherit)',
-                  fontWeight: 'var(--chat-font-weight, inherit)',
-                }}
-              >
-                <div className='h-10px' />
-                {processedList.map((item, index) => (
-                  <React.Fragment key={getProcessedItemAnchorId(item) || index}>
-                    {renderItem(index, item)}
-                  </React.Fragment>
-                ))}
-                <div className='h-20px' />
-              </div>
+              <TurnActivityScrollAnchorContext.Provider value={beginScrollAnchor ?? null}>
+                <div
+                  ref={setContentRef}
+                  data-testid='message-list-content'
+                  style={{
+                    overflowAnchor: 'none',
+                    fontFamily: 'var(--chat-font-family, inherit)',
+                    fontWeight: 'var(--chat-font-weight, inherit)',
+                  }}
+                >
+                  <div className='h-10px' />
+                  {processedList.map((item, index) => (
+                    <React.Fragment key={getProcessedItemAnchorId(item) || index}>
+                      {renderItem(index, item)}
+                    </React.Fragment>
+                  ))}
+                  <div className='h-20px' />
+                </div>
+              </TurnActivityScrollAnchorContext.Provider>
             </div>
           </ImagePreviewContext.Provider>
         </PreviewImageIndexProvider>
