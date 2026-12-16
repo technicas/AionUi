@@ -1,13 +1,14 @@
 # Turn Activity：统一活动头与实时分步列表（REQ-037）
 
-关联：REQ-037（见 [ISSUES.md](../ISSUES.md#req-037)）；设计依据 P5-792 只读设计（`%TEMP%\turn-activity-design\report.md`，2026-12-16）与 Lead 确认的 10 个拍板点（见 §1.2）；参考 P5-787/P5-786 Claude Desktop 静态分析。**状态：open（文档先行，待实施；用户已批准「服务端单一折叠器」最优方案，非前端拼装）；版本口径「需含新提交的新包；fork.44 不含（未实施）」；待实施**。基线：AionCore 迁移最新 `045_channel_processed_messages.sql`（下一个 `046`）、AionUi HEAD `723b0ed3f`（2026-12-16）；13 locale 清单 `zh-CN/en-US/ja-JP/zh-TW/ko-KR/tr-TR/ru-RU/uk-UA/pt-BR/de-DE/es-ES/fr-FR/fa-IR`。
+关联：REQ-037（见 [ISSUES.md](../ISSUES.md#req-037)）；设计依据 P5-792 只读设计（`%TEMP%\turn-activity-design\report.md`，2026-12-16）与 Lead 确认的 10 个拍板点（见 §1.2）；参考 P5-787/P5-786 Claude Desktop 静态分析。**状态：open（文档先行，待实施；用户已批准「服务端单一折叠器」最优方案，非前端拼装；按 P5-801 修订为**系统设置双展示模式：经典（默认）/ 活动摘要**，两种模式共用同一份消息与 TurnActivity 数据）；版本口径「需含新提交的新包；fork.44 不含（未实施）」；待实施**。基线：AionCore 迁移最新 `045_channel_processed_messages.sql`（下一个 `046`）、AionUi HEAD `723b0ed3f`（2026-12-16）；13 locale 清单 `zh-CN/en-US/ja-JP/zh-TW/ko-KR/tr-TR/ru-RU/uk-UA/pt-BR/de-DE/es-ES/fr-FR/fa-IR`。
 
 ## 1. 背景、目标与拍板点
 
 ### 1.1 目标
 
 - 现状：每个 turn 的思考、工具调用、工作流/子代理、计划、权限等由独立消息行/卡片呈现，跨后端（Claude 直连 CLI、Codex、aionrs、ACP lane、Antigravity）形态不一致，无统一「当前在做什么」活动头与可展开时间线，前端只能各自拼装。
-- 目标：新增 **Turn Activity 一等数据模型**——服务端在 `aionui-conversation` 的 `StreamRelay` 处用单一折叠器 `TurnActivityTracker` 旁路观察所有 `AgentStreamEvent`，产出统一 `TurnActivity`（`header` + 有序 `blocks`），WS 节流推送完整快照并持久化到新表；前端用统一活动头 + 可展开实时分步列表渲染新 turn；旧历史/关开关/旧后端走既有组件（不改旧路径、不合成旧数据）。
+- 目标：新增 **Turn Activity 一等数据模型**——服务端在 `aionui-conversation` 的 `StreamRelay` 处用单一折叠器 `TurnActivityTracker` 旁路观察所有 `AgentStreamEvent`，产出统一 `TurnActivity`（`header` + 有序 `blocks`），WS 节流推送完整快照并持久化到新表。
+- **双展示模式（P5-801，用户 2026-12-16 拍板）**：系统设置新增「会话展示模式」——**经典**（默认，完全保持现有思考卡/工具步骤卡/计划块展示，不隐藏任何旧组件）与**活动摘要**（TurnActivityHeader + Panel 统一展示，隐藏该 turn 被覆盖的旧 thinking/tool_call/tool_group/plan 行）。后端照常生成/推送/持久化 TurnActivity，前端仅按设置切换渲染器；两种模式共用同一份消息数据与 TurnActivity 数据，切换立即生效、互不冲突；旧历史消息在两种模式都正确 fallback（无 activity 走旧组件）。
 
 ### 1.2 Lead 确认的 10 个拍板点
 
@@ -17,7 +18,7 @@
 4. **思考摘要粒度**：thinking 首行（≤200，去尾标点）→ 并行工具时 `Thinking`；行内可展开原文（原生 summary 档位保留为占位，当前 Claude CLI 2.1.347 不发射，见 §5）。
 5. **旧历史不合成/不回填**（前端旧组件 fallback）。
 6. **保留策略**：随 `messages`/conversation CASCADE 清理；单 turn JSON ≤256 KiB 超限截断 `truncated`；不存工具入参/输出/思考全文，仅摘要 + `detail_ref`。
-7. **开关**：默认开启新消息统一活动头（可 env/设置回退旧 UI 作 kill switch）。
+7. **系统设置双展示模式（P5-801）**：「会话展示模式」= **经典（默认）** / **活动摘要**；经典模式完全保持现有思考卡/工具步骤卡/计划块，活动摘要模式才使用 TurnActivityHeader + Panel 并隐藏被覆盖旧行；后端照常生成/推送/持久化，前端仅按设置切换渲染器；切换立即生效；设置持久化（刷新/重启保留）；内部 kill switch/feature flag 仍保留用于回退，但不再是唯一开关。
 8. **aionrs/ACP 标题本地化**：固定词走 13 locale（`conversation.turnActivity.*`），工具名/模型文本不译；派生规则与 REQ-035 `label` 一致。
 9. **授权最小真机抓帧验证（已完成 P5-798）**：Claude CLI 2.1.347 5 次运行中 `tool_use_summary`/`thinking_summary_delta`/`tool_progress` 均 0 次出现；阶段 1 **不依赖三类帧**，Claude 走既有 thinking/工具 label 派生（详见 §5，报告已归档 `D:\doc-center\01-oa-dev\notes\2026-12-16-claude-cli-2-1-347-frame-capture.md`，commit `a6d0112`）。
 10. **渠道/团队隐藏咨询回合**：不产生用户可见 TurnActivity（`hidden` 标记并在前端忽略、不持久化或按现有 hidden 语义）。
@@ -174,7 +175,8 @@ CREATE INDEX IF NOT EXISTS idx_turn_activities_conv_started
   - `packages/desktop/src/renderer/pages/conversation/Messages/hooks/useTurnActivities.ts`（新）：首屏与消息分页并发拉取 `limit=20`；订阅 WS 按 `conversation_id` 过滤 + `revision` 合并；乱序/缺口/重连调用单条 GET resync；LRU 20 会话缓存；旧后端无事件保持空 map。
   - `packages/desktop/src/renderer/pages/conversation/utils/turnActivityClock.ts`（新）：`TURN_ACTIVITY_TIMER_THRESHOLD_MS = 5000`、`useTurnElapsed`（1s tick、`document.hidden` 暂停、visible 绝对起点重算）、无 activity 时沿用 `conversationTurnClock.ts`。
   - `TurnActivityHeader.tsx` / `TurnActivityPanel.tsx` / `TurnActivityRow.tsx` / `TurnActivityRowDetail.tsx` + CSS Module（新）。
-  - `MessageList.tsx`：有 activity 且开关开时按 `turn_id` 渲染活动头/面板，并按 `coveredLegacyMessageIds` 隐藏该 turn 的旧 `thinking`/`tool_call`/`tool_group`/plan 行（避免双份 UI），最终回答文本与权限交互照常；无 activity 旧 turn 原样旧渲染。前端**无需处理 `thinking_summary_delta`/`tool_use_summary`/`tool_progress`**（后端不发 `message.turnActivity` 以外的此类信号）；标题 `title_text`/`title_label` 按既有 DTO 渲染。
+  - **系统设置项（新）**：`packages/desktop/src/common/config/...` / 设置页（如 settings → system/会话显示）新增「会话展示模式」枚举 `classic | activity`，**默认 `classic`**；AionUi 配置持久化（刷新/重启保留），切换后立即重渲染（无需刷新/重开面板）；读取用统一 hook/`getClientBusinessSetting`（旧值/缺失/非法值回落 `classic`）。内部 kill switch/feature flag（如 `AIONUI_TURN_ACTIVITY`）保留作回退，但不再决定默认展示。
+  - `MessageList.tsx`（双分支）：**经典模式（默认）**完全保持现有渲染——不渲染活动头/面板、不隐藏任何旧 `thinking`/`tool_call`/`tool_group`/plan 行；**活动摘要模式**且有 activity 时按 `turn_id` 渲染活动头/面板，并按 `coveredLegacyMessageIds` 隐藏该 turn 被覆盖的旧 `thinking`/`tool_call`/`tool_group`/plan 行（避免双份 UI），最终回答文本与权限交互照常；无 activity 的旧历史在两种模式都原样旧渲染；两种模式共用同一消息与 TurnActivity 数据源（后端照常生成/推送/持久化）。前端**无需处理 `thinking_summary_delta`/`tool_use_summary`/`tool_progress`**（后端不发 `message.turnActivity` 以外的此类信号）；标题 `title_text`/`title_label` 按既有 DTO 渲染。
   - 13 locale `conversation.json` 新增 `conversation.turnActivity.*` 键；`node scripts/check-i18n.js` + 类型生成。
 - 交互与无障碍：
   - 默认折叠；头部折叠按钮 `aria-expanded`/`aria-controls`、Enter/Space 可操作、折叠箭头 `aria-hidden`；左侧状态图标；标题按 `headerView`（`title_text` 原样 / `title_label` 经 `formatToolLabel` / 固定词 locale）；计时 ≥5s 显示、终态停表。
@@ -182,28 +184,28 @@ CREATE INDEX IF NOT EXISTS idx_turn_activities_conv_started
   - 行追加仅在用户停留底部（<32px）自动跟随，否则显示「新步骤」；用户上滚暂停跟随。
   - 权限阻塞态头部显示 `WaitingApproval`/需要批准，不自动展开；与既有权限卡联动。
   - 性能：>50 块 `content-visibility: auto`；>200 行虚拟化或窗口化（不引重依赖）；`React.memo` + 稳定 key=block.id；`header` 不随文本流式 token 重渲染；`prefers-reduced-motion`；单帧快照 ≤64 KiB。
-  - 开关/kill switch：后端 feature flag（如 `AIONUI_TURN_ACTIVITY=0/1`）控制 WS/落库/API；前端设置/同一 flag 控制渲染；**默认开启**，关闭即全量回退旧 UI；旧后端无事件/无路由同样旧渲染。
+  - 开关/kill switch：后端 feature flag（如 `AIONUI_TURN_ACTIVITY=0/1`）控制 WS/落库/API（用于回退，不是唯一开关）；前端「会话展示模式」设置决定渲染器（**默认经典**）；两种模式均不依赖旧后端事件（无事件/无路由 → 活动摘要模式也走旧渲染 fallback）；kill switch 关闭时无论设置为何均回退经典渲染。
 
 ## 9. 影响面与不做项
 
-- 影响：AionCore `aionui-api-types`/`aionui-conversation`/`aionui-session`/`aionui-ai-agent`/`aionui-db`/`aionui-app`（路由与持久化，详见 §10）；AionUi `common/chat`、`ipcBridge`、`Messages`/`hooks`/utils、13 locale。
-- 不做：不迁移/回填旧消息或合成旧 activity；不改变既有 `message.stream`/`messages` 落库/旧组件；不存工具入参/输出/思考全文/文件 bytes；不翻译模型文本/ACP title/aionrs raw name；不改 `TurnOutputDelivery`/渠道出站；不新增 `MessageType`；不内嵌 `list_messages`；隐藏 consult 回合不显示（`hidden` 忽略/不持久化）。
+- 影响：AionCore `aionui-api-types`/`aionui-conversation`/`aionui-session`/`aionui-ai-agent`/`aionui-db`/`aionui-app`（路由与持久化，详见 §10）；AionUi `common/chat`、`ipcBridge`、设置项/配置持久化、`Messages`/`hooks`/utils、13 locale。
+- 不做：不迁移/回填旧消息或合成旧 activity；**不替换默认经典展示、经典模式不改动/不隐藏任何既有旧组件**；不改变既有 `message.stream`/`messages` 落库；不存工具入参/输出/思考全文/文件 bytes；不翻译模型文本/ACP title/aionrs raw name；不改 `TurnOutputDelivery`/渠道出站；不新增 `MessageType`；不内嵌 `list_messages`；隐藏 consult 回合不显示（`hidden` 忽略/不持久化）。
 
 ## 10. 文件清单（实施草案）
 
 - **AionCore**：`crates/aionui-api-types/src/{turn_activity.rs(新),lib.rs}`；`crates/aionui-conversation/src/{turn_activity.rs(新),stream_relay.rs,stream_persistence.rs|turn_activity_persistence.rs,routes.rs,service.rs,startup_recovery.rs}`；`crates/aionui-db/migrations/046_turn_activity.sql`、`crates/aionui-db/src/repository/{turn_activity.rs(新),sqlite_turn_activity.rs(新)}`；`crates/aionui-session/src/{event.rs,reducer.rs,adapter/claude.rs,backend/claude_conn.rs}`；`crates/aionui-ai-agent/src/{protocol/events/*,session_agent.rs}`；测试 `turn_activity.rs` 单测、`stream_relay` 测试、`aionui-session` fixtures、`aionui-app` e2e。
-- **AionUi**：`packages/desktop/src/common/chat/turnActivity.ts(新)`、`common/adapter/ipcBridge.ts`、`renderer/pages/conversation/Messages/hooks/useTurnActivities.ts(新)`、`renderer/pages/conversation/utils/turnActivityClock.ts(新)`、`renderer/pages/conversation/Messages/components/TurnActivity{Header,Panel,Row,RowDetail}.tsx(新)+CSS`、`MessageList.tsx`、13 locale `conversation.json`、`tests/unit/chat/turnActivity*` 等。
+- **AionUi**：`packages/desktop/src/common/chat/turnActivity.ts(新)`、`common/adapter/ipcBridge.ts`、**设置项/配置持久化（会话展示模式 `classic|activity`，默认 `classic`，立即生效，刷新/重启保留）**、`renderer/pages/conversation/Messages/hooks/useTurnActivities.ts(新)`、`renderer/pages/conversation/utils/turnActivityClock.ts(新)`、`renderer/pages/conversation/Messages/components/TurnActivity{Header,Panel,Row,RowDetail}.tsx(新)+CSS`、`MessageList.tsx`（经典/活动摘要双分支）、13 locale `conversation.json`、`tests/unit/chat/turnActivity*` 等。
 
 ## 11. 测试计划
 
 - **Rust**：纯折叠器（header 优先级每一档：thinking 首行→ThinkingParallel→ToolStepLabel/工具原名→ParallelTasks→Plan→Working；完成态/阻塞态、`started_at_ms` 来源、`revision` 单调/幂等、截断 200/200 块/256KiB/`truncated`、并行成组、workflow/subagent/background/plan/permission/ask/error；`ToolUseSummary` 占位档不参与必需路径）；节流假时钟（250ms 合并、结构/终态立即、WS 形状 snake*case 无 null、`message.turnActivity` 名、不影响 `message.stream`）；Claude adapter（仅既有 `thinking_delta`/`TextDelta`/ToolCall/Plan/task*\* 路径；**不要求** `thinking_summary_delta`/`tool_use_summary`/`tool_progress` fixture；可用真实捕获的 `thinking_tokens`/`task_started`/`task_notification` 脱敏 shape 作参考）；不新增 `ThinkingSummary`/`ToolUseSummary`/`ToolProgress` SessionEvent 变体（推迟）；其他后端派生各 1 组；迁移 046/upsert/owner 隔离/CASCADE/分页/startup_recovery/截断/旧库兼容；新 API 200/空/403/404/分页，旧 `list_messages` 不变；回归既有测试。
-- **AionUi**：纯函数（`upsertTurnActivity`/revision 丢弃/乱序 resync、`coveredLegacyMessageIds`、`headerView` 文本/键选择与不译模型文本、`elapsedMs`/5s/`document.hidden`、完成态）；DOM（默认折叠、键盘/aria、行追加自动滚动仅底部、权限阻塞头部提示不自动展开、行详情懒加载/失败重试、开关关不渲染且旧组件正常、无 activity 旧历史回归）；性能（200 块/256KiB 基准、>50 content-visibility/>200 虚拟化、1000 text delta 期间活动头不重渲染）；13 locale 键齐全与 `check-i18n`。
+- **AionUi**：纯函数（`upsertTurnActivity`/revision 丢弃/乱序 resync、`coveredLegacyMessageIds`、`headerView` 文本/键选择与不译模型文本、`elapsedMs`/5s/`document.hidden`、完成态、展示模式枚举默认 `classic`/非法值回落）；**设置与双模式**（默认经典渲染与现状一致、无旧行被隐藏；切活动摘要立即重渲染、显示活动头/面板并隐藏被覆盖旧行；切回经典恢复；刷新/重启保留设置；kill switch 关闭回退经典；无 activity 旧历史在两模式都走旧渲染）；DOM（默认折叠、键盘/aria、行追加自动滚动仅底部、权限阻塞头部提示不自动展开、行详情懒加载/失败重试、旧组件回归）；性能（200 块/256KiB 基准、>50 content-visibility/>200 虚拟化、1000 text delta 期间活动头不重渲染）；13 locale 键齐全与 `check-i18n`。
 
 ## 12. 分阶段与回滚
 
-- **阶段 1（协议 + 折叠器 + Claude 基础 + 基础前端）**：DTO + 折叠器（`TurnActivityTracker`，标题派生自既有 thinking 首行/工具 label/原名）；`StreamRelay` 旁路 + WS `message.turnActivity`；前端 DTO/reducer/clock/hook/Header/Panel 基础行 + `MessageList` 集成 + 13 locale 基础键 + 开关（实现期开发可开）；Claude 侧仅用既有事件（**不依赖/不实施三类帧**，抓帧已确认 0 次）；定向单测/DOM；统一活动头/分步列表验收不受影响。
+- **阶段 1（协议 + 折叠器 + Claude 基础 + 基础前端 + 双模式设置）**：DTO + 折叠器（`TurnActivityTracker`，标题派生自既有 thinking 首行/工具 label/原名）；`StreamRelay` 旁路 + WS `message.turnActivity`；前端 DTO/reducer/clock/hook/Header/Panel 基础行 + **系统设置「会话展示模式」项与持久化（默认经典）+ `MessageList` 经典（保持现状）/活动摘要（新组件+隐藏旧行）双分支** + 13 locale 基础键 + kill switch 回退；Claude 侧仅用既有事件（**不依赖/不实施三类帧**，抓帧已确认 0 次）；定向单测/DOM；统一活动头/分步列表在活动摘要模式下验收不受影响。
 - **阶段 2（持久化 + 历史 + 全后端 + 高级块）**：迁移 046 + repository + 去抖落库 + startup_recovery；历史 API/分页 + resync/重连；旧历史 fallback 回归；codex/aionrs/ACP/antigravity 映射与降级；并行/工具组/工作流/子代理/后台任务/权限/Ask/计划块；`MessageList` 隐藏与 plan bar 协调；全 13 locale；跨后端集成；MT-128 初版真机。
-- **阶段 3（打磨/性能/无障碍/默认开启）**：虚拟化/大 payload 基准、aria/键盘/动效/主题、标题/行细节对照微调、默认开启与设置项、文档回写/CHANGELOG、全量门禁/出包、剩余后端补全。
+- **阶段 3（打磨/性能/无障碍/默认值评估）**：虚拟化/大 payload 基准、aria/键盘/动效/主题、标题/行细节对照微调、MT-128 稳定后再评估是否调整默认展示模式（当前默认经典）、文档回写/CHANGELOG、全量门禁/出包、剩余后端补全。
 - **回滚策略**：关闭 feature flag（停止 WS、前端不渲染、DB 不写）→ 全量回退旧组件/旧事件；新表/迁移保留不删用户数据；新事件/DTO additive，旧版本忽略未知 WS 事件（实施前确认 `useAcpMessage` default 分支不误触发计时，已用独立事件名规避）。
 
 ## 13. 风险、未验证与假设
@@ -220,9 +222,10 @@ CREATE INDEX IF NOT EXISTS idx_turn_activities_conv_started
 | 时钟/隐藏标签页/休眠偏差                      | 绝对起点重算、clamp、hidden 暂停；终态用 `ended_at_ms`                                                                                                                                                                                                                                                                                                                                                                                                      |
 | 迁移/旧库兼容                                 | `CREATE TABLE IF NOT EXISTS` 仅新增表；缺行返回空；回滚只需关开关；沿用备份策略                                                                                                                                                                                                                                                                                                                                                                             |
 | 隐私（思考/描述/路径进入 activity）           | 仅存截断摘要+`detail_ref`，不存入参/输出/内容；日志不记正文                                                                                                                                                                                                                                                                                                                                                                                                 |
+| 双展示模式/设置项                             | 默认经典保证现有体验零变化；设置持久化（刷新/重启保留）与非法值回落 `classic`；切换立即重渲染、两模式共用同一数据；活动摘要模式隐藏旧行需回归覆盖；kill switch 仍可强制回退经典；两模式分支差异需 MT-128 覆盖                                                                                                                                                                                                                                               |
 | 未验证                                        | P5-798 抓帧在本机中转模型（`ccs-claude-myoa888--deepseek-flash[1m]`）下执行，原生 Anthropic 模型路径是否发 `tool_use_summary`/`tool_progress` 未验证（如需支持原生 summary/tool_progress，需用户在真实 Anthropic 模型环境按同命令复测）；其他后端真实 payload 细节（codex/ACP/aionrs/antigravity）；Desktop 完成态精确分支；`useAcpMessage` 未知事件 default 分支；前端视觉/性能/无障碍未实测；13 locale 译文未产出；迁移未执行；consult 过滤点未逐文件核对 |
 
 ## 14. 验收标准与关联
 
-- 验收：1) 新 turn 显示统一活动头且标题符合优先级、完成态正确；2) 展开列表覆盖全部块类型与跨后端派生；3) 旧历史/关开关无回归；4) WS 节流/序号/重连/多会话正确；5) 迁移 046/持久化/清理/崩溃恢复正确；6) 隐私无新增泄漏；7) 13 locale/无障碍/性能达标；8) 定向/全量门禁与 MT-128 通过；9) 版本口径「需含新提交的新包；fork.44 不含（未实施）」。
+- 验收：1) **系统设置「会话展示模式」默认经典**，经典模式与现有展示完全一致（不隐藏旧组件）；切到活动摘要后新 turn 显示统一活动头/分步列表且标题符合优先级、完成态正确，切换立即生效、刷新/重启保留；2) 活动摘要模式展开列表覆盖全部块类型与跨后端派生；3) 旧历史两模式均正确 fallback，kill switch 可回退经典；4) WS 节流/序号/重连/多会话正确；5) 迁移 046/持久化/清理/崩溃恢复正确；6) 隐私无新增泄漏；7) 13 locale/无障碍/性能达标；8) 定向/全量门禁与 MT-128 通过；9) 版本口径「需含新提交的新包；fork.44 不含（未实施）」。
 - 关联：`ISSUES.md` REQ-037；`MANUAL-TESTS.md` MT-128；REQ-035（`ToolStepLabel`/`progress` 复用，[tool-step-labels.md](./tool-step-labels.md)）；BUG-152（渠道/通知无关，旁路不改出站）；REQ-034（隐藏 consult 回合不显示）；P5-787/P5-786（Claude Desktop 参考）。
