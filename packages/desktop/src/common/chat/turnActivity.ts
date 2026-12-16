@@ -204,10 +204,63 @@ const asDetailRef = (value: unknown): ActivityDetailRef | undefined => {
   return Object.keys(ref).length > 0 ? ref : undefined;
 };
 
+type ProgressPhase = NonNullable<ToolStepProgressDto['phase']>;
+type ProgressAgent = NonNullable<ToolStepProgressDto['agents']>[number];
+type ProgressLastTool = NonNullable<ProgressAgent['last_tool']>;
+
+const asProgressPhase = (value: unknown): ProgressPhase | undefined => {
+  if (!isRecord(value)) return undefined;
+  const phase: ProgressPhase = {};
+  if (typeof value.index === 'number' && Number.isFinite(value.index)) phase.index = value.index;
+  const title = asString(value.title);
+  if (title) phase.title = title;
+  if (typeof value.done === 'number' && Number.isFinite(value.done)) phase.done = value.done;
+  if (typeof value.known === 'number' && Number.isFinite(value.known)) phase.known = value.known;
+  return Object.keys(phase).length > 0 ? phase : undefined;
+};
+
+const asProgressAgent = (value: unknown): ProgressAgent | undefined => {
+  if (!isRecord(value)) return undefined;
+  const agent: ProgressAgent = {};
+  const label = asString(value.label);
+  if (label) agent.label = label;
+  const model = asString(value.model);
+  if (model) agent.model = model;
+  if (typeof value.done === 'boolean') agent.done = value.done;
+  for (const key of ['tokens', 'tool_calls', 'duration_ms', 'phase_index'] as const) {
+    const num = asNumber(value[key]);
+    if (num !== undefined) agent[key] = num;
+  }
+  const phaseTitle = asString(value.phase_title);
+  if (phaseTitle) agent.phase_title = phaseTitle;
+  if (isRecord(value.last_tool)) {
+    const name = asString(value.last_tool.name);
+    if (name) {
+      const lastTool: ProgressLastTool = { name };
+      const summary = asString(value.last_tool.summary);
+      if (summary) lastTool.summary = summary;
+      agent.last_tool = lastTool;
+    }
+  }
+  return Object.keys(agent).length > 0 ? agent : undefined;
+};
+
+const asProgressList = <T>(value: unknown, parse: (item: unknown) => T | undefined): T[] | undefined => {
+  if (!Array.isArray(value)) return undefined;
+  return value.map(parse).filter((item): item is T => item !== undefined);
+};
+
+/**
+ * Normalize REQ-035 structured progress (workflow phases/agents/tokens/phase,
+ * background task kind/description/elapsed) while keeping the parallel
+ * counters. Unrendered structured fields are preserved on the object so the
+ * row detail can surface them without another wire shape.
+ */
 const asProgress = (value: unknown): ActivityProgress | undefined => {
   if (!isRecord(value)) return undefined;
   const progress: ActivityProgress = {};
-  if (typeof value.kind === 'string') progress.kind = value.kind;
+  const kind = asString(value.kind);
+  if (kind) progress.kind = kind;
   for (const key of ['total', 'running', 'done', 'failed'] as const) {
     const num = asNumber(value[key]);
     if (num !== undefined) progress[key] = num;
@@ -220,6 +273,28 @@ const asProgress = (value: unknown): ActivityProgress | undefined => {
       if (num !== undefined && progress[key] === undefined) progress[key] = num;
     }
   }
+  const taskKind = asString(value.task_kind);
+  if (taskKind) progress.task_kind = taskKind;
+  const taskId = asString(value.task_id);
+  if (taskId) progress.task_id = taskId;
+  const description = asString(value.description);
+  if (description) progress.description = description;
+  const agentLabel = asString(value.agent_label);
+  if (agentLabel) progress.agent_label = agentLabel;
+  for (const key of ['elapsed_ms', 'agents_count', 'tokens'] as const) {
+    const num = asNumber(value[key]);
+    if (num !== undefined) progress[key] = num;
+  }
+  if (value.phase === null) {
+    progress.phase = null;
+  } else {
+    const phase = asProgressPhase(value.phase);
+    if (phase) progress.phase = phase;
+  }
+  const phases = asProgressList(value.phases, asProgressPhase);
+  if (phases) progress.phases = phases;
+  const agents = asProgressList(value.agents, asProgressAgent);
+  if (agents) progress.agents = agents;
   return progress;
 };
 
@@ -345,7 +420,16 @@ export const upsertTurnActivity = (
   return { ...state, [incoming.turn_id]: incoming };
 };
 
-const collectBlockRefs = (blocks: TurnActivityBlock[], ids: Set<string>, callIds: Set<string>): void => {
+const addPrefixRoot = (roots: Set<string>, value: string | undefined): void => {
+  if (value && value.length > 0) roots.add(value);
+};
+
+const collectBlockRefs = (
+  blocks: TurnActivityBlock[],
+  ids: Set<string>,
+  callIds: Set<string>,
+  prefixRoots: Set<string>
+): void => {
   for (const block of blocks) {
     ids.add(block.id);
     if (block.detail_ref?.message_id) ids.add(block.detail_ref.message_id);
@@ -357,10 +441,33 @@ const collectBlockRefs = (blocks: TurnActivityBlock[], ids: Set<string>, callIds
     if (block.kind === 'tool_call' || block.kind === 'tool_group') {
       callIds.add(block.id);
     }
+    // Workflow legacy tool_group rows/entries use `{container_call_id}:{ref}` and
+    // subagent children live under `subagent:{container}:{index}`; both must map
+    // back to the container call id to hide the old roster card.
+    if (block.kind === 'tool_group' && block.group_kind === 'workflow') {
+      addPrefixRoot(prefixRoots, block.id);
+      addPrefixRoot(prefixRoots, block.detail_ref?.call_id);
+    }
+    if (block.kind === 'subagent') {
+      addPrefixRoot(prefixRoots, block.parent_id);
+      addPrefixRoot(prefixRoots, block.detail_ref?.call_id);
+    }
+    if (block.detail_ref?.source === 'workflow') {
+      addPrefixRoot(prefixRoots, block.detail_ref.call_id);
+      addPrefixRoot(prefixRoots, block.parent_id);
+    }
     if (block.children && block.children.length > 0) {
-      collectBlockRefs(block.children, ids, callIds);
+      collectBlockRefs(block.children, ids, callIds, prefixRoots);
     }
   }
+};
+
+const matchesRef = (value: string, ids: Set<string>, prefixRoots: Set<string>): boolean => {
+  if (ids.has(value)) return true;
+  for (const root of prefixRoots) {
+    if (value.startsWith(`${root}:`)) return true;
+  }
+  return false;
 };
 
 type LegacyMessageLike = {
@@ -408,7 +515,8 @@ export const coveredLegacyMessageIds = (
 ): Set<string> => {
   const ids = new Set<string>();
   const callIds = new Set<string>();
-  collectBlockRefs(activity.blocks, ids, callIds);
+  const prefixRoots = new Set<string>();
+  collectBlockRefs(activity.blocks, ids, callIds, prefixRoots);
 
   const covered = new Set<string>();
   if (!messages) {
@@ -421,15 +529,44 @@ export const coveredLegacyMessageIds = (
     if (!COVERED_LEGACY_MESSAGE_TYPES.has(type)) continue;
     const id = typeof message.id === 'string' ? message.id : undefined;
     if (!id) continue;
-    if (ids.has(id)) {
+    if (matchesRef(id, ids, prefixRoots)) {
       covered.add(id);
       continue;
     }
-    if (getLegacyCallIds(message).some((callId) => ids.has(callId))) {
+    // Live thinking rows get a random uuid id; the backend detail_ref carries the
+    // segment id, which is the live row's `msg_id` (persisted rows use it as id).
+    const msgId = typeof message.msg_id === 'string' ? message.msg_id : undefined;
+    if (msgId && (matchesRef(msgId, ids, prefixRoots) || callIds.has(msgId))) {
+      covered.add(id);
+      continue;
+    }
+    if (getLegacyCallIds(message).some((callId) => matchesRef(callId, ids, prefixRoots) || callIds.has(callId))) {
       covered.add(id);
     }
   }
   return covered;
+};
+
+/**
+ * Whether a live plan snapshot is already represented by a `task_plan` block
+ * in a turn activity (so the activity-summary UI can suppress the plan bar).
+ */
+export const isPlanCoveredByActivity = (
+  activities: ReadonlyArray<TurnActivity>,
+  plan: { id?: unknown; content?: { turn_id?: unknown } } | undefined
+): boolean => {
+  if (!plan) return false;
+  const planId = typeof plan.id === 'string' ? plan.id : undefined;
+  const planTurnId = typeof plan.content?.turn_id === 'string' ? plan.content.turn_id : undefined;
+  for (const activity of activities) {
+    const turnMatches = Boolean(planTurnId && activity.turn_id === planTurnId);
+    for (const block of activity.blocks) {
+      if (block.kind !== 'task_plan') continue;
+      if (planId && (block.id === planId || block.detail_ref?.message_id === planId)) return true;
+      if (turnMatches) return true;
+    }
+  }
+  return false;
 };
 
 export type TurnActivityHeaderView = {
@@ -471,7 +608,26 @@ const FIXED_KINDS = new Set([
   'Blocked',
 ]);
 
-const fixedTitle = (kind: HeaderTitleKind, header: TurnActivityHeader, t: TFunction): string => {
+const COUNT_SUFFIX_KEYS: Array<{ key: string; localeKey: string; en: string }> = [
+  { key: 'failed', localeKey: 'conversation.turnActivity.failedCount', en: 'failed' },
+  { key: 'denied', localeKey: 'conversation.turnActivity.deniedCount', en: 'denied' },
+  { key: 'blocked', localeKey: 'conversation.turnActivity.blockedCount', en: 'blocked' },
+  { key: 'stopped', localeKey: 'conversation.turnActivity.stoppedCount', en: 'stopped' },
+];
+
+/** Non-zero failure/denial/block/stop counts formatted as a compact suffix. */
+export const formatCountsSuffix = (counts: TurnActivityCounts | undefined, t: TFunction): string => {
+  if (!counts) return '';
+  const parts: string[] = [];
+  for (const { key, localeKey, en } of COUNT_SUFFIX_KEYS) {
+    const count = counts[key];
+    if (typeof count !== 'number' || !Number.isFinite(count) || count <= 0) continue;
+    parts.push(t(localeKey, { count, defaultValue: `${count} ${en}` }));
+  }
+  return parts.join(' · ');
+};
+
+const fixedTitle = (kind: HeaderTitleKind, header: TurnActivityHeader, t: TFunction, elapsed?: number): string => {
   switch (kind) {
     case 'Working':
       return t('conversation.turnActivity.working', { defaultValue: 'Working' });
@@ -485,14 +641,24 @@ const fixedTitle = (kind: HeaderTitleKind, header: TurnActivityHeader, t: TFunct
       return t('conversation.turnActivity.plan', { defaultValue: 'Plan' });
     case 'WaitingApproval':
       return t('conversation.turnActivity.waitingApproval', { defaultValue: 'Waiting for approval' });
-    case 'WorkedFor':
+    case 'WorkedFor': {
+      if (typeof elapsed === 'number' && Number.isFinite(elapsed)) {
+        const duration = formatElapsedDuration(elapsed, t);
+        return t('conversation.turnActivity.workedForDuration', {
+          duration,
+          defaultValue: `Worked for ${duration}`,
+        });
+      }
       return t('conversation.turnActivity.workedFor', { defaultValue: 'Worked for' });
+    }
     case 'CompletedSteps': {
       const count = header.step_count ?? 0;
-      return t('conversation.turnActivity.completedSteps', {
+      const base = t('conversation.turnActivity.completedSteps', {
         count,
         defaultValue: `${count} steps`,
       });
+      const suffix = formatCountsSuffix(header.counts, t);
+      return suffix ? `${base} · ${suffix}` : base;
     }
     case 'Failed':
       return t('conversation.turnActivity.failed', { defaultValue: 'Failed' });
@@ -512,11 +678,19 @@ const fixedTitle = (kind: HeaderTitleKind, header: TurnActivityHeader, t: TFunct
  * status kinds, `formatToolLabel` for structured tool labels, and verbatim
  * `title_text` for model-authored text.
  */
-export const headerView = (header: TurnActivityHeader, t: TFunction): TurnActivityHeaderView => {
+export const headerView = (
+  header: TurnActivityHeader,
+  t: TFunction,
+  options?: { elapsedMs?: number }
+): TurnActivityHeaderView => {
   const titleKind = header.title_kind ?? 'Working';
   const titleText =
     typeof header.title_text === 'string' && header.title_text.length > 0 ? header.title_text : undefined;
   const stepCount = typeof header.step_count === 'number' ? header.step_count : 0;
+  const effectiveElapsed =
+    typeof options?.elapsedMs === 'number' && Number.isFinite(options.elapsedMs)
+      ? options.elapsedMs
+      : header.elapsed_ms;
   const base = {
     titleKind,
     titleSource: header.title_source,
@@ -524,7 +698,7 @@ export const headerView = (header: TurnActivityHeader, t: TFunction): TurnActivi
     waitingApproval: titleKind === 'WaitingApproval',
     stepCount,
     counts: header.counts ?? {},
-    elapsedMs: header.elapsed_ms,
+    elapsedMs: effectiveElapsed,
   };
 
   const resolvedLabel = header.title_label ? formatToolLabel(header.title_label, t) : undefined;
@@ -533,14 +707,14 @@ export const headerView = (header: TurnActivityHeader, t: TFunction): TurnActivi
     if (resolvedLabel) return { ...base, text: resolvedLabel.name, verbatim: false };
     if (titleText) return { ...base, text: titleText, verbatim: true };
     if (header.raw_tool_name) return { ...base, text: header.raw_tool_name, verbatim: true };
-    return { ...base, text: fixedTitle('Working', header, t), verbatim: false };
+    return { ...base, text: fixedTitle('Working', header, t, effectiveElapsed), verbatim: false };
   }
 
   if (titleKind === 'ToolUseSummary' || titleKind === 'ThinkingText') {
     if (titleText) return { ...base, text: titleText, verbatim: true };
     return {
       ...base,
-      text: fixedTitle(titleKind === 'ThinkingText' ? 'Thinking' : 'Working', header, t),
+      text: fixedTitle(titleKind === 'ThinkingText' ? 'Thinking' : 'Working', header, t, effectiveElapsed),
       verbatim: false,
     };
   }
@@ -554,14 +728,14 @@ export const headerView = (header: TurnActivityHeader, t: TFunction): TurnActivi
     if ((titleKind === 'ParallelTasks' || titleKind === 'Plan') && titleText) {
       return { ...base, text: titleText, verbatim: true };
     }
-    return { ...base, text: fixedTitle(titleKind, header, t), verbatim: false };
+    return { ...base, text: fixedTitle(titleKind, header, t, effectiveElapsed), verbatim: false };
   }
 
   // Unknown future title kind: keep model/tool text verbatim, then fall back.
   if (titleText) return { ...base, text: titleText, verbatim: true };
   if (resolvedLabel) return { ...base, text: resolvedLabel.name, verbatim: false };
   if (header.raw_tool_name) return { ...base, text: header.raw_tool_name, verbatim: true };
-  return { ...base, text: fixedTitle('Working', header, t), verbatim: false };
+  return { ...base, text: fixedTitle('Working', header, t, effectiveElapsed), verbatim: false };
 };
 
 /**

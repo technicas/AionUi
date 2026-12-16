@@ -901,6 +901,13 @@
     "loadingDetails": "正在載入詳情…",
     "loadDetailsFailed": "載入詳情失敗",
     "retry": "重試",
-    "unknownBlock": "活動"
+    "unknownBlock": "活動",
+    "workedForDuration": "用時 {{duration}}",
+    "failedCount": "失敗 {{count}}",
+    "deniedCount": "已拒絕 {{count}}",
+    "blockedCount": "已封鎖 {{count}}",
+    "stoppedCount": "已停止 {{count}}",
+    "tokens": "{{count}} 個 token",
+    "agentsCount": "{{count}} 個代理"
   }
 }

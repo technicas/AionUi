@@ -4,9 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { isPlanCoveredByActivity } from '@/common/chat/turnActivity';
 import { Badge } from '@arco-design/web-react';
 import { CheckOne, Down, Right } from '@icon-park/react';
+import { useSessionDisplayMode, resolveSessionDisplayMode } from '@/renderer/hooks/chat/useSessionDisplayMode';
 import { getChatSurfaceWidthClass } from '@renderer/pages/conversation/utils/chatSurfaceWidth';
+import { useTurnActivities } from '@renderer/pages/conversation/Messages/hooks/useTurnActivities';
 import { useConversationRuntimeView } from '@renderer/pages/conversation/runtime/useConversationRuntimeView';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,14 +30,24 @@ const ConversationPlanBar: React.FC<{ conversation_id: string }> = ({ conversati
   const [expanded, setExpanded] = useState(true);
   const plan = useLatestPlan();
   const { isProcessing, activeTurnId } = useConversationRuntimeView(conversation_id);
+  const [sessionDisplayMode] = useSessionDisplayMode();
+  const activityMode = resolveSessionDisplayMode(sessionDisplayMode) === 'activity';
+  const { activities } = useTurnActivities(conversation_id, { enabled: activityMode });
 
   const entries = useMemo(() => plan?.content.entries ?? [], [plan]);
   const completed = useMemo(() => entries.filter((entry) => entry.status === 'completed').length, [entries]);
+  const coveredByActivity = useMemo(
+    () => activityMode && isPlanCoveredByActivity(Object.values(activities), plan),
+    [activities, activityMode, plan]
+  );
 
   if (!plan || !entries.length || !isProcessing) return null;
   // A plan whose turn already ended must not hang over the next turn. Rows
   // written before turn_id existed degrade to the isProcessing check alone.
   if (plan.content.turn_id && plan.content.turn_id !== activeTurnId) return null;
+  // Activity-summary mode renders the plan as a task_plan row; suppress the
+  // separate bar so the same plan is not shown twice.
+  if (coveredByActivity) return null;
 
   const toggle = () => setExpanded((value) => !value);
 

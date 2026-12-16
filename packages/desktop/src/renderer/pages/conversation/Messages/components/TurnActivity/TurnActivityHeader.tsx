@@ -5,7 +5,7 @@
  */
 
 import type { TurnActivity } from '@/common/chat/turnActivity';
-import { formatElapsedDuration, headerView } from '@/common/chat/turnActivity';
+import { formatElapsedDuration, headerView, isTerminalStatus } from '@/common/chat/turnActivity';
 import { shouldShowTurnElapsed, useTurnActivityElapsed } from '@/renderer/pages/conversation/utils/turnActivityClock';
 import { Button } from '@arco-design/web-react';
 import React, { useMemo } from 'react';
@@ -20,11 +20,34 @@ type TurnActivityHeaderProps = {
   onToggle: () => void;
 };
 
+const COUNT_KEYS = [
+  { key: 'failed', en: 'failed' },
+  { key: 'denied', en: 'denied' },
+  { key: 'blocked', en: 'blocked' },
+  { key: 'stopped', en: 'stopped' },
+] as const;
+
 const TurnActivityHeader: React.FC<TurnActivityHeaderProps> = ({ activity, headerId, panelId, expanded, onToggle }) => {
   const { t } = useTranslation();
-  const view = useMemo(() => headerView(activity.header, t), [activity.header, t]);
   const elapsed = useTurnActivityElapsed(activity);
-  const showElapsed = shouldShowTurnElapsed(elapsed);
+  const terminal = isTerminalStatus(activity.status);
+  const view = useMemo(() => headerView(activity.header, t, { elapsedMs: elapsed }), [activity.header, elapsed, t]);
+  // WorkedFor embeds its duration in the title; other terminal kinds show a separate elapsed chip.
+  const showElapsed = shouldShowTurnElapsed(elapsed, terminal) && view.titleKind !== 'WorkedFor';
+  const countBadges = useMemo(
+    () =>
+      COUNT_KEYS.map(({ key, en }) => {
+        const count = view.counts[key];
+        if (typeof count !== 'number' || !Number.isFinite(count) || count <= 0) return null;
+        return {
+          key,
+          label: t(`conversation.turnActivity.${key}Count`, { count, defaultValue: `${count} ${en}` }),
+        };
+      }).filter((entry): entry is { key: (typeof COUNT_KEYS)[number]['key']; label: string } => entry !== null),
+    [t, view.counts]
+  );
+  // CompletedSteps already appends the counts suffix to its title.
+  const showCountBadges = view.titleKind !== 'CompletedSteps' && countBadges.length > 0;
 
   return (
     <div className={styles.headerRow} data-testid='turn-activity-header'>
@@ -51,6 +74,17 @@ const TurnActivityHeader: React.FC<TurnActivityHeaderProps> = ({ activity, heade
         >
           {view.text}
         </span>
+        {showCountBadges &&
+          countBadges.map((entry) => (
+            <span
+              key={entry.key}
+              className={styles.elapsed}
+              data-testid={`turn-activity-count-${entry.key}`}
+              data-count={view.counts[entry.key]}
+            >
+              {entry.label}
+            </span>
+          ))}
         {showElapsed && (
           <span className={styles.elapsed} data-testid='turn-activity-elapsed'>
             {formatElapsedDuration(elapsed, t)}

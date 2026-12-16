@@ -906,6 +906,13 @@
     "loadingDetails": "正在加载详情…",
     "loadDetailsFailed": "加载详情失败",
     "retry": "重试",
-    "unknownBlock": "活动"
+    "unknownBlock": "活动",
+    "workedForDuration": "用时 {{duration}}",
+    "failedCount": "失败 {{count}}",
+    "deniedCount": "已拒绝 {{count}}",
+    "blockedCount": "已阻塞 {{count}}",
+    "stoppedCount": "已停止 {{count}}",
+    "tokens": "{{count}} 个 token",
+    "agentsCount": "{{count}} 个代理"
   }
 }

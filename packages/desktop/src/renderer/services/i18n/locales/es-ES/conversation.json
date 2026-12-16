@@ -902,6 +902,13 @@
     "loadingDetails": "Loading details…",
     "loadDetailsFailed": "Failed to load details",
     "retry": "Retry",
-    "unknownBlock": "Activity"
+    "unknownBlock": "Activity",
+    "workedForDuration": "Worked for {{duration}}",
+    "failedCount": "{{count}} failed",
+    "deniedCount": "{{count}} denied",
+    "blockedCount": "{{count}} blocked",
+    "stoppedCount": "{{count}} stopped",
+    "tokens": "{{count}} tokens",
+    "agentsCount": "{{count}} agents"
   }
 }

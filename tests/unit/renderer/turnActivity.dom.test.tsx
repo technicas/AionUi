@@ -312,3 +312,104 @@ describe('TurnActivityPanel auto-follow', () => {
     expect(screen.queryByTestId('turn-activity-new-steps')).not.toBeInTheDocument();
   });
 });
+
+describe('M4 completed header counts and terminal elapsed', () => {
+  it('shows terminal elapsed under 5s and appends nonzero counts to CompletedSteps', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-16T10:00:00.000Z'));
+    const now = Date.now();
+    render(
+      <TurnActivityView
+        activity={makeActivity({
+          status: 'done',
+          started_at_ms: now - 2000,
+          ended_at_ms: now,
+          header: {
+            title_kind: 'CompletedSteps',
+            title_source: 'Completed',
+            step_count: 3,
+            counts: { failed: 1, denied: 2, blocked: 0, stopped: 0, done: 4 },
+          },
+          blocks: [],
+        })}
+      />
+    );
+    expect(screen.getByTestId('turn-activity-title').textContent).toBe('3 steps · 1 failed · 2 denied');
+    expect(screen.getByTestId('turn-activity-elapsed').textContent).toBe('2s');
+    // Counts are already part of the title for CompletedSteps.
+    expect(screen.queryByTestId('turn-activity-count-failed')).not.toBeInTheDocument();
+  });
+
+  it('interpolates duration into WorkedFor and renders count badges for other terminal kinds', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-16T10:00:00.000Z'));
+    const now = Date.now();
+    const workedFor = render(
+      <TurnActivityView
+        activity={makeActivity({
+          status: 'done',
+          started_at_ms: now - 2500,
+          ended_at_ms: now,
+          header: { title_kind: 'WorkedFor', title_source: 'Completed', step_count: 0 },
+          blocks: [],
+        })}
+      />
+    );
+    expect(screen.getByTestId('turn-activity-title').textContent).toBe('Worked for 2s');
+    // Duration lives in the title for WorkedFor; no duplicate elapsed chip.
+    expect(screen.queryByTestId('turn-activity-elapsed')).not.toBeInTheDocument();
+    workedFor.unmount();
+
+    render(
+      <TurnActivityView
+        activity={makeActivity({
+          status: 'failed',
+          started_at_ms: now - 1500,
+          ended_at_ms: now,
+          header: {
+            title_kind: 'Failed',
+            title_source: 'Status',
+            step_count: 2,
+            counts: { failed: 2, denied: 1, blocked: 0, stopped: 0 },
+          },
+          blocks: [],
+        })}
+      />
+    );
+    expect(screen.getByTestId('turn-activity-title').textContent).toBe('Failed');
+    expect(screen.getByTestId('turn-activity-count-failed').textContent).toBe('2 failed');
+    expect(screen.getByTestId('turn-activity-count-denied').textContent).toBe('1 denied');
+    expect(screen.queryByTestId('turn-activity-count-blocked')).not.toBeInTheDocument();
+    expect(screen.getByTestId('turn-activity-elapsed').textContent).toBe('1s');
+  });
+});
+
+describe('M7 structured progress in row detail', () => {
+  it('renders preserved REQ-035 workflow progress fields in the detail panel', () => {
+    const block = makeBlock({
+      id: 'toolu_wf',
+      kind: 'tool_group',
+      group_kind: 'workflow',
+      title_text: 'Workflow',
+      progress: {
+        kind: 'workflow',
+        phase: { index: 1, title: 'Phase A', done: 1, known: 2 },
+        agent_label: 'Agent Alpha',
+        agents_count: 2,
+        tokens: 1234,
+        elapsed_ms: 5600,
+        description: 'workflow desc',
+        phases: [{ index: 1, title: 'Phase A', done: 1, known: 2 }],
+        agents: [{ label: 'agent-a', tokens: 500, phase_title: 'Phase A' }],
+      },
+    });
+    render(<TurnActivityRowDetail id='detail-progress' block={block} messages={[]} />);
+    const text = screen.getByTestId('turn-activity-detail-text').textContent ?? '';
+    expect(text).toContain('workflow desc');
+    expect(text).toContain('Agent Alpha');
+    expect(text).toContain('1234 tokens');
+    expect(text).toContain('2 agents');
+    expect(text).toContain('agent-a · 500 · Phase A');
+    expect(text).toContain('Phase A 1/2');
+  });
+});

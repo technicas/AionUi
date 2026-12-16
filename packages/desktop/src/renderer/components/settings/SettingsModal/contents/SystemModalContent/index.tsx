@@ -13,7 +13,11 @@ import LanguageSwitcher from '@/renderer/components/settings/LanguageSwitcher';
 import { useCrossSessionMessageEnabled } from '@/renderer/hooks/chat/useCrossSessionMessageEnabled';
 import { normalizeChatSendKey, useChatSendKey } from '@/renderer/hooks/chat/useChatSendKey';
 import { normalizeChatSendMode, useChatSendMode } from '@/renderer/hooks/chat/useChatSendMode';
-import { normalizeSessionDisplayMode, useSessionDisplayMode } from '@/renderer/hooks/chat/useSessionDisplayMode';
+import {
+  normalizeSessionDisplayMode,
+  resolveSessionDisplayMode,
+  useSessionDisplayMode,
+} from '@/renderer/hooks/chat/useSessionDisplayMode';
 import {
   normalizeTeamParallelColumns,
   TEAM_PARALLEL_COLUMN_OPTIONS,
@@ -507,7 +511,7 @@ const SystemModalContent: React.FC = () => {
       description: t('settings.sessionDisplayModeDesc'),
       component: (
         <Select
-          value={sessionDisplayMode}
+          value={resolveSessionDisplayMode(sessionDisplayMode)}
           onChange={(value) => setSessionDisplayMode(normalizeSessionDisplayMode(value))}
           style={{ width: 180 }}
           options={[

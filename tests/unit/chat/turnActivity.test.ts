@@ -9,9 +9,11 @@ import type { TFunction } from 'i18next';
 import {
   coveredLegacyMessageIds,
   elapsedMs,
+  formatCountsSuffix,
   formatElapsedDuration,
   headerView,
   isNewerRevision,
+  isPlanCoveredByActivity,
   normalizeTurnActivity,
   upsertTurnActivity,
   type TurnActivity,
@@ -195,5 +197,234 @@ describe('elapsedMs / formatElapsedDuration', () => {
     expect(formatElapsedDuration(4200, t)).toBe('4s');
     expect(formatElapsedDuration(65000, t)).toBe('1m 5s');
     expect(formatElapsedDuration(-5, t)).toBe('0s');
+  });
+});
+
+describe('B1 covered legacy rows: live thinking and workflow tool_group', () => {
+  it('covers a live thinking row by msg_id when its id is a random uuid', () => {
+    const activity = makeActivity({
+      blocks: [
+        {
+          id: 'think:segment-1',
+          seq: 1,
+          kind: 'thinking',
+          detail_ref: { message_id: 'segment-1' },
+        },
+      ],
+    });
+    const messages = [
+      // Live transformMessageInner shape: random id, msg_id = segment id.
+      { id: 'uuid-live-7f3a', msg_id: 'segment-1', type: 'thinking', content: { content: '思考' } },
+      // Persisted replay shape: id = segment id.
+      { id: 'segment-1', msg_id: 'segment-1', type: 'thinking', content: { content: '思考' } },
+      { id: 'uuid-other', msg_id: 'segment-2', type: 'thinking', content: { content: '别的' } },
+      { id: 'msg-answer', msg_id: 'segment-2', type: 'text', content: { content: '最终回答' } },
+    ];
+    const covered = coveredLegacyMessageIds(activity, messages);
+    expect(covered.has('uuid-live-7f3a')).toBe(true);
+    expect(covered.has('segment-1')).toBe(true);
+    expect(covered.has('uuid-other')).toBe(false);
+    expect(covered.has('msg-answer')).toBe(false);
+  });
+
+  it('covers workflow tool_group rows whose ids/call_ids use {container}:{ref}', () => {
+    const activity = makeActivity({
+      blocks: [
+        {
+          id: 'toolu_wf',
+          seq: 1,
+          kind: 'tool_group',
+          group_kind: 'workflow',
+          status: 'running',
+          detail_ref: { call_id: 'toolu_wf', source: 'workflow' },
+          children: [
+            {
+              id: 'subagent:toolu_wf:0',
+              seq: 2,
+              kind: 'subagent',
+              parent_id: 'toolu_wf',
+              status: 'running',
+              detail_ref: { call_id: 'toolu_wf', source: 'workflow' },
+            },
+          ],
+        },
+      ],
+    });
+    const messages = [
+      { id: 'toolu_wf', msg_id: 'turn-1', type: 'tool_call', content: { call_id: 'toolu_wf', name: 'Workflow' } },
+      {
+        id: 'toolu_wf:agent-a',
+        msg_id: 'toolu_wf:agent-a',
+        type: 'tool_group',
+        content: [
+          { call_id: 'toolu_wf:agent-a', name: 'agent-a' },
+          { call_id: 'toolu_wf:agent-b', name: 'agent-b' },
+        ],
+      },
+      // Live workflow tool_group shape: uuid id, msg_id = {container}:{ref}.
+      {
+        id: 'uuid-wf-live',
+        msg_id: 'toolu_wf:agent-c',
+        type: 'tool_group',
+        content: [{ call_id: 'toolu_wf:agent-c', name: 'agent-c' }],
+      },
+      // Unrelated group whose call id merely shares a non-delimited prefix.
+      { id: 'toolu_wf2:agent-a', type: 'tool_group', content: [{ call_id: 'toolu_wf2:agent-a' }] },
+      { id: 'msg-perm', type: 'permission', content: { call_id: 'perm-1' } },
+      { id: 'msg-answer', type: 'text', content: { content: '最终回答' } },
+    ];
+    const covered = coveredLegacyMessageIds(activity, messages);
+    expect(covered.has('toolu_wf')).toBe(true);
+    expect(covered.has('toolu_wf:agent-a')).toBe(true);
+    expect(covered.has('uuid-wf-live')).toBe(true);
+    expect(covered.has('toolu_wf2:agent-a')).toBe(false);
+    expect(covered.has('msg-perm')).toBe(false);
+    expect(covered.has('msg-answer')).toBe(false);
+  });
+
+  it('derives the workflow prefix root from subagent parent ids alone', () => {
+    const activity = makeActivity({
+      blocks: [
+        {
+          id: 'subagent:toolu_only:0',
+          seq: 1,
+          kind: 'subagent',
+          parent_id: 'toolu_only',
+          detail_ref: { call_id: 'toolu_only' },
+        },
+      ],
+    });
+    const messages = [{ id: 'toolu_only:ref', type: 'tool_group', content: [{ call_id: 'toolu_only:ref' }] }];
+    expect(coveredLegacyMessageIds(activity, messages).has('toolu_only:ref')).toBe(true);
+  });
+});
+
+describe('M4 completed header counts and WorkedFor duration', () => {
+  it('appends non-zero failure counts to CompletedSteps and skips zero counts', () => {
+    const view = headerView(
+      {
+        title_kind: 'CompletedSteps',
+        title_source: 'Completed',
+        step_count: 3,
+        counts: { failed: 1, denied: 2, blocked: 0, stopped: 0, done: 4 },
+      },
+      t
+    );
+    expect(view.text).toBe('3 steps · 1 failed · 2 denied');
+    expect(formatCountsSuffix({ failed: 0, denied: 0, blocked: 0, stopped: 0 }, t)).toBe('');
+    expect(formatCountsSuffix({ blocked: 1, stopped: 2 }, t)).toBe('1 blocked · 2 stopped');
+  });
+
+  it('interpolates the stopped duration into WorkedFor (including sub-5s completions)', () => {
+    const fromOptions = headerView({ title_kind: 'WorkedFor', step_count: 0 }, t, { elapsedMs: 2500 });
+    expect(fromOptions.text).toBe('Worked for 2s');
+    expect(fromOptions.verbatim).toBe(false);
+
+    const fromHeader = headerView(
+      { title_kind: 'WorkedFor', title_source: 'Completed', step_count: 0, elapsed_ms: 65000 },
+      t
+    );
+    expect(fromHeader.text).toBe('Worked for 1m 5s');
+
+    expect(headerView({ title_kind: 'WorkedFor', step_count: 0 }, t).text).toBe('Worked for');
+  });
+});
+
+describe('M7 structured progress preservation', () => {
+  it('preserves REQ-035 workflow progress fields through normalization', () => {
+    const activity = normalizeTurnActivity({
+      conversation_id: 'conv-1',
+      turn_id: 'turn-1',
+      blocks: [
+        {
+          id: 'toolu_wf',
+          seq: 1,
+          kind: 'tool_group',
+          progress: {
+            kind: 'workflow',
+            phase: { index: 1, title: 'Phase A', done: 1, known: 2 },
+            agent_label: 'Agent Alpha',
+            agents_count: 2,
+            tokens: 1234,
+            elapsed_ms: 5600,
+            description: 'workflow desc',
+            phases: [{ index: 1, title: 'Phase A', done: 1, known: 2 }],
+            agents: [
+              {
+                label: 'agent-a',
+                model: 'model-x',
+                done: true,
+                tokens: 500,
+                tool_calls: 3,
+                duration_ms: 1200,
+                phase_index: 1,
+                phase_title: 'Phase A',
+                last_tool: { name: 'Bash', summary: 'ls' },
+              },
+            ],
+          },
+        },
+        {
+          id: 'bg:1',
+          seq: 2,
+          kind: 'background_task',
+          progress: {
+            kind: 'background_task',
+            task_kind: 'bash',
+            task_id: 't1',
+            description: 'sleep',
+            elapsed_ms: 900,
+          },
+        },
+      ],
+    });
+    const progress = activity?.blocks[0].progress;
+    expect(progress?.kind).toBe('workflow');
+    expect(progress?.phase).toEqual({ index: 1, title: 'Phase A', done: 1, known: 2 });
+    expect(progress?.agent_label).toBe('Agent Alpha');
+    expect(progress?.agents_count).toBe(2);
+    expect(progress?.tokens).toBe(1234);
+    expect(progress?.elapsed_ms).toBe(5600);
+    expect(progress?.description).toBe('workflow desc');
+    expect(progress?.phases).toEqual([{ index: 1, title: 'Phase A', done: 1, known: 2 }]);
+    expect(progress?.agents?.[0]).toMatchObject({
+      label: 'agent-a',
+      model: 'model-x',
+      done: true,
+      tokens: 500,
+      tool_calls: 3,
+      duration_ms: 1200,
+      phase_index: 1,
+      phase_title: 'Phase A',
+      last_tool: { name: 'Bash', summary: 'ls' },
+    });
+    const bg = activity?.blocks[1].progress;
+    expect(bg?.task_kind).toBe('bash');
+    expect(bg?.task_id).toBe('t1');
+    expect(bg?.description).toBe('sleep');
+    expect(bg?.elapsed_ms).toBe(900);
+  });
+});
+
+describe('M5 plan coverage by activity', () => {
+  const planActivity = makeActivity({
+    turn_id: 'turn-1',
+    blocks: [{ id: 'plan:turn-1', seq: 1, kind: 'task_plan', detail_ref: { message_id: 'plan:turn-1' } }],
+  });
+
+  it('matches by plan id or detail_ref message id', () => {
+    expect(isPlanCoveredByActivity([planActivity], { id: 'plan:turn-1', content: {} })).toBe(true);
+    expect(
+      isPlanCoveredByActivity(
+        [makeActivity({ blocks: [{ id: 'plan:x', seq: 1, kind: 'task_plan', detail_ref: { message_id: 'plan:p' } }] })],
+        { id: 'plan:p', content: {} }
+      )
+    ).toBe(true);
+  });
+
+  it('does not match unrelated plans or conversations without task_plan blocks', () => {
+    expect(isPlanCoveredByActivity([planActivity], { id: 'plan:other', content: { turn_id: 'turn-9' } })).toBe(false);
+    expect(isPlanCoveredByActivity([makeActivity()], { id: 'plan:turn-1', content: {} })).toBe(false);
+    expect(isPlanCoveredByActivity([], { id: 'plan:turn-1', content: {} })).toBe(false);
   });
 });

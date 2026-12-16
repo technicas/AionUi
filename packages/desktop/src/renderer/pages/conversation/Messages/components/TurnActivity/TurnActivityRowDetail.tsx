@@ -5,7 +5,9 @@
  */
 
 import { ipcBridge } from '@/common';
-import type { TurnActivityBlock } from '@/common/chat/turnActivity';
+import type { TFunction } from 'i18next';
+import type { ActivityProgress, TurnActivityBlock } from '@/common/chat/turnActivity';
+import { formatElapsedDuration } from '@/common/chat/turnActivity';
 import { Button } from '@arco-design/web-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -87,25 +89,77 @@ export const findDetailMessage = (
   return undefined;
 };
 
+/** Render REQ-035 structured progress fields (phases/agents/tokens/phase) as detail lines. */
+export const describeProgress = (progress: ActivityProgress | undefined, t: TFunction): string[] => {
+  if (!progress) return [];
+  const lines: string[] = [];
+  if (progress.description) lines.push(progress.description);
+  if (progress.agent_label) lines.push(progress.agent_label);
+  if (progress.phase?.title) lines.push(progress.phase.title);
+  if (typeof progress.tokens === 'number' && Number.isFinite(progress.tokens)) {
+    lines.push(
+      t('conversation.turnActivity.tokens', { count: progress.tokens, defaultValue: `${progress.tokens} tokens` })
+    );
+  }
+  if (typeof progress.agents_count === 'number' && Number.isFinite(progress.agents_count)) {
+    lines.push(
+      t('conversation.turnActivity.agentsCount', {
+        count: progress.agents_count,
+        defaultValue: `${progress.agents_count} agents`,
+      })
+    );
+  }
+  if (typeof progress.elapsed_ms === 'number' && Number.isFinite(progress.elapsed_ms)) {
+    lines.push(formatElapsedDuration(progress.elapsed_ms, t));
+  }
+  for (const phase of progress.phases ?? []) {
+    const ratio =
+      typeof phase.done === 'number' || typeof phase.known === 'number'
+        ? ` ${phase.done ?? 0}/${phase.known ?? 0}`
+        : '';
+    const label = phase.title ?? (typeof phase.index === 'number' ? `P${phase.index}` : '');
+    if (label) lines.push(`${label}${ratio}`);
+  }
+  for (const agent of progress.agents ?? []) {
+    const bits: string[] = [];
+    const label = agent.label ?? agent.model;
+    if (label) bits.push(label);
+    if (typeof agent.tokens === 'number') bits.push(String(agent.tokens));
+    if (agent.phase_title) bits.push(agent.phase_title);
+    if (bits.length > 0) lines.push(bits.join(' · '));
+  }
+  if (typeof progress.done === 'number' || typeof progress.total === 'number') {
+    lines.push(`${progress.done ?? 0}/${progress.total ?? 0}`);
+  }
+  if (typeof progress.failed === 'number' && progress.failed > 0) {
+    lines.push(
+      t('conversation.turnActivity.failedCount', { count: progress.failed, defaultValue: `${progress.failed} failed` })
+    );
+  }
+  return lines;
+};
+
 const contentText = (content: unknown): string | undefined => {
   if (!isRecord(content)) return undefined;
   return asString(content.content) ?? asString(content.text);
 };
 
+const appendProgress = (base: string | undefined, block: TurnActivityBlock, t: TFunction): string | undefined => {
+  const lines = describeProgress(block.progress, t);
+  const all = [...(base ? [base] : []), ...lines];
+  return all.length > 0 ? all.join('\n') : undefined;
+};
+
 const describeMessage = (
   block: TurnActivityBlock,
   message: TurnActivityMessageLike,
-  t: (key: string, options?: { defaultValue?: string }) => string
+  t: TFunction
 ): string | undefined => {
   const type = asString(message.type);
   const content = message.content;
 
-  if (type === 'thinking') {
-    return contentText(content) ?? block.description ?? block.title_text;
-  }
-
-  if (type === 'text') {
-    return contentText(content) ?? block.description ?? block.title_text;
+  if (type === 'thinking' || type === 'text') {
+    return appendProgress(contentText(content) ?? block.description ?? block.title_text, block, t);
   }
 
   if (type === 'tool_group' && Array.isArray(content)) {
@@ -124,7 +178,7 @@ const describeMessage = (
       if (input) lines.push(`  ${t('conversation.toolSteps.input', { defaultValue: 'Input' })}: ${input}`);
       if (output) lines.push(`  ${t('conversation.toolSteps.output', { defaultValue: 'Output' })}: ${output}`);
     }
-    return lines.length > 0 ? lines.join('\n') : (block.description ?? block.title_text);
+    return appendProgress(lines.length > 0 ? lines.join('\n') : (block.description ?? block.title_text), block, t);
   }
 
   if (type === 'tool_call' || type === 'acp_tool_call') {
@@ -141,34 +195,25 @@ const describeMessage = (
     const lines = [status ? `${name} · ${status}` : name];
     if (input) lines.push(`${t('conversation.toolSteps.input', { defaultValue: 'Input' })}: ${input}`);
     if (output) lines.push(`${t('conversation.toolSteps.output', { defaultValue: 'Output' })}: ${output}`);
-    return lines.join('\n');
+    return appendProgress(lines.join('\n'), block, t);
   }
 
-  return contentText(content) ?? block.description ?? block.title_text;
+  return appendProgress(contentText(content) ?? block.description ?? block.title_text, block, t);
 };
 
-const fallbackText = (
-  block: TurnActivityBlock,
-  t: (key: string, options?: { defaultValue?: string }) => string
-): string | undefined => {
-  if (block.description) return block.description;
-  if (block.kind === 'thinking' || block.kind === 'text_note' || block.kind === 'error' || block.kind === 'status') {
-    return block.title_text ?? block.description;
+const fallbackText = (block: TurnActivityBlock, t: TFunction): string | undefined => {
+  let base: string | undefined = block.description;
+  if (
+    !base &&
+    (block.kind === 'thinking' || block.kind === 'text_note' || block.kind === 'error' || block.kind === 'status')
+  ) {
+    base = block.title_text;
   }
-  if (block.children && block.children.length > 0) {
-    return block.children.map((child) => child.title_text ?? child.raw_name ?? child.kind).join('\n');
+  if (!base && block.children && block.children.length > 0) {
+    base = block.children.map((child) => child.title_text ?? child.raw_name ?? child.kind).join('\n');
   }
-  if (block.progress) {
-    const parts: string[] = [];
-    if (typeof block.progress.done === 'number' || typeof block.progress.total === 'number') {
-      parts.push(`${block.progress.done ?? 0}/${block.progress.total ?? 0}`);
-    }
-    if (typeof block.progress.failed === 'number' && block.progress.failed > 0) {
-      parts.push(t('conversation.turnActivity.failed', { defaultValue: 'Failed' }) + `: ${block.progress.failed}`);
-    }
-    if (parts.length > 0) return parts.join(' · ');
-  }
-  return block.title_text;
+  if (!base) base = block.title_text;
+  return appendProgress(base, block, t);
 };
 
 const TurnActivityRowDetail: React.FC<TurnActivityRowDetailProps> = ({ id, block, messages, conversationId }) => {

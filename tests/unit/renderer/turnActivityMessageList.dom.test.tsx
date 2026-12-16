@@ -350,3 +350,149 @@ describe('MessageList dual display mode (REQ-037)', () => {
     expect(state.lastEnabled).toBe(false);
   });
 });
+
+describe('B1 activity mode hides real-shape live rows', () => {
+  it('hides a live thinking card whose id is a random uuid and msg_id is the segment id', () => {
+    state.mode = 'activity';
+    const liveMessages: TMessage[] = [
+      {
+        id: 'user-live',
+        msg_id: 'user-msg',
+        conversation_id: 'conversation-1',
+        type: 'text',
+        position: 'right',
+        content: { content: '问题' },
+        created_at: 100,
+      },
+      {
+        id: '3f0a8c1e-uuid-live',
+        msg_id: 'seg-think-1',
+        conversation_id: 'conversation-1',
+        type: 'thinking',
+        position: 'left',
+        content: { content: '实时思考', status: 'done' },
+        created_at: 200,
+      },
+      {
+        id: 'msg-live-answer',
+        msg_id: 'turn-live',
+        conversation_id: 'conversation-1',
+        type: 'text',
+        position: 'left',
+        content: { content: '实时回答' },
+        created_at: 300,
+      },
+    ] as unknown as TMessage[];
+    state.activities = {
+      'turn-live': {
+        conversation_id: 'conversation-1',
+        turn_id: 'turn-live',
+        assistant_msg_id: 'msg-live-answer',
+        started_at_ms: 150,
+        status: 'done',
+        revision: 2,
+        header: { title_kind: 'WorkedFor', title_source: 'Completed', step_count: 0, elapsed_ms: 500 },
+        blocks: [
+          {
+            id: 'think:seg-think-1',
+            seq: 1,
+            kind: 'thinking',
+            status: 'done',
+            detail_ref: { message_id: 'seg-think-1' },
+          },
+        ],
+      },
+    };
+
+    render(<MessageList />, { wrapper: ({ children }) => <Wrapper list={liveMessages}>{children}</Wrapper> });
+    expect(screen.queryByTestId('thinking-3f0a8c1e-uuid-live')).not.toBeInTheDocument();
+    expect(screen.getByTestId('turn-activity-item')).toBeInTheDocument();
+    expect(screen.getByTestId('msgtext-msg-live-answer')).toBeInTheDocument();
+  });
+
+  it('hides a workflow tool_group roster persisted with {container}:{ref} ids', () => {
+    state.mode = 'activity';
+    const workflowMessages: TMessage[] = [
+      {
+        id: 'toolu_wf',
+        msg_id: 'toolu_wf',
+        conversation_id: 'conversation-1',
+        type: 'tool_call',
+        position: 'left',
+        content: { call_id: 'toolu_wf', name: 'Workflow', status: 'completed' },
+        created_at: 200,
+      },
+      {
+        id: 'toolu_wf:agent-a',
+        msg_id: 'toolu_wf:agent-a',
+        conversation_id: 'conversation-1',
+        type: 'tool_group',
+        position: 'left',
+        content: [
+          { call_id: 'toolu_wf:agent-a', name: 'agent-a', status: 'completed' },
+          { call_id: 'toolu_wf:agent-b', name: 'agent-b', status: 'completed' },
+        ],
+        created_at: 300,
+      },
+      {
+        id: 'other_group:agent-x',
+        msg_id: 'other_group:agent-x',
+        conversation_id: 'conversation-1',
+        type: 'tool_group',
+        position: 'left',
+        content: [{ call_id: 'other_group:agent-x', name: 'agent-x', status: 'completed' }],
+        created_at: 350,
+      },
+      {
+        id: 'msg-wf-answer',
+        msg_id: 'turn-wf',
+        conversation_id: 'conversation-1',
+        type: 'text',
+        position: 'left',
+        content: { content: '工作流回答' },
+        created_at: 400,
+      },
+    ] as unknown as TMessage[];
+    state.activities = {
+      'turn-wf': {
+        conversation_id: 'conversation-1',
+        turn_id: 'turn-wf',
+        assistant_msg_id: 'msg-wf-answer',
+        started_at_ms: 150,
+        status: 'done',
+        revision: 2,
+        header: { title_kind: 'CompletedSteps', title_source: 'Completed', step_count: 2 },
+        blocks: [
+          {
+            id: 'toolu_wf',
+            seq: 1,
+            kind: 'tool_group',
+            group_kind: 'workflow',
+            status: 'done',
+            detail_ref: { call_id: 'toolu_wf', source: 'workflow' },
+            children: [
+              {
+                id: 'subagent:toolu_wf:0',
+                seq: 2,
+                kind: 'subagent',
+                parent_id: 'toolu_wf',
+                status: 'done',
+                detail_ref: { call_id: 'toolu_wf', source: 'workflow' },
+              },
+            ],
+          },
+        ],
+      },
+    };
+
+    render(<MessageList />, { wrapper: ({ children }) => <Wrapper list={workflowMessages}>{children}</Wrapper> });
+    expect(screen.getByTestId('turn-activity-item')).toBeInTheDocument();
+    expect(screen.getByTestId('turn-activity-title').textContent).toBe('2 steps');
+    // Both the container tool_call and legacy workflow tool_group are hidden.
+    expect(screen.queryByTestId('tool-summary')?.textContent ?? '').not.toContain('toolu_wf');
+    expect(screen.queryByTestId('tool-summary')?.textContent ?? '').not.toContain('toolu_wf:agent-a');
+    // Unrelated tool_group remains visible (no over-hiding).
+    expect(screen.getByTestId('tool-summary').textContent).toContain('other_group:agent-x');
+    expect(screen.getByTestId('msgtext-msg-wf-answer')).toBeInTheDocument();
+  });
+});

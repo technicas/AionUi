@@ -97,5 +97,11 @@ export function useTurnActivityElapsed(activity: TurnActivity): number {
   return computeActivityElapsedMs(activity, activity.started_at_ms + liveElapsed);
 }
 
-export const shouldShowTurnElapsed = (elapsedMs: number): boolean =>
-  Number.isFinite(elapsedMs) && elapsedMs >= TURN_ACTIVITY_TIMER_THRESHOLD_MS;
+/**
+ * Running turns only show elapsed seconds after 5s; terminal turns always show
+ * their stopped duration (including WorkedFor completions under 5s).
+ */
+export const shouldShowTurnElapsed = (elapsedMs: number, terminal = false): boolean => {
+  if (!Number.isFinite(elapsedMs)) return false;
+  return terminal || elapsedMs >= TURN_ACTIVITY_TIMER_THRESHOLD_MS;
+};
