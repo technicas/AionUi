@@ -219,3 +219,52 @@
     transition: none;
   }
 }
+
+.toolDetail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toolDetailItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.toolDetailSection {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toolDetailLabel {
+  font-size: 11px;
+  color: var(--color-text-3, #86909c);
+}
+
+.toolDetailContent {
+  margin: 0;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: var(--color-fill-2, #f2f3f5);
+  color: var(--color-text-2, #4e5969);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 200px;
+  overflow: auto;
+}
+
+.toolDetailImage {
+  margin-top: 4px;
+  max-width: 280px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.toolDetailImageEl {
+  max-width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+}

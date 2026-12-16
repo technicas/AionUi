@@ -8,6 +8,11 @@ import { ipcBridge } from '@/common';
 import type { TFunction } from 'i18next';
 import type { ActivityProgress, TurnActivityBlock } from '@/common/chat/turnActivity';
 import { formatElapsedDuration } from '@/common/chat/turnActivity';
+import { normalizeToolMessages, type ToolMessage } from '@/common/chat/normalizeToolCall';
+import LocalImageView from '@/renderer/components/media/LocalImageView';
+import { useConversationContextSafe } from '@/renderer/hooks/context/ConversationContext';
+import { useOptionalLocalFilePreview } from '@/renderer/pages/conversation/Preview/hooks/useLocalFilePreview';
+import ToolOutputText from '../ToolOutputText';
 import { Button } from '@arco-design/web-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -95,7 +100,11 @@ export const describeProgress = (progress: ActivityProgress | undefined, t: TFun
   const lines: string[] = [];
   if (progress.description) lines.push(progress.description);
   if (progress.agent_label) lines.push(progress.agent_label);
-  if (progress.phase?.title) lines.push(progress.phase.title);
+  const phaseKey = (phase: { index?: number; title?: string }): string => `${phase.index ?? ''}:${phase.title ?? ''}`;
+  const listedPhaseKeys = new Set((progress.phases ?? []).map(phaseKey));
+  if (progress.phase?.title && !listedPhaseKeys.has(phaseKey(progress.phase))) {
+    lines.push(progress.phase.title);
+  }
   if (typeof progress.tokens === 'number' && Number.isFinite(progress.tokens)) {
     lines.push(
       t('conversation.turnActivity.tokens', { count: progress.tokens, defaultValue: `${progress.tokens} tokens` })
@@ -198,6 +207,31 @@ const describeMessage = (
     return appendProgress(lines.join('\n'), block, t);
   }
 
+  if (type === 'plan' && isRecord(content) && Array.isArray(content.entries)) {
+    const lines: string[] = [];
+    for (const entry of content.entries) {
+      if (!isRecord(entry)) continue;
+      const entryText = asString(entry.content) ?? asString(entry.text);
+      if (!entryText) continue;
+      const status = asString(entry.status);
+      lines.push(status === 'completed' ? `✓ ${entryText}` : `○ ${entryText}`);
+    }
+    return appendProgress(lines.length > 0 ? lines.join('\n') : (block.description ?? block.title_text), block, t);
+  }
+
+  if (type === 'permission' || type === 'acp_permission' || type === 'ask') {
+    if (isRecord(content)) {
+      const permissionText =
+        asString(content.title) ??
+        asString(content.message) ??
+        asString(content.text) ??
+        asString(content.question) ??
+        asString(content.content);
+      if (permissionText) return appendProgress(permissionText, block, t);
+    }
+    return appendProgress(block.description ?? block.title_text ?? block.kind, block, t);
+  }
+
   return appendProgress(contentText(content) ?? block.description ?? block.title_text, block, t);
 };
 
@@ -214,6 +248,71 @@ const fallbackText = (block: TurnActivityBlock, t: TFunction): string | undefine
   }
   if (!base) base = block.title_text;
   return appendProgress(base, block, t);
+};
+
+const isToolMessageType = (type: string): boolean =>
+  type === 'tool_call' || type === 'tool_group' || type === 'acp_tool_call';
+
+const isNormalizableToolMessage = (message: TurnActivityMessageLike): boolean => {
+  const type = asString(message.type);
+  if (!type || !isToolMessageType(type)) return false;
+  if (!asString(message.id) || message.content === undefined) return false;
+  try {
+    return normalizeToolMessages([message as unknown as ToolMessage]).length > 0;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Reuse the existing tool-detail rendering primitives (normalization +
+ * ToolOutputText path chips/local file preview + LocalImageView) so activity
+ * row details match the legacy tool cards' input/output/image affordances.
+ */
+const ToolDetailView: React.FC<{ message: TurnActivityMessageLike }> = ({ message }) => {
+  const { t } = useTranslation();
+  const conversationContext = useConversationContextSafe();
+  const handleLocalFileLink = useOptionalLocalFilePreview(conversationContext?.workspace);
+  const tools = useMemo(() => {
+    try {
+      return normalizeToolMessages([message as unknown as ToolMessage]);
+    } catch {
+      return [];
+    }
+  }, [message]);
+
+  if (tools.length === 0) return null;
+  return (
+    <div className={styles.toolDetail} data-testid='turn-activity-tool-detail'>
+      {tools.map((item) => (
+        <div key={item.key} className={styles.toolDetailItem} data-tool-key={item.key} data-tool-status={item.status}>
+          {item.input && (
+            <div className={styles.toolDetailSection}>
+              <div className={styles.toolDetailLabel}>
+                {t('conversation.toolSteps.input', { defaultValue: 'Input' })}
+              </div>
+              <pre className={styles.toolDetailContent}>{item.input}</pre>
+            </div>
+          )}
+          {item.output && (
+            <div className={styles.toolDetailSection}>
+              <div className={styles.toolDetailLabel}>
+                {t('conversation.toolSteps.output', { defaultValue: 'Output' })}
+              </div>
+              <pre className={styles.toolDetailContent}>
+                <ToolOutputText text={item.output} onOpen={handleLocalFileLink} />
+              </pre>
+            </div>
+          )}
+          {item.imagePath && (
+            <div className={styles.toolDetailImage} data-testid='turn-activity-tool-image'>
+              <LocalImageView src={item.imagePath} alt={item.imagePath} className={styles.toolDetailImageEl} />
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
 };
 
 const TurnActivityRowDetail: React.FC<TurnActivityRowDetailProps> = ({ id, block, messages, conversationId }) => {
@@ -251,12 +350,15 @@ const TurnActivityRowDetail: React.FC<TurnActivityRowDetailProps> = ({ id, block
   }, [canFetch, conversationId, refMessageId, retryKey]);
 
   const message = localMessage ?? fetchedMessage ?? undefined;
+  const richTool = Boolean(message && isNormalizableToolMessage(message));
   let text: string | undefined;
   if (message) {
-    text = describeMessage(block, message, t) ?? fallbackText(block, t);
+    text = richTool ? undefined : (describeMessage(block, message, t) ?? fallbackText(block, t));
   } else if (!loading && !failed) {
     text = fallbackText(block, t);
   }
+  const progressLines = describeProgress(block.progress, t);
+  const progressText = richTool && progressLines.length > 0 ? progressLines.join('\n') : undefined;
 
   return (
     <div
@@ -288,7 +390,9 @@ const TurnActivityRowDetail: React.FC<TurnActivityRowDetailProps> = ({ id, block
           </Button>
         </span>
       )}
-      {!loading && text && <span data-testid='turn-activity-detail-text'>{text}</span>}
+      {!loading && richTool && message && <ToolDetailView message={message} />}
+      {!loading && progressText && <span data-testid='turn-activity-detail-text'>{progressText}</span>}
+      {!loading && text && !richTool && <span data-testid='turn-activity-detail-text'>{text}</span>}
       {!loading && !failed && !text && (
         <span data-testid='turn-activity-detail-empty'>
           {t('conversation.turnActivity.noDetails', { defaultValue: 'No details available' })}

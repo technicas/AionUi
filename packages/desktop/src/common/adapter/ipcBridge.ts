@@ -450,13 +450,14 @@ export const conversation = {
       if (p.before_started_at_ms !== undefined) query.set('before_started_at_ms', String(p.before_started_at_ms));
       if (p.before_turn_id !== undefined) query.set('before_turn_id', p.before_turn_id);
       const suffix = query.toString();
-      return `/api/conversations/${p.conversation_id}/turn-activities${suffix ? `?${suffix}` : ''}`;
+      return `/api/conversations/${encodeURIComponent(p.conversation_id)}/turn-activities${suffix ? `?${suffix}` : ''}`;
     },
     // Phase-1 backends have no history route yet; a missing route is expected.
     { silentStatuses: [404] }
   ),
   getTurnActivity: httpGet<TurnActivity, { conversation_id: string; turn_id: string }>(
-    (p) => `/api/conversations/${p.conversation_id}/turn-activities/${encodeURIComponent(p.turn_id)}`,
+    (p) =>
+      `/api/conversations/${encodeURIComponent(p.conversation_id)}/turn-activities/${encodeURIComponent(p.turn_id)}`,
     { silentStatuses: [404] }
   ),
   userCreated: wsEmitter<{

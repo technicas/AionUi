@@ -1432,8 +1432,8 @@
   "crossSessionMessageDisabledBanner": "پیام‌های بین گفتگوها خاموش است، منشن @@ در دسترس نیست.",
   "crossSessionMessageResume": "روشن کردن دوباره",
   "crossSessionMessageUpdateFailed": "به‌روزرسانی تنظیم پیام‌های بین گفتگوها ناموفق بود",
-  "sessionDisplayMode": "Conversation display mode",
-  "sessionDisplayModeDesc": "Classic keeps the existing thinking cards, tool steps and plans. Activity summary shows a unified activity header and expandable step list. Switching takes effect immediately and is remembered.",
-  "sessionDisplayModeClassic": "Classic (default)",
-  "sessionDisplayModeActivity": "Activity summary"
+  "sessionDisplayMode": "حالت نمایش گفتگو",
+  "sessionDisplayModeDesc": "حالت کلاسیک کارت‌های تفکر، مراحل ابزار و برنامه‌های موجود را حفظ می‌کند. خلاصه فعالیت یک سربرگ فعالیت واحد و فهرست مراحل قابل گسترش را نشان می‌دهد. تغییر بلافاصله اعمال و ذخیره می‌شود.",
+  "sessionDisplayModeClassic": "کلاسیک (پیش‌فرض)",
+  "sessionDisplayModeActivity": "خلاصه فعالیت"
 }

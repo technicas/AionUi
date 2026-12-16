@@ -546,3 +546,240 @@ describe('R1 blocked is in-progress: no 0s stopwatch, ticks >=5s, terminal stops
     expect(screen.getByTestId('turn-activity-elapsed').textContent).toBe('3s');
   });
 });
+
+describe('stage 2 advanced blocks, details and windowing', () => {
+  it('renders every block kind and tolerates unknown kinds without crashing', () => {
+    const blocks: TurnActivityBlock[] = [
+      makeBlock({ id: 'b1', seq: 1, kind: 'thinking', title_text: 'think' }),
+      makeBlock({ id: 'b2', seq: 2, kind: 'text_note', title_text: 'note' }),
+      makeBlock({ id: 'b3', seq: 3, kind: 'tool_call', raw_name: 'Bash' }),
+      makeBlock({ id: 'b4', seq: 4, kind: 'tool_group', group_kind: 'parallel_tasks', title_text: 'par' }),
+      makeBlock({ id: 'b5', seq: 5, kind: 'tool_group', group_kind: 'workflow', title_text: 'wf' }),
+      makeBlock({ id: 'b6', seq: 6, kind: 'task_plan', title_text: 'plan' }),
+      makeBlock({ id: 'b7', seq: 7, kind: 'subagent', title_text: 'sub' }),
+      makeBlock({ id: 'b8', seq: 8, kind: 'background_task', title_text: 'bg' }),
+      makeBlock({ id: 'b9', seq: 9, kind: 'permission', status: 'blocked', title_text: 'perm' }),
+      makeBlock({ id: 'b10', seq: 10, kind: 'status', title_text: 'stat' }),
+      makeBlock({ id: 'b11', seq: 11, kind: 'error', description: 'boom' }),
+      makeBlock({ id: 'b12', seq: 12, kind: 'future_kind', title_text: 'future' }),
+    ];
+    render(
+      <TurnActivityView
+        activity={makeActivity({
+          header: { title_kind: 'WaitingApproval', step_count: blocks.length },
+          blocks,
+        })}
+      />
+    );
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const rows = screen.getAllByTestId('turn-activity-row');
+    expect(rows).toHaveLength(12);
+    expect(rows.map((row) => row.getAttribute('data-block-kind'))).toEqual([
+      'thinking',
+      'text_note',
+      'tool_call',
+      'tool_group',
+      'tool_group',
+      'task_plan',
+      'subagent',
+      'background_task',
+      'permission',
+      'status',
+      'error',
+      'future_kind',
+    ]);
+    const titles = screen.getAllByTestId('turn-activity-row-title').map((el) => el.textContent);
+    expect(titles).toEqual([
+      'think',
+      'note',
+      'Bash',
+      'par',
+      'wf',
+      'plan',
+      'sub',
+      'bg',
+      'perm',
+      'stat',
+      'boom',
+      'future',
+    ]);
+    // Permission block waiting indicator is visible while blocked.
+    expect(screen.getByTestId('turn-activity-row-waiting').textContent).toBe('Waiting for approval');
+  });
+
+  it('updates the permission block when PermissionResolved changes it from blocked to done/denied', () => {
+    const base = makeActivity({
+      status: 'blocked',
+      header: { title_kind: 'WaitingApproval', step_count: 1 },
+      blocks: [makeBlock({ id: 'perm:r1', kind: 'permission', status: 'blocked', title_text: 'Allow Bash?' })],
+    });
+    const { rerender } = render(<TurnActivityView activity={base} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    expect(screen.getByTestId('turn-activity-row-waiting')).toBeInTheDocument();
+    expect(screen.getByTestId('turn-activity-title').textContent).toBe('Waiting for approval');
+
+    // Allow -> block done, turn running.
+    rerender(
+      <TurnActivityView
+        activity={{
+          ...base,
+          status: 'running',
+          header: { title_kind: 'Working', step_count: 1 },
+          blocks: [makeBlock({ id: 'perm:r1', kind: 'permission', status: 'done', title_text: 'Allow Bash?' })],
+        }}
+      />
+    );
+    expect(screen.queryByTestId('turn-activity-row-waiting')).not.toBeInTheDocument();
+    expect(screen.getByTestId('turn-activity-row').getAttribute('data-block-status')).toBe('done');
+
+    // Deny -> block denied and stays without waiting indicator.
+    rerender(
+      <TurnActivityView
+        activity={{
+          ...base,
+          status: 'running',
+          header: { title_kind: 'Working', step_count: 1 },
+          blocks: [makeBlock({ id: 'perm:r1', kind: 'permission', status: 'denied', title_text: 'Allow Bash?' })],
+        }}
+      />
+    );
+    expect(screen.queryByTestId('turn-activity-row-waiting')).not.toBeInTheDocument();
+    expect(screen.getByTestId('turn-activity-row').getAttribute('data-block-status')).toBe('denied');
+  });
+
+  it('reuses tool normalization/preview primitives for tool row details', () => {
+    const messages: TurnActivityMessageLike[] = [
+      {
+        id: 'msg-tool-call',
+        type: 'tool_call',
+        content: {
+          call_id: 'call-detail-1',
+          name: 'Bash',
+          status: 'completed',
+          input: { command: 'echo detail-input' },
+          output: 'detail-output-marker',
+        },
+      },
+    ];
+    const block = makeBlock({
+      id: 'call-detail-1',
+      kind: 'tool_call',
+      raw_name: 'Bash',
+      detail_ref: { call_id: 'call-detail-1' },
+    });
+    render(<TurnActivityRowDetail id='d-tool' block={block} messages={messages} />);
+    expect(screen.getByTestId('turn-activity-tool-detail')).toBeInTheDocument();
+    const text = screen.getByTestId('turn-activity-tool-detail').textContent ?? '';
+    expect(text).toContain('detail-input');
+    expect(text).toContain('detail-output-marker');
+  });
+
+  it('renders plan entries from the referenced plan message', () => {
+    const messages: TurnActivityMessageLike[] = [
+      {
+        id: 'plan:turn-1',
+        type: 'plan',
+        content: {
+          entries: [
+            { content: 'read readme', status: 'completed' },
+            { content: 'write patch', status: 'pending' },
+          ],
+        },
+      },
+    ];
+    const block = makeBlock({
+      id: 'task_plan:1',
+      kind: 'task_plan',
+      detail_ref: { message_id: 'plan:turn-1' },
+    });
+    render(<TurnActivityRowDetail id='d-plan' block={block} messages={messages} />);
+    const text = screen.getByTestId('turn-activity-detail-text').textContent ?? '';
+    expect(text).toContain('✓ read readme');
+    expect(text).toContain('○ write patch');
+  });
+
+  it('does not duplicate the phase line when both phase and phases are present', () => {
+    const block = makeBlock({
+      id: 'toolu_wf',
+      kind: 'tool_group',
+      group_kind: 'workflow',
+      progress: {
+        kind: 'workflow',
+        phase: { index: 1, title: 'Phase A', done: 1, known: 2 },
+        phases: [{ index: 1, title: 'Phase A', done: 1, known: 2 }],
+      },
+    });
+    render(<TurnActivityRowDetail id='d-phase' block={block} messages={[]} />);
+    const text = screen.getByTestId('turn-activity-detail-text').textContent ?? '';
+    expect(text).toBe('Phase A 1/2');
+  });
+
+  it('marks >50 blocks for content-visibility and windows >200 blocks with scroll updates', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-16T10:00:00.000Z'));
+    const makeBlocks = (count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        makeBlock({ id: `blk-${index}`, seq: index + 1, kind: 'status', title_text: `row-${index}` })
+      );
+
+    const many = render(
+      <TurnActivityPanel id='panel-many' headerId='h-many' activity={makeActivity({ blocks: makeBlocks(60) })} />
+    );
+    const manyRows = screen.getAllByTestId('turn-activity-row');
+    expect(manyRows).toHaveLength(60);
+    expect(manyRows[0].getAttribute('data-virtualized')).toBe('true');
+    many.unmount();
+
+    const huge = render(
+      <TurnActivityPanel id='panel-huge' headerId='h-huge' activity={makeActivity({ blocks: makeBlocks(260) })} />
+    );
+    const list = screen.getByTestId('turn-activity-list');
+    Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 260 * 32 });
+    Object.defineProperty(list, 'clientHeight', { configurable: true, value: 360 });
+    expect(screen.getAllByTestId('turn-activity-row').length).toBeLessThan(260);
+    expect(list.getAttribute('data-window-start')).toBe('0');
+    expect(list.getAttribute('data-window-end')).toBeTruthy();
+
+    list.scrollTop = 4000;
+    fireEvent.scroll(list);
+    expect(Number(list.getAttribute('data-window-start'))).toBeGreaterThan(0);
+    const visibleAfter = screen.getAllByTestId('turn-activity-row');
+    expect(visibleAfter.length).toBeLessThan(260);
+    expect(visibleAfter.length).toBeGreaterThan(0);
+    huge.unmount();
+  });
+});
+
+describe('stage 2 accessibility: row detail keyboard', () => {
+  it('opens and closes the row detail with Enter/Space on the native toggle button', async () => {
+    const user = userEvent.setup();
+    const messages: TurnActivityMessageLike[] = [
+      { id: 'msg-think-kb', type: 'thinking', content: { content: 'keyboard detail text' } },
+    ];
+    render(
+      <TurnActivityView
+        activity={makeActivity({
+          blocks: [
+            makeBlock({
+              id: 'think:kb',
+              kind: 'thinking',
+              title_text: 'kb',
+              detail_ref: { message_id: 'msg-think-kb' },
+            }),
+          ],
+        })}
+        messages={messages}
+      />
+    );
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const rowToggle = await screen.findByTestId('turn-activity-row-toggle');
+    rowToggle.focus();
+    expect(rowToggle).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(rowToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('turn-activity-detail-text').textContent).toBe('keyboard detail text');
+    await user.keyboard('[Space]');
+    expect(rowToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('turn-activity-row-detail')).not.toBeInTheDocument();
+  });
+});

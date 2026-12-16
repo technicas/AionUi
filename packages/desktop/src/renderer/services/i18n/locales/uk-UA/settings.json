@@ -1447,8 +1447,8 @@
   "crossSessionMessageDisabledBanner": "Повідомлення між розмовами вимкнено, згадка @@ недоступна.",
   "crossSessionMessageResume": "Увімкнути знову",
   "crossSessionMessageUpdateFailed": "Не вдалося оновити налаштування повідомлень між розмовами",
-  "sessionDisplayMode": "Conversation display mode",
-  "sessionDisplayModeDesc": "Classic keeps the existing thinking cards, tool steps and plans. Activity summary shows a unified activity header and expandable step list. Switching takes effect immediately and is remembered.",
-  "sessionDisplayModeClassic": "Classic (default)",
-  "sessionDisplayModeActivity": "Activity summary"
+  "sessionDisplayMode": "Режим відображення розмови",
+  "sessionDisplayModeDesc": "Класичний зберігає наявні картки роздумів, кроків інструментів і плани. Зведення активності показує єдиний заголовок активності та розгортаний список кроків. Перемикання застосовується одразу й запам'ятовується.",
+  "sessionDisplayModeClassic": "Класичний (типово)",
+  "sessionDisplayModeActivity": "Зведення активності"
 }

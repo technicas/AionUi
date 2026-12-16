@@ -1432,8 +1432,8 @@
   "crossSessionMessageDisabledBanner": "Les messages entre conversations sont désactivés, la mention @@ est indisponible.",
   "crossSessionMessageResume": "Réactiver",
   "crossSessionMessageUpdateFailed": "Échec de la mise à jour du réglage des messages entre conversations",
-  "sessionDisplayMode": "Conversation display mode",
-  "sessionDisplayModeDesc": "Classic keeps the existing thinking cards, tool steps and plans. Activity summary shows a unified activity header and expandable step list. Switching takes effect immediately and is remembered.",
-  "sessionDisplayModeClassic": "Classic (default)",
-  "sessionDisplayModeActivity": "Activity summary"
+  "sessionDisplayMode": "Mode d'affichage de la conversation",
+  "sessionDisplayModeDesc": "Le mode classique conserve les cartes de réflexion, les étapes d'outils et les plans existants. Le résumé d'activité affiche un en-tête d'activité unifié et une liste d'étapes extensible. Le changement prend effet immédiatement et est mémorisé.",
+  "sessionDisplayModeClassic": "Classique (par défaut)",
+  "sessionDisplayModeActivity": "Résumé d'activité"
 }

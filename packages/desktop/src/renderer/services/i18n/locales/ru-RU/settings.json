@@ -1446,8 +1446,8 @@
   "crossSessionMessageDisabledBanner": "Сообщения между беседами отключены, упоминание @@ недоступно.",
   "crossSessionMessageResume": "Включить снова",
   "crossSessionMessageUpdateFailed": "Не удалось обновить настройку сообщений между беседами",
-  "sessionDisplayMode": "Conversation display mode",
-  "sessionDisplayModeDesc": "Classic keeps the existing thinking cards, tool steps and plans. Activity summary shows a unified activity header and expandable step list. Switching takes effect immediately and is remembered.",
-  "sessionDisplayModeClassic": "Classic (default)",
-  "sessionDisplayModeActivity": "Activity summary"
+  "sessionDisplayMode": "Режим отображения диалога",
+  "sessionDisplayModeDesc": "Классический сохраняет существующие карточки размышлений, шагов инструментов и планы. Сводка активности показывает единый заголовок активности и раскрываемый список шагов. Переключение применяется сразу и запоминается.",
+  "sessionDisplayModeClassic": "Классический (по умолчанию)",
+  "sessionDisplayModeActivity": "Сводка активности"
 }

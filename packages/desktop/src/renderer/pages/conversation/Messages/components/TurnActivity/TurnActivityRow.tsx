@@ -19,6 +19,9 @@ type TurnActivityRowProps = {
   conversationId?: string;
   depth?: number;
   virtualized?: boolean;
+  /** Controlled expansion for windowed lists so state survives unmount. */
+  expanded?: boolean;
+  onExpandedChange?: (open: boolean) => void;
 };
 
 const STATUS_MAP: Record<string, string> = {
@@ -118,15 +121,31 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
   conversationId,
   depth = 0,
   virtualized = false,
+  expanded: controlledExpanded,
+  onExpandedChange,
 }) => {
   const { t } = useTranslation();
-  const [expanded, setExpanded] = useState(false);
+  const [internalExpanded, setInternalExpanded] = useState(false);
+  const expanded = controlledExpanded ?? internalExpanded;
+  const setExpanded = (next: boolean) => {
+    if (controlledExpanded !== undefined) {
+      onExpandedChange?.(next);
+    } else {
+      setInternalExpanded(next);
+    }
+  };
   const title = useMemo(() => blockTitle(block, t), [block, t]);
   const hasDetail = useMemo(() => blockHasDetail(block), [block]);
   const detailId = `turn-activity-detail-${block.id.replace(/[^\w-]/g, '-')}`;
   const status = block.status ? (STATUS_MAP[block.status] ?? block.status) : undefined;
   const isRunning = status === 'running';
   const children = block.children ?? [];
+  const waitingApproval =
+    block.kind === 'permission' &&
+    (block.status === undefined ||
+      block.status === 'blocked' ||
+      block.status === 'pending' ||
+      block.status === 'running');
 
   return (
     <div
@@ -137,6 +156,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
       data-block-kind={block.kind}
       data-block-status={block.status ?? ''}
       data-depth={depth}
+      data-virtualized={virtualized ? 'true' : 'false'}
     >
       <div className={styles.rowHeader}>
         <span
@@ -152,6 +172,11 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
         >
           {title.text}
         </span>
+        {waitingApproval && (
+          <span className={styles.blockedHint} data-testid='turn-activity-row-waiting'>
+            {t('conversation.turnActivity.waitingApproval', { defaultValue: 'Waiting for approval' })}
+          </span>
+        )}
         {hasDetail && (
           <Button
             size='mini'
@@ -164,7 +189,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
                 ? t('conversation.turnActivity.hideDetails', { defaultValue: 'Hide details' })
                 : t('conversation.turnActivity.showDetails', { defaultValue: 'Show details' })
             }
-            onClick={() => setExpanded((value) => !value)}
+            onClick={() => setExpanded(!expanded)}
             data-testid='turn-activity-row-toggle'
           >
             <span aria-hidden='true'>{expanded ? '▾' : '▸'}</span>

@@ -1432,8 +1432,8 @@
   "crossSessionMessageDisabledBanner": "Nachrichten zwischen Unterhaltungen sind aus, die @@-Erwähnung ist nicht verfügbar.",
   "crossSessionMessageResume": "Wieder einschalten",
   "crossSessionMessageUpdateFailed": "Einstellung konnte nicht aktualisiert werden",
-  "sessionDisplayMode": "Conversation display mode",
-  "sessionDisplayModeDesc": "Classic keeps the existing thinking cards, tool steps and plans. Activity summary shows a unified activity header and expandable step list. Switching takes effect immediately and is remembered.",
-  "sessionDisplayModeClassic": "Classic (default)",
-  "sessionDisplayModeActivity": "Activity summary"
+  "sessionDisplayMode": "Gesprächsanzeigemodus",
+  "sessionDisplayModeDesc": "Klassisch behält die vorhandenen Denk-Karten, Tool-Schritte und Pläne bei. Die Aktivitätsübersicht zeigt eine einheitliche Aktivitätskopfzeile und eine erweiterbare Schrittliste. Die Umschaltung wirkt sofort und wird gespeichert.",
+  "sessionDisplayModeClassic": "Klassisch (Standard)",
+  "sessionDisplayModeActivity": "Aktivitätsübersicht"
 }

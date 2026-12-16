@@ -1434,8 +1434,8 @@
   "crossSessionMessageDisabledBanner": "대화 간 메시지가 꺼져 있어 입력창의 @@ 대화 멘션을 사용할 수 없습니다.",
   "crossSessionMessageResume": "다시 켜기",
   "crossSessionMessageUpdateFailed": "대화 간 메시지 설정 업데이트에 실패했습니다",
-  "sessionDisplayMode": "Conversation display mode",
-  "sessionDisplayModeDesc": "Classic keeps the existing thinking cards, tool steps and plans. Activity summary shows a unified activity header and expandable step list. Switching takes effect immediately and is remembered.",
-  "sessionDisplayModeClassic": "Classic (default)",
-  "sessionDisplayModeActivity": "Activity summary"
+  "sessionDisplayMode": "대화 표시 모드",
+  "sessionDisplayModeDesc": "클래식은 기존 생각 카드, 도구 단계, 계획을 유지합니다. 활동 요약은 통합 활동 헤더와 펼칠 수 있는 단계 목록을 표시합니다. 전환은 즉시 적용되며 기억됩니다.",
+  "sessionDisplayModeClassic": "클래식(기본)",
+  "sessionDisplayModeActivity": "활동 요약"
 }

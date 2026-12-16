@@ -114,3 +114,36 @@ describe('turnActivity i18n keys', () => {
     }
   });
 });
+
+describe('turnActivity translation coverage (stage 2)', () => {
+  it('each non-English locale has real translations instead of English placeholders', () => {
+    const en = readJson('en-US', 'conversation') as { turnActivity: Record<string, string> };
+    const enSettings = readJson('en-US', 'settings') as Record<string, string>;
+    for (const locale of LOCALES) {
+      if (locale === 'en-US') continue;
+      const data = readJson(locale, 'conversation') as { turnActivity: Record<string, string> };
+      expect(data.turnActivity.working, `${locale}:working`).not.toBe(en.turnActivity.working);
+      expect(data.turnActivity.waitingApproval, `${locale}:waitingApproval`).not.toBe(en.turnActivity.waitingApproval);
+      const settings = readJson(locale, 'settings');
+      expect(settings.sessionDisplayMode, `${locale}:sessionDisplayMode`).not.toBe(enSettings.sessionDisplayMode);
+      expect(settings.sessionDisplayModeClassic, `${locale}:classic`).not.toBe(enSettings.sessionDisplayModeClassic);
+      expect(settings.sessionDisplayModeActivity, `${locale}:activity`).not.toBe(enSettings.sessionDisplayModeActivity);
+    }
+  });
+
+  it('preserves interpolation placeholders in every locale', () => {
+    const en = readJson('en-US', 'conversation') as { turnActivity: Record<string, string> };
+    const placeholderKeys = Object.entries(en.turnActivity).filter(([, value]) => /\{\{\w+\}\}/.test(value));
+    expect(placeholderKeys.length).toBeGreaterThan(0);
+    for (const locale of LOCALES) {
+      const data = readJson(locale, 'conversation') as { turnActivity: Record<string, string> };
+      for (const [key, enValue] of placeholderKeys) {
+        const expected = [...enValue.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]).toSorted();
+        const actual = [...(data.turnActivity[key] ?? '').matchAll(/\{\{(\w+)\}\}/g)]
+          .map((match) => match[1])
+          .toSorted();
+        expect(actual, `${locale}:${key}`).toEqual(expected);
+      }
+    }
+  });
+});

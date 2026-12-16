@@ -365,7 +365,9 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
   const [sessionDisplayMode] = useSessionDisplayMode();
   const activityMode = resolveSessionDisplayMode(sessionDisplayMode) === 'activity';
   const conversationId = conversationContext?.conversation_id;
-  const { activities: turnActivityMap } = useTurnActivities(conversationId, { enabled: activityMode });
+  const { activities: turnActivityMap, loadMore: loadMoreTurnActivities } = useTurnActivities(conversationId, {
+    enabled: activityMode,
+  });
 
   // Pre-process message list to group tool outputs into summary cards
   const processedList = useMemo(() => {
@@ -627,13 +629,22 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
       const previousHeight = contentElementRef.current?.scrollHeight ?? 0;
       void loadPreviousMessagePage().then((loaded) => {
         if (!loaded) return;
+        // Older message pages may carry turns whose activity page is not loaded yet.
+        if (activityMode) void loadMoreTurnActivities();
         requestAnimationFrame(() => {
           const nextHeight = contentElementRef.current?.scrollHeight ?? previousHeight;
           scroller.scrollTop += nextHeight - previousHeight;
         });
       });
     },
-    [handleScroll, loadPreviousMessagePage, pagination.hasMoreBefore, pagination.isLoadingBefore]
+    [
+      activityMode,
+      handleScroll,
+      loadMoreTurnActivities,
+      loadPreviousMessagePage,
+      pagination.hasMoreBefore,
+      pagination.isLoadingBefore,
+    ]
   );
 
   useEffect(() => {
