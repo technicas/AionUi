@@ -87,3 +87,21 @@ describe('buildTurnClipboardText', () => {
     expect(buildTurnClipboardText(['<think>only draft</think>', 'kept'])).toBe('kept');
   });
 });
+
+describe('buildTurnClipboardText channel-send fallback (BUG-152)', () => {
+  it('strips legacy [AIONUI_CHANNEL_SEND] blocks from copied text', () => {
+    const joined = buildTurnClipboardText([
+      '请看附件\n[AIONUI_CHANNEL_SEND]{"type":"file","path":"a.docx"}[/AIONUI_CHANNEL_SEND]',
+      'done [AIONUI_CHANNEL_SEND]{"type":"image","path":"b.png"}',
+    ]);
+    expect(joined).not.toContain('AIONUI_CHANNEL_SEND');
+    expect(joined).toContain('请看附件');
+    expect(joined).toContain('done');
+  });
+
+  it('drops a segment that is only a channel-send block', () => {
+    expect(
+      buildTurnClipboardText(['[AIONUI_CHANNEL_SEND]{"type":"file","path":"a.docx"}[/AIONUI_CHANNEL_SEND]', 'kept'])
+    ).toBe('kept');
+  });
+});

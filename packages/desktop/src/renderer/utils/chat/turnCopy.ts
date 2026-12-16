@@ -7,6 +7,7 @@
 import { hasThinkTags, stripThinkTags } from './thinkTagFilter';
 import { hasSkillSuggest, stripSkillSuggest } from './skillSuggestParser';
 import { hasReplySuggest, stripReplySuggest } from './replySuggestParser';
+import { hasChannelSend, stripChannelSend } from './channelSendParser';
 
 /**
  * Turn-level copy support. An AI reply can be split into several stored text
@@ -101,6 +102,9 @@ export function buildTurnClipboardText(segments: string[]): string {
       }
       if (hasReplySuggest(cleaned)) {
         cleaned = stripReplySuggest(cleaned);
+      }
+      if (hasChannelSend(cleaned)) {
+        cleaned = stripChannelSend(cleaned);
       }
       return cleaned.trim();
     })

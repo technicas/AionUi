@@ -31,6 +31,7 @@ import { stripThinkTags, hasThinkTags } from '@renderer/utils/chat/thinkTagFilte
 import { buildTurnClipboardText } from '@renderer/utils/chat/turnCopy';
 import { stripSkillSuggest, hasSkillSuggest } from '@renderer/utils/chat/skillSuggestParser';
 import { stripReplySuggest, hasReplySuggest } from '@renderer/utils/chat/replySuggestParser';
+import { stripChannelSend, hasChannelSend } from '@renderer/utils/chat/channelSendParser';
 import { isForkEnabled } from '@/common/chat/forkConversation';
 import { useForkConversation } from '@/renderer/hooks/chat/useForkConversation';
 import ForkBranchIcon from '@renderer/components/base/ForkBranchIcon';
@@ -126,6 +127,10 @@ const MessageText: React.FC<{
       // [REPLY_SUGGEST] is a composer hint, never part of the visible answer.
       if (hasReplySuggest(content)) {
         content = stripReplySuggest(content);
+      }
+      // Legacy channel file-send protocol blocks must never render (BUG-152).
+      if (hasChannelSend(content)) {
+        content = stripChannelSend(content);
       }
       return content;
     }

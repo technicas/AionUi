@@ -903,4 +903,31 @@ describe('MessageText generated images (#4268)', () => {
     expect(mockFilePreview).not.toHaveBeenCalled();
     expect(screen.getByText('Just a normal answer.')).toBeInTheDocument();
   });
+
+  it('does not render legacy AIONUI_CHANNEL_SEND markers in historical assistant messages (BUG-152)', () => {
+    const message: IMessageText = {
+      id: 'msg-channel-send',
+      msg_id: 'msg-channel-send',
+      conversation_id: 'conv-1',
+      type: 'text',
+      position: 'left',
+      createdAt: Date.now(),
+      content: {
+        content:
+          '请看附件\n[AIONUI_CHANNEL_SEND]{"type":"file","path":"a.docx","fileName":"a.docx"}[/AIONUI_CHANNEL_SEND]\n完成',
+      },
+    };
+
+    render(
+      <ConversationProvider value={{ conversationId: 'conv-1', workspace: '/workspace/demo', type: 'acp' }}>
+        <MessageText message={message} />
+      </ConversationProvider>
+    );
+
+    const content = screen.getByTestId('message-text-content');
+    expect(content.textContent).not.toContain('AIONUI_CHANNEL_SEND');
+    expect(content.textContent).not.toContain('a.docx');
+    expect(content.textContent).toContain('请看附件');
+    expect(content.textContent).toContain('完成');
+  });
 });

@@ -120,4 +120,18 @@ describe('getLastAssistantText', () => {
     const messages = [mockAssistantMessage('<think>thinking</think>Text[SKILL_SUGGEST]suggest[/SKILL_SUGGEST]')];
     expect(getLastAssistantText(messages, false)).toBe('Text');
   });
+
+  it('strips legacy AIONUI_CHANNEL_SEND blocks (BUG-152)', () => {
+    const messages = [
+      mockAssistantMessage('请看附件[AIONUI_CHANNEL_SEND]{"type":"file","path":"a.docx"}[/AIONUI_CHANNEL_SEND]结果'),
+    ];
+    expect(getLastAssistantText(messages, false)).toBe('请看附件结果');
+  });
+
+  it('returns null when the only content is a channel-send block', () => {
+    const messages = [
+      mockAssistantMessage('[AIONUI_CHANNEL_SEND]{"type":"file","path":"a.docx"}[/AIONUI_CHANNEL_SEND]'),
+    ];
+    expect(getLastAssistantText(messages, false)).toBeNull();
+  });
 });
