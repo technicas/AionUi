@@ -922,6 +922,7 @@
     "blockedCount": "Заблоковано: {{count}}",
     "stoppedCount": "Зупинено: {{count}}",
     "tokens": "токенів: {{count}}",
-    "agentsCount": "агентів: {{count}}"
+    "agentsCount": "агентів: {{count}}",
+    "done": "Готово"
   }
 }

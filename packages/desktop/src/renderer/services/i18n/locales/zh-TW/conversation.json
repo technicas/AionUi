@@ -71,8 +71,8 @@
     "pinned": "Pinned",
     "pinFailed": "Pin operation failed",
     "pinnedSection": "Pinned",
-    "deleteSuccess": "刪除成功",
-    "deleteFailed": "刪除失敗",
+    "deleteSuccess": "對話已刪除",
+    "deleteFailed": "刪除失敗：{{reason}}",
     "projectsSection": "專案",
     "conversationsSection": "對話",
     "newConversationInProject": "在此專案中新建對話",
@@ -86,8 +86,6 @@
     "deletePermanently": "永久刪除",
     "deleteConfirmTitle": "永久刪除該對話？",
     "deleteConfirmContent": "「{{name}}」將被永久刪除，無法復原。",
-    "deleteSuccess": "對話已刪除",
-    "deleteFailed": "刪除失敗：{{reason}}",
     "batchArchive": "批次歸檔",
     "batchArchiveConfirm": "確定歸檔已選的 {{count}} 個話題嗎？歸檔後可在設定的歸檔頁恢復或刪除。",
     "batchArchiveSuccess": "已歸檔 {{count}} 個話題",
@@ -908,6 +906,7 @@
     "blockedCount": "已封鎖 {{count}}",
     "stoppedCount": "已停止 {{count}}",
     "tokens": "{{count}} 個 token",
-    "agentsCount": "{{count}} 個代理"
+    "agentsCount": "{{count}} 個代理",
+    "done": "完成"
   }
 }

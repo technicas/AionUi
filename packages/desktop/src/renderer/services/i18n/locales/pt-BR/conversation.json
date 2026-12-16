@@ -912,6 +912,7 @@
     "blockedCount": "{{count}} bloqueados",
     "stoppedCount": "{{count}} interrompidos",
     "tokens": "{{count}} tokens",
-    "agentsCount": "{{count}} agentes"
+    "agentsCount": "{{count}} agentes",
+    "done": "Concluído"
   }
 }

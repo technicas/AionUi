@@ -906,6 +906,7 @@
     "blockedCount": "차단 {{count}}",
     "stoppedCount": "중지 {{count}}",
     "tokens": "{{count}} 토큰",
-    "agentsCount": "에이전트 {{count}}개"
+    "agentsCount": "에이전트 {{count}}개",
+    "done": "완료"
   }
 }

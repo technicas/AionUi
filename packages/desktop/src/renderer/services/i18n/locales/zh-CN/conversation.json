@@ -913,6 +913,7 @@
     "blockedCount": "已阻塞 {{count}}",
     "stoppedCount": "已停止 {{count}}",
     "tokens": "{{count}} 个 token",
-    "agentsCount": "{{count}} 个代理"
+    "agentsCount": "{{count}} 个代理",
+    "done": "完成"
   }
 }

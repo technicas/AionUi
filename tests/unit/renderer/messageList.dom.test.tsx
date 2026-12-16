@@ -156,9 +156,10 @@ vi.mock('@/renderer/pages/conversation/Messages/components/SelectionReplyButton'
   default: () => null,
 }));
 
-vi.mock('@icon-park/react', () => ({
-  Down: () => <span>down</span>,
-}));
+vi.mock('@icon-park/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@icon-park/react')>();
+  return { ...actual, Down: () => <span>down</span> };
+});
 
 function createTextMessage(): IMessageText {
   return {

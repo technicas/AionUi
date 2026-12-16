@@ -4,8 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TurnActivity, TurnActivityBlock } from '@/common/chat/turnActivity';
@@ -850,5 +852,366 @@ describe('P5-819 L1 window clamp and expanded-height resilience', () => {
     if (topSpacer) expect(topSpacer.style.height.endsWith('px')).toBe(true);
     if (bottomSpacer) expect(bottomSpacer.style.height.endsWith('px')).toBe(true);
     expect(list.innerHTML).not.toContain('height: -');
+  });
+});
+
+describe('BUG-153 table-like row structure and visual semantics', () => {
+  it('renders icon column, title+description, status badge/duration and arrow as grid-aligned cells', () => {
+    const blocks: TurnActivityBlock[] = [
+      makeBlock({
+        id: 'tool-1',
+        seq: 1,
+        kind: 'tool_call',
+        status: 'done',
+        raw_name: 'Bash',
+        description: 'echo table-column-summary',
+        started_at_ms: 1000,
+        ended_at_ms: 6000,
+        detail_ref: { call_id: 'c-1' },
+      }),
+      makeBlock({ id: 'think-1', seq: 2, kind: 'thinking', status: 'running', title_text: 'thinking row' }),
+      makeBlock({
+        id: 'err-1',
+        seq: 3,
+        kind: 'error',
+        status: 'failed',
+        description: 'error detail text',
+        detail_ref: { call_id: 'err-call' },
+      }),
+      makeBlock({
+        id: 'perm-1',
+        seq: 4,
+        kind: 'permission',
+        status: 'blocked',
+        title_text: 'Allow Bash?',
+      }),
+    ];
+    render(
+      <TurnActivityView
+        activity={makeActivity({ header: { title_kind: 'Working', step_count: blocks.length }, blocks })}
+      />
+    );
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+
+    const rows = screen.getAllByTestId('turn-activity-row');
+    // Table column structure: icon | title+desc | meta | arrow (4 cells on expandable rows).
+    const toolHeader = rows[0].firstElementChild as HTMLElement;
+    expect(toolHeader.children).toHaveLength(4);
+    expect(within(rows[0]).getByTestId('turn-activity-row-icon').querySelector('svg')).toBeTruthy();
+    expect(within(rows[0]).getByTestId('turn-activity-row-description').textContent).toBe('echo table-column-summary');
+    expect(within(rows[0]).getByTestId('turn-activity-row-status').getAttribute('data-status')).toBe('done');
+    expect(within(rows[0]).getByTestId('turn-activity-row-duration').textContent).toBe('5s');
+    expect(within(rows[0]).getByTestId('turn-activity-row-arrow').textContent).toBe('▸');
+
+    // Draft: wait 5s -> formatElapsedDuration uses fake t default 's'; good.
+    expect(within(rows[1]).getByTestId('turn-activity-row-status').getAttribute('data-status')).toBe('running');
+
+    // Error row uses description as title; icon is the error icon wrapper with danger status.
+    expect(within(rows[2]).getByTestId('turn-activity-row-icon').getAttribute('data-status')).toBe('failed');
+
+    // Waiting permission row has orange accent marker and waiting badge instead of status badge.
+    expect(rows[3].getAttribute('data-waiting')).toBe('true');
+    expect(within(rows[3]).getByTestId('turn-activity-row-waiting').textContent).toBe('Waiting for approval');
+    expect(within(rows[3]).queryByTestId('turn-activity-row-status')).not.toBeInTheDocument();
+  });
+
+  it('renders inline detail with data-kind styling hooks and nested children tree', () => {
+    const messages: TurnActivityMessageLike[] = [
+      { id: 'msg-think-style', type: 'thinking', content: { content: 'thinking style detail' } },
+    ];
+    const blocks: TurnActivityBlock[] = [
+      makeBlock({
+        id: 'think-style',
+        seq: 1,
+        kind: 'thinking',
+        status: 'done',
+        title_text: 'style think',
+        detail_ref: { message_id: 'msg-think-style' },
+      }),
+      makeBlock({
+        id: 'group-style',
+        seq: 2,
+        kind: 'tool_group',
+        group_kind: 'workflow',
+        status: 'running',
+        title_text: 'Workflow',
+        children: [
+          makeBlock({ id: 'child-style', seq: 3, kind: 'subagent', status: 'running', title_text: 'agent child' }),
+        ],
+      }),
+    ];
+    render(<TurnActivityView activity={makeActivity({ blocks })} messages={messages} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+
+    const thinkRow = screen.getAllByTestId('turn-activity-row')[0];
+    fireEvent.click(within(thinkRow).getByTestId('turn-activity-row-toggle'));
+    const detail = screen.getByTestId('turn-activity-row-detail');
+    expect(detail.getAttribute('data-kind')).toBe('thinking');
+    expect(detail.textContent).toContain('thinking style detail');
+
+    const groupRow = screen
+      .getAllByTestId('turn-activity-row')
+      .find((el) => el.getAttribute('data-block-id') === 'group-style')!;
+    fireEvent.click(within(groupRow).getByTestId('turn-activity-row-toggle'));
+    const children = screen.getByTestId('turn-activity-children');
+    expect(children).toBeInTheDocument();
+    expect(within(children).getByTestId('turn-activity-row').getAttribute('data-depth')).toBe('1');
+  });
+});
+
+describe('BUG-154 whole-row click and keyboard expansion', () => {
+  const makeActivityForClick = () =>
+    makeActivity({
+      blocks: [
+        makeBlock({
+          id: 'expandable-1',
+          seq: 1,
+          kind: 'thinking',
+          status: 'done',
+          title_text: 'Clickable title',
+          description: 'clickable summary',
+          detail_ref: { call_id: 'detail-call-1' },
+        }),
+        makeBlock({
+          id: 'not-expandable-1',
+          seq: 2,
+          kind: 'subagent',
+          status: 'done',
+        }),
+      ],
+    });
+
+  it('clicking the title text or icon toggles the row (expand and collapse)', () => {
+    render(<TurnActivityView activity={makeActivityForClick()} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const row = screen.getAllByTestId('turn-activity-row')[0];
+    const header = within(row).getByTestId('turn-activity-row-toggle');
+    expect(header.getAttribute('role')).toBe('button');
+    expect(header.getAttribute('tabindex')).toBe('0');
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+
+    // Clicking the text inside the row header expands (bubbles to the whole-row target).
+    fireEvent.click(within(row).getByTestId('turn-activity-row-title'));
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('turn-activity-row-detail')).toBeInTheDocument();
+
+    // Clicking the icon cell also toggles (collapse).
+    fireEvent.click(within(row).getByTestId('turn-activity-row-icon'));
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('turn-activity-row-detail')).not.toBeInTheDocument();
+  });
+
+  it('clicking the visual arrow toggles exactly once (no nested button double toggle)', () => {
+    render(<TurnActivityView activity={makeActivityForClick()} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const row = screen.getAllByTestId('turn-activity-row')[0];
+    const header = within(row).getByTestId('turn-activity-row-toggle');
+    const arrow = within(row).getByTestId('turn-activity-row-arrow');
+    expect(arrow.tagName).toBe('SPAN');
+    expect(arrow.getAttribute('aria-hidden')).toBe('true');
+
+    fireEvent.click(arrow);
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(arrow);
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('supports Enter/Space on the row header and exposes aria-controls', () => {
+    render(<TurnActivityView activity={makeActivityForClick()} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const row = screen.getAllByTestId('turn-activity-row')[0];
+    const header = within(row).getByTestId('turn-activity-row-toggle');
+    header.focus();
+    fireEvent.keyDown(header, { key: 'Enter' });
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    const detail = screen.getByTestId('turn-activity-row-detail');
+    expect(header.getAttribute('aria-controls')).toBe(detail.id);
+    fireEvent.keyDown(header, { key: ' ' });
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('does not collapse when clicking inside the expanded detail (retry/copy/image stay interactive)', async () => {
+    getConversationMessageInvoke.mockRejectedValueOnce(new Error('network'));
+    const blocks = [
+      makeBlock({
+        id: 'lazy-detail',
+        seq: 1,
+        kind: 'thinking',
+        status: 'done',
+        title_text: 'Lazy',
+        detail_ref: { message_id: 'msg-lazy-click' },
+      }),
+    ];
+    render(<TurnActivityView activity={makeActivity({ blocks })} messages={[]} conversationId='conv-1' />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const row = screen.getAllByTestId('turn-activity-row')[0];
+    const header = within(row).getByTestId('turn-activity-row-toggle');
+    fireEvent.click(within(row).getByTestId('turn-activity-row-title'));
+    await waitFor(() =>
+      expect(screen.getByTestId('turn-activity-row-detail').getAttribute('data-state')).toBe('error')
+    );
+    getConversationMessageInvoke.mockResolvedValueOnce({
+      id: 'msg-lazy-click',
+      type: 'thinking',
+      content: { content: 'loaded after retry' },
+    });
+    fireEvent.click(screen.getByTestId('turn-activity-detail-retry'));
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('turn-activity-row-detail')).toBeInTheDocument();
+  });
+
+  it('renders non-expandable rows without toggle/role/tabIndex/arrow and ignores clicks', () => {
+    render(<TurnActivityView activity={makeActivityForClick()} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const rows = screen.getAllByTestId('turn-activity-row');
+    const plainRow = rows.find((el) => el.getAttribute('data-block-id') === 'not-expandable-1')!;
+    expect(within(plainRow).queryByTestId('turn-activity-row-toggle')).not.toBeInTheDocument();
+    expect(within(plainRow).queryByTestId('turn-activity-row-arrow')).not.toBeInTheDocument();
+    const header = plainRow.firstElementChild as HTMLElement;
+    expect(header.getAttribute('role')).toBeNull();
+    expect(header.getAttribute('tabindex')).toBeNull();
+    fireEvent.click(within(plainRow).getByTestId('turn-activity-row-title'));
+    expect(within(plainRow).queryByTestId('turn-activity-row-detail')).not.toBeInTheDocument();
+  });
+
+  it('keeps child row clicks scoped to the child row', () => {
+    const blocks = [
+      makeBlock({
+        id: 'parent-group',
+        seq: 1,
+        kind: 'tool_group',
+        group_kind: 'workflow',
+        status: 'running',
+        title_text: 'Parent workflow',
+        children: [
+          makeBlock({
+            id: 'child-row',
+            seq: 2,
+            kind: 'thinking',
+            status: 'running',
+            title_text: 'Child thinking',
+            detail_ref: { call_id: 'child-call' },
+          }),
+        ],
+      }),
+    ];
+    render(<TurnActivityView activity={makeActivity({ blocks })} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const parentRow = screen.getAllByTestId('turn-activity-row')[0];
+    const parentHeader = within(parentRow).getByTestId('turn-activity-row-toggle');
+    fireEvent.click(within(parentRow).getByTestId('turn-activity-row-title'));
+    expect(parentHeader.getAttribute('aria-expanded')).toBe('true');
+
+    const childRow = screen
+      .getAllByTestId('turn-activity-row')
+      .find((el) => el.getAttribute('data-block-id') === 'child-row')!;
+    const childHeader = within(childRow).getByTestId('turn-activity-row-toggle');
+    fireEvent.click(within(childRow).getByTestId('turn-activity-row-title'));
+    expect(childHeader.getAttribute('aria-expanded')).toBe('true');
+    expect(parentHeader.getAttribute('aria-expanded')).toBe('true');
+  });
+});
+
+describe('BUG-155 natural expansion without nested scrollbars', () => {
+  const cssPath = path.resolve(
+    process.cwd(),
+    'packages/desktop/src/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivity.module.css'
+  );
+  const cssSource = fs.readFileSync(cssPath, 'utf-8');
+  const cssRule = (selector: string): string => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = cssSource.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`));
+    return match?.[1] ?? '';
+  };
+
+  it('keeps the list and details unbounded in natural mode and scrolls only the windowed list', () => {
+    const listRule = cssRule('.list');
+    expect(listRule).toContain('display: flex');
+    expect(listRule).not.toMatch(/max-height/);
+    expect(listRule).not.toMatch(/overflow/);
+
+    const listWindowedRule = cssRule('.listWindowed');
+    expect(listWindowedRule).toContain('max-height: 360px');
+    expect(listWindowedRule).toContain('overflow-y: auto');
+
+    const detailRule = cssRule('.detail');
+    expect(detailRule).not.toMatch(/max-height/);
+    expect(detailRule).not.toMatch(/overflow/);
+    expect(detailRule).toContain('white-space: pre-wrap');
+
+    const toolContentRule = cssRule('.toolDetailContent');
+    expect(toolContentRule).not.toMatch(/max-height/);
+    expect(toolContentRule).not.toMatch(/overflow/);
+    expect(toolContentRule).toContain('word-break: break-word');
+
+    const expandedRule = cssRule(".row[data-expanded='true']");
+    expect(expandedRule).toContain('content-visibility: visible');
+    expect(expandedRule).toContain('contain-intrinsic-size: none');
+  });
+
+  it('renders long expanded details in full in natural scroll mode and round-trips expand/collapse', () => {
+    const longText = `LONG_DETAIL_START-${'x'.repeat(3000)}-LONG_DETAIL_END`;
+    const messages: TurnActivityMessageLike[] = [
+      { id: 'msg-long-detail', type: 'thinking', content: { content: longText } },
+    ];
+    const blocks = [
+      makeBlock({
+        id: 'long-detail-row',
+        seq: 1,
+        kind: 'thinking',
+        status: 'done',
+        title_text: 'Long detail row',
+        detail_ref: { message_id: 'msg-long-detail' },
+      }),
+    ];
+    render(<TurnActivityView activity={makeActivity({ blocks })} messages={messages} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const list = screen.getByTestId('turn-activity-list');
+    expect(list.getAttribute('data-scroll-mode')).toBe('natural');
+    expect(list.hasAttribute('data-window-start')).toBe(false);
+
+    const row = screen.getAllByTestId('turn-activity-row')[0];
+    const header = within(row).getByTestId('turn-activity-row-toggle');
+    fireEvent.click(within(row).getByTestId('turn-activity-row-title'));
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(row.getAttribute('data-expanded')).toBe('true');
+    const detail = screen.getByTestId('turn-activity-row-detail');
+    const detailText = screen.getByTestId('turn-activity-detail-text').textContent ?? '';
+    expect(detailText).toBe(longText);
+    expect(detailText.endsWith('-LONG_DETAIL_END')).toBe(true);
+    expect(detail.getAttribute('data-state')).toBe('ready');
+    expect(screen.queryByTestId('turn-activity-truncated')).not.toBeInTheDocument();
+
+    // Collapse and re-expand round-trip.
+    fireEvent.click(within(row).getByTestId('turn-activity-row-title'));
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(row.getAttribute('data-expanded')).toBe('false');
+    expect(screen.queryByTestId('turn-activity-row-detail')).not.toBeInTheDocument();
+    fireEvent.click(within(row).getByTestId('turn-activity-row-title'));
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('turn-activity-detail-text').textContent).toBe(longText);
+  });
+
+  it('switches the list to windowed scroll mode only above the 200-block threshold', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-16T10:00:00.000Z'));
+    const makeBlocks = (count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        makeBlock({ id: `scroll-${index}`, seq: index + 1, kind: 'status', title_text: `s-${index}` })
+      );
+    const small = render(
+      <TurnActivityPanel id='p-small' headerId='h-small' activity={makeActivity({ blocks: makeBlocks(20) })} />
+    );
+    expect(screen.getByTestId('turn-activity-list').getAttribute('data-scroll-mode')).toBe('natural');
+    small.unmount();
+
+    const big = render(
+      <TurnActivityPanel id='p-big' headerId='h-big' activity={makeActivity({ blocks: makeBlocks(201) })} />
+    );
+    const bigList = screen.getByTestId('turn-activity-list');
+    expect(bigList.getAttribute('data-scroll-mode')).toBe('windowed');
+    expect(bigList.getAttribute('data-window-start')).toBeTruthy();
+    expect(bigList.getAttribute('data-window-end')).toBeTruthy();
+    big.unmount();
   });
 });

@@ -5,9 +5,32 @@
  */
 
 import type { TurnActivityBlock } from '@/common/chat/turnActivity';
+import { formatElapsedDuration } from '@/common/chat/turnActivity';
 import { formatToolLabel } from '@/common/chat/toolStepText';
 import type { TFunction } from 'i18next';
-import { Button } from '@arco-design/web-react';
+import {
+  AlarmClock,
+  ApplicationOne,
+  Book,
+  Brain,
+  Caution,
+  Checklist,
+  Comment,
+  Connection,
+  Edit,
+  FileText,
+  Folder,
+  Info,
+  Link,
+  List,
+  Lock,
+  Pause,
+  Robot,
+  Search,
+  Terminal,
+  Time,
+  Tool,
+} from '@icon-park/react';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import TurnActivityRowDetail, { type TurnActivityMessageLike } from './TurnActivityRowDetail';
@@ -37,6 +60,61 @@ const STATUS_MAP: Record<string, string> = {
   stopped: 'stopped',
   canceled: 'stopped',
   cancelled: 'stopped',
+};
+
+const STATUS_LABEL_KEY: Record<string, string> = {
+  running: 'running',
+  done: 'done',
+  failed: 'failed',
+  denied: 'denied',
+  stopped: 'stopped',
+  pending: 'blocked',
+  blocked: 'blocked',
+};
+
+type IconComponent = React.ElementType;
+const KIND_ICON_MAP: Record<string, IconComponent> = {
+  thinking: Brain,
+  text_note: Comment,
+  tool_call: Tool,
+  tool_group: Tool,
+  task_plan: Checklist,
+  subagent: Robot,
+  background_task: Time,
+  permission: Lock,
+  status: Info,
+  error: Caution,
+};
+
+const TOOL_LABEL_ICON_MAP: Record<string, IconComponent> = {
+  run: Terminal,
+  monitor: AlarmClock,
+  read: FileText,
+  edit: Edit,
+  write: Edit,
+  search: Search,
+  glob: Search,
+  list_files: Folder,
+  fetch: Link,
+  skill: Book,
+  message: Comment,
+  task_create: Checklist,
+  task_update: Checklist,
+  stop_task: Pause,
+  agent: Robot,
+  raw: Tool,
+};
+
+const resolveBlockIcon = (block: TurnActivityBlock): IconComponent | undefined => {
+  if (block.kind === 'tool_call' && block.label?.kind) {
+    const mapped = TOOL_LABEL_ICON_MAP[block.label.kind];
+    if (mapped) return mapped;
+  }
+  if (block.kind === 'tool_group') {
+    if (block.group_kind === 'workflow') return Connection;
+    if (block.group_kind === 'parallel_tasks') return List;
+  }
+  return KIND_ICON_MAP[block.kind] ?? ApplicationOne;
 };
 
 /** Resolve the row title: tool label via formatToolLabel, model text verbatim, fixed words from locale. */
@@ -146,6 +224,58 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
       block.status === 'blocked' ||
       block.status === 'pending' ||
       block.status === 'running');
+  const Icon = resolveBlockIcon(block);
+  const statusLabelKey = status ? STATUS_LABEL_KEY[status] : undefined;
+  const statusLabel = statusLabelKey
+    ? t(`conversation.turnActivity.${statusLabelKey}`, { defaultValue: status ?? '' })
+    : status;
+  const durationText =
+    typeof block.started_at_ms === 'number' &&
+    typeof block.ended_at_ms === 'number' &&
+    Number.isFinite(block.started_at_ms) &&
+    Number.isFinite(block.ended_at_ms) &&
+    block.ended_at_ms >= block.started_at_ms
+      ? formatElapsedDuration(block.ended_at_ms - block.started_at_ms, t)
+      : undefined;
+  const progressDescription = block.progress?.description;
+  const descriptionText =
+    block.description && block.description !== title.text
+      ? block.description
+      : progressDescription && progressDescription !== title.text
+        ? progressDescription
+        : undefined;
+
+  const toggleExpanded = () => setExpanded(!expanded);
+  const handleRowClick = () => {
+    if (!hasDetail) return;
+    if (typeof window !== 'undefined' && typeof window.getSelection === 'function') {
+      const selection = window.getSelection();
+      if (selection && !selection.isCollapsed && selection.toString().trim().length > 0) {
+        return;
+      }
+    }
+    toggleExpanded();
+  };
+  const handleRowKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      toggleExpanded();
+    }
+  };
+  const interactiveProps = hasDetail
+    ? {
+        role: 'button' as const,
+        tabIndex: 0,
+        'aria-expanded': expanded,
+        'aria-controls': detailId,
+        'aria-label': expanded
+          ? t('conversation.turnActivity.hideDetails', { defaultValue: 'Hide details' })
+          : t('conversation.turnActivity.showDetails', { defaultValue: 'Show details' }),
+        'data-testid': 'turn-activity-row-toggle',
+        onClick: handleRowClick,
+        onKeyDown: handleRowKeyDown,
+      }
+    : {};
 
   return (
     <div
@@ -157,43 +287,59 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
       data-block-status={block.status ?? ''}
       data-depth={depth}
       data-virtualized={virtualized ? 'true' : 'false'}
+      data-expanded={expanded ? 'true' : 'false'}
+      data-waiting={waitingApproval ? 'true' : undefined}
     >
-      <div className={styles.rowHeader}>
+      <div className={`${styles.rowHeader} ${hasDetail ? styles.rowHeaderInteractive : ''}`} {...interactiveProps}>
         <span
-          className={styles.statusDot}
+          className={styles.rowIcon}
           data-status={status}
           data-pulse={isRunning ? 'true' : undefined}
           aria-hidden='true'
-        />
-        <span
-          className={`${styles.rowTitle} ${expanded ? styles.rowTitleExpanded : ''}`}
-          data-testid='turn-activity-row-title'
-          data-verbatim={title.verbatim ? 'true' : 'false'}
+          data-testid='turn-activity-row-icon'
         >
-          {title.text}
+          {Icon ? <Icon size={15} theme='outline' strokeWidth={3} /> : <span className={styles.iconFallbackDot} />}
         </span>
-        {waitingApproval && (
-          <span className={styles.blockedHint} data-testid='turn-activity-row-waiting'>
-            {t('conversation.turnActivity.waitingApproval', { defaultValue: 'Waiting for approval' })}
-          </span>
-        )}
-        {hasDetail && (
-          <Button
-            size='mini'
-            type='text'
-            className={styles.detailToggle}
-            aria-expanded={expanded}
-            aria-controls={detailId}
-            aria-label={
-              expanded
-                ? t('conversation.turnActivity.hideDetails', { defaultValue: 'Hide details' })
-                : t('conversation.turnActivity.showDetails', { defaultValue: 'Show details' })
-            }
-            onClick={() => setExpanded(!expanded)}
-            data-testid='turn-activity-row-toggle'
+        <span className={styles.rowTitleCell}>
+          <span
+            className={`${styles.rowTitle} ${expanded ? styles.rowTitleExpanded : ''}`}
+            data-testid='turn-activity-row-title'
+            data-verbatim={title.verbatim ? 'true' : 'false'}
           >
-            <span aria-hidden='true'>{expanded ? '▾' : '▸'}</span>
-          </Button>
+            {title.text}
+          </span>
+          {descriptionText && (
+            <span className={styles.rowDescription} data-testid='turn-activity-row-description'>
+              {descriptionText}
+            </span>
+          )}
+        </span>
+        <span className={styles.rowMetaCell}>
+          {waitingApproval ? (
+            <span className={styles.blockedHint} data-testid='turn-activity-row-waiting'>
+              {t('conversation.turnActivity.waitingApproval', { defaultValue: 'Waiting for approval' })}
+            </span>
+          ) : (
+            statusLabel && (
+              <span className={styles.rowStatusBadge} data-status={status} data-testid='turn-activity-row-status'>
+                {statusLabel}
+              </span>
+            )
+          )}
+          {durationText && (
+            <span className={styles.rowMeta} data-testid='turn-activity-row-duration'>
+              {durationText}
+            </span>
+          )}
+        </span>
+        {hasDetail && (
+          <span
+            className={`${styles.rowChevron} ${expanded ? styles.rowChevronExpanded : ''}`}
+            aria-hidden='true'
+            data-testid='turn-activity-row-arrow'
+          >
+            ▸
+          </span>
         )}
       </div>
       {expanded && hasDetail && (

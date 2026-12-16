@@ -81,7 +81,7 @@ const TurnActivityHeader: React.FC<TurnActivityHeaderProps> = ({ activity, heade
           countBadges.map((entry) => (
             <span
               key={entry.key}
-              className={styles.elapsed}
+              className={`${styles.elapsed} ${styles.countBadge}`}
               data-testid={`turn-activity-count-${entry.key}`}
               data-count={view.counts[entry.key]}
             >

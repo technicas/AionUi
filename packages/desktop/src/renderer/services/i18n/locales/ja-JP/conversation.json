@@ -906,6 +906,7 @@
     "blockedCount": "ブロック {{count}}",
     "stoppedCount": "停止 {{count}}",
     "tokens": "{{count}} トークン",
-    "agentsCount": "{{count}} 個のエージェント"
+    "agentsCount": "{{count}} 個のエージェント",
+    "done": "完了"
   }
 }

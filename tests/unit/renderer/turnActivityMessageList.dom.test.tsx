@@ -80,9 +80,10 @@ vi.mock('@arco-design/web-react', () => ({
   ),
 }));
 
-vi.mock('@icon-park/react', () => ({
-  Down: () => <span>down</span>,
-}));
+vi.mock('@icon-park/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@icon-park/react')>();
+  return { ...actual, Down: () => <span>down</span> };
+});
 
 vi.mock('@/renderer/hooks/context/ConversationContext', () => ({
   useConversationContextSafe: () => ({ conversation_id: 'conversation-1', type: 'aionrs' }),

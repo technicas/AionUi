@@ -908,6 +908,7 @@
     "blockedCount": "{{count}} engellendi",
     "stoppedCount": "{{count}} durduruldu",
     "tokens": "{{count}} token",
-    "agentsCount": "{{count}} ajan"
+    "agentsCount": "{{count}} ajan",
+    "done": "Tamamlandı"
   }
 }

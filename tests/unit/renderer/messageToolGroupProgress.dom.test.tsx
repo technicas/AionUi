@@ -53,11 +53,10 @@ vi.mock('@arco-design/web-react', () => ({
   Tooltip: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('@icon-park/react', () => ({
-  Copy: () => null,
-  Download: () => null,
-  LoadingOne: () => null,
-}));
+vi.mock('@icon-park/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@icon-park/react')>();
+  return { ...actual, Copy: () => null, Download: () => null, LoadingOne: () => null };
+});
 
 vi.mock('@/renderer/components/base/ButlerDiagnoseButton', () => ({ default: () => null }));
 vi.mock('@/renderer/components/base/FeedbackButton', () => ({ default: () => null }));

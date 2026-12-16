@@ -94,13 +94,14 @@ export const findDetailMessage = (
   return undefined;
 };
 
+const phaseKey = (phase: { index?: number; title?: string }): string => `${phase.index ?? ''}:${phase.title ?? ''}`;
+
 /** Render REQ-035 structured progress fields (phases/agents/tokens/phase) as detail lines. */
 export const describeProgress = (progress: ActivityProgress | undefined, t: TFunction): string[] => {
   if (!progress) return [];
   const lines: string[] = [];
   if (progress.description) lines.push(progress.description);
   if (progress.agent_label) lines.push(progress.agent_label);
-  const phaseKey = (phase: { index?: number; title?: string }): string => `${phase.index ?? ''}:${phase.title ?? ''}`;
   const listedPhaseKeys = new Set((progress.phases ?? []).map(phaseKey));
   if (progress.phase?.title && !listedPhaseKeys.has(phaseKey(progress.phase))) {
     lines.push(progress.phase.title);
@@ -365,6 +366,7 @@ const TurnActivityRowDetail: React.FC<TurnActivityRowDetailProps> = ({ id, block
       id={id}
       className={`${styles.detail} ${failed && !text ? styles.detailError : ''}`}
       data-testid='turn-activity-row-detail'
+      data-kind={block.kind}
       data-state={loading ? 'loading' : failed && !text ? 'error' : 'ready'}
       role='region'
       aria-label={block.title_text ?? block.kind}

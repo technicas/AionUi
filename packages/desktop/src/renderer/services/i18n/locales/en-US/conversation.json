@@ -913,6 +913,7 @@
     "blockedCount": "{{count}} blocked",
     "stoppedCount": "{{count}} stopped",
     "tokens": "{{count}} tokens",
-    "agentsCount": "{{count}} agents"
+    "agentsCount": "{{count}} agents",
+    "done": "Done"
   }
 }

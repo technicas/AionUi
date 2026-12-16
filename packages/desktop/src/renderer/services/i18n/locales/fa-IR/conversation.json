@@ -906,6 +906,7 @@
     "blockedCount": "{{count}} مسدود",
     "stoppedCount": "{{count}} متوقف",
     "tokens": "{{count}} توکن",
-    "agentsCount": "{{count}} عامل"
+    "agentsCount": "{{count}} عامل",
+    "done": "انجام شد"
   }
 }

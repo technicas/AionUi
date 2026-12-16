@@ -179,11 +179,12 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
     >
       <div
         ref={scrollRef}
-        className={styles.list}
+        className={`${styles.list} ${windowed ? styles.listWindowed : ''}`}
         role='list'
         aria-label={listLabel}
         onScroll={handleScroll}
         data-testid='turn-activity-list'
+        data-scroll-mode={windowed ? 'windowed' : 'natural'}
         data-window-start={windowed ? start : undefined}
         data-window-end={windowed ? end : undefined}
       >

@@ -912,6 +912,7 @@ export type I18nKey =
   | 'conversation.turnActivity.completedSteps'
   | 'conversation.turnActivity.denied'
   | 'conversation.turnActivity.deniedCount'
+  | 'conversation.turnActivity.done'
   | 'conversation.turnActivity.error'
   | 'conversation.turnActivity.expand'
   | 'conversation.turnActivity.failed'
