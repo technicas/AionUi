@@ -1,0 +1,225 @@
+# Turn Activity：统一活动头与实时分步列表（REQ-037）
+
+关联：REQ-037（见 [ISSUES.md](../ISSUES.md#req-037)）；设计依据 P5-792 只读设计（`%TEMP%\turn-activity-design\report.md`，2026-12-16）与 Lead 确认的 10 个拍板点（见 §1.2）；参考 P5-787/P5-786 Claude Desktop 静态分析。**状态：open（文档先行，待实施；用户已批准「服务端单一折叠器」最优方案，非前端拼装）；版本口径「需含新提交的新包；fork.43 不含」；不提前占版本号**。基线：AionCore 迁移最新 `045_channel_processed_messages.sql`（下一个 `046`）、AionUi HEAD `723b0ed3f`（2026-12-16）；13 locale 清单 `zh-CN/en-US/ja-JP/zh-TW/ko-KR/tr-TR/ru-RU/uk-UA/pt-BR/de-DE/es-ES/fr-FR/fa-IR`。
+
+## 1. 背景、目标与拍板点
+
+### 1.1 目标
+
+- 现状：每个 turn 的思考、工具调用、工作流/子代理、计划、权限等由独立消息行/卡片呈现，跨后端（Claude 直连 CLI、Codex、aionrs、ACP lane、Antigravity）形态不一致，无统一「当前在做什么」活动头与可展开时间线，前端只能各自拼装。
+- 目标：新增 **Turn Activity 一等数据模型**——服务端在 `aionui-conversation` 的 `StreamRelay` 处用单一折叠器 `TurnActivityTracker` 旁路观察所有 `AgentStreamEvent`，产出统一 `TurnActivity`（`header` + 有序 `blocks`），WS 节流推送完整快照并持久化到新表；前端用统一活动头 + 可展开实时分步列表渲染新 turn；旧历史/关开关/旧后端走既有组件（不改旧路径、不合成旧数据）。
+
+### 1.2 Lead 确认的 10 个拍板点
+
+1. **WS 事件名**：`message.turnActivity`（独立于 `message.stream`，快照带 `revision`/`seq`）。
+2. **持久化**：新表 `turn_activities` + 迁移 `046_turn_activity.sql`（核对当前迁移最大号 045）；`PK(conversation_id, turn_id)`、FK CASCADE、`header_json`/`blocks_json`/`revision`/`status`/timestamps/`truncated`；不内嵌 `list_messages`；旧历史无行沿用旧组件。
+3. **权限阻塞态不自动展开**（头部显示 `WaitingApproval`/需要批准，与既有权限卡联动）。
+4. **思考摘要粒度**：最新 thinking summary → thinking 首行（≤200，去尾标点）→ 并行工具时 `Thinking`；行内可展开原文。
+5. **旧历史不合成/不回填**（前端旧组件 fallback）。
+6. **保留策略**：随 `messages`/conversation CASCADE 清理；单 turn JSON ≤256 KiB 超限截断 `truncated`；不存工具入参/输出/思考全文，仅摘要 + `detail_ref`。
+7. **开关**：默认开启新消息统一活动头（可 env/设置回退旧 UI 作 kill switch）。
+8. **aionrs/ACP 标题本地化**：固定词走 13 locale（`conversation.turnActivity.*`），工具名/模型文本不译；派生规则与 REQ-035 `label` 一致。
+9. **授权最小真机抓帧验证**：Claude CLI 三类帧是否实际发射（临时目录、脱敏、只记帧类型/字段名/结构，一次性短会话，不计 token）。
+10. **渠道/团队隐藏咨询回合**：不产生用户可见 TurnActivity（`hidden` 标记并在前端忽略、不持久化或按现有 hidden 语义）。
+
+## 2. 架构与数据流
+
+```text
+backend adapter/conn (claude / codex / acp / aionrs / antigravity)
+   │  SessionEvent / AgentStreamEvent（既有 + 新原生信号）
+   ▼
+aionui-conversation::StreamRelay
+   ├─ 既有：message.stream + messages 落库（完全不变）
+   ├─ 新：TurnActivityTracker.observe(&event)   ← 单一折叠器（header/blocks/throttle/seq）
+   │       ├─ WS：message.turnActivity 节流完整快照（首帧/新块/状态/标题/终态立即）
+   │       └─ DB：ITurnActivityRepository.upsert（去抖 ~500ms，终态同步 flush）
+   └─ 历史 API：GET /api/conversations/:id/turn-activities（分页）与单条快照
+```
+
+- **放置**：共享线缆/存储 DTO `AionCore/crates/aionui-api-types/src/turn_activity.rs`（无 axum 依赖，serde snake_case，`Option` 字段 `skip_serializing_if = "Option::is_none"`，不输出 null）；折叠/头部算法 `AionCore/crates/aionui-conversation/src/turn_activity.rs`（纯逻辑可单测）；`stream_relay.rs` 持有 tracker 旁路观察全部事件；仓储 `ITurnActivityRepository` 在 `aionui-db`，SQLite 实现 `repository/sqlite_turn_activity.rs`。
+- 覆盖范围：Claude 直连 CLI、Codex、aionrs、ACP lane、Antigravity 全部在后端 adapter/conn 产出事件并汇入 `StreamRelay`，**一处折叠**覆盖全后端；adapter 只补缺失原生信号（Claude 三类帧）。
+- 不改既有：`message.stream` 帧结构/落库/旧 UI 组件不动；`TurnOutputDelivery`/渠道 relay 不动；不把 activity 塞进 `messages` 表或 `WorkflowProgress`；不迁移旧 `tool_call`/`tool_group`/`thinking`/`plan` 消息路径。
+- 隐藏回合：渠道入站/团队内部 consult 等隐藏回合不产生用户可见 TurnActivity（`hidden` 标记并在前端忽略、不持久化或按现有 hidden 语义；实施时核对 `turn_orchestrator.rs`/`background_stream.rs` 过滤点）。
+
+## 3. Schema 与契约
+
+### 3.1 TurnActivity DTO（`aionui-api-types/src/turn_activity.rs`）
+
+```rust
+pub struct TurnActivity {
+    pub schema_version: u32,            // = 1
+    pub conversation_id: String,
+    pub turn_id: String,
+    pub assistant_msg_id: Option<String>, // 主 assistant 文本消息 id（旧 fallback 关联）
+    pub started_at_ms: i64,             // 用户消息 created_at（无则 Start 时刻）
+    pub ended_at_ms: Option<i64>,
+    pub status: TurnActivityStatus,     // running|done|failed|denied|blocked|stopped
+    pub revision: u64,                  // 单调递增（每次内容变化 +1；= seq）
+    pub header: TurnActivityHeader,
+    pub blocks: Vec<TurnActivityBlock>, // 按首次出现 seq 稳定排序
+    pub truncated: bool,
+}
+```
+
+- `TurnActivityHeader { title_kind, title_text?, title_label?(ToolStepLabel), raw_tool_name?, title_source, elapsed_ms?, step_count, counts, title_rev }`。
+- `TurnActivityBlock { id, seq, kind, status, started_at_ms, ended_at_ms?, parent_id?, title_kind?, title_text?, label?, raw_name?, description?, detail_ref?, progress?, group_kind?, children[] }`。
+- `kind = thinking | text_note | tool_call | tool_group(parallel_tasks|workflow) | task_plan | subagent | background_task | permission | status | error`；`ActivityDetailRef { message_id?, call_id?, source? }`；`ActivityProgress = Tool(ToolProgress)`（复用 REQ-035）或 `Parallel { total, running, done, failed }`。
+- `HeaderTitleKind`: `Thinking` / `Working` / `ThinkingParallel` / `ParallelTasks` / `Plan` / `ToolStep` / `ToolUseSummary` / `ThinkingText` / `WaitingApproval` / `WorkedFor` / `CompletedSteps` / `Failed` / `Stopped` / `Denied` / `Blocked`。
+- `TitleSource`: `ThinkingSummary` / `ThinkingFirstLine` / `ThinkingParallel` / `ToolUseSummary` / `ToolLabel` / `ToolName` / `ToolGroup` / `ParallelTasks` / `Plan` / `TextNote` / `Fallback` / `Completed` / `Status`。
+- 新增原生信号 DTO：`ToolUseSummaryEventData { tool_use_id, summary }`、`ThinkingSummaryEventData { item_id, summary }`、`ToolProgressEventData { tool_use_id, tool_name?, parent_tool_use_id?, elapsed_time_seconds?, heartbeat? }`。
+
+### 3.2 块 id 与来源映射
+
+| kind              | id 规则                                       | 数据来源                                                                                                                    | status 映射                                                                  | `detail_ref`     |
+| ----------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------- |
+| `thinking`        | `think:{segment_id}`                          | `AgentStreamEvent::Thinking`；原生 `ThinkingSummary` 更新 `title_text`                                                      | delta→running；done→done；未 close→stopped                                   | 思考消息行 id    |
+| `text_note`       | `text:{segment_id}`                           | `Text` 段（段关闭时写前 512 字符）                                                                                          | running/done/stopped                                                         | 文本段 id        |
+| `tool_call`       | `call_id`                                     | `ToolCall` Running/Completed/Error/Canceled；`label` 复用；`ToolUseSummary` 更新标题；`ToolProgress` 更新 elapsed/heartbeat | Running→running；Completed→done；Error→failed；Canceled→stopped；拒绝→denied | call_id          |
+| `tool_group`      | 工作流容器 `call_id`；并行 `parallel:{round}` | `ToolProgress::Workflow`/`ToolGroup`；同时 ≥2 running ToolCall 自动成组                                                     | 聚合子项                                                                     | call_id          |
+| `task_plan`       | `plan:{msg_id}`                               | `Plan` 事件                                                                                                                 | done                                                                         | plan 消息行      |
+| `subagent`        | `subagent:{ref}`                              | `SubagentUpdate`/`SubagentDetail`/`WorkflowPhase`                                                                           | running/done/failed/stopped                                                  | 容器 call_id     |
+| `background_task` | `bg:{task_id}`                                | `ToolProgress::BackgroundTask`/task 帧                                                                                      | running/done/failed/stopped                                                  | 容器 call_id     |
+| `permission`      | `perm:{request_id}`                           | `Permission`/`AcpPermission`/`Ask`                                                                                          | pending→blocked；allow→done；deny/timeout→denied                             | 权限/问题消息 id |
+| `status`          | `status:{seq}`                                | `AgentStatus`/`Tips`/`Notice`                                                                                               | 按级别                                                                       | —                |
+| `error`           | `error:{seq}`                                 | `Error`/`TurnResult is_error`                                                                                               | failed                                                                       | —                |
+
+- 重复/乱序事件按 id upsert 幂等；孤立 tool result 建占位块等 call 帧补全；`revision` 仅在快照内容变化时 +1。
+
+### 3.3 传输、节流与序号
+
+- **wire**：`WebSocketMessage { name: "message.turnActivity", data: TurnActivityStreamPayload }`；`data = { conversation_id, turn_id, msg_id, user_id, origin, backend_turn_id?, hidden, kind: "snapshot", activity: TurnActivity }`（本期始终 snapshot，预留 `patch`；不使用 RFC7396 merge-patch）。
+- **节流**：`TURN_ACTIVITY_THROTTLE_MS = 250`（运行期 elapsed/摘要刷新合并到窗口尾）；新块/结构/状态/标题/终态立即 flush；终态同步 flush 并关闭 `ended_at_ms`。DB upsert 去抖 500ms，终态同步。
+- **序号/恢复**：`revision` 单调；前端仅应用 `revision > local.revision`；收到 `revision > local + 1` 或重连触发 HTTP resync（`GET /api/conversations/:id/turn-activities/:turn_id` 或分页接口）；旧前端不订阅 `message.turnActivity` 不受影响（实施前核对 `useAcpMessage` 默认分支不因未知事件触发计时）。
+- 通道/团队/多会话沿用现有广播 + 按 `conversation_id` 过滤；前端 store `Map<conversation_id, Map<turn_id, TurnActivity>>`，可 LRU 限 20 会话。
+
+## 4. 头部摘要算法与计时
+
+- **运行态优先级**（第一条命中，记录 `title_source`）：
+  1. `thinking_summary_delta`/`summaries` 原生 summary → `ThinkingText`（`title_text` 单行折叠 ≤200）；
+  2. 最新 thinking 首行（去尾标点 `。.!！?？…`，≤200）→ `ThinkingText`；
+  3. 并行工具时（运行中思考块 + 同窗口 ≥1 running tool_call）→ `ThinkingParallel`（前端本地化 `Thinking`）；
+  4. 最近工具带 `tool_use_summary` → `ToolUseSummary`；
+  5. 最近工具 `ToolStepLabel`（复用 REQ-035 `formatToolLabel`）→ `ToolStep`；无 label → `ToolStep` + `raw_tool_name`；
+  6. `tool_group`/并行 → `ParallelTasks`；
+  7. `task_plan` → `Plan`；仅 `text_note` → `Working`；
+  8. 兜底 → `Working`。
+- **阻塞态**：存在 pending Permission/Ask → `WaitingApproval`（需要批准；**不自动展开**，与既有权限卡联动；头部高亮提示）。
+- **完成态**：`Done` 且 `step_count == 0` → `WorkedFor`（耗时）；`Done` 且 `step_count > 0` → `CompletedSteps`（`{n} steps` + 非零失败/拒绝/阻塞/停止计数）；`Failed`/`Stopped`/`Denied`/`Blocked` → 对应 title kind，保留 `elapsed_ms` 与 counts。
+- **计时**：`started_at_ms` = 用户消息 `created_at`（无则 `Start` 时刻）；前端 `elapsed_ms = max(0, now - started_at)`；**≥5000 ms 才显示秒数**，1s tick，`document.hidden` 暂停、visible 按绝对起点重算；终态停表显示 `ended_at_ms` 时长；格式统一单位（`Intl.NumberFormat` 或 13 locale 单位键）。
+- **本地化**：固定词 13 locale `conversation.turnActivity.*`（`working`/`thinking`/`thinkingParallel`/`waitingApproval`/`workedFor`/`steps`/`running`/`failed`/`stopped`/`denied`/`blocked`/`runningAgents`/`ranAgents`/`expand`/`collapse`/`showDetails`/`hideDetails`/`newSteps`/`truncated`/`loadMore`/`blockedHint` 等）；工具名/模型文本/ACP title/思考原文/`tool_use_summary` 永不翻译；工具 label 复用 REQ-035 `conversation.toolSteps.*` / `tools.*`。
+
+## 5. Claude 缺失帧接入与最小抓帧验证（拍板⑨）
+
+- **事实**：全仓无 `thinking_summary_delta`/`tool_use_summary`/`tool_progress`/`preceding_tool_use_ids` 解析（grep 0 命中）；`claude.rs:852 parse_stream_event` 仅处理 `text_delta`/`thinking_delta`，`_ => Vec::new()`（`:918-920`）；未知顶层帧落 `AdapterSpecific`（`:330-334`）；`claude_conn.rs:2975 sniff_task` 只消费 `task_*`；`--thinking-display summarized` 已版本门控（`claude_flags.rs:34`、`session_agent.rs:3031-3038`）。
+- **接入**：
+  1. `parse_stream_event` 增 `thinking_summary_delta` → `SessionEvent::ThinkingSummary{ item_id, summary }`；若 CLI 只在 consolidated `assistant` 帧给 `summaries[]`，`parse_assistant` 读 `b["summaries"].last()["summary"]` 发 `ThinkingSummary`。
+  2. `parse_value` 增顶层 `tool_use_summary` → `SessionEvent::ToolUseSummary{ tool_use_id: preceding_tool_use_ids.last(), summary }`（空/缺忽略，截断 ≤200）；若作为 assistant content block 发出则在 `parse_assistant` 增分支。
+  3. `tool_progress` 原始帧在 `claude_conn.rs` sniff 处或 `parse_value` 增 `SessionEvent::ToolProgress{...}`（`system/task_progress` 已由 `sniff_task` 消费，不重复）。
+  4. 新增 `SessionEvent`/`AgentStreamEvent` 变体：`classify = BackendProduced`、`persist_tier = Ephemeral`、`reducer::step` no-op、`translate_event` 投影；`event_is_user_visible_output` 不计入（避免空回合判定变化）。
+- **CLI 实际是否发射未验证**（本机无 `claude-cli` 样本，现有 10 个 claude fixture 无这些帧）。最小抓帧方案：
+  - 方案 A（推荐）：`aionui-session` 增仅调试/显式 env 开启的原始帧类型日志（如 `AIONUI_CLAUDE_FRAME_TRACE=TEMP_DIR`），只记录 `{type, subtype, event.type, event.delta.type, content_block.type, key 集合/字段长度}`，**不记正文/参数/路径**；短会话捕获后离线统计三类帧是否出现，日志写 `%TEMP%\turn-activity-capture\`。
+  - 方案 B：临时空目录单轮 headless（`--print --output-format stream-json --verbose --include-partial-messages --thinking-display summarized`），一次性极短 prompt，stdout 重定向 `%TEMP%\turn-activity-capture\`，离线只提取帧类型/键名/长度（不打印正文）；需 Lead/用户同意，记录 `claude --version`。
+  - 产出脱敏 fixture `crates/aionui-session/tests/fixtures/claude_<ver>_turn_activity.ndjson`；若某帧不发出则对应能力降级为派生。
+
+## 6. 后端能力矩阵
+
+| 后端            | 现有事件/资产                                                                                                                                                                     | 活动块来源                                                                       | 头部降级来源                                                         |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Claude 直连 CLI | `ThoughtDelta`（`--thinking-display summarized`）、`ToolCall`+`ToolStepLabel`、`ToolResult`、`Plan`、`Permission`/`Ask`、`task_*`→`Subagent*`/`WorkflowPhase`、`WorkflowProgress` | thinking/tool/tool_group/plan/subagent/background/permission/status/error 全种类 | 原生 summary（待抓帧确认）→ thinking 首行 / ToolStepLabel / 工具原名 |
+| Codex           | `ThoughtDelta`、`ToolCall` label、`ToolResult`、`Plan`、`ToolOutputDelta`、`TurnDiffUpdated`、`SubagentUpdate`                                                                    | thinking/tool/tool_group/subagent/plan/text_note/status/error                    | thinking 首行 → 最近 ToolLabel（REQ-035 已本地化）                   |
+| aionrs          | `Thinking`（无 subject/duration）、`ToolCall`（原生 name、无 label/progress）、`ToolResult`                                                                                       | thinking/tool_call/text_note/status/error                                        | thinking 首行 → 工具原名（不译）                                     |
+| ACP lane        | `AgentThoughtChunk`→`Thinking`、`AcpToolCall`（title/kind/content/locations）、`Plan`、`Permission`/`Ask`                                                                         | thinking/acp tool_call/plan/permission/status/error                              | ACP tool `title`（第三方文本不译）或 thinking 首行                   |
+| Antigravity     | `ToolCall`/`Result`（无 `ThoughtDelta`）                                                                                                                                          | tool_call/status/error（无 thinking 块）                                         | 最近工具名/display name                                              |
+
+## 7. 持久化与历史 API
+
+### 7.1 迁移 `046_turn_activity.sql`
+
+```sql
+CREATE TABLE IF NOT EXISTS turn_activities (
+    conversation_id TEXT NOT NULL,
+    turn_id         TEXT NOT NULL,
+    assistant_msg_id TEXT,
+    schema_version  INTEGER NOT NULL DEFAULT 1,
+    status          TEXT NOT NULL,
+    started_at_ms   INTEGER NOT NULL,
+    ended_at_ms     INTEGER,
+    revision        INTEGER NOT NULL DEFAULT 1,
+    header_json     TEXT NOT NULL,
+    blocks_json     TEXT NOT NULL,
+    truncated       INTEGER NOT NULL DEFAULT 0,
+    created_at_ms   INTEGER NOT NULL,
+    updated_at_ms   INTEGER NOT NULL,
+    PRIMARY KEY (conversation_id, turn_id),
+    FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_turn_activities_conv_started
+    ON turn_activities (conversation_id, started_at_ms DESC, turn_id DESC);
+```
+
+- 仓储 `ITurnActivityRepository`：`upsert`（JOIN conversations 校验 `user_id`，防跨用户）、`get`、`list_page`（`started_at_ms DESC, turn_id DESC`）、`mark_unfinished_interrupted`（启动恢复 running→stopped 并关闭 `ended_at_ms`，与 `startup_recovery.rs` 并列）。
+- 历史 API：`GET /api/conversations/:id/turn-activities?limit=20&before_started_at_ms=&before_turn_id=` → `{items, has_more}`；`GET /api/conversations/:id/turn-activities/:turn_id` → 单条快照/resync；owner 校验；旧后端无路由时前端 404 视为无 activity。不内嵌 `list_messages`。
+- 保留/清理：随 conversations/messages CASCADE；无额外 TTL（阶段 3 可选同消息策略）。`CREATE TABLE IF NOT EXISTS` 仅新增表，不修改既有表。
+- 体积/隐私（常量）：`ACTIVITY_SCHEMA_VERSION=1`；`MAX_HEADER_TITLE_TEXT=200`；`MAX_TEXT_NOTE=512`；`MAX_THINKING_EXCERPT=2048`；`MAX_ERROR_TEXT=1024`；`MAX_DESCRIPTION=256`；单行折叠后截断加 `…`；`MAX_BLOCKS=200`；`MAX_ACTIVITY_JSON_BYTES=256*1024`；超限从最旧非关键细节清空并置 `truncated=true`，不删块本身。**不存**工具入参/输出、文件内容/diff 全文、图片 bytes、思考全文（全文仍在既有消息行）、用户提示/最终回答全文；`detail_ref` 仅存既有消息 id/call_id；日志只记 counts/bytes/truncated/revision，不记 content/summary/path。
+- 旧历史：无 activity 行 → 前端不渲染活动头/面板，沿用既有组件；**不回填/不合成**。
+
+## 8. 前端设计（AionUi）
+
+- 文件清单：
+  - `packages/desktop/src/common/chat/turnActivity.ts`（新）：DTO 类型 + 纯函数 `isNewerRevision`、`upsertTurnActivity`、`coveredLegacyMessageIds`、`headerView`、`elapsedMs`。
+  - `packages/desktop/src/common/adapter/ipcBridge.ts`：`wsEmitter<IResponseMessage>('message.turnActivity')` + 历史 API `getTurnActivities`/`getTurnActivity`。
+  - `packages/desktop/src/renderer/pages/conversation/Messages/hooks/useTurnActivities.ts`（新）：首屏与消息分页并发拉取 `limit=20`；订阅 WS 按 `conversation_id` 过滤 + `revision` 合并；乱序/缺口/重连调用单条 GET resync；LRU 20 会话缓存；旧后端无事件保持空 map。
+  - `packages/desktop/src/renderer/pages/conversation/utils/turnActivityClock.ts`（新）：`TURN_ACTIVITY_TIMER_THRESHOLD_MS = 5000`、`useTurnElapsed`（1s tick、`document.hidden` 暂停、visible 绝对起点重算）、无 activity 时沿用 `conversationTurnClock.ts`。
+  - `TurnActivityHeader.tsx` / `TurnActivityPanel.tsx` / `TurnActivityRow.tsx` / `TurnActivityRowDetail.tsx` + CSS Module（新）。
+  - `MessageList.tsx`：有 activity 且开关开时按 `turn_id` 渲染活动头/面板，并按 `coveredLegacyMessageIds` 隐藏该 turn 的旧 `thinking`/`tool_call`/`tool_group`/plan 行（避免双份 UI），最终回答文本与权限交互照常；无 activity 旧 turn 原样旧渲染。
+  - 13 locale `conversation.json` 新增 `conversation.turnActivity.*` 键；`node scripts/check-i18n.js` + 类型生成。
+- 交互与无障碍：
+  - 默认折叠；头部折叠按钮 `aria-expanded`/`aria-controls`、Enter/Space 可操作、折叠箭头 `aria-hidden`；左侧状态图标；标题按 `headerView`（`title_text` 原样 / `title_label` 经 `formatToolLabel` / 固定词 locale）；计时 ≥5s 显示、终态停表。
+  - 面板 `role="region"` + `aria-labelledby`，行 `role="list"`/`listitem`；行内详情按 `detail_ref` 懒加载既有消息（复用 `ToolOutputText`/图片/文件/diff/URL 搜索等现有预览组件与 `useLocalFilePreview`，不复制渲染器）。
+  - 行追加仅在用户停留底部（<32px）自动跟随，否则显示「新步骤」；用户上滚暂停跟随。
+  - 权限阻塞态头部显示 `WaitingApproval`/需要批准，不自动展开；与既有权限卡联动。
+  - 性能：>50 块 `content-visibility: auto`；>200 行虚拟化或窗口化（不引重依赖）；`React.memo` + 稳定 key=block.id；`header` 不随文本流式 token 重渲染；`prefers-reduced-motion`；单帧快照 ≤64 KiB。
+  - 开关/kill switch：后端 feature flag（如 `AIONUI_TURN_ACTIVITY=0/1`）控制 WS/落库/API；前端设置/同一 flag 控制渲染；**默认开启**，关闭即全量回退旧 UI；旧后端无事件/无路由同样旧渲染。
+
+## 9. 影响面与不做项
+
+- 影响：AionCore `aionui-api-types`/`aionui-conversation`/`aionui-session`/`aionui-ai-agent`/`aionui-db`/`aionui-app`（路由与持久化，详见 §10）；AionUi `common/chat`、`ipcBridge`、`Messages`/`hooks`/utils、13 locale。
+- 不做：不迁移/回填旧消息或合成旧 activity；不改变既有 `message.stream`/`messages` 落库/旧组件；不存工具入参/输出/思考全文/文件 bytes；不翻译模型文本/ACP title/aionrs raw name；不改 `TurnOutputDelivery`/渠道出站；不新增 `MessageType`；不内嵌 `list_messages`；隐藏 consult 回合不显示（`hidden` 忽略/不持久化）。
+
+## 10. 文件清单（实施草案）
+
+- **AionCore**：`crates/aionui-api-types/src/{turn_activity.rs(新),lib.rs}`；`crates/aionui-conversation/src/{turn_activity.rs(新),stream_relay.rs,stream_persistence.rs|turn_activity_persistence.rs,routes.rs,service.rs,startup_recovery.rs}`；`crates/aionui-db/migrations/046_turn_activity.sql`、`crates/aionui-db/src/repository/{turn_activity.rs(新),sqlite_turn_activity.rs(新)}`；`crates/aionui-session/src/{event.rs,reducer.rs,adapter/claude.rs,backend/claude_conn.rs}`；`crates/aionui-ai-agent/src/{protocol/events/*,session_agent.rs}`；测试 `turn_activity.rs` 单测、`stream_relay` 测试、`aionui-session` fixtures、`aionui-app` e2e。
+- **AionUi**：`packages/desktop/src/common/chat/turnActivity.ts(新)`、`common/adapter/ipcBridge.ts`、`renderer/pages/conversation/Messages/hooks/useTurnActivities.ts(新)`、`renderer/pages/conversation/utils/turnActivityClock.ts(新)`、`renderer/pages/conversation/Messages/components/TurnActivity{Header,Panel,Row,RowDetail}.tsx(新)+CSS`、`MessageList.tsx`、13 locale `conversation.json`、`tests/unit/chat/turnActivity*` 等。
+
+## 11. 测试计划
+
+- **Rust**：纯折叠器（header 优先级每一档、完成态/阻塞态、`started_at_ms` 来源、`revision` 单调/幂等、截断 200/200 块/256KiB/`truncated`、并行成组、workflow/subagent/background/plan/permission/ask/error、`ToolUseSummary` 绑定 `preceding_tool_use_ids.last()`）；节流假时钟（250ms 合并、结构/终态立即、WS 形状 snake_case 无 null、`message.turnActivity` 名、不影响 `message.stream`）；Claude adapter（`thinking_summary_delta`/`tool_use_summary`/`tool_progress` 容错、合成 fixture + 抓帧后回归）；`SessionEvent` 新变体 classify/`persist_tier=Ephemeral`/reducer no-op/`event_is_user_visible_output` 不计入；其他后端派生各 1 组；迁移 046/upsert/owner 隔离/CASCADE/分页/startup_recovery/截断/旧库兼容；新 API 200/空/403/404/分页，旧 `list_messages` 不变；回归既有测试。
+- **AionUi**：纯函数（`upsertTurnActivity`/revision 丢弃/乱序 resync、`coveredLegacyMessageIds`、`headerView` 文本/键选择与不译模型文本、`elapsedMs`/5s/`document.hidden`、完成态）；DOM（默认折叠、键盘/aria、行追加自动滚动仅底部、权限阻塞头部提示不自动展开、行详情懒加载/失败重试、开关关不渲染且旧组件正常、无 activity 旧历史回归）；性能（200 块/256KiB 基准、>50 content-visibility/>200 虚拟化、1000 text delta 期间活动头不重渲染）；13 locale 键齐全与 `check-i18n`。
+
+## 12. 分阶段与回滚
+
+- **阶段 1（协议 + 折叠器 + Claude 基础 + 基础前端）**：DTO/事件新变体；`TurnActivityTracker`；`StreamRelay` 旁路 + WS `message.turnActivity`；前端 DTO/reducer/clock/hook/Header/Panel 基础行 + `MessageList` 集成 + 13 locale 基础键 + 开关（实现期开发可开）；Claude 新帧解析（先完成抓帧验证，未发出则仅派生）+ 合成/脱敏 fixture；定向单测/DOM。
+- **阶段 2（持久化 + 历史 + 全后端 + 高级块）**：迁移 046 + repository + 去抖落库 + startup_recovery；历史 API/分页 + resync/重连；旧历史 fallback 回归；codex/aionrs/ACP/antigravity 映射与降级；并行/工具组/工作流/子代理/后台任务/权限/Ask/计划块；`MessageList` 隐藏与 plan bar 协调；全 13 locale；跨后端集成；MT-128 初版真机。
+- **阶段 3（打磨/性能/无障碍/默认开启）**：虚拟化/大 payload 基准、aria/键盘/动效/主题、标题/行细节对照微调、默认开启与设置项、文档回写/CHANGELOG、全量门禁/出包、剩余后端补全。
+- **回滚策略**：关闭 feature flag（停止 WS、前端不渲染、DB 不写）→ 全量回退旧组件/旧事件；新表/迁移保留不删用户数据；新事件/DTO additive，旧版本忽略未知 WS 事件（实施前确认 `useAcpMessage` default 分支不误触发计时，已用独立事件名规避）。
+
+## 13. 风险、未验证与假设
+
+| 风险/未验证                         | 说明/控制                                                                                                                                                                                                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude CLI 不发三类帧或字段不同     | 阶段 1 先最小抓帧（§5）；解析容错/忽略未知字段；不发出时降级派生标题（仍满足统一模型）                                                                                                                                                                  |
+| 字段漂移/CLI 版本差异               | 只消费确认字段；`schema_version`；fixture 按版本命名；未知块/字段跳过不崩溃                                                                                                                                                                             |
+| WS 顺序/丢帧/重连                   | `revision` 单调、丢旧帧、缺口/重连 resync；完整快照幂等                                                                                                                                                                                                 |
+| DB 体积/主循环性能                  | 排除大字段、256KiB 上限/截断、写去抖 500ms、终态 flush、不阻塞主循环                                                                                                                                                                                    |
+| 与旧 UI 双份/回归                   | 旧路径不动；按 `coveredLegacyMessageIds` 隐藏旧行；无 activity/关开关走旧渲染；回归测试                                                                                                                                                                 |
+| 渠道/团队 consult 回合误显示        | 旁路不改 `message.stream`/`TurnOutputDelivery`；隐藏回合 `hidden`/不持久化；核对 `send_origin` 过滤点                                                                                                                                                   |
+| REQ-035 label/progress 漂移/键冲突  | 复用同一 DTO/格式化函数；新键独立前缀 `conversation.turnActivity.*`；check-i18n                                                                                                                                                                         |
+| 时钟/隐藏标签页/休眠偏差            | 绝对起点重算、clamp、hidden 暂停；终态用 `ended_at_ms`                                                                                                                                                                                                  |
+| 迁移/旧库兼容                       | `CREATE TABLE IF NOT EXISTS` 仅新增表；缺行返回空；回滚只需关开关；沿用备份策略                                                                                                                                                                         |
+| 隐私（思考/描述/路径进入 activity） | 仅存截断摘要+`detail_ref`，不存入参/输出/内容；日志不记正文                                                                                                                                                                                             |
+| 未验证                              | Claude CLI 三类帧实际发射（无抓帧）；其他后端真实 payload 细节（codex/ACP/aionrs/antigravity）；Desktop 完成态精确分支；`useAcpMessage` 未知事件 default 分支；前端视觉/性能/无障碍未实测；13 locale 译文未产出；迁移未执行；consult 过滤点未逐文件核对 |
+
+## 14. 验收标准与关联
+
+- 验收：1) 新 turn 显示统一活动头且标题符合优先级、完成态正确；2) 展开列表覆盖全部块类型与跨后端派生；3) 旧历史/关开关无回归；4) WS 节流/序号/重连/多会话正确；5) 迁移 046/持久化/清理/崩溃恢复正确；6) 隐私无新增泄漏；7) 13 locale/无障碍/性能达标；8) 定向/全量门禁与 MT-128 通过；9) 版本口径「需含新提交的新包；fork.43 不含」。
+- 关联：`ISSUES.md` REQ-037；`MANUAL-TESTS.md` MT-128；REQ-035（`ToolStepLabel`/`progress` 复用，[tool-step-labels.md](./tool-step-labels.md)）；BUG-152（渠道/通知无关，旁路不改出站）；REQ-034（隐藏 consult 回合不显示）；P5-787/P5-786（Claude Desktop 参考）。
