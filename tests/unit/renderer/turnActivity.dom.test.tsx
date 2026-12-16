@@ -33,7 +33,9 @@ import TurnActivityView from '@/renderer/pages/conversation/Messages/components/
 import TurnActivityPanel, {
   computeActivityWindow,
 } from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityPanel';
-import TurnActivityRowDetail from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityRowDetail';
+import TurnActivityRowDetail, {
+  findDetailMessage,
+} from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityRowDetail';
 import { TurnActivityScrollAnchorContext } from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityScrollAnchorContext';
 
 const makeBlock = (overrides: Partial<TurnActivityBlock>): TurnActivityBlock => ({
@@ -1275,5 +1277,152 @@ describe('BUG-156 anchored expand/collapse', () => {
     expect(list.getAttribute('data-window-start')).toBe(String(computeActivityWindow(201, 5060, 360).start));
     expect(list.getAttribute('data-window-end')).toBe(String(computeActivityWindow(201, 5060, 360).end));
     expect(screen.getAllByTestId('turn-activity-row-detail').length).toBeGreaterThan(0);
+  });
+});
+
+describe('BUG-157 thinking detail exact matching', () => {
+  it('shows thinking text for live thinking row beside a legacy tool row without tool detail or empty state', () => {
+    const messages: TurnActivityMessageLike[] = [
+      {
+        id: 'call_1',
+        msg_id: 'call_1',
+        type: 'tool_call',
+        content: {
+          call_id: 'call_1',
+          name: 'Bash',
+          status: 'completed',
+          input: { command: 'grep MessageList.tsx' },
+          output: 'OLD_TOOL_OUTPUT',
+        },
+      },
+      {
+        id: 'uuid-live-think',
+        msg_id: 'seg1',
+        type: 'thinking',
+        content: { content: '实时思考正文\n第二行', status: 'done' },
+      },
+    ];
+    const activity = makeActivity({
+      blocks: [
+        makeBlock({
+          id: 'think:seg1',
+          seq: 1,
+          kind: 'thinking',
+          status: 'done',
+          title_text: 'User: "已更" — installed fork.46',
+          detail_ref: { message_id: 'seg1' },
+        }),
+        makeBlock({
+          id: 'call_1',
+          seq: 2,
+          kind: 'tool_call',
+          status: 'done',
+          raw_name: 'Bash',
+          detail_ref: { call_id: 'call_1' },
+        }),
+      ],
+    });
+    render(<TurnActivityView activity={activity} messages={messages} conversationId='conv-1' />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+
+    const thinkingRow = screen
+      .getAllByTestId('turn-activity-row')
+      .find((row) => row.getAttribute('data-block-id') === 'think:seg1')!;
+    fireEvent.click(within(thinkingRow).getByTestId('turn-activity-row-toggle'));
+    const thinkingDetail = screen.getByTestId('turn-activity-row-detail');
+    expect(thinkingDetail.getAttribute('data-kind')).toBe('thinking');
+    expect(screen.getByTestId('turn-activity-detail-text').textContent).toContain('实时思考正文');
+    expect(screen.queryByTestId('turn-activity-tool-detail')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('turn-activity-detail-empty')).not.toBeInTheDocument();
+    expect(thinkingDetail.textContent).not.toContain('OLD_TOOL_OUTPUT');
+
+    const toolRow = screen
+      .getAllByTestId('turn-activity-row')
+      .find((row) => row.getAttribute('data-block-id') === 'call_1')!;
+    fireEvent.click(within(toolRow).getByTestId('turn-activity-row-toggle'));
+    expect(screen.getByTestId('turn-activity-tool-detail').textContent).toContain('grep MessageList.tsx');
+    expect(screen.getByTestId('turn-activity-tool-detail').textContent).toContain('OLD_TOOL_OUTPUT');
+    expect(screen.queryByTestId('turn-activity-detail-empty')).not.toBeInTheDocument();
+  });
+
+  it('matches persisted thinking rows by id/msg_id and does not cross-match other turns', () => {
+    const messages: TurnActivityMessageLike[] = [
+      { id: 'call_old', msg_id: 'call_old', type: 'tool_call', content: { call_id: 'call_old', name: 'Bash' } },
+      { id: 'seg-db-1', msg_id: 'seg-db-1', type: 'thinking', content: { content: '第一回合思考' } },
+      {
+        id: 'seg-db-2',
+        msg_id: 'seg-db-2',
+        type: 'thinking',
+        content: { content: '第二回合思考正文', status: 'done', duration_ms: 3000 },
+      },
+    ];
+    const block = makeBlock({
+      id: 'think:seg-db-2',
+      kind: 'thinking',
+      detail_ref: { message_id: 'seg-db-2' },
+    });
+    expect(findDetailMessage(block, messages)?.id).toBe('seg-db-2');
+
+    render(<TurnActivityRowDetail id='d-db-think' block={block} messages={messages} />);
+    expect(screen.getByTestId('turn-activity-detail-text').textContent).toContain('第二回合思考正文');
+    expect(screen.queryByTestId('turn-activity-tool-detail')).not.toBeInTheDocument();
+  });
+
+  it('prefers the thinking message when a turn shares the same primary msg_id', () => {
+    const block = makeBlock({
+      id: 'think:primary',
+      kind: 'thinking',
+      detail_ref: { message_id: 'primary-msg' },
+    });
+    const messages: TurnActivityMessageLike[] = [
+      { id: 'text-uuid', msg_id: 'primary-msg', type: 'text', content: { content: '回答文本' } },
+      { id: 'tool-uuid', msg_id: 'primary-msg', type: 'tool_call', content: { call_id: 'tool-1' } },
+      { id: 'think-uuid', msg_id: 'primary-msg', type: 'thinking', content: { content: '共享 msg_id 的思考' } },
+    ];
+    expect(findDetailMessage(block, messages)?.id).toBe('think-uuid');
+  });
+
+  it('does not match a non-tool block by block.id or via self-referencing call ids', () => {
+    const messages: TurnActivityMessageLike[] = [
+      { id: 'call_1', msg_id: 'call_1', type: 'tool_call', content: { call_id: 'call_1', name: 'Bash' } },
+    ];
+    const thinkingByBlockId = makeBlock({
+      id: 'call_1',
+      kind: 'thinking',
+      detail_ref: { message_id: 'missing-seg' },
+    });
+    expect(findDetailMessage(thinkingByBlockId, messages)).toBeUndefined();
+  });
+
+  it('lazy-loads a missing thinking detail and transitions loading to ready', async () => {
+    let resolveFetch: (value: unknown) => void = () => {};
+    getConversationMessageInvoke.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        })
+    );
+    const block = makeBlock({
+      id: 'think:lazy-bug157',
+      kind: 'thinking',
+      detail_ref: { message_id: 'seg-lazy-bug157' },
+    });
+    render(<TurnActivityRowDetail id='d-lazy-bug157' block={block} messages={[]} conversationId='conv-1' />);
+    await waitFor(() =>
+      expect(screen.getByTestId('turn-activity-row-detail').getAttribute('data-state')).toBe('loading')
+    );
+    expect(getConversationMessageInvoke).toHaveBeenCalledWith({
+      conversation_id: 'conv-1',
+      message_id: 'seg-lazy-bug157',
+    });
+
+    resolveFetch({
+      id: 'seg-lazy-bug157',
+      msg_id: 'seg-lazy-bug157',
+      type: 'thinking',
+      content: { content: '懒加载思考正文' },
+    });
+    await waitFor(() => expect(screen.getByTestId('turn-activity-detail-text').textContent).toBe('懒加载思考正文'));
+    expect(screen.queryByTestId('turn-activity-detail-empty')).not.toBeInTheDocument();
   });
 });

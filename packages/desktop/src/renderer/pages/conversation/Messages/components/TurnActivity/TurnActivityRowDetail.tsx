@@ -70,27 +70,66 @@ const getMessageCallIds = (message: TurnActivityMessageLike): string[] => {
   return ids;
 };
 
+const messageMatchesBlockKind = (block: TurnActivityBlock, message: TurnActivityMessageLike): boolean => {
+  const type = asString(message.type);
+  if (!type) return true;
+  switch (block.kind) {
+    case 'thinking':
+      return type === 'thinking';
+    case 'text_note':
+      return type === 'text';
+    case 'task_plan':
+      return type === 'plan';
+    case 'tool_call':
+    case 'tool_group':
+      return type === 'tool_call' || type === 'tool_group' || type === 'acp_tool_call';
+    case 'permission':
+      return type === 'permission' || type === 'acp_permission' || type === 'ask';
+    default:
+      return true;
+  }
+};
+
 export const findDetailMessage = (
   block: TurnActivityBlock,
   messages?: ReadonlyArray<TurnActivityMessageLike>
 ): TurnActivityMessageLike | undefined => {
   if (!messages || messages.length === 0) return undefined;
-  const refMessageId = block.detail_ref?.message_id;
-  const refCallId = block.detail_ref?.call_id;
-  for (const message of messages) {
-    const id = asString(message.id);
-    if (id && (id === refMessageId || id === refCallId || id === block.id)) {
-      return message;
-    }
-    const callIds = getMessageCallIds(message);
-    if (callIds.length > 0) {
-      if (refCallId && callIds.includes(refCallId)) return message;
-      if (id && callIds.includes(id)) return message;
-      if (block.kind === 'tool_call' || block.kind === 'tool_group') {
-        if (callIds.includes(block.id)) return message;
-      }
-    }
+  const refMessageId = asString(block.detail_ref?.message_id);
+  const refCallId = asString(block.detail_ref?.call_id);
+  const blockId = asString(block.id);
+  const isToolBlock = block.kind === 'tool_call' || block.kind === 'tool_group';
+
+  // `detail_ref.message_id` is the persisted row id for restored history and the
+  // relay-minted segment id for live rows (`msg_id` on UUID-keyed live frames).
+  if (refMessageId) {
+    const byId = messages.find((message) => asString(message.id) === refMessageId);
+    if (byId) return byId;
+    const byMsgId = messages.find(
+      (message) => asString(message.msg_id) === refMessageId && messageMatchesBlockKind(block, message)
+    );
+    if (byMsgId) return byMsgId;
   }
+
+  // Tool detail refs carry the call id: match DB rows (`id = call_id`), live
+  // frames (`content.call_id` / tool_group entries / ACP update.tool_call_id).
+  if (refCallId) {
+    const byCallId = messages.find((message) => {
+      if (asString(message.id) === refCallId || asString(message.msg_id) === refCallId) return true;
+      return getMessageCallIds(message).includes(refCallId);
+    });
+    if (byCallId) return byCallId;
+  }
+
+  // Legacy fallback: tool blocks may carry the call id only as their block id.
+  if (isToolBlock && blockId) {
+    const byBlockId = messages.find((message) => {
+      if (asString(message.id) === blockId || asString(message.msg_id) === blockId) return true;
+      return getMessageCallIds(message).includes(blockId);
+    });
+    if (byBlockId) return byBlockId;
+  }
+
   return undefined;
 };
 
@@ -351,7 +390,7 @@ const TurnActivityRowDetail: React.FC<TurnActivityRowDetailProps> = ({ id, block
   }, [canFetch, conversationId, refMessageId, retryKey]);
 
   const message = localMessage ?? fetchedMessage ?? undefined;
-  const richTool = Boolean(message && isNormalizableToolMessage(message));
+  const richTool = Boolean(message && block.kind !== 'thinking' && isNormalizableToolMessage(message));
   let text: string | undefined;
   if (message) {
     text = richTool ? undefined : (describeMessage(block, message, t) ?? fallbackText(block, t));
@@ -395,7 +434,7 @@ const TurnActivityRowDetail: React.FC<TurnActivityRowDetailProps> = ({ id, block
       {!loading && richTool && message && <ToolDetailView message={message} />}
       {!loading && progressText && <span data-testid='turn-activity-detail-text'>{progressText}</span>}
       {!loading && text && !richTool && <span data-testid='turn-activity-detail-text'>{text}</span>}
-      {!loading && !failed && !text && (
+      {!loading && !failed && !text && !richTool && (
         <span data-testid='turn-activity-detail-empty'>
           {t('conversation.turnActivity.noDetails', { defaultValue: 'No details available' })}
         </span>
