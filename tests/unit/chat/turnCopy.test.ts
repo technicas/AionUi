@@ -104,4 +104,21 @@ describe('buildTurnClipboardText channel-send fallback (BUG-152)', () => {
       buildTurnClipboardText(['[AIONUI_CHANNEL_SEND]{"type":"file","path":"a.docx"}[/AIONUI_CHANNEL_SEND]', 'kept'])
     ).toBe('kept');
   });
+
+  it('never includes user-typed text in the assistant turn copy (L6 regression)', () => {
+    const userText = '我输入 [AIONUI_CHANNEL_SEND]{"type":"file","path":"user.docx"}[/AIONUI_CHANNEL_SEND]';
+    const { turnTextsById } = collectAiCopyRows(
+      [
+        user('u1'),
+        aiText('a1', 'reply [AIONUI_CHANNEL_SEND]{"type":"file","path":"a.docx"}[/AIONUI_CHANNEL_SEND] end'),
+      ],
+      false
+    );
+    expect(turnTextsById.get('a1')).toEqual([
+      'reply [AIONUI_CHANNEL_SEND]{"type":"file","path":"a.docx"}[/AIONUI_CHANNEL_SEND] end',
+    ]);
+    const copied = buildTurnClipboardText(turnTextsById.get('a1') ?? []);
+    expect(copied).toBe('reply  end');
+    expect(copied).not.toContain(userText);
+  });
 });

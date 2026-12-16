@@ -112,6 +112,7 @@ const MessageText: React.FC<{
   turnTexts?: string[];
 }> = ({ message, showCopyRow = true, isLastMessage = false, hasForkAnchor = false, turnTexts }) => {
   const logos = useAgentLogos();
+  const isUserMessage = message.position === 'right';
   // Filter think tags from content before rendering
   // 在渲染前过滤 think 标签
   const contentToRender = useMemo(() => {
@@ -128,18 +129,18 @@ const MessageText: React.FC<{
       if (hasReplySuggest(content)) {
         content = stripReplySuggest(content);
       }
-      // Legacy channel file-send protocol blocks must never render (BUG-152).
-      if (hasChannelSend(content)) {
+      // Legacy channel file-send protocol blocks from the assistant must never
+      // render (BUG-152). User-typed literal text stays untouched (L6).
+      if (!isUserMessage && hasChannelSend(content)) {
         content = stripChannelSend(content);
       }
       return content;
     }
     return content;
-  }, [message.content.content]);
+  }, [message.content.content, isUserMessage]);
 
   const { t } = useTranslation();
   const [showCopyAlert, setShowCopyAlert] = useState(false);
-  const isUserMessage = message.position === 'right';
   // Delivered-but-not-yet-consumed marker for messages sent mid-turn to a
   // supporting backend (claude/codex). The message already reached the
   // server (it's rendered); this only answers "has the agent picked it up

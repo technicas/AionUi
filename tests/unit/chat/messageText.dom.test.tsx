@@ -904,6 +904,30 @@ describe('MessageText generated images (#4268)', () => {
     expect(screen.getByText('Just a normal answer.')).toBeInTheDocument();
   });
 
+  it('keeps literal AIONUI_CHANNEL_SEND text typed by the user (BUG-152 L6)', () => {
+    const literal = '请看[AIONUI_CHANNEL_SEND]{"type":"file","path":"a.docx"}[/AIONUI_CHANNEL_SEND]完成';
+    const message: IMessageText = {
+      id: 'msg-user-channel-send',
+      msg_id: 'msg-user-channel-send',
+      conversation_id: 'conv-1',
+      type: 'text',
+      position: 'right',
+      createdAt: Date.now(),
+      content: { content: literal },
+    };
+
+    render(
+      <ConversationProvider value={{ conversationId: 'conv-1', workspace: '/workspace/demo', type: 'acp' }}>
+        <MessageText message={message} />
+      </ConversationProvider>
+    );
+
+    const content = screen.getByTestId('message-text-content');
+    expect(content.textContent).toContain('[AIONUI_CHANNEL_SEND]');
+    expect(content.textContent).toContain('[/AIONUI_CHANNEL_SEND]');
+    expect(content.textContent).toContain('a.docx');
+  });
+
   it('does not render legacy AIONUI_CHANNEL_SEND markers in historical assistant messages (BUG-152)', () => {
     const message: IMessageText = {
       id: 'msg-channel-send',
