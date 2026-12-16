@@ -35,12 +35,28 @@ export const computeActivityWindow = (
   scrollTop: number,
   viewportHeight: number
 ): { start: number; end: number } => {
-  if (blockCount <= WINDOWING_BLOCK_THRESHOLD) return { start: 0, end: blockCount };
-  const height = viewportHeight > 0 ? viewportHeight : DEFAULT_VIEWPORT_HEIGHT;
-  const start = Math.max(0, Math.floor(scrollTop / WINDOW_ROW_ESTIMATE_PX) - WINDOW_OVERSCAN);
-  const end = Math.min(blockCount, Math.ceil((scrollTop + height) / WINDOW_ROW_ESTIMATE_PX) + WINDOW_OVERSCAN);
-  return { start, end: Math.max(start, end) };
+  if (!Number.isFinite(blockCount) || blockCount <= 0) return { start: 0, end: 0 };
+  const total = Math.floor(blockCount);
+  if (total <= WINDOWING_BLOCK_THRESHOLD) return { start: 0, end: total };
+  const height = Number.isFinite(viewportHeight) && viewportHeight > 0 ? viewportHeight : DEFAULT_VIEWPORT_HEIGHT;
+  const estimatedTotal = total * WINDOW_ROW_ESTIMATE_PX;
+  // Variable-height (expanded) rows can make scrollTop exceed the fixed-height
+  // estimate; clamp it to the estimated scrollable range so the tail window is
+  // still non-empty instead of producing start > end / negative spacers.
+  const maxTop = Math.max(0, estimatedTotal - height);
+  const rawTop = Number.isFinite(scrollTop) ? scrollTop : 0;
+  const top = Math.min(Math.max(0, rawTop), maxTop);
+  let start = Math.max(0, Math.floor(top / WINDOW_ROW_ESTIMATE_PX) - WINDOW_OVERSCAN);
+  start = Math.min(start, total - 1);
+  let end = Math.min(total, Math.ceil((top + height) / WINDOW_ROW_ESTIMATE_PX) + WINDOW_OVERSCAN);
+  if (end <= start) end = Math.min(total, start + 1);
+  return { start, end };
 };
+
+const initialWindowTop = (blockCount: number): number =>
+  blockCount > WINDOWING_BLOCK_THRESHOLD
+    ? Math.max(0, blockCount * WINDOW_ROW_ESTIMATE_PX - DEFAULT_VIEWPORT_HEIGHT)
+    : 0;
 
 const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, activity, messages, conversationId }) => {
   const { t } = useTranslation();
@@ -48,11 +64,12 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
   const pinnedRef = useRef(true);
   const previousSignatureRef = useRef<string>('');
   const [showNewSteps, setShowNewSteps] = useState(false);
-  const [scrollTop, setScrollTop] = useState(0);
+  const blocks = activity.blocks;
+  // L6: >200-block panels open at the latest steps instead of the top.
+  const [scrollTop, setScrollTop] = useState(() => initialWindowTop(blocks.length));
   const [viewportHeight, setViewportHeight] = useState(DEFAULT_VIEWPORT_HEIGHT);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
 
-  const blocks = activity.blocks;
   const virtualized = blocks.length > VIRTUALIZE_BLOCK_THRESHOLD;
   const windowed = blocks.length > WINDOWING_BLOCK_THRESHOLD;
   const signature = `${blocks.length}:${lastVisibleBlockId(blocks) ?? ''}`;
@@ -82,7 +99,24 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
   useEffect(() => {
     const previous = previousSignatureRef.current;
     previousSignatureRef.current = signature;
-    if (!previous || previous === signature) return;
+    if (!previous) {
+      // First mount: align the scroll position/window with the tail for huge turns.
+      if (blocks.length > WINDOWING_BLOCK_THRESHOLD) {
+        const element = scrollRef.current;
+        if (element) {
+          const measuredHeight = element.clientHeight > 0 ? element.clientHeight : DEFAULT_VIEWPORT_HEIGHT;
+          const estimatedMax = Math.max(0, blocks.length * WINDOW_ROW_ESTIMATE_PX - measuredHeight);
+          const domMax = element.scrollHeight > 0 ? Math.max(0, element.scrollHeight - measuredHeight) : estimatedMax;
+          const targetTop = Math.max(estimatedMax, domMax);
+          element.scrollTop = targetTop;
+          pinnedRef.current = true;
+          setViewportHeight(measuredHeight);
+          setScrollTop(element.scrollTop > 0 ? element.scrollTop : targetTop);
+        }
+      }
+      return;
+    }
+    if (previous === signature) return;
     const previousCount = Number.parseInt(previous.split(':')[0] ?? '0', 10);
     if (blocks.length <= previousCount) return;
     if (pinnedRef.current) {
@@ -123,7 +157,7 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
           conversationId={conversationId}
           virtualized={virtualized}
           expanded={expandedIds.has(block.id)}
-          onExpandedChange={(open) => handleExpandedChange(block.id, open)}
+          onExpandedChange={handleExpandedChange}
         />
       )),
     [conversationId, expandedIds, handleExpandedChange, messages, virtualized, visibleBlocks]

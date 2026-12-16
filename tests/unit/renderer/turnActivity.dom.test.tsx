@@ -28,7 +28,9 @@ vi.mock('react-i18next', () => ({
 }));
 
 import TurnActivityView from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityView';
-import TurnActivityPanel from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityPanel';
+import TurnActivityPanel, {
+  computeActivityWindow,
+} from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityPanel';
 import TurnActivityRowDetail from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityRowDetail';
 
 const makeBlock = (overrides: Partial<TurnActivityBlock>): TurnActivityBlock => ({
@@ -736,13 +738,19 @@ describe('stage 2 advanced blocks, details and windowing', () => {
     const list = screen.getByTestId('turn-activity-list');
     Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 260 * 32 });
     Object.defineProperty(list, 'clientHeight', { configurable: true, value: 360 });
+    // L6: first mount of a >200 block panel targets the latest steps (tail), not the top.
+    const initialStart = Number(list.getAttribute('data-window-start'));
+    expect(initialStart).toBeGreaterThan(0);
+    expect(list.getAttribute('data-window-end')).toBe('260');
+    expect(screen.getByText('row-259')).toBeInTheDocument();
+    expect(screen.queryByText('row-0')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('turn-activity-row').length).toBeLessThan(260);
-    expect(list.getAttribute('data-window-start')).toBe('0');
-    expect(list.getAttribute('data-window-end')).toBeTruthy();
 
     list.scrollTop = 4000;
     fireEvent.scroll(list);
-    expect(Number(list.getAttribute('data-window-start'))).toBeGreaterThan(0);
+    const scrolledStart = Number(list.getAttribute('data-window-start'));
+    expect(scrolledStart).toBeGreaterThan(0);
+    expect(scrolledStart).toBeLessThan(initialStart);
     const visibleAfter = screen.getAllByTestId('turn-activity-row');
     expect(visibleAfter.length).toBeLessThan(260);
     expect(visibleAfter.length).toBeGreaterThan(0);
@@ -781,5 +789,66 @@ describe('stage 2 accessibility: row detail keyboard', () => {
     await user.keyboard('[Space]');
     expect(rowToggle.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByTestId('turn-activity-row-detail')).not.toBeInTheDocument();
+  });
+});
+
+describe('P5-819 L1 window clamp and expanded-height resilience', () => {
+  it('clamps start/end into [0,total] and guarantees a non-empty window at boundaries', () => {
+    expect(computeActivityWindow(0, 0, 360)).toEqual({ start: 0, end: 0 });
+    expect(computeActivityWindow(5, 0, 360)).toEqual({ start: 0, end: 5 });
+    expect(computeActivityWindow(220, 0, 360)).toEqual({ start: 0, end: 20 });
+    // Inputs from P5-817: oversized scrollTop / exactly at estimated end.
+    expect(computeActivityWindow(220, 7800, 360)).toEqual({ start: 200, end: 220 });
+    expect(computeActivityWindow(220, 7296, 360)).toEqual({ start: 200, end: 220 });
+    expect(computeActivityWindow(220, -500, 360).start).toBe(0);
+    expect(computeActivityWindow(220, 0, 100000)).toEqual({ start: 0, end: 220 });
+    expect(computeActivityWindow(220, Number.NaN, 360).start).toBe(0);
+    for (const scrollTop of [-100, 0, 100, 4000, 7040, 7296, 7800, 99999]) {
+      for (const viewportHeight of [0, 360, 120, 2000]) {
+        const { start, end } = computeActivityWindow(220, scrollTop, viewportHeight);
+        expect(start).toBeGreaterThanOrEqual(0);
+        expect(end).toBeLessThanOrEqual(220);
+        expect(end).toBeGreaterThan(start);
+      }
+    }
+  });
+
+  it('keeps a non-empty clamped window when an expanded row makes scrollTop exceed the estimate', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-16T10:00:00.000Z'));
+    const blocks = Array.from({ length: 260 }, (_, index) =>
+      makeBlock({
+        id: `exp-${index}`,
+        seq: index + 1,
+        kind: 'status',
+        title_text: `exp-row-${index}`,
+        description: `detail-${index}`,
+      })
+    );
+    render(<TurnActivityPanel id='panel-exp' headerId='h-exp' activity={makeActivity({ blocks })} />);
+    const list = screen.getByTestId('turn-activity-list');
+    Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 260 * 32 });
+    Object.defineProperty(list, 'clientHeight', { configurable: true, value: 360 });
+    expect(screen.getByText('exp-row-259')).toBeInTheDocument();
+
+    // Expand a visible tail row (its height grows past the 32px estimate).
+    const toggles = screen.getAllByTestId('turn-activity-row-toggle');
+    fireEvent.click(toggles[toggles.length - 1]);
+    expect(screen.getAllByTestId('turn-activity-row-detail').length).toBeGreaterThan(0);
+
+    // Simulate the browser reporting scrollTop far beyond the fixed-height estimate.
+    list.scrollTop = 99999;
+    fireEvent.scroll(list);
+    const start = Number(list.getAttribute('data-window-start'));
+    const end = Number(list.getAttribute('data-window-end'));
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeLessThanOrEqual(260);
+    expect(end).toBeGreaterThan(start);
+    expect(screen.getAllByTestId('turn-activity-row').length).toBeGreaterThan(0);
+    const topSpacer = list.querySelector('[data-testid="turn-activity-window-top"]') as HTMLElement | null;
+    const bottomSpacer = list.querySelector('[data-testid="turn-activity-window-bottom"]') as HTMLElement | null;
+    if (topSpacer) expect(topSpacer.style.height.endsWith('px')).toBe(true);
+    if (bottomSpacer) expect(bottomSpacer.style.height.endsWith('px')).toBe(true);
+    expect(list.innerHTML).not.toContain('height: -');
   });
 });

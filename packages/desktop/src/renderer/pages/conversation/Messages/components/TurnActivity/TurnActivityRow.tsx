@@ -21,7 +21,7 @@ type TurnActivityRowProps = {
   virtualized?: boolean;
   /** Controlled expansion for windowed lists so state survives unmount. */
   expanded?: boolean;
-  onExpandedChange?: (open: boolean) => void;
+  onExpandedChange?: (blockId: string, open: boolean) => void;
 };
 
 const STATUS_MAP: Record<string, string> = {
@@ -129,7 +129,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
   const expanded = controlledExpanded ?? internalExpanded;
   const setExpanded = (next: boolean) => {
     if (controlledExpanded !== undefined) {
-      onExpandedChange?.(next);
+      onExpandedChange?.(block.id, next);
     } else {
       setInternalExpanded(next);
     }
