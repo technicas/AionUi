@@ -411,11 +411,6 @@
   border-top: 1px solid var(--color-border-2);
 }
 
-.row[data-expanded='true'] {
-  content-visibility: visible;
-  contain-intrinsic-size: none;
-}
-
 .footer {
   display: flex;
   align-items: center;
