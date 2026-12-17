@@ -303,6 +303,6 @@ CREATE INDEX IF NOT EXISTS idx_turn_activities_conv_started
 
 - **范围**：仅 AionUi 前端（`TurnActivity/*`、`SystemModalContent/*`、13 locale、tests、docs）；AionCore 不动；`package.json`/`VERSIONING.md`/`CHANGELOG.md` 未改。
 - **设计输入**：`D:\doc-center\01-oa-dev\plans\2026-12-17-req037-activity-display-design.md`（v1.3，P5-840/841/842）与 `2026-12-17-req037-activity-display-mockup.html`（v2.2）。
-- **实现**：见 §8「Turn Ledger v2 活动摘要 UI 改版（P5-843）」实现映射；设计分 P1（CSS/token/网格/行线/引导线/详情带/主题/RTL/reduced-motion + 结构配合/图标统一）与 P2（DOM/详情 KV+原文+复制+折叠/设置模式卡片/13 locale）本次同批落地（本地单提交，改动清晰）。
+- **实现**：见 §8「Turn Ledger v2 活动摘要 UI 改版（P5-843）」实现映射；设计分 P1（CSS/token/网格/行线/引导线/详情带/主题/RTL/reduced-motion + 结构配合/图标统一）与 P2（DOM/详情 KV+原文+复制+折叠/设置模式卡片/13 locale）本次同批落地（AionUi `81263c323`，本地单提交，改动清晰）。
 - **测试**：定向 vitest 63 文件 435 用例全过（turnActivity 全部 + MessageList/messageListStreaming/useAutoScroll/team/设置相关）；新增 `tests/unit/renderer/turnActivityDesign.dom.test.tsx`（KV/原文/复制/折叠/图标映射/状态图标/aria-label/CSS 结构不变量）与 `sessionDisplayModeCards.dom.test.tsx`（radiogroup/radio、kill switch、容器查询）；`bun x tsc --noEmit` exit 0；`node scripts/check-i18n.js` pass；`bun x oxlint` 0 error（1 条既有 warning）；`bun x oxfmt` 通过。
 - **未做 / 未验证**：阶段 3 其余低项 L7（恢复归一化 counts 重复计数）/L8（codex `order` 队列清理）/L9（>64 elicitation 回退 raw+Unknown）未做；MT-137 真机视觉/交互/深色/RTL/窄屏未验；fork.48 出包待派；WebUI 预览未启动。REQ-037 保持 open。
