@@ -908,6 +908,11 @@
     "stoppedCount": "{{count}} detenidos",
     "tokens": "{{count}} tokens",
     "agentsCount": "{{count}} agentes",
-    "done": "Hecho"
+    "done": "Hecho",
+    "copied": "Copiado",
+    "showRaw": "Ver original",
+    "expandAll": "Mostrar todo",
+    "command": "Comando",
+    "toolGroupDesc": "{{count}} llamadas de herramienta"
   }
 }

@@ -700,9 +700,12 @@ describe('stage 2 advanced blocks, details and windowing', () => {
       detail_ref: { message_id: 'plan:turn-1' },
     });
     render(<TurnActivityRowDetail id='d-plan' block={block} messages={messages} />);
-    const text = screen.getByTestId('turn-activity-detail-text').textContent ?? '';
-    expect(text).toContain('✓ read readme');
-    expect(text).toContain('○ write patch');
+    const plan = screen.getByTestId('turn-activity-detail-text');
+    const text = plan.textContent ?? '';
+    expect(text).toContain('read readme');
+    expect(text).toContain('write patch');
+    expect(plan.querySelector('[data-state="done"]')).toBeTruthy();
+    expect(plan.querySelector('[data-state="pending"]')).toBeTruthy();
   });
 
   it('does not duplicate the phase line when both phase and phases are present', () => {
@@ -904,7 +907,9 @@ describe('BUG-153 table-like row structure and visual semantics', () => {
     expect(within(rows[0]).getByTestId('turn-activity-row-description').textContent).toBe('echo table-column-summary');
     expect(within(rows[0]).getByTestId('turn-activity-row-status').getAttribute('data-status')).toBe('done');
     expect(within(rows[0]).getByTestId('turn-activity-row-duration').textContent).toBe('5s');
-    expect(within(rows[0]).getByTestId('turn-activity-row-arrow').textContent).toBe('▸');
+    const rowArrow = within(rows[0]).getByTestId('turn-activity-row-arrow');
+    expect(rowArrow.querySelector('svg')).toBeTruthy();
+    expect(rowArrow.textContent).not.toContain('▸');
 
     // Draft: wait 5s -> formatElapsedDuration uses fake t default 's'; good.
     expect(within(rows[1]).getByTestId('turn-activity-row-status').getAttribute('data-status')).toBe('running');
@@ -1131,7 +1136,7 @@ describe('BUG-155 natural expansion without nested scrollbars', () => {
     const listRule = cssRule('.list');
     expect(listRule).toContain('display: flex');
     expect(listRule).not.toMatch(/max-height/);
-    expect(listRule).not.toMatch(/overflow/);
+    expect(listRule).not.toMatch(/overflow(-[xy])?\s*:/);
 
     const listWindowedRule = cssRule('.listWindowed');
     expect(listWindowedRule).toContain('max-height: 360px');
@@ -1139,13 +1144,13 @@ describe('BUG-155 natural expansion without nested scrollbars', () => {
 
     const detailRule = cssRule('.detail');
     expect(detailRule).not.toMatch(/max-height/);
-    expect(detailRule).not.toMatch(/overflow/);
+    expect(detailRule).not.toMatch(/overflow(-[xy])?\s*:/);
     expect(detailRule).toContain('white-space: pre-wrap');
 
     const toolContentRule = cssRule('.toolDetailContent');
     expect(toolContentRule).not.toMatch(/max-height/);
-    expect(toolContentRule).not.toMatch(/overflow/);
-    expect(toolContentRule).toContain('word-break: break-word');
+    expect(toolContentRule).not.toMatch(/overflow(-[xy])?\s*:/);
+    expect(toolContentRule).toContain('overflow-wrap: anywhere');
 
     const expandedRule = cssRule(".row[data-expanded='true']");
     expect(expandedRule).toContain('content-visibility: visible');

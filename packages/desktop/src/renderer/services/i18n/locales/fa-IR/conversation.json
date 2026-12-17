@@ -907,6 +907,11 @@
     "stoppedCount": "{{count}} متوقف",
     "tokens": "{{count}} توکن",
     "agentsCount": "{{count}} عامل",
-    "done": "انجام شد"
+    "done": "انجام شد",
+    "copied": "کپی شد",
+    "showRaw": "نمایش متن اصلی",
+    "expandAll": "نمایش همه",
+    "command": "دستور",
+    "toolGroupDesc": "{{count}} فراخوانی ابزار"
   }
 }

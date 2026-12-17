@@ -1435,5 +1435,11 @@
   "sessionDisplayMode": "Mode d'affichage de la conversation",
   "sessionDisplayModeDesc": "Le mode classique conserve les cartes de réflexion, les étapes d'outils et les plans existants. Le résumé d'activité affiche un en-tête d'activité unifié et une liste d'étapes extensible. Le changement prend effet immédiatement et est mémorisé.",
   "sessionDisplayModeClassic": "Classique (par défaut)",
-  "sessionDisplayModeActivity": "Résumé d'activité"
+  "sessionDisplayModeActivity": "Résumé d'activité",
+  "sessionDisplayModeActivityDesc": "Utilise un en-tête d’activité unifié et une liste d’étapes dépliable : le déroulement est plus clair et les résultats ressortent. Convient à la plupart des utilisateurs.",
+  "sessionDisplayModeClassicDesc": "Conserve les cartes de réflexion, d’étapes d’outil et de plan existantes ; l’interface est identique à la version précédente. Les utilisateurs habitués à l’ancienne interface peuvent continuer à l’utiliser.",
+  "sessionDisplayModeRecommended": "Recommandé",
+  "sessionDisplayModeDefault": "Par défaut",
+  "sessionDisplayModeUnavailable": "Le résumé d’activité est actuellement désactivé par un commutateur global.",
+  "sessionDisplayModeFooter": "Le changement prend effet immédiatement et est mémorisé. Le résumé d’activité ne s’applique qu’aux tours rendus ensuite ; en mode classique, l’interface reste identique à la version précédente."
 }

@@ -1435,5 +1435,11 @@
   "sessionDisplayMode": "Modo de visualización de conversación",
   "sessionDisplayModeDesc": "El clásico mantiene las tarjetas de pensamiento, los pasos de herramientas y los planes existentes. El resumen de actividad muestra un encabezado de actividad unificado y una lista de pasos expandible. El cambio surte efecto de inmediato y se recuerda.",
   "sessionDisplayModeClassic": "Clásico (predeterminado)",
-  "sessionDisplayModeActivity": "Resumen de actividad"
+  "sessionDisplayModeActivity": "Resumen de actividad",
+  "sessionDisplayModeActivityDesc": "Usa un encabezado de actividad unificado y una lista de pasos expandible; el proceso es más claro y los resultados destacan. Adecuado para la mayoría de los usuarios.",
+  "sessionDisplayModeClassicDesc": "Mantiene las tarjetas de pensamiento, de pasos de herramienta y los planes actuales; la interfaz es idéntica a la versión anterior. Quien prefiera la interfaz antigua puede seguir usándola.",
+  "sessionDisplayModeRecommended": "Recomendado",
+  "sessionDisplayModeDefault": "Predeterminado",
+  "sessionDisplayModeUnavailable": "El resumen de actividad está desactivado actualmente por un interruptor global.",
+  "sessionDisplayModeFooter": "El cambio se aplica de inmediato y se recuerda. El resumen de actividad solo afecta a los turnos renderizados después; el modo clásico mantiene la interfaz idéntica a la versión anterior."
 }

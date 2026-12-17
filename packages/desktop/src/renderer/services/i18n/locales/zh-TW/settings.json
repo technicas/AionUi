@@ -1437,5 +1437,11 @@
   "sessionDisplayMode": "會話展示模式",
   "sessionDisplayModeDesc": "經典模式保持現有的思考卡、工具步驟卡與計畫區塊；活動摘要模式使用統一活動頭和可展開分步列表。切換立即生效並會被記住。",
   "sessionDisplayModeClassic": "經典（預設）",
-  "sessionDisplayModeActivity": "活動摘要"
+  "sessionDisplayModeActivity": "活動摘要",
+  "sessionDisplayModeActivityDesc": "使用統一活動標頭和可展開的分步列表，過程更清爽、結果更突出。適合大多數使用者。",
+  "sessionDisplayModeClassicDesc": "保持現有的思考卡、工具步驟卡與計畫區塊，介面與舊版完全一致。習慣舊介面的使用者可繼續使用。",
+  "sessionDisplayModeRecommended": "推薦",
+  "sessionDisplayModeDefault": "預設",
+  "sessionDisplayModeUnavailable": "活動摘要目前被全域開關停用。",
+  "sessionDisplayModeFooter": "切換立即生效並會被記住。活動摘要只影響之後渲染的回合；經典模式下介面與舊版完全一致。"
 }

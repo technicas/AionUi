@@ -909,6 +909,11 @@
     "stoppedCount": "{{count}} durduruldu",
     "tokens": "{{count}} token",
     "agentsCount": "{{count}} ajan",
-    "done": "Tamamlandı"
+    "done": "Tamamlandı",
+    "copied": "Kopyalandı",
+    "showRaw": "Ham hâli göster",
+    "expandAll": "Tümünü göster",
+    "command": "Komut",
+    "toolGroupDesc": "{{count}} araç çağrısı"
   }
 }

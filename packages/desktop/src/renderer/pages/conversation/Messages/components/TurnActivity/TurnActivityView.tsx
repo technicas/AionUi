@@ -42,6 +42,7 @@ const TurnActivityView: React.FC<TurnActivityViewProps> = ({ activity, messages,
   return (
     <div
       className={styles.container}
+      data-expanded={expanded ? 'true' : 'false'}
       data-testid='turn-activity-view'
       data-turn-id={activity.turn_id}
       data-activity-status={activity.status}

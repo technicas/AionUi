@@ -907,6 +907,11 @@
     "stoppedCount": "停止 {{count}}",
     "tokens": "{{count}} トークン",
     "agentsCount": "{{count}} 個のエージェント",
-    "done": "完了"
+    "done": "完了",
+    "copied": "コピーしました",
+    "showRaw": "原文を表示",
+    "expandAll": "すべて表示",
+    "command": "コマンド",
+    "toolGroupDesc": "{{count}} 件のツール呼び出し"
   }
 }

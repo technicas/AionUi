@@ -25,6 +25,7 @@ import {
   List,
   Lock,
   Pause,
+  Right,
   Robot,
   Search,
   Terminal,
@@ -73,12 +74,22 @@ const STATUS_LABEL_KEY: Record<string, string> = {
   blocked: 'blocked',
 };
 
+const STATUS_TONE: Record<string, string> = {
+  running: 'info',
+  failed: 'danger',
+  denied: 'danger',
+  pending: 'warning',
+  blocked: 'warning',
+  stopped: 'neutral',
+  done: 'neutral',
+};
+
 type IconComponent = React.ElementType;
 const KIND_ICON_MAP: Record<string, IconComponent> = {
   thinking: Brain,
   text_note: Comment,
   tool_call: Tool,
-  tool_group: Tool,
+  tool_group: Checklist,
   task_plan: Checklist,
   subagent: Robot,
   background_task: Time,
@@ -104,6 +115,7 @@ const TOOL_LABEL_ICON_MAP: Record<string, IconComponent> = {
   stop_task: Pause,
   agent: Robot,
   raw: Tool,
+  generic: Tool,
 };
 
 const resolveBlockIcon = (block: TurnActivityBlock): IconComponent | undefined => {
@@ -116,6 +128,15 @@ const resolveBlockIcon = (block: TurnActivityBlock): IconComponent | undefined =
     if (block.group_kind === 'parallel_tasks') return List;
   }
   return KIND_ICON_MAP[block.kind] ?? ApplicationOne;
+};
+
+const resolveRowTone = (block: TurnActivityBlock, status: string | undefined): string => {
+  if (block.kind === 'error') return 'danger';
+  if (block.kind === 'status') return 'info';
+  if (block.kind === 'permission') {
+    return status === 'pending' || status === 'blocked' ? 'warning' : 'neutral';
+  }
+  return status ? (STATUS_TONE[status] ?? 'neutral') : 'neutral';
 };
 
 /** Resolve the row title: tool label via formatToolLabel, model text verbatim, fixed words from locale. */
@@ -218,7 +239,6 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
   const hasDetail = useMemo(() => blockHasDetail(block), [block]);
   const detailId = `turn-activity-detail-${block.id.replace(/[^\w-]/g, '-')}`;
   const status = block.status ? (STATUS_MAP[block.status] ?? block.status) : undefined;
-  const isRunning = status === 'running';
   const children = block.children ?? [];
   const waitingApproval =
     block.kind === 'permission' &&
@@ -227,6 +247,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
       block.status === 'pending' ||
       block.status === 'running');
   const Icon = resolveBlockIcon(block);
+  const tone = resolveRowTone(block, status);
   const statusLabelKey = status ? STATUS_LABEL_KEY[status] : undefined;
   const statusLabel = statusLabelKey
     ? t(`conversation.turnActivity.${statusLabelKey}`, { defaultValue: status ?? '' })
@@ -246,6 +267,23 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
       : progressDescription && progressDescription !== title.text
         ? progressDescription
         : undefined;
+  const groupDescription =
+    !descriptionText && block.kind === 'tool_group' && !block.group_kind && children.length > 0
+      ? t('conversation.turnActivity.toolGroupDesc', {
+          count: children.length,
+          defaultValue: `${children.length} tool calls`,
+        })
+      : undefined;
+  const rowDescription = descriptionText ?? groupDescription;
+  const detailAction = expanded
+    ? t('conversation.turnActivity.hideDetails', { defaultValue: 'Hide details' })
+    : t('conversation.turnActivity.showDetails', { defaultValue: 'Show details' });
+  const accessibleStatus = waitingApproval
+    ? t('conversation.turnActivity.waitingApproval', { defaultValue: 'Waiting for approval' })
+    : statusLabel;
+  const rowAriaLabel = accessibleStatus
+    ? `${title.text} · ${accessibleStatus} · ${detailAction}`
+    : `${title.text} · ${detailAction}`;
 
   const toggleExpanded = () => setExpanded(!expanded);
   const handleRowClick = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -272,9 +310,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
         tabIndex: 0,
         'aria-expanded': expanded,
         'aria-controls': detailId,
-        'aria-label': expanded
-          ? t('conversation.turnActivity.hideDetails', { defaultValue: 'Hide details' })
-          : t('conversation.turnActivity.showDetails', { defaultValue: 'Show details' }),
+        'aria-label': rowAriaLabel,
         'data-testid': 'turn-activity-row-toggle',
         onClick: handleRowClick,
         onKeyDown: handleRowKeyDown,
@@ -298,11 +334,16 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
         <span
           className={styles.rowIcon}
           data-status={status}
-          data-pulse={isRunning ? 'true' : undefined}
+          data-tone={tone}
+          data-pulse={status === 'running' ? 'true' : undefined}
           aria-hidden='true'
           data-testid='turn-activity-row-icon'
         >
-          {Icon ? <Icon size={15} theme='outline' strokeWidth={3} /> : <span className={styles.iconFallbackDot} />}
+          {Icon ? (
+            <Icon size={depth === 0 ? 14 : 13} theme='outline' strokeWidth={4} />
+          ) : (
+            <span className={styles.iconFallbackDot} />
+          )}
         </span>
         <span className={styles.rowTitleCell}>
           <span
@@ -312,23 +353,33 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
           >
             {title.text}
           </span>
-          {descriptionText && (
+          {rowDescription && (
             <span className={styles.rowDescription} data-testid='turn-activity-row-description'>
-              {descriptionText}
+              {rowDescription}
             </span>
           )}
         </span>
         <span className={styles.rowMetaCell}>
           {waitingApproval ? (
-            <span className={styles.blockedHint} data-testid='turn-activity-row-waiting'>
+            <span className={styles.rowStatusBadge} data-tone='warning' data-testid='turn-activity-row-waiting'>
               {t('conversation.turnActivity.waitingApproval', { defaultValue: 'Waiting for approval' })}
             </span>
           ) : (
-            statusLabel && (
-              <span className={styles.rowStatusBadge} data-status={status} data-testid='turn-activity-row-status'>
+            statusLabel &&
+            (status === 'done' ? (
+              <span className={styles.srOnly} data-status={status} data-testid='turn-activity-row-status'>
                 {statusLabel}
               </span>
-            )
+            ) : (
+              <span
+                className={styles.rowStatusBadge}
+                data-status={status}
+                data-tone={status ? (STATUS_TONE[status] ?? 'neutral') : 'neutral'}
+                data-testid='turn-activity-row-status'
+              >
+                {statusLabel}
+              </span>
+            ))
           )}
           {durationText && (
             <span className={styles.rowMeta} data-testid='turn-activity-row-duration'>
@@ -342,7 +393,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
             aria-hidden='true'
             data-testid='turn-activity-row-arrow'
           >
-            ▸
+            <Right size={16} theme='outline' strokeWidth={4} />
           </span>
         )}
       </div>

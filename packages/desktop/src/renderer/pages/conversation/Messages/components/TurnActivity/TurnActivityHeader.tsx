@@ -8,6 +8,7 @@ import type { TurnActivity } from '@/common/chat/turnActivity';
 import { formatElapsedDuration, headerView, isTerminalStatus } from '@/common/chat/turnActivity';
 import { shouldShowTurnElapsed, useTurnActivityElapsed } from '@/renderer/pages/conversation/utils/turnActivityClock';
 import { Button } from '@arco-design/web-react';
+import { CheckOne, Close, Forbid, Lock, Right, Round, Square, Time } from '@icon-park/react';
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import styles from './TurnActivity.module.css';
@@ -21,11 +22,34 @@ type TurnActivityHeaderProps = {
 };
 
 const COUNT_KEYS = [
-  { key: 'failed', en: 'failed' },
-  { key: 'denied', en: 'denied' },
-  { key: 'blocked', en: 'blocked' },
-  { key: 'stopped', en: 'stopped' },
+  { key: 'failed', en: 'failed', tone: 'danger' },
+  { key: 'denied', en: 'denied', tone: 'danger' },
+  { key: 'blocked', en: 'blocked', tone: 'warning' },
+  { key: 'stopped', en: 'stopped', tone: 'neutral' },
 ] as const;
+
+type HeaderStatusIcon = {
+  tone: 'success' | 'danger' | 'warning' | 'neutral';
+  Icon: typeof CheckOne;
+  filled?: boolean;
+};
+
+const resolveStatusIcon = (status: string): HeaderStatusIcon => {
+  switch (status) {
+    case 'done':
+      return { tone: 'success', Icon: CheckOne };
+    case 'failed':
+      return { tone: 'danger', Icon: Close };
+    case 'stopped':
+      return { tone: 'neutral', Icon: Square, filled: true };
+    case 'denied':
+      return { tone: 'danger', Icon: Forbid };
+    case 'blocked':
+      return { tone: 'warning', Icon: Lock };
+    default:
+      return { tone: 'neutral', Icon: Round };
+  }
+};
 
 const TurnActivityHeader: React.FC<TurnActivityHeaderProps> = ({ activity, headerId, panelId, expanded, onToggle }) => {
   const { t } = useTranslation();
@@ -39,21 +63,36 @@ const TurnActivityHeader: React.FC<TurnActivityHeaderProps> = ({ activity, heade
   const showElapsed = shouldShowTurnElapsed(elapsed, terminal) && view.titleKind !== 'WorkedFor';
   const countBadges = useMemo(
     () =>
-      COUNT_KEYS.map(({ key, en }) => {
+      COUNT_KEYS.map(({ key, en, tone }) => {
         const count = view.counts[key];
         if (typeof count !== 'number' || !Number.isFinite(count) || count <= 0) return null;
         return {
           key,
+          tone,
           label: t(`conversation.turnActivity.${key}Count`, { count, defaultValue: `${count} ${en}` }),
         };
-      }).filter((entry): entry is { key: (typeof COUNT_KEYS)[number]['key']; label: string } => entry !== null),
+      }).filter(
+        (
+          entry
+        ): entry is {
+          key: (typeof COUNT_KEYS)[number]['key'];
+          tone: (typeof COUNT_KEYS)[number]['tone'];
+          label: string;
+        } => entry !== null
+      ),
     [t, view.counts]
   );
   // CompletedSteps already appends the counts suffix to its title.
   const showCountBadges = view.titleKind !== 'CompletedSteps' && countBadges.length > 0;
+  const running = activity.status === 'running';
+  const statusIcon = running ? null : resolveStatusIcon(activity.status);
 
   return (
-    <div className={styles.headerRow} data-testid='turn-activity-header'>
+    <div
+      className={styles.headerRow}
+      data-testid='turn-activity-header'
+      data-blocked={view.waitingApproval ? 'true' : undefined}
+    >
       <Button
         type='text'
         className={styles.toggle}
@@ -65,9 +104,26 @@ const TurnActivityHeader: React.FC<TurnActivityHeaderProps> = ({ activity, heade
         <span
           className={styles.statusDot}
           data-status={activity.status}
-          data-pulse={activity.status === 'running' ? 'true' : undefined}
+          data-tone={running ? 'running' : statusIcon?.tone}
+          data-pulse={running ? 'true' : undefined}
           aria-hidden='true'
-        />
+        >
+          {running ? (
+            <>
+              <span className={styles.markRing} />
+              <span className={styles.pulseDot} />
+            </>
+          ) : (
+            statusIcon && (
+              <statusIcon.Icon
+                size={18}
+                theme={statusIcon.filled ? 'filled' : 'outline'}
+                strokeWidth={4}
+                aria-hidden='true'
+              />
+            )
+          )}
+        </span>
         <span
           id={headerId}
           className={`${styles.title} ${view.verbatim ? styles.titleVerbatim : ''}`}
@@ -77,28 +133,32 @@ const TurnActivityHeader: React.FC<TurnActivityHeaderProps> = ({ activity, heade
         >
           {view.text}
         </span>
-        {showCountBadges &&
-          countBadges.map((entry) => (
-            <span
-              key={entry.key}
-              className={`${styles.elapsed} ${styles.countBadge}`}
-              data-testid={`turn-activity-count-${entry.key}`}
-              data-count={view.counts[entry.key]}
-            >
-              {entry.label}
+        <span className={styles.chips}>
+          {showCountBadges &&
+            countBadges.map((entry) => (
+              <span
+                key={entry.key}
+                className={`${styles.elapsed} ${styles.countBadge}`}
+                data-testid={`turn-activity-count-${entry.key}`}
+                data-count={view.counts[entry.key]}
+                data-tone={entry.tone === 'neutral' ? undefined : entry.tone}
+              >
+                {entry.label}
+              </span>
+            ))}
+          {showElapsed && (
+            <span className={`${styles.elapsed} ${styles.elapsedTime}`} data-testid='turn-activity-elapsed'>
+              <Time size={12} theme='outline' strokeWidth={4} aria-hidden='true' />
+              <span>{formatElapsedDuration(elapsed, t)}</span>
             </span>
-          ))}
-        {showElapsed && (
-          <span className={styles.elapsed} data-testid='turn-activity-elapsed'>
-            {formatElapsedDuration(elapsed, t)}
-          </span>
-        )}
+          )}
+        </span>
         <span
           className={`${styles.arrow} ${expanded ? styles.arrowExpanded : ''}`}
           aria-hidden='true'
           data-testid='turn-activity-arrow'
         >
-          ▸
+          <Right size={16} theme='outline' strokeWidth={4} />
         </span>
       </Button>
       {view.waitingApproval && (

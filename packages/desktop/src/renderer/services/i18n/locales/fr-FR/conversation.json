@@ -907,6 +907,11 @@
     "stoppedCount": "{{count}} arrêtés",
     "tokens": "{{count}} jetons",
     "agentsCount": "{{count}} agents",
-    "done": "Terminé"
+    "done": "Terminé",
+    "copied": "Copié",
+    "showRaw": "Afficher l’original",
+    "expandAll": "Tout afficher",
+    "command": "Commande",
+    "toolGroupDesc": "{{count}} appels d’outil"
   }
 }

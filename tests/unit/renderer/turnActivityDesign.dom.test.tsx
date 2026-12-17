@@ -1,0 +1,442 @@
+/**
+ * @license
+ * Copyright 2025 AionUi (aionui.com)
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import React from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TurnActivity, TurnActivityBlock } from '@/common/chat/turnActivity';
+import type { TurnActivityMessageLike } from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityRowDetail';
+
+vi.mock('@icon-park/react', async (importOriginal) => {
+  const ICON_NAMES = [
+    'AlarmClock',
+    'ApplicationOne',
+    'Book',
+    'Brain',
+    'Caution',
+    'CheckOne',
+    'Checklist',
+    'Close',
+    'Comment',
+    'Connection',
+    'Copy',
+    'Down',
+    'Edit',
+    'FileText',
+    'Folder',
+    'Forbid',
+    'Info',
+    'Link',
+    'List',
+    'Lock',
+    'Pause',
+    'Right',
+    'Robot',
+    'Round',
+    'Search',
+    'Square',
+    'Terminal',
+    'Time',
+    'Tool',
+  ];
+  const actual = await importOriginal<Record<string, unknown>>();
+  const ReactModule = await import('react');
+  const mocked: Record<string, unknown> = { ...actual };
+  for (const name of ICON_NAMES) {
+    mocked[name] = (props: { size?: number; theme?: string }) =>
+      ReactModule.createElement('span', {
+        'data-icon': name,
+        'data-size': props?.size !== undefined ? String(props.size) : undefined,
+        'data-theme': props?.theme,
+      });
+  }
+  return mocked;
+});
+
+vi.mock('@/common', () => ({
+  ipcBridge: {
+    database: {
+      getConversationMessage: { invoke: vi.fn() },
+    },
+    fs: { getImageBase64: { invoke: vi.fn() } },
+  },
+}));
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? _key,
+  }),
+}));
+
+import TurnActivityRowDetail, {
+  extractPlanEntries,
+  parseFlatObjectInput,
+} from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityRowDetail';
+import TurnActivityHeader from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityHeader';
+import TurnActivityView from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityView';
+
+const makeBlock = (overrides: Partial<TurnActivityBlock>): TurnActivityBlock => ({
+  id: 'block-1',
+  seq: 1,
+  kind: 'thinking',
+  ...overrides,
+});
+
+const makeActivity = (overrides: Partial<TurnActivity> = {}): TurnActivity => ({
+  conversation_id: 'conv-1',
+  turn_id: 'turn-1',
+  started_at_ms: 1000,
+  status: 'running',
+  revision: 1,
+  header: { title_kind: 'Working', step_count: 1 },
+  blocks: [makeBlock({ id: 'think:1', kind: 'thinking', status: 'running', title_text: '分析' })],
+  ...overrides,
+});
+
+const cssPath = path.resolve(
+  process.cwd(),
+  'packages/desktop/src/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivity.module.css'
+);
+const cssSource = fs.readFileSync(cssPath, 'utf-8');
+
+const cssRule = (selector: string): string => {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = cssSource.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`));
+  return match?.[1] ?? '';
+};
+
+const toolMessage = (input: unknown, output?: string): TurnActivityMessageLike => ({
+  id: 'msg-tool',
+  type: 'tool_call',
+  content: { call_id: 'call-1', name: 'Read', status: 'completed', input, output },
+});
+
+beforeEach(() => {
+  const writeText = vi.fn(async () => undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('P5-843 tool detail: flat JSON KV, raw, copy, clip', () => {
+  const block = makeBlock({
+    id: 'call-1',
+    kind: 'tool_call',
+    status: 'done',
+    raw_name: 'Read',
+    detail_ref: { call_id: 'call-1' },
+  });
+
+  it('renders flat JSON input as a KV table plus a verbatim raw details view', () => {
+    const input = { file_path: 'src/pages/Login.tsx', offset: 1, limit: 40 };
+    render(<TurnActivityRowDetail id='detail-kv' block={block} messages={[toolMessage(input)]} />);
+
+    const kv = screen.getByTestId('turn-activity-kv');
+    expect(kv.getAttribute('role')).toBe('group');
+    const rows = kv.querySelectorAll('dt');
+    expect([...rows].map((node) => node.textContent)).toEqual(['file_path', 'offset', 'limit']);
+    const values = kv.querySelectorAll('dd');
+    expect([...values].map((node) => node.textContent)).toEqual(['src/pages/Login.tsx', '1', '40']);
+
+    const raw = screen.getByTestId('turn-activity-tool-raw');
+    expect(raw.tagName).toBe('DETAILS');
+    expect(raw.hasAttribute('open')).toBe(false);
+    expect(raw.querySelector('summary')?.textContent).toBe('Show raw');
+    expect(raw.querySelector('pre')?.textContent).toBe(JSON.stringify(input, null, 2));
+    // The raw pre must match the normalized input string verbatim.
+    expect(screen.getByTestId('turn-activity-tool-detail').querySelector('pre.rawCode, pre')).toBeTruthy();
+  });
+
+  it('falls back to a raw code block for nested JSON and keeps plain command input raw', () => {
+    const nested = { command: 'ls', nested: { a: 1 } };
+    const { rerender } = render(
+      <TurnActivityRowDetail id='detail-nested' block={block} messages={[toolMessage(nested)]} />
+    );
+    expect(screen.queryByTestId('turn-activity-kv')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('turn-activity-tool-raw')).not.toBeInTheDocument();
+    const pre = screen.getByTestId('turn-activity-tool-detail').querySelector('pre');
+    expect(pre?.textContent).toBe(JSON.stringify(nested, null, 2));
+
+    rerender(<TurnActivityRowDetail id='detail-cmd' block={block} messages={[toolMessage('echo hello')]} />);
+    expect(screen.queryByTestId('turn-activity-kv')).not.toBeInTheDocument();
+    expect(screen.getByTestId('turn-activity-tool-detail').querySelector('pre')?.textContent).toBe('echo hello');
+  });
+
+  it('copies the full input string, switches to Copied for 1.6s, restores, and keeps focus', async () => {
+    vi.useFakeTimers();
+    const input = { file_path: 'src/a.ts', offset: 1 };
+    render(<TurnActivityRowDetail id='detail-copy' block={block} messages={[toolMessage(input)]} />);
+    const copy = screen.getByTestId('turn-activity-tool-copy');
+    copy.focus();
+    fireEvent.click(copy);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(JSON.stringify(input, null, 2));
+    expect(copy.getAttribute('data-copied')).toBe('true');
+    expect(copy.getAttribute('aria-label')).toBe('Copied');
+    expect(copy.textContent).toContain('Copied');
+    expect(copy).toHaveFocus();
+    expect(screen.getByTestId('turn-activity-tool-copy')).toBe(copy);
+
+    act(() => {
+      vi.advanceTimersByTime(1600);
+    });
+    expect(copy.getAttribute('data-copied')).toBe('false');
+    expect(copy.getAttribute('aria-label')).toBe('Copy');
+    expect(copy.textContent).toContain('Copy');
+  });
+
+  it('clips long output (>6 lines or >280 chars) behind Show all/Collapse and leaves short output unclipped', () => {
+    const longOutput = Array.from({ length: 8 }, (_, index) => `line-${index}`).join('\n');
+    render(<TurnActivityRowDetail id='detail-long' block={block} messages={[toolMessage('ls', longOutput)]} />);
+    const more = screen.getByTestId('turn-activity-tool-more');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    const clipId = more.getAttribute('aria-controls');
+    expect(clipId).toBeTruthy();
+    const clip = document.getElementById(clipId as string);
+    expect(clip).toBeTruthy();
+    expect(clip?.querySelector('pre')?.textContent).toContain('line-7');
+    expect(more.textContent).toBe('Show all');
+
+    fireEvent.click(more);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(more.textContent).toBe('Collapse');
+    fireEvent.click(more);
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(more.textContent).toBe('Show all');
+
+    // Copy still copies the complete raw output, not the clipped view.
+    const copyButtons = screen.getAllByTestId('turn-activity-tool-copy');
+    const outputCopy = copyButtons[copyButtons.length - 1];
+    fireEvent.click(outputCopy);
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(longOutput);
+  });
+
+  it('does not render the clip toggle for short output', () => {
+    render(<TurnActivityRowDetail id='detail-short' block={block} messages={[toolMessage('ls', 'short output')]} />);
+    expect(screen.queryByTestId('turn-activity-tool-more')).not.toBeInTheDocument();
+  });
+
+  it('parses only non-empty flat objects with primitive values', () => {
+    expect(parseFlatObjectInput('{"a":1,"b":"x","c":true,"d":null}')).toEqual([
+      { key: 'a', value: '1' },
+      { key: 'b', value: 'x' },
+      { key: 'c', value: 'true' },
+      { key: 'd', value: 'null' },
+    ]);
+    expect(parseFlatObjectInput('{}')).toBeNull();
+    expect(parseFlatObjectInput('{"a":[1]}')).toBeNull();
+    expect(parseFlatObjectInput('{"a":{"b":1}}')).toBeNull();
+    expect(parseFlatObjectInput('echo hi')).toBeNull();
+    expect(parseFlatObjectInput('{broken')).toBeNull();
+  });
+
+  it('extracts plan entries with done/active/pending states', () => {
+    const entries = extractPlanEntries({
+      type: 'plan',
+      content: {
+        entries: [
+          { content: 'a', status: 'completed' },
+          { content: 'b', status: 'in_progress' },
+          { content: 'c', status: 'pending' },
+        ],
+      },
+    });
+    expect(entries).toEqual([
+      { text: 'a', state: 'done' },
+      { text: 'b', state: 'active' },
+      { text: 'c', state: 'pending' },
+    ]);
+  });
+});
+
+describe('P5-843 icons, tones, badge and aria-label', () => {
+  it('maps block kinds and tool labels to unified IconPark icons', () => {
+    const blocks: TurnActivityBlock[] = [
+      makeBlock({
+        id: 'b1',
+        seq: 1,
+        kind: 'tool_group',
+        status: 'running',
+        children: [makeBlock({ id: 'c1', seq: 2, kind: 'subagent', title_text: 'child' })],
+      }),
+      makeBlock({ id: 'b2', seq: 2, kind: 'tool_group', group_kind: 'workflow', status: 'running' }),
+      makeBlock({ id: 'b3', seq: 3, kind: 'tool_group', group_kind: 'parallel_tasks', status: 'running' }),
+      makeBlock({
+        id: 'b4',
+        seq: 4,
+        kind: 'tool_call',
+        status: 'done',
+        label: { kind: 'read', name: 'Read x' },
+      }),
+      makeBlock({
+        id: 'b5',
+        seq: 5,
+        kind: 'tool_call',
+        status: 'done',
+        label: { kind: 'generic', name: 'Tool call x' },
+      }),
+      makeBlock({ id: 'b6', seq: 6, kind: 'error', status: 'failed', description: 'boom' }),
+      makeBlock({ id: 'b7', seq: 7, kind: 'permission', status: 'blocked', title_text: 'Allow?' }),
+      makeBlock({ id: 'b8', seq: 8, kind: 'status', title_text: 'stat' }),
+    ];
+    render(<TurnActivityView activity={makeActivity({ blocks })} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const rows = screen.getAllByTestId('turn-activity-row');
+    const iconOf = (row: HTMLElement) =>
+      within(row).getByTestId('turn-activity-row-icon').querySelector('[data-icon]')?.getAttribute('data-icon');
+    expect(iconOf(rows[0])).toBe('Checklist');
+    expect(iconOf(rows[1])).toBe('Connection');
+    expect(iconOf(rows[2])).toBe('List');
+    expect(iconOf(rows[3])).toBe('FileText');
+    expect(iconOf(rows[4])).toBe('Tool');
+    expect(iconOf(rows[5])).toBe('Caution');
+    expect(iconOf(rows[6])).toBe('Lock');
+    expect(iconOf(rows[7])).toBe('Info');
+
+    const rootIcon = rows[3].querySelector('[data-icon]');
+    expect(rootIcon?.getAttribute('data-size')).toBe('14');
+    expect(
+      within(rows[0]).getByTestId('turn-activity-row-arrow').querySelector('[data-icon]')?.getAttribute('data-icon')
+    ).toBe('Right');
+    // group rows get the toolGroupDesc fallback when they have children.
+    expect(within(rows[0]).getByTestId('turn-activity-row-description').textContent).toBe('1 tool calls');
+    expect(within(rows[0]).getByTestId('turn-activity-row-icon').getAttribute('data-tone')).toBe('info');
+    expect(within(rows[5]).getByTestId('turn-activity-row-icon').getAttribute('data-tone')).toBe('danger');
+    expect(within(rows[6]).getByTestId('turn-activity-row-icon').getAttribute('data-tone')).toBe('warning');
+  });
+
+  it('maps header status marks to IconPark icons with pulse for running', () => {
+    const cases: Array<{ status: TurnActivity['status']; icon: string | null; theme?: string }> = [
+      { status: 'running', icon: null },
+      { status: 'done', icon: 'CheckOne' },
+      { status: 'failed', icon: 'Close' },
+      { status: 'stopped', icon: 'Square', theme: 'filled' },
+      { status: 'denied', icon: 'Forbid' },
+      { status: 'blocked', icon: 'Lock' },
+    ];
+    for (const item of cases) {
+      const { unmount } = render(
+        <TurnActivityHeader
+          activity={makeActivity({ status: item.status })}
+          headerId='h'
+          panelId='p'
+          expanded={false}
+          onToggle={() => {}}
+        />
+      );
+      const header = screen.getByTestId('turn-activity-header');
+      const mark = header.querySelector('[data-status]');
+      const icon = mark?.querySelector('[data-icon]');
+      if (item.icon) {
+        expect(icon?.getAttribute('data-icon')).toBe(item.icon);
+        if (item.theme) expect(icon?.getAttribute('data-theme')).toBe(item.theme);
+      } else {
+        expect(mark?.querySelector('[data-icon]')).toBeNull();
+        expect(mark?.getAttribute('data-pulse')).toBe('true');
+      }
+      const arrow = within(header).getByTestId('turn-activity-arrow');
+      expect(arrow.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('Right');
+      unmount();
+    }
+  });
+
+  it('hides the done badge visually (sr-only) and keeps title/status/action in the row aria-label', () => {
+    const blocks: TurnActivityBlock[] = [
+      makeBlock({
+        id: 'done-1',
+        kind: 'thinking',
+        status: 'done',
+        title_text: 'Finished think',
+        detail_ref: { call_id: 'c' },
+      }),
+      makeBlock({
+        id: 'fail-1',
+        kind: 'tool_call',
+        status: 'failed',
+        title_text: 'Failed tool',
+        detail_ref: { call_id: 'c2' },
+      }),
+    ];
+    render(<TurnActivityView activity={makeActivity({ blocks })} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const rows = screen.getAllByTestId('turn-activity-row');
+    const doneStatus = within(rows[0]).getByTestId('turn-activity-row-status');
+    expect(doneStatus.textContent).toBe('done');
+    expect(doneStatus.getAttribute('data-status')).toBe('done');
+    expect(doneStatus.className).toContain('srOnly');
+    const failedStatus = within(rows[1]).getByTestId('turn-activity-row-status');
+    expect(failedStatus.getAttribute('data-tone')).toBe('danger');
+
+    const toggle = within(rows[0]).getByTestId('turn-activity-row-toggle');
+    const label = toggle.getAttribute('aria-label') ?? '';
+    expect(label).toContain('Finished think');
+    expect(label).toContain('done');
+    expect(label).toContain('Show details');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-label')).toContain('Hide details');
+  });
+});
+
+describe('P5-843 Turn Ledger v2 CSS invariants', () => {
+  it('derives tokens from theme variables and contains no hardcoded hex colors', () => {
+    const containerRule = cssRule('.container');
+    expect(containerRule).toContain('container-type: inline-size');
+    expect(containerRule).toContain('color-mix(in srgb, var(--color-text-2) 76%, var(--color-text-3))');
+    expect(containerRule).toContain('--ta-rule: var(--color-border-2)');
+    expect(containerRule).toContain('--ta-col-meta: 120px');
+    expect(cssSource).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+
+  it('implements the 4-column table grid, continuous 1px rules and zero row radius', () => {
+    const rowRule = cssRule('.row');
+    expect(rowRule).toContain('border-block-end: 1px solid var(--ta-rule)');
+    const rowHeaderRule = cssRule('.rowHeader');
+    expect(rowHeaderRule.replace(/\s+/g, ' ')).toContain(
+      'grid-template-columns: 24px minmax(0, 1fr) var(--ta-col-meta) 16px'
+    );
+    expect(rowHeaderRule).toContain('min-height: 36px');
+    expect(rowHeaderRule).toContain('border-radius: 0');
+    const listRule = cssRule('.list');
+    expect(listRule).toContain('gap: 0');
+    expect(listRule).toContain('padding: 0');
+    const detailRule = cssRule('.detail');
+    expect(detailRule).toContain('margin: 0');
+    expect(detailRule).toContain('border-radius: 0');
+    expect(detailRule).toContain('border-block-start: 1px solid var(--ta-rule)');
+    expect(detailRule).toContain('padding-inline: 42px 12px');
+    expect(cssSource).toMatch(/\.detail::before\s*\{[^}]*inset-inline-start:\s*22px/);
+    expect(cssSource).toMatch(/\.detail::before\s*\{[^}]*width:\s*2px/);
+    const childrenRule = cssRule('.children');
+    expect(childrenRule).toContain('margin-inline-start: 22px');
+    expect(childrenRule).toContain('padding-inline-start: 11px');
+    expect(childrenRule).toContain('border-inline-start: 1px solid var(--ta-tree-line)');
+    expect(childrenRule).toContain('border-block-start: 1px solid var(--ta-rule)');
+    expect(cssSource).toMatch(/\.children \.children\s*\{[^}]*margin-inline-start:\s*18px/);
+    expect(cssSource).toMatch(/\.children \.children \.children\s*\{[^}]*border-inline-start-style:\s*dashed/);
+  });
+
+  it('implements container query, RTL, code bidi isolation and reduced motion', () => {
+    expect(cssSource).toContain('@container (max-width: 430px)');
+    expect(cssSource).toContain("grid-template-areas:\n      'mark title chev'\n      'mark meta chev'");
+    expect(cssSource).toContain("[dir='rtl']");
+    expect(cssSource).not.toMatch(/\b(?:margin|padding)-(?:left|right)\s*:/);
+    const codeRule = cssRule('.toolDetailContent');
+    expect(codeRule).toContain('direction: ltr');
+    expect(codeRule).toContain('unicode-bidi: isolate');
+    expect(codeRule).toContain('overflow-wrap: anywhere');
+    expect(cssSource).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.pulseDot/);
+    const clipRule = cssRule('.clip');
+    expect(clipRule).toContain('max-height: 132px');
+    const windowedRule = cssRule('.listWindowed');
+    expect(windowedRule).toContain('max-height: 360px');
+  });
+});

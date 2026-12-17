@@ -907,6 +907,11 @@
     "stoppedCount": "중지 {{count}}",
     "tokens": "{{count}} 토큰",
     "agentsCount": "에이전트 {{count}}개",
-    "done": "완료"
+    "done": "완료",
+    "copied": "복사됨",
+    "showRaw": "원본 보기",
+    "expandAll": "모두 펼치기",
+    "command": "명령",
+    "toolGroupDesc": "도구 호출 {{count}}개"
   }
 }

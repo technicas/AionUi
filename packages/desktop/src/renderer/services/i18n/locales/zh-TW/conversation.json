@@ -909,6 +909,11 @@
     "stoppedCount": "已停止 {{count}}",
     "tokens": "{{count}} 個 token",
     "agentsCount": "{{count}} 個代理",
-    "done": "完成"
+    "done": "完成",
+    "copied": "已複製",
+    "showRaw": "查看原文",
+    "expandAll": "展開全部",
+    "command": "命令",
+    "toolGroupDesc": "{{count}} 項工具呼叫"
   }
 }

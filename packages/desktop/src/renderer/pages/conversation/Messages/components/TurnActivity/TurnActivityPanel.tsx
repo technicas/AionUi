@@ -6,6 +6,7 @@
 
 import type { TurnActivity, TurnActivityBlock } from '@/common/chat/turnActivity';
 import { Button } from '@arco-design/web-react';
+import { Down, Info } from '@icon-park/react';
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import TurnActivityRow from './TurnActivityRow';
@@ -252,15 +253,23 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
       {(showNewSteps || activity.truncated) && (
         <div className={styles.footer}>
           {showNewSteps ? (
-            <Button size='mini' type='text' onClick={scrollToBottom} data-testid='turn-activity-new-steps'>
-              {t('conversation.turnActivity.newSteps', { defaultValue: 'New steps' })}
+            <Button
+              size='mini'
+              type='text'
+              className={styles.footerBtn}
+              onClick={scrollToBottom}
+              data-testid='turn-activity-new-steps'
+            >
+              <Down size={14} theme='outline' strokeWidth={4} aria-hidden='true' />
+              <span>{t('conversation.turnActivity.newSteps', { defaultValue: 'New steps' })}</span>
             </Button>
           ) : (
             <span />
           )}
           {activity.truncated && (
-            <span data-testid='turn-activity-truncated'>
-              {t('conversation.turnActivity.truncated', { defaultValue: 'Details truncated' })}
+            <span className={styles.footerNote} data-testid='turn-activity-truncated'>
+              <Info size={14} theme='outline' strokeWidth={4} aria-hidden='true' />
+              <span>{t('conversation.turnActivity.truncated', { defaultValue: 'Details truncated' })}</span>
             </span>
           )}
         </div>

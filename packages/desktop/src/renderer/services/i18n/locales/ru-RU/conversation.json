@@ -923,6 +923,11 @@
     "stoppedCount": "Остановлено: {{count}}",
     "tokens": "токенов: {{count}}",
     "agentsCount": "агентов: {{count}}",
-    "done": "Готово"
+    "done": "Готово",
+    "copied": "Скопировано",
+    "showRaw": "Показать исходник",
+    "expandAll": "Показать все",
+    "command": "Команда",
+    "toolGroupDesc": "{{count}} вызовов инструментов"
   }
 }

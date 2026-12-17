@@ -914,6 +914,11 @@
     "stoppedCount": "{{count}} stopped",
     "tokens": "{{count}} tokens",
     "agentsCount": "{{count}} agents",
-    "done": "Done"
+    "done": "Done",
+    "copied": "Copied",
+    "showRaw": "Show raw",
+    "expandAll": "Show all",
+    "command": "Command",
+    "toolGroupDesc": "{{count}} tool calls"
   }
 }

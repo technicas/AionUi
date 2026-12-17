@@ -913,6 +913,11 @@
     "stoppedCount": "{{count}} interrompidos",
     "tokens": "{{count}} tokens",
     "agentsCount": "{{count}} agentes",
-    "done": "Concluído"
+    "done": "Concluído",
+    "copied": "Copiado",
+    "showRaw": "Ver original",
+    "expandAll": "Mostrar tudo",
+    "command": "Comando",
+    "toolGroupDesc": "{{count}} chamadas de ferramenta"
   }
 }
