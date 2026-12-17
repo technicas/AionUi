@@ -1,6 +1,6 @@
 # 内置 UI/UX 专业设计师（ui-ux-pro-max）升级到上游 b8120d26
 
-关联：REQ-038（见 [ISSUES.md](../ISSUES.md#req-038)）；调研报告 `D:\doc-center\01-oa-dev\reports\2026-12-17-p5-857-ui-ux-pro-max-upstream-survey.md`（P5-857，doc-center `3a2bf55`）；后端实施报告 `D:\doc-center\01-oa-dev\reports\2026-12-17-p5-860-req038-ui-ux-pro-max-upgrade.md`（P5-860，doc-center `38f78b4`）；状态：**已实施（AionCore `8d5256b8`，P5-860，2026-12-17；fixed，待验证 MT-139；需含该提交的新包 `2.2.2-fork.49` 待发，fork.48 及更早为旧版三语规则/失效脚本路径）**。
+关联：REQ-038（见 [ISSUES.md](../ISSUES.md#req-038)）；调研报告 `D:\doc-center\01-oa-dev\reports\2026-12-17-p5-857-ui-ux-pro-max-upstream-survey.md`（P5-857，doc-center `3a2bf55`）；后端实施报告 `D:\doc-center\01-oa-dev\reports\2026-12-17-p5-860-req038-ui-ux-pro-max-upgrade.md`（P5-860，doc-center `38f78b4`）；状态：**已实施（AionCore `8d5256b8`，P5-860，2026-12-17；fixed，待验证 MT-139；需含该提交的新包 `2.2.2-fork.49` 起包含，fork.48 及更早为旧版三语规则/失效脚本路径）**。
 
 > 事实口径：实施前现状来自 P5-857 只读调研；实施结果来自 AionCore 提交 `8d5256b89d8308efe943d515f2f07ede9996128b` 与 P5-860 报告（本文数字已用 `git show --stat`、`find`/`wc` 复核：60 文件 +65731/−728；内置技能 51 文件 3,481,823 B；规则 md 12 行 2122/1959/3741 B）。
 
@@ -70,5 +70,5 @@
 
 - 已跑（AionCore，P5-860 报告）：`cargo test -p aionui-assistant --offline` 120 passed；`cargo test -p aionui-extension --offline` lib 414 + 全部集成测试通过（含新 `builtin_ui_ux_pro_max` 2：嵌入资产恰 51 文件、无 `scripts/tests`、materialize 首次/换 marker 刷新、`list_available_skills` 列出 `ui-ux-pro-max`）；`cargo test -p aionui-app --offline --test startup_smoke --test skills_builtin_e2e --test adoption_assistant_rules_e2e` 2+13+3 passed；clippy `-D warnings`、`cargo fmt --all -- --check`、`git diff --check` 通过。
 - 脚本 smoke（本机 Python 3.13.15）：`python scripts/search.py "internal analytics dashboard" --design-system -p "Ops Console"` exit 0（stdout 8,200 B，含 Pattern/Style/Colors/Typography 紧凑结果）；`python scripts/validate_data.py` exit 0（validated 12 domain files, 23 stack files, ui-reasoning.csv）。运行产生的 `scripts/__pycache__` 已删除、未入库。
-- 真机 MT-139（`2.2.2-fork.49` 待发；fork.48 及更早不含）：添加/选中 `ui-ux-pro-max` 成员；技能物化/注入可见；已有 `assistant_definitions` 行经启动 bootstrap 刷新（保留用户自定义 model）；Python 3 下执行 `--design-system`/`--domain` 返回紧凑结果；`python3` 缺失时回退 `python`/`py -3`，无 Python 提示且不自行安装；旧失效路径消失；不整读数据；其他助手/技能回归。
+- 真机 MT-139（`2.2.2-fork.49` 起包含；fork.48 及更早不含）：添加/选中 `ui-ux-pro-max` 成员；技能物化/注入可见；已有 `assistant_definitions` 行经启动 bootstrap 刷新（保留用户自定义 model）；Python 3 下执行 `--design-system`/`--domain` 返回紧凑结果；`python3` 缺失时回退 `python`/`py -3`，无 Python 提示且不自行安装；旧失效路径消失；不整读数据；其他助手/技能回归。
 - 关联：REQ-038；P5-857 报告；P5-860（AionCore `8d5256b8`，报告 doc-center `38f78b4`）；BUG-164（上下文）；与 REQ-037 无关；BUG-162 折叠主条目与 AI 对话折叠设计等设计师升级后再继续（不在本需求范围）。
