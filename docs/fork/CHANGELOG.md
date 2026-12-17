@@ -55,8 +55,17 @@
 | 2.2.2-fork.45 | 2026-12-16 | `cd52d9d94` | `177638e7`    | AionUi `466fa5e7e..cd52d9d94`（12 提交：用户可见/代码 5（`b7c881731`/`8052c77cb`/`2de717c76` 阶段 1、`e43cc5c19`/`b8f288c47` 阶段 2）+ docs/台账 6（`3ec4f8565`、`4719d691e`/`51697c780`、`486b5d580`/`d197abb32`、`397cb0d33`）+ 版本号/占位提交 1（`cd52d9d94`））；AionCore `4854100c..177638e7`（6 提交：阶段 1 `16ae3dc8`/`811fa909`/`d4663d12`、权限接线 `b3e9eeb5`、阶段 2 `cb719881`、P5-818 `177638e7`）；aionrs 保持 v0.2.18 不升 tag（7 提交不随包）                    | `5f48233025510135265fe2db5f5b6aec5e81ff1b06077c21e28926fc9dc0bc64`（正式包，本地构建） |
 | 2.2.2-fork.46 | 2026-12-17 | `38e6f2b78` | `177638e7`    | AionUi `cd52d9d94..38e6f2b78`（6 提交：用户可见/代码 4（`c66525bf7` BUG-153/154/155、`ea128dc02` i18n zh-TW、`4a32bff4b` CSS 去重、`72f72ef13` BUG-156）+ docs/台账 1（`3931b40b0` fork.45 回填）+ 版本号/占位提交 1）；AionCore 无新提交（与 fork.45 相同 HEAD `177638e7`，仍重编 bundle）；aionrs 保持 v0.2.18 不升 tag（7 提交不随包）                                                                                                                                          | `2cd867a740d17acefc16f9e738b6301a638f4fc7a5dd618a9ca37d554ca2850b`（正式包，本地构建） |
 | 2.2.2-fork.47 | 2026-12-17 | `181b3b7d7` | `09ad5a50`    | AionUi `29c7f2537..181b3b7d7`（7 提交：用户可见/代码 3（`7fd70b242` BUG-157、`0392b1cac` BUG-158 前端、`9ea5221dc` BUG-159/160）+ docs/台账 3（`5d887fb52`、`be8a5e51b`、`f985d0d80`）+ 版本号/占位提交 1）；AionCore `177638e7..09ad5a50`（1 提交：BUG-158 后端 `09ad5a50`）；aionrs 保持 v0.2.18 不升 tag（7 提交不随包）                                                                                                                                                        | `3e384b6af1e03bdc65f8b2852176ceef80bf4d6ef51f09fa1a48b56863b54a23`（正式包，本地构建） |
+| 2.2.2-fork.48 | 2026-12-17 | 待回填      | `09ad5a50`    | AionUi 待回填（P5-843 Turn Ledger v2 UI 改版 `81263c323` + 文档回填 `99b77d138`、P5-846 BUG-161 设置改回下拉 `7ed7d4f1f` + 文档回填 `17fd8ceb2` + 版本号/占位提交 1）；AionCore 无新提交（与 fork.47 相同 HEAD `09ad5a50`，复用 p840 bundle）；aionrs 保持 v0.2.18 不升 tag                                                                                                                                                                                                        | 待构建（正式包，本地构建）                                                             |
 
 ## 2026-12-17
+
+### 待构建 正式包 2.2.2-fork.48（REQ-037 Turn Ledger v2 活动摘要 UI 改版 + BUG-161 设置改回下拉）
+
+- 基线：代码基线 `17fd8ceb2`（AionUi，本地，未推送）+ AionCore `09ad5a50`（与 fork.47 相同，无新提交；复用 `aioncore-bundle-p840`）+ aionrs `v0.2.18`（`9109ee0`，不升 tag）
+- 内容（AionUi，本地提交）：`81263c323` P5-843 Turn Ledger v2 活动摘要 UI 改版（4 列网格/36px 行高/连续 1px 行线/层级引导线/详情带/统一 `@icon-park/react` 图标/详情 KV+原文+复制+折叠/13 locale）；`99b77d138` P5-843 文档回填；`7ed7d4f1f` P5-846 BUG-161 会话展示模式设置改回下拉（删除卡片组件与 5 个卡片 settings 键 + 死键 `turnActivity.command`）；`17fd8ceb2` BUG-161 文档回填；本占位提交（根 `package.json` → `2.2.2-fork.48`、CHANGELOG/VERSIONING 占位、台账版本口径更新）
+- AionCore：无改动（`09ad5a50`）
+- 迁移：46 个迁移文件（与 fork.47 相同，本版无新增）
+- 构建记录：待构建后回填
 
 ### 09:47 正式包 2.2.2-fork.47（BUG-157/158/159/160）
 
