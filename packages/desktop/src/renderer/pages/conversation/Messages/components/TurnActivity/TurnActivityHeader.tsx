@@ -17,7 +17,7 @@ type TurnActivityHeaderProps = {
   headerId: string;
   panelId: string;
   expanded: boolean;
-  onToggle: () => void;
+  onToggle: (trigger: HTMLElement | null) => void;
 };
 
 const COUNT_KEYS = [
@@ -59,7 +59,7 @@ const TurnActivityHeader: React.FC<TurnActivityHeaderProps> = ({ activity, heade
         className={styles.toggle}
         aria-expanded={expanded}
         aria-controls={panelId}
-        onClick={onToggle}
+        onClick={(event) => onToggle(event.currentTarget instanceof HTMLElement ? event.currentTarget : null)}
         data-testid='turn-activity-toggle'
       >
         <span

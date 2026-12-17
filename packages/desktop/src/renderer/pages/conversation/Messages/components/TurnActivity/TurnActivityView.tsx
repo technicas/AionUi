@@ -5,9 +5,10 @@
  */
 
 import type { TurnActivity } from '@/common/chat/turnActivity';
-import React, { useCallback, useId, useState } from 'react';
+import React, { useCallback, useContext, useId, useState } from 'react';
 import TurnActivityHeader from './TurnActivityHeader';
 import TurnActivityPanel from './TurnActivityPanel';
+import { TurnActivityScrollAnchorContext } from './TurnActivityScrollAnchorContext';
 import type { TurnActivityMessageLike } from './TurnActivityRowDetail';
 import styles from './TurnActivity.module.css';
 
@@ -23,11 +24,20 @@ type TurnActivityViewProps = {
  */
 const TurnActivityView: React.FC<TurnActivityViewProps> = ({ activity, messages, conversationId }) => {
   const [expanded, setExpanded] = useState(false);
+  const captureScrollAnchor = useContext(TurnActivityScrollAnchorContext);
   const reactId = useId();
   const baseId = `turn-activity-${activity.turn_id}-${reactId.replace(/[^\w-]/g, '')}`;
   const headerId = `${baseId}-header`;
   const panelId = `${baseId}-panel`;
-  const toggle = useCallback(() => setExpanded((value) => !value), []);
+  // BUG-160: anchor the panel header before the panel mounts/unmounts so the
+  // outer message list does not auto-follow to the bottom on first expansion.
+  const toggle = useCallback(
+    (trigger: HTMLElement | null) => {
+      captureScrollAnchor?.(trigger);
+      setExpanded((value) => !value);
+    },
+    [captureScrollAnchor]
+  );
 
   return (
     <div

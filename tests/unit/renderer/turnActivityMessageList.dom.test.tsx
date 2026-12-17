@@ -5,7 +5,7 @@
  */
 
 import React, { type PropsWithChildren } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IMessageText, TMessage } from '@/common/chat/chatLib';
 import type { TurnActivity } from '@/common/chat/turnActivity';
@@ -13,6 +13,7 @@ import {
   MessageListLoadingProvider,
   MessageListProvider,
   MessagePaginationProvider,
+  useUpdateMessageList,
 } from '@/renderer/pages/conversation/Messages/hooks';
 import MessageList from '@/renderer/pages/conversation/Messages/MessageList';
 
@@ -495,5 +496,129 @@ describe('B1 activity mode hides real-shape live rows', () => {
     // Unrelated tool_group remains visible (no over-hiding).
     expect(screen.getByTestId('tool-summary').textContent).toContain('other_group:agent-x');
     expect(screen.getByTestId('msgtext-msg-wf-answer')).toBeInTheDocument();
+  });
+});
+
+describe('BUG-159 same-sender timeline grouping', () => {
+  it('keeps Lead task notice + prompt together around the member activity item and preserves expand state', () => {
+    state.mode = 'activity';
+    state.activities = {
+      'turn-scroll': {
+        conversation_id: 'conversation-1',
+        turn_id: 'turn-scroll',
+        assistant_msg_id: 'msg-covered',
+        started_at_ms: 110,
+        ended_at_ms: 190,
+        status: 'done',
+        revision: 1,
+        header: { title_kind: 'CompletedSteps', title_source: 'Completed', step_count: 1 },
+        blocks: [
+          {
+            id: 'think:scroll',
+            seq: 1,
+            kind: 'thinking',
+            status: 'done',
+            detail_ref: { message_id: 'msg-covered' },
+          },
+        ],
+      },
+    };
+    const baseList = [
+      {
+        id: 'lead-notice',
+        msg_id: 'lead-notice',
+        conversation_id: 'conversation-1',
+        type: 'text',
+        position: 'left',
+        content: {
+          content: 'Task assigned to you (#p5-837)',
+          teammateMessage: true,
+          senderName: '项目Lead',
+          senderConversationId: 'lead-conv',
+        },
+        created_at: 100,
+      },
+      {
+        id: 'msg-covered',
+        msg_id: 'msg-covered',
+        conversation_id: 'conversation-1',
+        type: 'thinking',
+        position: 'left',
+        content: { content: 'member thinking' },
+        created_at: 130,
+      },
+      {
+        id: 'lead-prompt',
+        msg_id: 'lead-prompt',
+        conversation_id: 'conversation-1',
+        type: 'text',
+        position: 'left',
+        content: {
+          content: 'P5-837 detailed instructions',
+          teammateMessage: true,
+          senderName: '项目Lead',
+          senderConversationId: 'lead-conv',
+        },
+        created_at: 150,
+      },
+      {
+        id: 'member-answer',
+        msg_id: 'member-answer',
+        conversation_id: 'conversation-1',
+        type: 'text',
+        position: 'left',
+        content: { content: 'member final answer' },
+        created_at: 200,
+      },
+    ] as unknown as TMessage[];
+    const ListUpdater = ({ messages }: { messages: TMessage[] }) => {
+      const updateMessageList = useUpdateMessageList();
+      React.useEffect(() => {
+        updateMessageList(messages);
+      }, [messages, updateMessageList]);
+      return null;
+    };
+    const renderTree = (providerList: TMessage[], liveList: TMessage[]) => (
+      <Wrapper list={providerList}>
+        <ListUpdater messages={liveList} />
+        <MessageList />
+      </Wrapper>
+    );
+
+    const { rerender } = render(renderTree(baseList, baseList));
+    const assertGroupedOrder = () => {
+      const html = screen.getByTestId('message-list-content').innerHTML;
+      const notice = html.indexOf('msgtext-lead-notice');
+      const prompt = html.indexOf('msgtext-lead-prompt');
+      const activity = html.indexOf('turn-activity-item');
+      const answer = html.indexOf('msgtext-member-answer');
+      expect(notice).toBeGreaterThanOrEqual(0);
+      expect(prompt).toBeGreaterThan(notice);
+      expect(activity).toBeGreaterThan(prompt);
+      expect(answer).toBeGreaterThan(activity);
+    };
+    assertGroupedOrder();
+    expect(screen.queryByTestId('thinking-msg-covered')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    expect(screen.getByTestId('turn-activity-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('turn-activity-toggle').getAttribute('aria-expanded')).toBe('true');
+
+    const extraMessage = {
+      id: 'later-message',
+      msg_id: 'later-message',
+      conversation_id: 'conversation-1',
+      type: 'text',
+      position: 'left',
+      content: { content: 'later message' },
+      created_at: 250,
+    } as unknown as TMessage;
+    rerender(renderTree(baseList, [...baseList, extraMessage]));
+    expect(screen.getByTestId('turn-activity-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('turn-activity-toggle').getAttribute('aria-expanded')).toBe('true');
+    assertGroupedOrder();
+    expect(screen.getByTestId('message-list-content').innerHTML.indexOf('msgtext-later-message')).toBeGreaterThan(
+      screen.getByTestId('message-list-content').innerHTML.indexOf('msgtext-member-answer')
+    );
   });
 });

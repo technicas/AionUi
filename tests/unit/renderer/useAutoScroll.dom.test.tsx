@@ -534,6 +534,48 @@ describe('useAutoScroll', () => {
     expect(scroller.scrollTo).toHaveBeenCalledWith({ top: 1100, behavior: 'auto' });
   });
 
+  it('anchors a panel header before content growth and still follows new messages (BUG-160)', () => {
+    const scroller = createScroller({ scrollTop: 600 });
+    const content = createContent();
+    const panelHeader = document.createElement('div');
+    scroller.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    panelHeader.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    const initialMessages = [createLeftMessage('hello')];
+    const { result, rerender } = renderHook(({ messages }) => useAutoScroll({ messages, itemCount: messages.length }), {
+      initialProps: { messages: initialMessages },
+    });
+    attachElements(result, scroller, content);
+    act(() => {
+      vi.runAllTimers();
+    });
+    vi.mocked(scroller.scrollTo).mockClear();
+
+    act(() => {
+      result.current.beginScrollAnchor(panelHeader);
+    });
+    scroller.scrollHeight = 1800;
+    act(() => {
+      resizeObserverCallback?.([], {} as ResizeObserver);
+    });
+    expect(scroller.scrollTo).not.toHaveBeenCalled();
+    expect(scroller.scrollTop).toBe(600);
+
+    const nextMessage = {
+      ...createLeftMessage('new assistant reply'),
+      id: 'left-message-2',
+      msg_id: 'left-message-2',
+      created_at: 2,
+    };
+    scroller.scrollHeight = 2000;
+    act(() => {
+      rerender({ messages: [createLeftMessage('hello'), nextMessage] });
+    });
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(scroller.scrollTo).toHaveBeenCalledWith({ top: 1600, behavior: 'auto' });
+  });
+
   it('releases the anchor when the user wheels, restoring resize follow (BUG-156)', () => {
     const scroller = createScroller({ scrollTop: 600 });
     const content = createContent();

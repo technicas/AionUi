@@ -1228,6 +1228,7 @@ describe('BUG-156 anchored expand/collapse', () => {
       </TurnActivityScrollAnchorContext.Provider>
     );
     fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    capture.mockClear();
     const rowToggle = screen.getByTestId('turn-activity-row-toggle');
 
     fireEvent.click(rowToggle);
@@ -1424,5 +1425,42 @@ describe('BUG-157 thinking detail exact matching', () => {
     });
     await waitFor(() => expect(screen.getByTestId('turn-activity-detail-text').textContent).toBe('懒加载思考正文'));
     expect(screen.queryByTestId('turn-activity-detail-empty')).not.toBeInTheDocument();
+  });
+});
+
+describe('BUG-160 panel header scroll anchoring', () => {
+  it('captures the panel header element before toggling via click and keyboard', async () => {
+    const capture = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <TurnActivityScrollAnchorContext.Provider value={capture}>
+        <TurnActivityView activity={makeActivity()} messages={[]} conversationId='conv-1' />
+      </TurnActivityScrollAnchorContext.Provider>
+    );
+    const toggle = screen.getByTestId('turn-activity-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(toggle);
+    expect(capture).toHaveBeenLastCalledWith(toggle);
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('turn-activity-panel')).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(capture).toHaveBeenLastCalledWith(toggle);
+    expect(capture).toHaveBeenCalledTimes(2);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('turn-activity-panel')).not.toBeInTheDocument();
+
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    expect(capture).toHaveBeenLastCalledWith(toggle);
+    expect(capture).toHaveBeenCalledTimes(3);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    await user.keyboard('[Space]');
+    expect(capture).toHaveBeenLastCalledWith(toggle);
+    expect(capture).toHaveBeenCalledTimes(4);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 });

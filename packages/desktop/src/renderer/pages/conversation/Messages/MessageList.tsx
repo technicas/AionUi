@@ -54,6 +54,7 @@ import MessageText from './components/MessageText';
 import MessageThinking from './components/MessageThinking';
 import type { WriteFileResult } from './types';
 import { useAutoScroll } from './useAutoScroll';
+import { normalizeTimelineSenderGroups } from '@/renderer/pages/team/utils/teamTimelineGrouping';
 import SelectionReplyButton from './components/SelectionReplyButton';
 import { PreviewImageIndexProvider } from './components/previewImageIndex';
 
@@ -524,9 +525,13 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
         created_at: artifact.created_at,
       }));
 
-    return [...result, ...visibleArtifacts].toSorted(
+    const sorted = [...result, ...visibleArtifacts].toSorted(
       (a, b) => getProcessedItemCreatedAt(a) - getProcessedItemCreatedAt(b)
     );
+    // BUG-159: keep a sender's teammate messages together when a synthetic
+    // turn_activity item landed between them (e.g. Lead task notice → member
+    // turn starts → Lead detailed prompt steered while running).
+    return normalizeTimelineSenderGroups(sorted);
   }, [activityMode, artifacts, list, turnActivityMap]);
 
   // An AI reply can be split into several messages (thinking / multiple text /
