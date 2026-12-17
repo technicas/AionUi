@@ -890,6 +890,7 @@
     "hideDetails": "Ayrıntıları gizle",
     "newSteps": "Yeni adımlar",
     "truncated": "Ayrıntılar kısaltıldı",
+    "truncatedTail": "Sonraki {{count}} adım özet için fazla uzundu; aşağıda ham kayıtlar gösteriliyor",
     "loadMore": "Daha fazla yükle",
     "blockedHint": "Devam etmek için onayınız bekleniyor",
     "running": "Çalışıyor",

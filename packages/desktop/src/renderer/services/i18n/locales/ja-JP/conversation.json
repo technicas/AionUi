@@ -888,6 +888,7 @@
     "hideDetails": "詳細を隠す",
     "newSteps": "新しいステップ",
     "truncated": "詳細は切り詰められました",
+    "truncatedTail": "後続の {{count}} ステップは長すぎるため要約に含まれていません。以下は元の記録です",
     "loadMore": "さらに読み込む",
     "blockedHint": "承認されると続行します",
     "running": "実行中",

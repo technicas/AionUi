@@ -547,6 +547,51 @@ export const coveredLegacyMessageIds = (
   return covered;
 };
 
+export type TruncatedActivityTail = {
+  activity: TurnActivity;
+  messageIds: Set<string>;
+};
+
+/**
+ * BUG-163: legacy rows from a truncated turn that are not referenced by any
+ * activity snapshot (e.g. the backend hit MAX_BLOCKS). They belong to the
+ * truncated activity and should be presented under a clear truncation notice
+ * instead of leaking as uncontextualized classic rows.
+ */
+export const collectTruncatedActivityTails = (
+  activities: ReadonlyArray<TurnActivity>,
+  messages?: ReadonlyArray<LegacyMessageLike & { backend_turn_id?: unknown }>
+): TruncatedActivityTail[] => {
+  if (!messages || messages.length === 0) return [];
+  const truncated = activities.filter((activity) => activity.truncated === true);
+  if (truncated.length === 0) return [];
+
+  const covered = new Set<string>();
+  for (const activity of activities) {
+    for (const id of coveredLegacyMessageIds(activity, messages)) covered.add(id);
+  }
+
+  const claimed = new Set<string>();
+  const tails: TruncatedActivityTail[] = [];
+  for (const activity of truncated) {
+    const messageIds = new Set<string>();
+    for (const message of messages) {
+      const type = typeof message.type === 'string' ? message.type : '';
+      if (!COVERED_LEGACY_MESSAGE_TYPES.has(type)) continue;
+      const id = typeof message.id === 'string' ? message.id : undefined;
+      if (!id || covered.has(id) || claimed.has(id)) continue;
+      const backendTurnId = typeof message.backend_turn_id === 'string' ? message.backend_turn_id : undefined;
+      const msgId = typeof message.msg_id === 'string' ? message.msg_id : undefined;
+      const belongs = backendTurnId === activity.turn_id || msgId === activity.turn_id;
+      if (!belongs) continue;
+      messageIds.add(id);
+      claimed.add(id);
+    }
+    if (messageIds.size > 0) tails.push({ activity, messageIds });
+  }
+  return tails;
+};
+
 /**
  * Whether a live plan snapshot is already represented by a `task_plan` block
  * in a turn activity (so the activity-summary UI can suppress the plan bar).

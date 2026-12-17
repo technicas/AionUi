@@ -890,6 +890,7 @@
     "hideDetails": "隱藏詳情",
     "newSteps": "新步驟",
     "truncated": "詳情已截斷",
+    "truncatedTail": "後續 {{count}} 步過長未納入摘要，以下為原始記錄",
     "loadMore": "載入更多",
     "blockedHint": "等待你的核准後繼續",
     "running": "執行中",

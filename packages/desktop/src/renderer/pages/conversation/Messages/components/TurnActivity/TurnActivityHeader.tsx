@@ -8,7 +8,7 @@ import type { TurnActivity } from '@/common/chat/turnActivity';
 import { formatElapsedDuration, headerView, isTerminalStatus } from '@/common/chat/turnActivity';
 import { shouldShowTurnElapsed, useTurnActivityElapsed } from '@/renderer/pages/conversation/utils/turnActivityClock';
 import { Button } from '@arco-design/web-react';
-import { CheckOne, Close, Forbid, Lock, Right, Round, Square, Time } from '@icon-park/react';
+import { CheckOne, Close, Forbid, Info, Lock, Right, Round, Square, Time } from '@icon-park/react';
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import styles from './TurnActivity.module.css';
@@ -146,6 +146,16 @@ const TurnActivityHeader: React.FC<TurnActivityHeaderProps> = ({ activity, heade
                 {entry.label}
               </span>
             ))}
+          {activity.truncated && (
+            <span
+              className={`${styles.elapsed} ${styles.countBadge}`}
+              data-testid='turn-activity-truncated-chip'
+              data-tone='warning'
+            >
+              <Info size={12} theme='outline' strokeWidth={4} aria-hidden='true' />
+              <span>{t('conversation.turnActivity.truncated', { defaultValue: 'Details truncated' })}</span>
+            </span>
+          )}
           {showElapsed && (
             <span className={`${styles.elapsed} ${styles.elapsedTime}`} data-testid='turn-activity-elapsed'>
               <Time size={12} theme='outline' strokeWidth={4} aria-hidden='true' />

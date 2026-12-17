@@ -5,7 +5,7 @@
  */
 
 import React, { type PropsWithChildren } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IMessageText, TMessage } from '@/common/chat/chatLib';
 import type { TurnActivity } from '@/common/chat/turnActivity';
@@ -620,5 +620,142 @@ describe('BUG-159 same-sender timeline grouping', () => {
     expect(screen.getByTestId('message-list-content').innerHTML.indexOf('msgtext-later-message')).toBeGreaterThan(
       screen.getByTestId('message-list-content').innerHTML.indexOf('msgtext-member-answer')
     );
+  });
+});
+
+const truncatedActivity = (truncated: boolean): TurnActivity => ({
+  conversation_id: 'conversation-1',
+  turn_id: 'turn-trunc',
+  assistant_msg_id: 'msg-final',
+  started_at_ms: 100,
+  ended_at_ms: 900,
+  status: 'done',
+  revision: 1,
+  truncated,
+  header: { title_kind: 'CompletedSteps', title_source: 'Completed', step_count: 2 },
+  blocks: [
+    {
+      id: 'think:1',
+      seq: 1,
+      kind: 'thinking',
+      status: 'done',
+      title_text: '已被覆盖的思考',
+      detail_ref: { message_id: 'msg-think' },
+    },
+    {
+      id: 'call-1',
+      seq: 2,
+      kind: 'tool_call',
+      status: 'done',
+      raw_name: 'Bash',
+      detail_ref: { call_id: 'call-1' },
+    },
+  ],
+});
+
+describe('BUG-163 truncated activity tail presentation', () => {
+  const truncatedMessages = [
+    {
+      id: 'user-1',
+      msg_id: 'user-msg',
+      conversation_id: 'conversation-1',
+      type: 'text',
+      position: 'right',
+      content: { content: '长回合问题' },
+      created_at: 50,
+    },
+    {
+      id: 'msg-think',
+      msg_id: 'turn-trunc',
+      backend_turn_id: 'turn-trunc',
+      conversation_id: 'conversation-1',
+      type: 'thinking',
+      position: 'left',
+      content: { content: '已被覆盖的思考' },
+      created_at: 100,
+    },
+    {
+      id: 'msg-tool',
+      msg_id: 'turn-trunc',
+      backend_turn_id: 'turn-trunc',
+      conversation_id: 'conversation-1',
+      type: 'tool_call',
+      position: 'left',
+      content: { call_id: 'call-1', name: 'Bash', status: 'completed' },
+      created_at: 150,
+    },
+    {
+      id: 'msg-tail-think',
+      msg_id: 'turn-trunc',
+      backend_turn_id: 'turn-trunc',
+      conversation_id: 'conversation-1',
+      type: 'thinking',
+      position: 'left',
+      content: { content: '截断后的思考一', duration_ms: 41000 },
+      created_at: 200,
+    },
+    {
+      id: 'msg-tail-tool',
+      msg_id: 'turn-trunc',
+      backend_turn_id: 'turn-trunc',
+      conversation_id: 'conversation-1',
+      type: 'tool_call',
+      position: 'left',
+      content: { call_id: 'call-tail', name: 'Bash', status: 'completed' },
+      created_at: 300,
+    },
+    {
+      id: 'msg-final',
+      msg_id: 'turn-trunc',
+      backend_turn_id: 'turn-trunc',
+      conversation_id: 'conversation-1',
+      type: 'text',
+      position: 'left',
+      content: { content: '最终回答' },
+      created_at: 400,
+    },
+  ] as unknown as TMessage[];
+
+  it('groups uncovered tail rows under a truncation notice and shows a collapsed header chip', () => {
+    state.mode = 'activity';
+    state.activities = { 'turn-trunc': truncatedActivity(true) };
+    render(<MessageList />, { wrapper: ({ children }) => <Wrapper list={truncatedMessages}>{children}</Wrapper> });
+
+    // Collapsed header shows the truncation hint without expanding.
+    expect(screen.queryByTestId('turn-activity-panel')).not.toBeInTheDocument();
+    const chip = screen.getByTestId('turn-activity-truncated-chip');
+    expect(chip.textContent).toBe('Details truncated');
+
+    const tail = screen.getByTestId('turn-activity-tail');
+    expect(tail.getAttribute('data-turn-id')).toBe('turn-trunc');
+    expect(tail.getAttribute('data-tail-count')).toBe('2');
+    expect(within(tail).getByTestId('turn-activity-tail-note').textContent).toContain('2 later steps');
+    // Tail rows stay visible and readable.
+    expect(within(tail).getByTestId('thinking-msg-tail-think')).toBeInTheDocument();
+    const summary = within(tail).getByTestId('tool-summary');
+    expect(summary.textContent).toContain('msg-tail-tool');
+    expect(summary.textContent).not.toContain('msg-tool');
+    // Covered rows are hidden and not duplicated; final answer stays outside the tail.
+    expect(screen.queryByTestId('thinking-msg-think')).not.toBeInTheDocument();
+    expect(within(tail).queryByTestId('msgtext-msg-final')).not.toBeInTheDocument();
+    expect(screen.getByTestId('msgtext-msg-final')).toBeInTheDocument();
+
+    // Expanded panel keeps its existing footer truncation note.
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    expect(screen.getByTestId('turn-activity-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('turn-activity-truncated').textContent).toBe('Details truncated');
+    expect(screen.getByTestId('turn-activity-truncated-chip').querySelector('svg')).toBeTruthy();
+  });
+
+  it('does not render a truncation hint or tail group for non-truncated activity', () => {
+    state.mode = 'activity';
+    state.activities = { 'turn-trunc': truncatedActivity(false) };
+    render(<MessageList />, { wrapper: ({ children }) => <Wrapper list={truncatedMessages}>{children}</Wrapper> });
+
+    expect(screen.queryByTestId('turn-activity-truncated-chip')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('turn-activity-tail')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('turn-activity-tail-note')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    expect(screen.queryByTestId('turn-activity-truncated')).not.toBeInTheDocument();
   });
 });

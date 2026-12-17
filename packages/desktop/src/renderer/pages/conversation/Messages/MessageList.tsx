@@ -7,7 +7,7 @@
 import type { IConversationArtifact } from '@/common/adapter/ipcBridge';
 import type { IMessageAcpToolCall, IMessageToolCall, IMessageToolGroup, TMessage } from '@/common/chat/chatLib';
 import type { TurnActivity } from '@/common/chat/turnActivity';
-import { coveredLegacyMessageIds } from '@/common/chat/turnActivity';
+import { collectTruncatedActivityTails, coveredLegacyMessageIds } from '@/common/chat/turnActivity';
 import { useSessionDisplayMode, resolveSessionDisplayMode } from '@/renderer/hooks/chat/useSessionDisplayMode';
 import { useConversationContextSafe } from '@/renderer/hooks/context/ConversationContext';
 import { useConversationRuntimeView } from '@/renderer/pages/conversation/runtime/useConversationRuntimeView';
@@ -16,7 +16,7 @@ import { iconColors } from '@/renderer/styles/colors';
 import { CHAT_MESSAGE_JUMP_EVENT, type ChatMessageJumpDetail } from '@/renderer/utils/chat/chatMinimapEvents';
 import { collectAiCopyRows, type TurnCopyItem } from '@/renderer/utils/chat/turnCopy';
 import { Image } from '@arco-design/web-react';
-import { Down } from '@icon-park/react';
+import { Down, Info } from '@icon-park/react';
 import MessageAcpPermission from '@renderer/pages/conversation/Messages/acp/MessageAcpPermission';
 import MessageQuestion from './MessageQuestion';
 import MessagePermission from './components/MessagePermission';
@@ -68,7 +68,16 @@ type IMessageVO =
       sourceMessageIds: string[];
       created_at: number;
     }
-  | { type: 'turn_activity'; id: string; activity: TurnActivity; created_at: number };
+  | { type: 'turn_activity'; id: string; activity: TurnActivity; created_at: number }
+  | {
+      type: 'turn_activity_tail';
+      id: string;
+      activity: TurnActivity;
+      count: number;
+      showNote: boolean;
+      items: IMessageVO[];
+      created_at: number;
+    };
 type IArtifactVO = { type: 'artifact'; id: string; artifact: IConversationArtifact; created_at: number };
 type IProcessedItem = IMessageVO | IArtifactVO;
 
@@ -120,6 +129,9 @@ type ConversationLocationState = {
 };
 
 const getProcessedItemSourceMessageIds = (item: IProcessedItem): string[] => {
+  if ('type' in item && item.type === 'turn_activity_tail') {
+    return item.items.flatMap((child) => getProcessedItemSourceMessageIds(child));
+  }
   if ('type' in item && item.type === 'artifact') {
     return [item.id];
   }
@@ -341,6 +353,28 @@ const MessageItem: React.FC<{
         (prev.turnTexts ?? []).every((segment, i) => segment === next.turnTexts?.[i])))
 );
 
+const lastRealMessageId = (items: IProcessedItem[]): string | undefined => {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i];
+    if ('type' in item && item.type === 'turn_activity_tail') {
+      const nested = lastRealMessageId(item.items);
+      if (nested) return nested;
+      continue;
+    }
+    if (
+      'type' in item &&
+      (item.type === 'file_summary' ||
+        item.type === 'tool_summary' ||
+        item.type === 'artifact' ||
+        item.type === 'turn_activity')
+    ) {
+      continue;
+    }
+    return (item as TMessage).id;
+  }
+  return undefined;
+};
+
 const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }> = ({ emptySlot }) => {
   const list = useMessageList();
   const isMessageListLoading = useMessageListLoading();
@@ -423,6 +457,13 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
     const coveredIds = new Set<string>();
     const activitiesByAnchor = new Map<string, TurnActivity[]>();
     const unplacedActivities: TurnActivity[] = [];
+    const truncatedTails = activityMode ? collectTruncatedActivityTails(activityList, list) : [];
+    const tailOwnerByMessageId = new Map<string, TurnActivity>();
+    const tailCountByTurnId = new Map<string, number>();
+    for (const tail of truncatedTails) {
+      for (const id of tail.messageIds) tailOwnerByMessageId.set(id, tail.activity);
+      tailCountByTurnId.set(tail.activity.turn_id, tail.messageIds.size);
+    }
     if (activityList.length > 0) {
       const messageIds = new Set(list.map((message) => message.id));
       for (const activity of activityList) {
@@ -528,10 +569,64 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
     const sorted = [...result, ...visibleArtifacts].toSorted(
       (a, b) => getProcessedItemCreatedAt(a) - getProcessedItemCreatedAt(b)
     );
+    // BUG-163: group tail legacy rows that belong to a truncated activity
+    // snapshot under one container with an explicit truncation notice, so they
+    // are attributed to the summary instead of leaking as classic rows.
+    let groupedItems: IProcessedItem[] = sorted;
+    if (tailOwnerByMessageId.size > 0) {
+      const grouped: IProcessedItem[] = [];
+      let tailRun: IMessageVO[] = [];
+      let tailActivity: TurnActivity | undefined;
+      const announced = new Set<string>();
+      const flushTail = () => {
+        if (!tailActivity || tailRun.length === 0) {
+          tailRun = [];
+          tailActivity = undefined;
+          return;
+        }
+        const showNote = !announced.has(tailActivity.turn_id);
+        if (showNote) announced.add(tailActivity.turn_id);
+        grouped.push({
+          type: 'turn_activity_tail',
+          id: `turn-activity-tail:${tailActivity.turn_id}${showNote ? '' : `:${grouped.length}`}`,
+          activity: tailActivity,
+          count: tailCountByTurnId.get(tailActivity.turn_id) ?? tailRun.length,
+          showNote,
+          items: tailRun,
+          created_at: getProcessedItemCreatedAt(tailRun[0]),
+        });
+        tailRun = [];
+        tailActivity = undefined;
+      };
+      for (const item of sorted) {
+        const sourceIds = getProcessedItemSourceMessageIds(item);
+        if (sourceIds.length > 0) {
+          const owners = new Set<TurnActivity>();
+          for (const sourceId of sourceIds) {
+            const owner = tailOwnerByMessageId.get(sourceId);
+            if (owner) owners.add(owner);
+          }
+          const owner =
+            owners.size === 1 && sourceIds.every((sourceId) => tailOwnerByMessageId.has(sourceId))
+              ? [...owners][0]
+              : undefined;
+          if (owner) {
+            if (tailActivity && tailActivity !== owner) flushTail();
+            tailActivity = owner;
+            tailRun.push(item as IMessageVO);
+            continue;
+          }
+        }
+        flushTail();
+        grouped.push(item);
+      }
+      flushTail();
+      groupedItems = grouped;
+    }
     // BUG-159: keep a sender's teammate messages together when a synthetic
     // turn_activity item landed between them (e.g. Lead task notice → member
     // turn starts → Lead detailed prompt steered while running).
-    return normalizeTimelineSenderGroups(sorted);
+    return normalizeTimelineSenderGroups(groupedItems);
   }, [activityMode, artifacts, list, turnActivityMap]);
 
   // An AI reply can be split into several messages (thinking / multiple text /
@@ -551,22 +646,7 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
   // The last REAL message in the visible timeline (pseudo entries like
   // file/tool summaries don't count). HEAD-fork backends (claude/ACP) only
   // show the fork entry point here — see `isForkEnabled`.
-  const lastMessageId = useMemo(() => {
-    for (let i = processedList.length - 1; i >= 0; i--) {
-      const item = processedList[i];
-      if (
-        'type' in item &&
-        (item.type === 'file_summary' ||
-          item.type === 'tool_summary' ||
-          item.type === 'artifact' ||
-          item.type === 'turn_activity')
-      ) {
-        continue;
-      }
-      return (item as TMessage).id;
-    }
-    return undefined;
-  }, [processedList]);
+  const lastMessageId = useMemo(() => lastRealMessageId(processedList as IProcessedItem[]), [processedList]);
 
   // Mirror of the server's fork-anchor resolution ("nearest backend_turn_id at
   // or before the message"): a message is mid-history forkable once ANY message
@@ -575,20 +655,27 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
   const forkAnchoredIds = useMemo(() => {
     const ids = new Set<string>();
     let seenAnchor = false;
-    for (const item of processedList) {
-      if (
-        'type' in item &&
-        (item.type === 'file_summary' ||
-          item.type === 'tool_summary' ||
-          item.type === 'artifact' ||
-          item.type === 'turn_activity')
-      ) {
-        continue;
+    const visit = (items: IProcessedItem[]) => {
+      for (const item of items) {
+        if ('type' in item && item.type === 'turn_activity_tail') {
+          visit(item.items);
+          continue;
+        }
+        if (
+          'type' in item &&
+          (item.type === 'file_summary' ||
+            item.type === 'tool_summary' ||
+            item.type === 'artifact' ||
+            item.type === 'turn_activity')
+        ) {
+          continue;
+        }
+        const message = item as TMessage;
+        if (message.backend_turn_id) seenAnchor = true;
+        if (seenAnchor) ids.add(message.id);
       }
-      const message = item as TMessage;
-      if (message.backend_turn_id) seenAnchor = true;
-      if (seenAnchor) ids.add(message.id);
-    }
+    };
+    visit(processedList as IProcessedItem[]);
     return ids;
   }, [processedList]);
 
@@ -779,6 +866,35 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
           style={highlighted ? highlightStyle : undefined}
         >
           <TurnActivityView activity={item.activity} messages={list} conversationId={conversationId} />
+        </div>
+      );
+    }
+    if ('type' in item && item.type === 'turn_activity_tail') {
+      const tailNotice = t('conversation.turnActivity.truncatedTail', {
+        count: item.count,
+        defaultValue: `${item.count} later steps were too long to include in the summary; showing the raw records below`,
+      });
+      return (
+        <div
+          key={item.id}
+          data-testid='turn-activity-tail'
+          data-turn-id={item.activity.turn_id}
+          data-tail-count={item.count}
+          className='turn-activity-tail min-w-0'
+          role='group'
+          aria-label={tailNotice}
+        >
+          {item.showNote && (
+            <div className='turn-activity-tail-note' data-testid='turn-activity-tail-note'>
+              <Info size={14} theme='outline' strokeWidth={4} aria-hidden='true' />
+              <span>{tailNotice}</span>
+            </div>
+          )}
+          {item.items.map((child, childIndex) => (
+            <React.Fragment key={getProcessedItemAnchorId(child) || childIndex}>
+              {renderItem(childIndex, child)}
+            </React.Fragment>
+          ))}
         </div>
       );
     }

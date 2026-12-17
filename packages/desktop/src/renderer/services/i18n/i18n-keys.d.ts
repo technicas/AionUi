@@ -947,6 +947,7 @@ export type I18nKey =
   | 'conversation.turnActivity.toolGroup'
   | 'conversation.turnActivity.toolGroupDesc'
   | 'conversation.turnActivity.truncated'
+  | 'conversation.turnActivity.truncatedTail'
   | 'conversation.turnActivity.unknownBlock'
   | 'conversation.turnActivity.waitingApproval'
   | 'conversation.turnActivity.workedFor'

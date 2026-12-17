@@ -888,6 +888,7 @@
     "hideDetails": "세부 정보 숨기기",
     "newSteps": "새 단계",
     "truncated": "세부 정보가 잘렸습니다",
+    "truncatedTail": "이후 {{count}}개 단계는 너무 길어 요약에 포함되지 않았습니다. 아래는 원본 기록입니다",
     "loadMore": "더 불러오기",
     "blockedHint": "계속하려면 승인이 필요합니다",
     "running": "실행 중",

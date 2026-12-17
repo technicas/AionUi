@@ -894,6 +894,7 @@
     "hideDetails": "Ocultar detalhes",
     "newSteps": "Novas etapas",
     "truncated": "Detalhes truncados",
+    "truncatedTail": "{{count}} etapas posteriores eram longas demais para entrar no resumo; abaixo estão os registros brutos",
     "loadMore": "Carregar mais",
     "blockedHint": "Aguardando sua aprovação para continuar",
     "running": "Em execução",

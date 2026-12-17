@@ -889,6 +889,7 @@
     "hideDetails": "Details ausblenden",
     "newSteps": "Neue Schritte",
     "truncated": "Details gekürzt",
+    "truncatedTail": "{{count}} spätere Schritte waren zu lang für die Zusammenfassung; unten stehen die Rohdaten",
     "loadMore": "Mehr laden",
     "blockedHint": "Wartet auf Ihre Freigabe zum Fortfahren",
     "running": "Läuft",

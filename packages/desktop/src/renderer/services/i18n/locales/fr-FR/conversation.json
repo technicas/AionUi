@@ -888,6 +888,7 @@
     "hideDetails": "Masquer les détails",
     "newSteps": "Nouvelles étapes",
     "truncated": "Détails tronqués",
+    "truncatedTail": "{{count}} étapes suivantes étaient trop longues pour être incluses dans le résumé ; voici les enregistrements bruts ci-dessous",
     "loadMore": "Charger plus",
     "blockedHint": "En attente de votre approbation pour continuer",
     "running": "En cours",

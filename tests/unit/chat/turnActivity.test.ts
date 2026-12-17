@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
 import {
+  collectTruncatedActivityTails,
   coveredLegacyMessageIds,
   elapsedMs,
   formatCountsSuffix,
@@ -85,6 +86,45 @@ describe('revision merge', () => {
     const newer = upsertTurnActivity(state, makeActivity({ revision: 3 }));
     expect(newer).not.toBe(state);
     expect(newer['turn-1'].revision).toBe(3);
+  });
+});
+
+describe('collectTruncatedActivityTails', () => {
+  it('returns uncovered same-turn legacy rows for a truncated activity', () => {
+    const activity = makeActivity({
+      turn_id: 'turn-trunc',
+      truncated: true,
+      blocks: [
+        { id: 'think:1', seq: 1, kind: 'thinking', detail_ref: { message_id: 'msg-think' } },
+        { id: 'call-1', seq: 2, kind: 'tool_call', detail_ref: { call_id: 'call-1' } },
+      ],
+    });
+    const messages = [
+      { id: 'msg-think', type: 'thinking', msg_id: 'turn-trunc', content: {} },
+      { id: 'msg-tool', type: 'tool_call', msg_id: 'turn-trunc', content: { call_id: 'call-1' } },
+      { id: 'msg-tail-think', type: 'thinking', msg_id: 'turn-trunc', content: {} },
+      { id: 'msg-tail-tool', type: 'tool_call', backend_turn_id: 'turn-trunc', content: { call_id: 'call-tail' } },
+      { id: 'msg-answer', type: 'text', msg_id: 'turn-trunc', content: { content: 'final' } },
+      { id: 'msg-other', type: 'thinking', msg_id: 'turn-other', content: {} },
+    ];
+    const tails = collectTruncatedActivityTails([activity], messages);
+    expect(tails).toHaveLength(1);
+    expect(tails[0].activity.turn_id).toBe('turn-trunc');
+    expect([...tails[0].messageIds]).toEqual(['msg-tail-think', 'msg-tail-tool']);
+  });
+
+  it('returns no tails for non-truncated activities and excludes rows covered by any activity', () => {
+    const complete = makeActivity({ turn_id: 'turn-1', truncated: false, blocks: [] });
+    const messages = [{ id: 'msg-tail', type: 'thinking', msg_id: 'turn-1', content: {} }];
+    expect(collectTruncatedActivityTails([complete], messages)).toEqual([]);
+
+    const truncated = makeActivity({ turn_id: 'turn-1', truncated: true, blocks: [] });
+    const other = makeActivity({
+      turn_id: 'turn-2',
+      blocks: [{ id: 'think:x', seq: 1, kind: 'thinking', detail_ref: { message_id: 'msg-covered' } }],
+    });
+    const overlap = [{ id: 'msg-covered', type: 'thinking', msg_id: 'turn-1', content: {} }];
+    expect(collectTruncatedActivityTails([truncated, other], overlap)).toEqual([]);
   });
 });
 

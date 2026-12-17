@@ -47,3 +47,32 @@
     line-height: 1.4 !important;
   }
 }
+
+/* BUG-163: tail legacy rows of a truncated activity snapshot. They stay
+   readable under an explicit notice so they read as the activity's raw tail
+   instead of an unexplained fallback to classic rows. */
+.turn-activity-tail {
+  margin-top: 6px;
+  border-block-start: 1px dashed color-mix(in srgb, var(--color-border-3, var(--color-border-2)) 80%, transparent);
+}
+
+.turn-activity-tail-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 6px 8px 2px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
+  background: color-mix(in srgb, var(--color-warning) 8%, transparent);
+  color: color-mix(in srgb, var(--color-warning) 55%, var(--color-text-1));
+  font-size: 11.5px;
+  line-height: 16px;
+  unicode-bidi: plaintext;
+}
+
+.turn-activity-tail-note > span:first-child {
+  display: inline-flex;
+  flex: none;
+  margin-top: 1px;
+}

@@ -895,6 +895,7 @@
     "hideDetails": "隐藏详情",
     "newSteps": "新步骤",
     "truncated": "详情已截断",
+    "truncatedTail": "后续 {{count}} 步过长未纳入摘要，以下为原始记录",
     "loadMore": "加载更多",
     "blockedHint": "等待你的批准后继续",
     "running": "运行中",
