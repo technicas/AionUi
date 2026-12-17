@@ -1,6 +1,6 @@
 # AI 间回复默认折叠（REQ-039，设计 v1.5 §4.15）
 
-关联：REQ-039（见 [ISSUES.md](../ISSUES.md#req-039)）；设计依据 `D:\doc-center\01-oa-dev\plans\2026-12-17-req037-activity-display-design.md` v1.5 §4.15（P5-853/P5-864）与 mockup v2.4 `2026-12-17-req037-activity-display-mockup.html`；实现 P5-867（AionUi 前端，2026-12-17）；状态：**已实施（fixed，待验证 MT-140；需含本功能的新包 `2.2.2-fork.50` 待发，fork.49 及更早不含）**。
+关联：REQ-039（见 [ISSUES.md](../ISSUES.md#req-039)）；设计依据 `D:\doc-center\01-oa-dev\plans\2026-12-17-req037-activity-display-design.md` v1.5 §4.15（P5-853/P5-864）与 mockup v2.4 `2026-12-17-req037-activity-display-mockup.html`；实现 P5-867（AionUi 前端，2026-12-17）；状态：**已实施（fixed，待验证 MT-140；需含本功能的新包 `2.2.2-fork.50` 起包含，fork.49 及更早不含）**。
 
 ## 1. 触发与范围
 
@@ -57,4 +57,4 @@
 ## 6. 验证与关联
 
 - 单测：`tests/unit/renderer/team/teammateFold.test.ts`、`teammateFoldCss.test.ts`；DOM：`tests/unit/chat/teammateFold.dom.test.tsx`、`tests/unit/renderer/teammateFoldMessageList.dom.test.tsx`。
-- 关联：REQ-037（Turn Activity 双展示模式）、BUG-153~161（活动摘要面板）、BUG-162（折叠主条目可见性，暂停）、BUG-164（频繁 Autocompact）、P5-853/P5-864（设计）、P5-867（实现）、MT-140、fork.49（不含）、`2.2.2-fork.50`（待发）。
+- 关联：REQ-037（Turn Activity 双展示模式）、BUG-153~161（活动摘要面板）、BUG-162（折叠主条目可见性，暂停）、BUG-164（频繁 Autocompact）、P5-853/P5-864（设计）、P5-867（实现）、MT-140、fork.49（不含）、`2.2.2-fork.50` 起包含。
