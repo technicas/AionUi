@@ -100,4 +100,5 @@
 - Codex 子线程归因等（BUG-071/072 等）仅上游描述，本地未复现。
 - BUG-062 已修但真机未验：若会话状态停在脏 Running（后端崩溃未写 Finished），该会话的 ensure 对账会被跳过，需手动 restart 才能重建。
 - 移除 slot 对账开关仍在 P5-237 实现中，开关名/默认值未定稿（待 P5-237 完成后核对）；代码里当前候选名与单测在 `feature_flags.rs:75-80`、`service.rs:4094` 附近，不代表已发布。
+- BUG-158（P5-833 前端 + P5-832 后端，partial，待真机 MT-134；fork.46 不含）：前端 aionrs 默认模型留空（不发送 `default` 占位，后端按 `default_model_for_backend("aionrs")` 解析）；`useTeamRunView.applySlotWork` 浅比较相同内容不换引用，`TeamPage` Set 稳定缓存，`TeamPermissionContext` value/port 稳定；`AionrsSendBox` 失败成员不自动 warmup/attach，仅手动「重试启动」单次 attach；后端 P5-832 负责缺失/占位 model 解析与禁止 provider 回落后端标签。
 - 团队页权限审批在网格视图不可见（上游 #4357，BUG-078），未修。

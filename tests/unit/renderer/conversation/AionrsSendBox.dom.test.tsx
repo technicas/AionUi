@@ -25,6 +25,7 @@ const {
   runtimeSupportsMidturnRef,
   sendModeRef,
   usageRef,
+  slashCatalogOptionsSpy,
 } = vi.hoisted(() => ({
   ensureConversationRuntimeMock: vi.fn().mockResolvedValue({ recovered: false, config_options: [], runtime: null }),
   sendMessageInvokeMock: vi.fn().mockResolvedValue(undefined),
@@ -43,6 +44,7 @@ const {
   runtimeSupportsMidturnRef: { current: false },
   sendModeRef: { current: 'queue' as 'queue' | 'immediate' },
   usageRef: { current: null as null | { tokenUsage: { total_tokens: number }; context_limit: number } },
+  slashCatalogOptionsSpy: vi.fn(),
 }));
 
 vi.mock('@/common', () => ({
@@ -139,7 +141,14 @@ vi.mock('@/renderer/components/chat/MobileActionSheet', () => ({
   default: () => null,
   useAttachEntry: () => ({ entries: [], hiddenFileInput: null }),
 }));
-vi.mock('@/renderer/components/chat/ThoughtDisplay', () => ({ default: () => null }));
+vi.mock('@/renderer/components/chat/ThoughtDisplay', () => ({
+  default: ({ onRetryStart }: { onRetryStart?: () => void }) =>
+    onRetryStart ? (
+      <button type='button' data-testid='retry-start' onClick={onRetryStart}>
+        retry
+      </button>
+    ) : null,
+}));
 vi.mock('@/renderer/components/media/FileAttachButton', () => ({ default: () => null }));
 vi.mock('@/renderer/components/media/FilePreview', () => ({ default: () => null }));
 vi.mock('@/renderer/components/media/HorizontalFileList', () => ({
@@ -188,7 +197,10 @@ vi.mock('@/renderer/hooks/chat/useSendBoxFiles', () => ({
   createSetUploadFile: () => vi.fn(),
 }));
 vi.mock('@/renderer/hooks/chat/useSlashCommands', () => ({
-  useSlashCommandCatalog: () => ({ commands: [], loading: false }),
+  useSlashCommandCatalog: (_conversationId: string, options: unknown) => {
+    slashCatalogOptionsSpy(options);
+    return { commands: [], loading: false };
+  },
 }));
 vi.mock('@/renderer/hooks/file/useOpenFileSelector', () => ({
   useOpenFileSelector: () => ({
@@ -625,5 +637,111 @@ describe('AionrsSendBox', () => {
       expect(props.onAddToDraft).toBeDefined();
       expect(props.addToDraftDisabled).toBe(true);
     });
+  });
+});
+
+describe('AionrsSendBox team runtime failure handling (BUG-158)', () => {
+  const teamPermission = (warmupSession: ReturnType<typeof vi.fn>) => ({
+    isTeamMode: true as const,
+    isLeaderAgent: false,
+    leaderConversationId: 'leader-conv',
+    allConversationIds: ['conv-1', 'leader-conv'],
+    propagateMode: vi.fn(),
+    warmupSession,
+    configOptionsPort: {} as never,
+  });
+
+  const failedRuntime = (onRetryStart?: () => Promise<void>): TeamSendBoxRuntime => ({
+    loading: false,
+    queuedCount: 0,
+    startedAtMs: null,
+    runtimeGate: { hydrated: true, canSendMessage: false, isProcessing: false },
+    runtimeFailed: true,
+    onRetryStart,
+  });
+
+  const healthyRuntime = (): TeamSendBoxRuntime => ({
+    loading: false,
+    queuedCount: 0,
+    startedAtMs: null,
+    runtimeGate: { hydrated: true, canSendMessage: true, isProcessing: false },
+    runtimeFailed: false,
+  });
+
+  it('skips automatic warmup for a failed member and survives slotWork identity churn (BUG-158)', async () => {
+    const warmupSession = vi.fn().mockResolvedValue(undefined);
+    const onRetryStart = vi.fn().mockResolvedValue(undefined);
+    useTeamPermissionMock.mockReturnValue(teamPermission(warmupSession));
+
+    const { rerender } = render(
+      <AionrsSendBox
+        conversation_id='conv-1'
+        modelSelection={modelSelection}
+        teamRuntime={failedRuntime(onRetryStart)}
+      />
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(warmupSession).not.toHaveBeenCalled();
+
+    // Simulate the attach-failed broadcast storm: each event creates a new
+    // context object and a new teamRuntime object.
+    for (let i = 0; i < 10; i++) {
+      useTeamPermissionMock.mockReturnValue(teamPermission(warmupSession));
+      rerender(
+        <AionrsSendBox
+          conversation_id='conv-1'
+          modelSelection={modelSelection}
+          teamRuntime={failedRuntime(onRetryStart)}
+        />
+      );
+    }
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(warmupSession).not.toHaveBeenCalled();
+    const lastSlashOptions = slashCatalogOptionsSpy.mock.calls.at(-1)?.[0] as {
+      agentStatus?: string | null;
+      prepareRuntime?: unknown;
+    };
+    expect(lastSlashOptions.agentStatus).toBeNull();
+    expect(lastSlashOptions.prepareRuntime).toBeUndefined();
+
+    // Manual retry is still available and fires once (debounced on double click).
+    const retryButton = screen.getByTestId('retry-start');
+    await act(async () => {
+      retryButton.click();
+      retryButton.click();
+    });
+    expect(onRetryStart).toHaveBeenCalledTimes(1);
+    expect(warmupSession).not.toHaveBeenCalled();
+  });
+
+  it('warms up once for a healthy member and does not repeat when slotWork broadcasts re-render it (BUG-158)', async () => {
+    const warmupSession = vi.fn().mockResolvedValue(undefined);
+    useTeamPermissionMock.mockReturnValue(teamPermission(warmupSession));
+
+    const { rerender } = render(
+      <AionrsSendBox conversation_id='conv-1' modelSelection={modelSelection} teamRuntime={healthyRuntime()} />
+    );
+    await waitFor(() => expect(warmupSession).toHaveBeenCalledTimes(1));
+    warmupSession.mockClear();
+
+    // 10 broadcast churns, then the member reports runtime_failed.
+    for (let i = 0; i < 10; i++) {
+      useTeamPermissionMock.mockReturnValue(teamPermission(warmupSession));
+      rerender(
+        <AionrsSendBox
+          conversation_id='conv-1'
+          modelSelection={modelSelection}
+          teamRuntime={i === 9 ? failedRuntime(vi.fn().mockResolvedValue(undefined)) : healthyRuntime()}
+        />
+      );
+    }
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(warmupSession).not.toHaveBeenCalled();
   });
 });

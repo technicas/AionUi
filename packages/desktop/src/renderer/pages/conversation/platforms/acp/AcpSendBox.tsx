@@ -166,9 +166,8 @@ const AcpSendBox: React.FC<{
   );
   const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
   const [currentMode, setCurrentMode] = useState<string | undefined>(session_mode);
-  const prepareRuntimeConfig = useCallback(async () => {
-    if (teamPermission) return;
-  }, [teamPermission]);
+  // BUG-158: keep stable so team slotWork broadcasts cannot re-run config reload effects.
+  const prepareRuntimeConfig = useCallback(async () => {}, []);
   const runtimeConfig = useAcpConfigOptions({
     conversation_id,
     prepareRuntime: prepareRuntimeConfig,

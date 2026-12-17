@@ -161,6 +161,17 @@ describe('teamMapper', () => {
     });
   });
 
+  it('preserves an explicitly empty model for backend default resolution (BUG-158)', () => {
+    expect(
+      toBackendAssistant({
+        role: 'teammate',
+        assistant_name: 'UI/UX Designer',
+        assistant_id: 'ui-ux-pro-max',
+        model: '',
+      })
+    ).toMatchObject({ model: '' });
+  });
+
   it('rejects a backend payload that omits the required context-reset capability', () => {
     expect(() =>
       fromBackendAssistant({

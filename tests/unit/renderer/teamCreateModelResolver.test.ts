@@ -133,12 +133,37 @@ describe('resolveDefaultTeamAgentModel', () => {
     ).resolves.toBe('');
   });
 
-  it('keeps the default placeholder for aionrs assistants', async () => {
+  it('leaves the aionrs model empty instead of sending the default placeholder (BUG-158)', async () => {
     await expect(
       resolveDefaultTeamAgentModel({
         assistant_backend: 'aionrs',
       })
-    ).resolves.toBe('default');
+    ).resolves.toBe('');
+  });
+
+  it('leaves the aionrs model empty when resolved from assistant engine details (BUG-158)', async () => {
+    getAssistantMock.mockResolvedValue({
+      defaults: {
+        model: { mode: 'auto' },
+      },
+      preferences: {
+        last_model_id: undefined,
+      },
+      engine: {
+        agent_id: 'aionrs-agent',
+        agent: {
+          id: 'aionrs-agent',
+          type: 'aionrs',
+          source: 'builtin',
+        },
+      },
+    });
+
+    await expect(
+      resolveDefaultTeamAgentModel({
+        assistant_id: 'assistant-aionrs',
+      })
+    ).resolves.toBe('');
   });
 
   it('keeps the default placeholder for other ACP backends such as claude', async () => {

@@ -356,6 +356,32 @@ describe('useTeamRunView', () => {
     expect(result.current.state.slotWorkBySlot.lead?.active_turn_id).toBeNull();
   });
 
+  it('slot_work_changed_with_identical_content_keeps_state_and_slot_reference (BUG-158)', () => {
+    const { result } = renderHook(() => useTeamRunView('team-1'));
+    const slotWorkChanged = teamEventMocks.handlers.slotWorkChanged as (event: ITeamSlotWorkChangedEvent) => void;
+    const work = slotWork('worker', { state: 'running', active_turn_id: 'turn-1' });
+
+    act(() => slotWorkChanged({ team_id: 'team-1', slot_work: work }));
+    const stateBefore = result.current.state;
+    const workBefore = result.current.state.slotWorkBySlot.worker;
+    expect(workBefore).toBe(work);
+
+    // Duplicate broadcast with a fresh object but identical fields: bail out.
+    act(() => slotWorkChanged({ team_id: 'team-1', slot_work: { ...work } }));
+    expect(result.current.state).toBe(stateBefore);
+    expect(result.current.state.slotWorkBySlot.worker).toBe(workBefore);
+
+    // A real change still replaces the state/slot reference.
+    act(() =>
+      slotWorkChanged({
+        team_id: 'team-1',
+        slot_work: { ...work, state: 'blocked', blocked_reason: 'runtime_failed', active_turn_id: null },
+      })
+    );
+    expect(result.current.state).not.toBe(stateBefore);
+    expect(result.current.state.slotWorkBySlot.worker?.blocked_reason).toBe('runtime_failed');
+  });
+
   it('slot_work_changed_merges_one_slot_and_ignores_other_teams', () => {
     const { result } = renderHook(() => useTeamRunView('team-1'));
     const runUpdated = teamEventMocks.handlers.runUpdated as TeamRunHandler;

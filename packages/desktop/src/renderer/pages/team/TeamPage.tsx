@@ -39,6 +39,7 @@ import { TeamIdentityProvider } from './identity/TeamIdentityContext';
 import { TeamPermissionProvider, useTeamPermission } from './hooks/TeamPermissionContext';
 import { useTeamSession } from './hooks/useTeamSession';
 import { useTeamRunView, type TeamRunViewState } from './hooks/useTeamRunView';
+import { useRuntimeStartingConversationIds } from './utils/teamRuntimeStarting';
 import { getConversationOrNull } from '@/renderer/pages/conversation/utils/conversationCache';
 import { useActiveLease } from '@/renderer/pages/conversation/hooks/useActiveLease';
 import { resolveTeamWorkspaceView } from './utils/teamWorkspaceView';
@@ -584,16 +585,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     () => assistants.map((assistant) => assistant.conversation_id).filter(Boolean),
     [assistants]
   );
-  const runtimeStartingConversationIds = useMemo(
-    () =>
-      new Set(
-        assistants
-          .filter((assistant) => teamRun.state.slotWorkBySlot[assistant.slot_id]?.blocked_reason === 'runtime_starting')
-          .map((assistant) => assistant.conversation_id)
-          .filter(Boolean)
-      ),
-    [assistants, teamRun.state.slotWorkBySlot]
-  );
+  const runtimeStartingConversationIds = useRuntimeStartingConversationIds(assistants, teamRun.state.slotWorkBySlot);
 
   // Fetch leader assistant's conversation for the workspace sider. Its
   // project_id (populated by the shared mapper) is the team's project.

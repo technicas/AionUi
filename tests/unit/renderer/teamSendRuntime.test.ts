@@ -129,6 +129,25 @@ describe('buildTeamSendRuntime', () => {
     }
   );
 
+  it('flags runtimeFailed only for runtime_failed slots (BUG-158)', () => {
+    const failed = buildTeamSendRuntime({
+      slot_id: 'lead',
+      runView: view(work({ state: 'blocked', blocked_reason: 'runtime_failed' })),
+    });
+    expect(failed.runtimeFailed).toBe(true);
+    expect(failed.runtimeGate.canSendMessage).toBe(false);
+
+    const stopped = buildTeamSendRuntime({
+      slot_id: 'lead',
+      runView: view(work({ state: 'blocked', blocked_reason: 'runtime_failed' }), true),
+      sessionStopped: true,
+    });
+    expect(stopped.runtimeFailed).toBe(false);
+
+    const healthy = buildTeamSendRuntime({ slot_id: 'lead', runView: view(work({ state: 'idle' })) });
+    expect(healthy.runtimeFailed).toBe(false);
+  });
+
   it('keeps sending open for a stale session_stopped slot (recoverable, not fatal)', () => {
     const runtime = buildTeamSendRuntime({
       slot_id: 'lead',

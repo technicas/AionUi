@@ -164,7 +164,10 @@ export function toBackendAssistant(a: TeamAssistantInput): Record<string, unknow
   return {
     name: a.assistant_name,
     role: a.role === 'leader' ? 'lead' : a.role,
-    model: a.model || 'default',
+    // BUG-158: preserve an explicit empty model (aionrs/antigravity default
+    // resolution happens on the backend). Only callers that omit `model`
+    // entirely keep the legacy placeholder for ACP backends.
+    model: a.model === undefined ? 'default' : a.model,
     assistant_id: a.assistant_id,
   };
 }

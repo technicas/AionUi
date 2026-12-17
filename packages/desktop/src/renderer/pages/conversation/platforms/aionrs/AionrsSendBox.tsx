@@ -51,7 +51,7 @@ import { collectChatFileRefs, splitChatFileRefs } from '@/renderer/utils/file/me
 import type { AgentModeOption } from '@/renderer/utils/model/agentTypes';
 import { Button, Message, Tag } from '@arco-design/web-react';
 import { Brain, Lightning, MagicHat, Shield } from '@icon-park/react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChatSendMode } from '@/renderer/hooks/chat/useChatSendMode';
 import { classifyConversationBusyError } from '../conversationBusyError';
@@ -145,6 +145,17 @@ const AionrsSendBox: React.FC<{
   const { current_model } = modelSelection;
   const teamPermission = useTeamPermission();
   const propagateMode = teamPermission?.propagateMode;
+  const teamWarmupSession = teamPermission?.warmupSession;
+  const isTeamConversation = Boolean(teamPermission);
+  const isTeamConversationRef = useRef(isTeamConversation);
+  isTeamConversationRef.current = isTeamConversation;
+  const isTeamRuntimeFailed = Boolean(teamRuntime?.runtimeFailed);
+  const runtimeFailedRef = useRef(isTeamRuntimeFailed);
+  runtimeFailedRef.current = isTeamRuntimeFailed;
+  const retryStartStateRef = useRef<{ inFlight: boolean; lastAttemptAt: number }>({
+    inFlight: false,
+    lastAttemptAt: 0,
+  });
 
   const {
     thought,
@@ -176,16 +187,18 @@ const AionrsSendBox: React.FC<{
   );
 
   const [agentWarmed, setAgentWarmed] = useState(false);
-  const prepareRuntimeConfig = useCallback(async () => {
-    if (teamPermission) return;
-  }, [teamPermission]);
+  // BUG-158: both callbacks must keep a stable identity across team context
+  // updates, otherwise any team slotWork broadcast re-runs the warmup/config/
+  // slash effects and triggers another POST /session (retry storm).
+  const prepareRuntimeConfig = useCallback(async () => {}, []);
   const prepareRuntimeSync = useCallback(async () => {
-    if (teamPermission) {
-      await teamPermission.warmupSession();
+    if (teamWarmupSession) {
+      await teamWarmupSession();
       return;
     }
+    if (isTeamConversationRef.current) return;
     await ensureConversationRuntime(conversation_id);
-  }, [conversation_id, teamPermission]);
+  }, [conversation_id, teamWarmupSession]);
   const runtimeConfig = useAcpConfigOptions({
     conversation_id,
     prepareRuntime: prepareRuntimeConfig,
@@ -204,19 +217,41 @@ const AionrsSendBox: React.FC<{
   useEffect(() => {
     if (!conversation_id) return;
     setAgentWarmed(false);
+    // BUG-158: a failed member must not auto-warmup/attach on mount or when
+    // switching back to its tab; only the explicit retry-start button may retry.
+    if (runtimeFailedRef.current) return;
+    let cancelled = false;
     void prepareRuntimeSync()
       .then(() => {
-        setAgentWarmed(true);
+        if (!cancelled) setAgentWarmed(true);
       })
       .catch((error) => {
-        Message.error(getConversationRuntimeWorkspaceErrorMessage(error, t));
+        if (!cancelled) Message.error(getConversationRuntimeWorkspaceErrorMessage(error, t));
       });
+    return () => {
+      cancelled = true;
+    };
   }, [conversation_id, prepareRuntimeSync, t]);
+
+  const handleRetryStart = useCallback(() => {
+    const retry = teamRuntime?.onRetryStart;
+    if (!retry) return;
+    const state = retryStartStateRef.current;
+    const now = Date.now();
+    // Debounce repeated clicks: retry-start is an explicit single attach, not a
+    // loop driver.
+    if (state.inFlight || now - state.lastAttemptAt < 1000) return;
+    state.inFlight = true;
+    state.lastAttemptAt = now;
+    void Promise.resolve(retry()).finally(() => {
+      state.inFlight = false;
+    });
+  }, [teamRuntime?.onRetryStart]);
 
   const { commands: slash_commands, loading: slashCommandsLoading } = useSlashCommandCatalog(conversation_id, {
     conversation_type: 'aionrs',
-    agentStatus: agentWarmed ? 'active' : null,
-    prepareRuntime: teamPermission ? prepareRuntimeSync : undefined,
+    agentStatus: isTeamRuntimeFailed ? null : agentWarmed ? 'active' : null,
+    prepareRuntime: teamPermission && !isTeamRuntimeFailed ? prepareRuntimeSync : undefined,
   });
 
   const { setSendBoxHandler } = usePreviewContext();
@@ -771,7 +806,7 @@ const AionrsSendBox: React.FC<{
         externalElapsedSource={Boolean(teamRuntime) || turnStartedAtMs != null}
         startedAtMs={teamRuntime ? (teamRuntime.startedAtMs ?? null) : turnStartedAtMs}
         onStop={effectiveHandleStop}
-        onRetryStart={teamRuntime?.onRetryStart ? () => void teamRuntime.onRetryStart?.() : undefined}
+        onRetryStart={teamRuntime?.onRetryStart ? handleRetryStart : undefined}
       />
       <CrossSessionDisabledBanner />
       <SendBox

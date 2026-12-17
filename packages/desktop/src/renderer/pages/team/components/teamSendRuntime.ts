@@ -18,6 +18,12 @@ export type TeamSendBoxRuntime = {
    * per-member attach retry (NOT warmupSession/ensure_session).
    */
   onRetryStart?: () => Promise<void>;
+  /**
+   * True when this slot's runtime attach failed (`blocked_reason === 'runtime_failed'`).
+   * Send boxes use it to suppress automatic warmup/attach; only the explicit
+   * retry-start button may retry.
+   */
+  runtimeFailed?: boolean;
   /** True when this slot is the team's active/selected tab; drives sendbox focus. */
   isActive?: boolean;
   /** Called when this slot's sendbox gains focus, to sync tab selection. */
@@ -211,6 +217,7 @@ export const buildTeamSendRuntime = ({
   const loading = sessionStopped ? false : !fatalBlock && !residualWork && isTeamWorkProcessing(work);
   return {
     loading,
+    runtimeFailed: Boolean(!sessionStopped && work?.blocked_reason === 'runtime_failed'),
     // Residual state from a superseded run is not worth showing: the queued
     // hint and the elapsed clock would describe a turn that already ended.
     queuedCount: residualWork && !sessionStopped ? 0 : queuedCount,

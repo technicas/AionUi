@@ -37,6 +37,10 @@ export const TeamPermissionProvider: React.FC<{
   runtimeStartingConversationIds,
 }) => {
   const warmupPromiseRef = useRef<Promise<void> | null>(null);
+  // BUG-158: read the latest starting set through a ref so set changes from
+  // slotWork broadcasts never rebuild `configOptionsPort` / the context value.
+  const runtimeStartingConversationIdsRef = useRef(runtimeStartingConversationIds);
+  runtimeStartingConversationIdsRef.current = runtimeStartingConversationIds;
 
   const propagateMode = useCallback(
     (mode: string) => {
@@ -72,11 +76,15 @@ export const TeamPermissionProvider: React.FC<{
           ipcBridge.team.getConfigOptions.invoke({ team_id: targetTeamId, conversation_id }),
         setConfigOption: (conversation_id, option_id, value) =>
           ipcBridge.team.setConfigOption.invoke({ team_id, conversation_id, option_id, value }),
-        isConfigOptionBlocked: (conversation_id, _option_id, category) =>
-          runtimeStartingConversationIds.has(conversation_id) ||
-          (conversation_id === leaderConversationId && category === 'mode' && runtimeStartingConversationIds.size > 0),
+        isConfigOptionBlocked: (conversation_id, _option_id, category) => {
+          const starting = runtimeStartingConversationIdsRef.current;
+          return (
+            starting.has(conversation_id) ||
+            (conversation_id === leaderConversationId && category === 'mode' && starting.size > 0)
+          );
+        },
       }),
-    [leaderConversationId, runtimeStartingConversationIds, team_id, warmupSession]
+    [leaderConversationId, team_id, warmupSession]
   );
 
   const value = useMemo<TeamPermissionContextValue>(

@@ -81,6 +81,31 @@ const debugTeamChildTurnEvent = (source: string, event: ITeamChildTurnEvent) => 
   });
 };
 
+/**
+ * BUG-158: compare every field of a slot work snapshot so duplicate or
+ * unchanged `team.slotWorkChanged` broadcasts do not allocate a new object /
+ * state reference (which used to cascade into TeamPage Set + context identity
+ * churn and a warmup/attach retry loop).
+ */
+export const isSameTeamSlotWork = (a: ITeamSlotWork | undefined, b: ITeamSlotWork | undefined): boolean => {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.slot_id === b.slot_id &&
+    a.role === b.role &&
+    a.state === b.state &&
+    a.queued_foreground_count === b.queued_foreground_count &&
+    a.queued_background_count === b.queued_background_count &&
+    a.active_turn_id === b.active_turn_id &&
+    a.active_turn_started_at_ms === b.active_turn_started_at_ms &&
+    a.active_turn_elapsed_ms === b.active_turn_elapsed_ms &&
+    a.active_turn_slow === b.active_turn_slow &&
+    a.active_turn_slow_threshold_ms === b.active_turn_slow_threshold_ms &&
+    a.blocked_reason === b.blocked_reason &&
+    a.team_run_id === b.team_run_id
+  );
+};
+
 const indexSlotWork = (slotWork?: ITeamSlotWork[] | null): Record<string, ITeamSlotWork | undefined> => {
   const indexed: Record<string, ITeamSlotWork | undefined> = {};
   for (const work of slotWork ?? []) {
@@ -263,13 +288,18 @@ export const useTeamRunView = (team_id: string, options?: UseTeamRunViewOptions)
     (event: ITeamSlotWorkChangedEvent) => {
       if (event.team_id !== team_id) return;
       liveEventVersion.current += 1;
-      setState((prev) => ({
-        ...prev,
-        slotWorkBySlot: {
-          ...prev.slotWorkBySlot,
-          [event.slot_work.slot_id]: event.slot_work,
-        },
-      }));
+      setState((prev) => {
+        if (isSameTeamSlotWork(prev.slotWorkBySlot[event.slot_work.slot_id], event.slot_work)) {
+          return prev;
+        }
+        return {
+          ...prev,
+          slotWorkBySlot: {
+            ...prev.slotWorkBySlot,
+            [event.slot_work.slot_id]: event.slot_work,
+          },
+        };
+      });
     },
     [team_id]
   );

@@ -101,5 +101,9 @@ async function resolveGeminiDefaultModel(): Promise<string> {
 }
 
 async function resolveAionrsDefaultModel(): Promise<string> {
-  return 'default';
+  // BUG-158: leave the model empty so backend provisioning resolves the real
+  // default via `default_model_for_backend("aionrs")`. The 'default' literal is
+  // not a provider model id and previously persisted provider_id='aionrs' →
+  // `Provider 'aionrs' not found` on every attach.
+  return '';
 }
