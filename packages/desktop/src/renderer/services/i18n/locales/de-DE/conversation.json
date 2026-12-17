@@ -912,7 +912,6 @@
     "copied": "Kopiert",
     "showRaw": "Original anzeigen",
     "expandAll": "Alle anzeigen",
-    "command": "Befehl",
     "toolGroupDesc": "{{count}} Tool-Aufrufe"
   }
 }

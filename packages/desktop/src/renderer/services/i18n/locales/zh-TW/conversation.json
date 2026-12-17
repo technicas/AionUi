@@ -913,7 +913,6 @@
     "copied": "已複製",
     "showRaw": "查看原文",
     "expandAll": "展開全部",
-    "command": "命令",
     "toolGroupDesc": "{{count}} 項工具呼叫"
   }
 }

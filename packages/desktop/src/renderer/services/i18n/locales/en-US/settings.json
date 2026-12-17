@@ -1451,10 +1451,5 @@
   "sessionDisplayModeDesc": "Classic keeps the existing thinking cards, tool steps and plans. Activity summary shows a unified activity header and expandable step list. Switching takes effect immediately and is remembered.",
   "sessionDisplayModeClassic": "Classic (default)",
   "sessionDisplayModeActivity": "Activity summary",
-  "sessionDisplayModeActivityDesc": "Uses a unified activity header and an expandable step list, making the process cleaner and results stand out. Best for most users.",
-  "sessionDisplayModeClassicDesc": "Keeps the existing thinking cards, tool step cards and plans. The interface is identical to the previous version. Users used to the old interface can keep using it.",
-  "sessionDisplayModeRecommended": "Recommended",
-  "sessionDisplayModeDefault": "Default",
-  "sessionDisplayModeUnavailable": "Activity summary is currently disabled by a global switch.",
-  "sessionDisplayModeFooter": "Switching takes effect immediately and is remembered. Activity summary only affects turns rendered afterwards; classic mode keeps the interface identical to the previous version."
+  "sessionDisplayModeUnavailable": "Activity summary is currently disabled by a global switch."
 }

@@ -1436,10 +1436,5 @@
   "sessionDisplayModeDesc": "Klasik, mevcut düşünme kartlarını, araç adımlarını ve planları korur. Etkinlik özeti birleşik bir etkinlik başlığı ve genişletilebilir adım listesi gösterir. Geçiş hemen etkili olur ve hatırlanır.",
   "sessionDisplayModeClassic": "Klasik (varsayılan)",
   "sessionDisplayModeActivity": "Etkinlik özeti",
-  "sessionDisplayModeActivityDesc": "Birleşik bir etkinlik başlığı ve genişletilebilir adım listesi kullanır; süreç daha temiz, sonuçlar daha belirgindir. Çoğu kullanıcı için uygundur.",
-  "sessionDisplayModeClassicDesc": "Mevcut düşünme kartlarını, araç adımı kartlarını ve planları korur; arayüz önceki sürümle tamamen aynıdır. Eski arayüze alışkın kullanıcılar kullanmaya devam edebilir.",
-  "sessionDisplayModeRecommended": "Önerilen",
-  "sessionDisplayModeDefault": "Varsayılan",
-  "sessionDisplayModeUnavailable": "Etkinlik özeti şu anda genel bir anahtar tarafından devre dışı bırakılmış.",
-  "sessionDisplayModeFooter": "Geçiş hemen etkili olur ve hatırlanır. Etkinlik özeti yalnızca sonradan işlenen turları etkiler; klasik modda arayüz önceki sürümle tamamen aynıdır."
+  "sessionDisplayModeUnavailable": "Etkinlik özeti şu anda genel bir anahtar tarafından devre dışı bırakılmış."
 }

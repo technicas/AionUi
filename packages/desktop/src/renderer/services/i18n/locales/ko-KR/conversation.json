@@ -911,7 +911,6 @@
     "copied": "복사됨",
     "showRaw": "원본 보기",
     "expandAll": "모두 펼치기",
-    "command": "명령",
     "toolGroupDesc": "도구 호출 {{count}}개"
   }
 }

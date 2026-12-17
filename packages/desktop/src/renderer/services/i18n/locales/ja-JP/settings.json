@@ -1438,10 +1438,5 @@
   "sessionDisplayModeDesc": "クラシックは既存の思考カード、ツールステップ、計画を保持します。アクティビティ概要は統一されたアクティビティヘッダーと展開可能なステップリストを表示します。切り替えは即時反映され、記憶されます。",
   "sessionDisplayModeClassic": "クラシック（デフォルト）",
   "sessionDisplayModeActivity": "アクティビティ概要",
-  "sessionDisplayModeActivityDesc": "統一されたアクティビティヘッダーと展開可能なステップ一覧を使用し、進行状況がわかりやすく結果が際立ちます。ほとんどのユーザーに適しています。",
-  "sessionDisplayModeClassicDesc": "既存の思考カード、ツールステップカード、プランをそのまま表示します。表示は従来版と同じです。従来の画面に慣れたユーザーはそのまま使えます。",
-  "sessionDisplayModeRecommended": "おすすめ",
-  "sessionDisplayModeDefault": "デフォルト",
-  "sessionDisplayModeUnavailable": "アクティビティサマリーは現在グローバルスイッチで無効になっています。",
-  "sessionDisplayModeFooter": "切り替えは即座に反映され、記憶されます。アクティビティサマリーは今後描画されるターンにのみ影響します。クラシックモードでは表示は従来版と同じです。"
+  "sessionDisplayModeUnavailable": "アクティビティサマリーは現在グローバルスイッチで無効になっています。"
 }

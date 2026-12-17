@@ -43,7 +43,7 @@ import DevSettings from './DevSettings';
 import BrowserDataSection from './BrowserDataSection';
 import DirInputItem from './DirInputItem';
 import PreferenceRow from './PreferenceRow';
-import SessionDisplayModeCards from './SessionDisplayModeCards';
+import SessionDisplayModeSelect from './SessionDisplayModeSelect';
 import VoiceInputSection from './VoiceInputSection';
 
 /**
@@ -512,7 +512,7 @@ const SystemModalContent: React.FC = () => {
       label: t('settings.sessionDisplayMode'),
       description: t('settings.sessionDisplayModeDesc'),
       component: (
-        <SessionDisplayModeCards
+        <SessionDisplayModeSelect
           value={resolveSessionDisplayMode(sessionDisplayMode)}
           onChange={(mode) => setSessionDisplayMode(normalizeSessionDisplayMode(mode))}
           activityDisabled={isTurnActivityKillSwitchDisabled()}
@@ -587,21 +587,11 @@ const SystemModalContent: React.FC = () => {
         <div className='space-y-16px'>
           <div className='px-[12px] md:px-[32px] py-16px bg-2 rd-16px space-y-12px'>
             <div className='w-full flex flex-col divide-y divide-border-2'>
-              {preferenceItems.map((item) =>
-                item.key === 'sessionDisplayMode' ? (
-                  <div key={item.key} className='py-12px flex flex-col gap-8px'>
-                    <div>
-                      <div className='text-14px text-2'>{item.label}</div>
-                      {item.description && <div className='text-12px text-t-tertiary mt-4px'>{item.description}</div>}
-                    </div>
-                    <div className='min-w-0'>{item.component}</div>
-                  </div>
-                ) : (
-                  <PreferenceRow key={item.key} label={item.label} description={item.description}>
-                    {item.component}
-                  </PreferenceRow>
-                )
-              )}
+              {preferenceItems.map((item) => (
+                <PreferenceRow key={item.key} label={item.label} description={item.description}>
+                  {item.component}
+                </PreferenceRow>
+              ))}
             </div>
             {/* Notification settings with collapsible sub-options */}
             <Collapse

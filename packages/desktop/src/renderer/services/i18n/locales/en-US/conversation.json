@@ -918,7 +918,6 @@
     "copied": "Copied",
     "showRaw": "Show raw",
     "expandAll": "Show all",
-    "command": "Command",
     "toolGroupDesc": "{{count}} tool calls"
   }
 }

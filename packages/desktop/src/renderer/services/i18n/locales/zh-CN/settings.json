@@ -1452,10 +1452,5 @@
   "sessionDisplayModeDesc": "经典模式保持现有的思考卡、工具步骤卡与计划块；活动摘要模式使用统一活动头和可展开分步列表。切换立即生效并会被记住。",
   "sessionDisplayModeClassic": "经典（默认）",
   "sessionDisplayModeActivity": "活动摘要",
-  "sessionDisplayModeActivityDesc": "使用统一活动头和可展开分步列表，过程更清爽、结果更突出。适合大多数用户。",
-  "sessionDisplayModeClassicDesc": "保持现有的思考卡、工具步骤卡与计划块，界面与旧版完全一致。习惯旧界面的用户可继续使用。",
-  "sessionDisplayModeRecommended": "推荐",
-  "sessionDisplayModeDefault": "默认",
-  "sessionDisplayModeUnavailable": "活动摘要当前被全局开关禁用。",
-  "sessionDisplayModeFooter": "切换立即生效并会被记住。活动摘要只影响之后渲染的回合；经典模式下界面与旧版完全一致。"
+  "sessionDisplayModeUnavailable": "活动摘要当前被全局开关禁用。"
 }

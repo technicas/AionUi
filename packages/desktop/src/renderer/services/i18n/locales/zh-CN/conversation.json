@@ -918,7 +918,6 @@
     "copied": "已复制",
     "showRaw": "查看原文",
     "expandAll": "展开全部",
-    "command": "命令",
     "toolGroupDesc": "{{count}} 项工具调用"
   }
 }

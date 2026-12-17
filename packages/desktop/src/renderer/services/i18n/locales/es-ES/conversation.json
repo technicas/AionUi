@@ -912,7 +912,6 @@
     "copied": "Copiado",
     "showRaw": "Ver original",
     "expandAll": "Mostrar todo",
-    "command": "Comando",
     "toolGroupDesc": "{{count}} llamadas de herramienta"
   }
 }

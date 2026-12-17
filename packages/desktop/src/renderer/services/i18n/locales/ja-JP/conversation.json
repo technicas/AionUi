@@ -911,7 +911,6 @@
     "copied": "コピーしました",
     "showRaw": "原文を表示",
     "expandAll": "すべて表示",
-    "command": "コマンド",
     "toolGroupDesc": "{{count}} 件のツール呼び出し"
   }
 }

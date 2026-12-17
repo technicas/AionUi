@@ -1439,10 +1439,5 @@
   "sessionDisplayModeDesc": "O clássico mantém os cartões de raciocínio, etapas de ferramentas e planos existentes. O resumo de atividade mostra um cabeçalho de atividade unificado e uma lista de etapas expansível. A troca tem efeito imediato e é lembrada.",
   "sessionDisplayModeClassic": "Clássico (padrão)",
   "sessionDisplayModeActivity": "Resumo de atividade",
-  "sessionDisplayModeActivityDesc": "Usa um cabeçalho de atividade unificado e uma lista de etapas expansível; o processo fica mais limpo e os resultados se destacam. Indicado para a maioria dos usuários.",
-  "sessionDisplayModeClassicDesc": "Mantém os cartões de raciocínio, de etapas de ferramenta e os planos atuais; a interface é idêntica à versão anterior. Quem está acostumado com a interface antiga pode continuar usando.",
-  "sessionDisplayModeRecommended": "Recomendado",
-  "sessionDisplayModeDefault": "Padrão",
-  "sessionDisplayModeUnavailable": "O resumo de atividade está atualmente desativado por um interruptor global.",
-  "sessionDisplayModeFooter": "A troca entra em vigor imediatamente e é lembrada. O resumo de atividade afeta apenas turnos renderizados depois; o modo clássico mantém a interface idêntica à versão anterior."
+  "sessionDisplayModeUnavailable": "O resumo de atividade está atualmente desativado por um interruptor global."
 }

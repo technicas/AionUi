@@ -1436,10 +1436,5 @@
   "sessionDisplayModeDesc": "Klassisch behält die vorhandenen Denk-Karten, Tool-Schritte und Pläne bei. Die Aktivitätsübersicht zeigt eine einheitliche Aktivitätskopfzeile und eine erweiterbare Schrittliste. Die Umschaltung wirkt sofort und wird gespeichert.",
   "sessionDisplayModeClassic": "Klassisch (Standard)",
   "sessionDisplayModeActivity": "Aktivitätsübersicht",
-  "sessionDisplayModeActivityDesc": "Verwendet einen einheitlichen Aktivitätskopf und eine aufklappbare Schrittliste – der Ablauf ist übersichtlicher und Ergebnisse treten hervor. Für die meisten Benutzer geeignet.",
-  "sessionDisplayModeClassicDesc": "Behält die vorhandenen Denk-, Werkzeugschritt- und Plan-Karten bei; die Oberfläche entspricht exakt der vorherigen Version. Wer die alte Oberfläche gewohnt ist, kann sie weiter nutzen.",
-  "sessionDisplayModeRecommended": "Empfohlen",
-  "sessionDisplayModeDefault": "Standard",
-  "sessionDisplayModeUnavailable": "Die Aktivitätszusammenfassung ist derzeit durch einen globalen Schalter deaktiviert.",
-  "sessionDisplayModeFooter": "Die Umstellung wirkt sofort und wird gespeichert. Die Aktivitätszusammenfassung betrifft nur danach gerenderte Züge; im klassischen Modus bleibt die Oberfläche wie in der vorherigen Version."
+  "sessionDisplayModeUnavailable": "Die Aktivitätszusammenfassung ist derzeit durch einen globalen Schalter deaktiviert."
 }
