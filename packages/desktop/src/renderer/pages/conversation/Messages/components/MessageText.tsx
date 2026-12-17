@@ -61,6 +61,9 @@ export const formatMessageTime = (timestamp: number): string => {
 import MessageCronBadge from './MessageCronBadge';
 import { resolveAgentLogo, useAgentLogos } from '@/renderer/utils/model/agentLogo';
 import TeammateMessageAvatar from './TeammateMessageAvatar';
+import TeammateFoldRow from './TeammateFoldRow';
+import teammateFoldStyles from './TeammateFold.module.css';
+import { buildTeammateExcerpt, isCollapsibleTeammateMessage, teammateFoldBodyId } from '../utils/teammateFold';
 import { useTeammateColor } from '@/renderer/pages/team/identity/TeamIdentityContext';
 
 const CODE_STYLE = { marginTop: 4, marginBlock: 4 };
@@ -110,7 +113,18 @@ const MessageText: React.FC<{
   /** All text segments of this message's turn, in order — the copy button
    * copies the whole reply, not just the segment it happens to sit on. */
   turnTexts?: string[];
-}> = ({ message, showCopyRow = true, isLastMessage = false, hasForkAnchor = false, turnTexts }) => {
+  /** Controlled expansion for foldable teammate messages (state lives in MessageList). */
+  foldOpen?: boolean;
+  onFoldToggle?: (id: string) => void;
+}> = ({
+  message,
+  showCopyRow = true,
+  isLastMessage = false,
+  hasForkAnchor = false,
+  turnTexts,
+  foldOpen,
+  onFoldToggle,
+}) => {
   const logos = useAgentLogos();
   const isUserMessage = message.position === 'right';
   // Filter think tags from content before rendering
@@ -141,6 +155,7 @@ const MessageText: React.FC<{
 
   const { t } = useTranslation();
   const [showCopyAlert, setShowCopyAlert] = useState(false);
+  const [internalFoldOpen, setInternalFoldOpen] = useState(false);
   // Delivered-but-not-yet-consumed marker for messages sent mid-turn to a
   // supporting backend (claude/codex). The message already reached the
   // server (it's rendered); this only answers "has the agent picked it up
@@ -206,6 +221,22 @@ const MessageText: React.FC<{
     : visibleText;
   const { data, json } = useFormatContent(renderedText);
   const shouldRenderPlainText = isUserMessage || Boolean(contextResetNotice);
+  const foldableTeammate = useMemo(
+    () => isTeammateMessage && isCollapsibleTeammateMessage(message, conversationContext?.workspace),
+    [isTeammateMessage, message, conversationContext?.workspace]
+  );
+  const foldExcerpt = useMemo(
+    () => (foldableTeammate ? buildTeammateExcerpt(renderedText) : ''),
+    [foldableTeammate, renderedText]
+  );
+  const foldExpanded = foldOpen ?? internalFoldOpen;
+  const handleFoldToggle = () => {
+    if (foldOpen !== undefined) {
+      onFoldToggle?.(message.id);
+    } else {
+      setInternalFoldOpen((value) => !value);
+    }
+  };
   const forkConversation = useForkConversation(conversationContext?.conversation_id);
   const layout = useLayoutContext();
   const isMobile = layout?.isMobile ?? false;
@@ -271,12 +302,40 @@ const MessageText: React.FC<{
   const fallbackBackendLogo = senderAgentType ? resolveAgentLogo(logos, { backend: senderAgentType }) : null;
   // 团队 teammate 消息：按发送者会话取身份色，做气泡左色条 + 彩色发送者名；非团队场景为 undefined。
   const teammateColor = useTeammateColor(isTeammateMessage ? senderConversationId : undefined);
+  const messageBody = shouldRenderPlainText ? (
+    <div className='whitespace-pre-wrap [overflow-wrap:anywhere]' data-testid='message-text-content'>
+      {renderedText}
+    </div>
+  ) : json ? (
+    <CollapsibleContent maxHeight={200} defaultCollapsed={true}>
+      <div data-testid='message-text-content'>
+        <MarkdownView
+          codeStyle={CODE_STYLE}
+          onLocalFileLink={handleLocalFileLink}
+        >{`\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\``}</MarkdownView>
+      </div>
+    </CollapsibleContent>
+  ) : (
+    <div data-testid='message-text-content'>
+      <MarkdownView
+        codeStyle={CODE_STYLE}
+        onLocalFileLink={handleLocalFileLink}
+        workspace={conversationContext?.workspace}
+      >
+        {data}
+      </MarkdownView>
+    </div>
+  );
 
   return (
     <>
-      <div className={classNames('min-w-0 flex flex-col group', isUserMessage ? 'items-end' : 'items-start')}>
+      <div
+        className={classNames('min-w-0 flex flex-col group', isUserMessage ? 'items-end' : 'items-start', {
+          'w-full': foldableTeammate,
+        })}
+      >
         {cronMeta && <MessageCronBadge meta={cronMeta} />}
-        {isTeammateMessage && displaySenderName && (
+        {isTeammateMessage && displaySenderName && !foldableTeammate && (
           <div className='flex items-center gap-6px mb-4px'>
             <TeammateMessageAvatar
               senderName={displaySenderName}
@@ -284,8 +343,12 @@ const MessageText: React.FC<{
               backendLogo={fallbackBackendLogo}
             />
             <span
-              className='text-12px'
-              style={teammateColor ? { color: teammateColor } : { color: 'var(--text-secondary)' }}
+              className={teammateColor ? teammateFoldStyles.tfLegacyName : 'text-12px'}
+              style={
+                teammateColor
+                  ? ({ '--tf-identity': teammateColor } as React.CSSProperties)
+                  : { color: 'var(--text-secondary)' }
+              }
             >
               {displaySenderName}
             </span>
@@ -345,49 +408,41 @@ const MessageText: React.FC<{
             )}
           </div>
         )}
-        <div
-          className={classNames('min-w-0 [&>p:first-child]:mt-0px [&>p:last-child]:mb-0px', {
-            'bg-aou-2 p-6px md:p-8px': isUserMessage || cronMeta,
-            'bg-3 p-6px md:p-8px': isTeammateMessage,
-            'w-full': !(isUserMessage || cronMeta || isTeammateMessage),
-          })}
-          style={{
-            ...(isUserMessage || cronMeta
-              ? { borderRadius: '8px 0 8px 8px', color: 'var(--text-primary)' }
-              : isTeammateMessage
-                ? {
-                    borderRadius: '0 8px 8px 8px',
-                    ...(teammateColor ? { borderLeft: `3px solid ${teammateColor}` } : {}),
-                  }
-                : undefined),
-          }}
-        >
-          {/* JSON 内容使用折叠组件 Use CollapsibleContent for JSON content */}
-          {shouldRenderPlainText ? (
-            <div className='whitespace-pre-wrap [overflow-wrap:anywhere]' data-testid='message-text-content'>
-              {renderedText}
-            </div>
-          ) : json ? (
-            <CollapsibleContent maxHeight={200} defaultCollapsed={true}>
-              <div data-testid='message-text-content'>
-                <MarkdownView
-                  codeStyle={CODE_STYLE}
-                  onLocalFileLink={handleLocalFileLink}
-                >{`\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\``}</MarkdownView>
-              </div>
-            </CollapsibleContent>
-          ) : (
-            <div data-testid='message-text-content'>
-              <MarkdownView
-                codeStyle={CODE_STYLE}
-                onLocalFileLink={handleLocalFileLink}
-                workspace={conversationContext?.workspace}
-              >
-                {data}
-              </MarkdownView>
-            </div>
-          )}
-        </div>
+        {foldableTeammate ? (
+          <TeammateFoldRow
+            bodyId={teammateFoldBodyId(message.id)}
+            senderName={displaySenderName ?? ''}
+            senderConversationId={senderConversationId}
+            backendLogo={fallbackBackendLogo}
+            identityColor={teammateColor}
+            excerpt={foldExcerpt}
+            timeText={message.created_at ? formatMessageTime(message.created_at) : undefined}
+            expanded={foldExpanded}
+            onToggle={handleFoldToggle}
+          >
+            {messageBody}
+          </TeammateFoldRow>
+        ) : (
+          <div
+            className={classNames('min-w-0 [&>p:first-child]:mt-0px [&>p:last-child]:mb-0px', {
+              'bg-aou-2 p-6px md:p-8px': isUserMessage || cronMeta,
+              'bg-3 p-6px md:p-8px': isTeammateMessage,
+              'w-full': !(isUserMessage || cronMeta || isTeammateMessage),
+            })}
+            style={{
+              ...(isUserMessage || cronMeta
+                ? { borderRadius: '8px 0 8px 8px', color: 'var(--text-primary)' }
+                : isTeammateMessage
+                  ? {
+                      borderRadius: '0 8px 8px 8px',
+                      ...(teammateColor ? { borderLeft: `3px solid ${teammateColor}` } : {}),
+                    }
+                  : undefined),
+            }}
+          >
+            {messageBody}
+          </div>
+        )}
         {isPendingDelivery && (
           <div className='text-12px text-t-secondary mt-4px select-none' data-testid='message-status-badge'>
             {t('messages.delivery.pending', { defaultValue: 'Unread' })}

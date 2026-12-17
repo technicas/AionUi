@@ -51,6 +51,8 @@ import MessageToolGroupSummary from './components/MessageToolGroupSummary';
 import MessageCronTrigger from './components/MessageCronTrigger';
 import MessageSkillSuggest from './components/MessageSkillSuggest';
 import MessageText from './components/MessageText';
+import TeammateFoldToolbar from './components/TeammateFoldToolbar';
+import { collectFoldableTeammateIds, teammateFoldBodyId, type TeammateFoldCandidate } from './utils/teammateFold';
 import MessageThinking from './components/MessageThinking';
 import type { WriteFileResult } from './types';
 import { useAutoScroll } from './useAutoScroll';
@@ -248,6 +250,8 @@ const MessageItem: React.FC<{
   isLastMessage?: boolean;
   hasForkAnchor?: boolean;
   turnTexts?: string[];
+  foldOpen?: boolean;
+  onFoldToggle?: (id: string) => void;
 }> = React.memo(
   HOC((props) => {
     const { message, highlighted, rowWidthClass } = props as {
@@ -282,6 +286,8 @@ const MessageItem: React.FC<{
       isLastMessage,
       hasForkAnchor,
       turnTexts,
+      foldOpen,
+      onFoldToggle,
     }: {
       message: TMessage;
       highlighted?: boolean;
@@ -290,6 +296,8 @@ const MessageItem: React.FC<{
       isLastMessage?: boolean;
       hasForkAnchor?: boolean;
       turnTexts?: string[];
+      foldOpen?: boolean;
+      onFoldToggle?: (id: string) => void;
     }) => {
       const { t } = useTranslation();
       switch (message.type) {
@@ -301,6 +309,8 @@ const MessageItem: React.FC<{
               isLastMessage={isLastMessage}
               hasForkAnchor={hasForkAnchor}
               turnTexts={turnTexts}
+              foldOpen={foldOpen}
+              onFoldToggle={onFoldToggle}
             ></MessageText>
           );
         case 'tips':
@@ -346,6 +356,8 @@ const MessageItem: React.FC<{
     prev.showCopyRow === next.showCopyRow &&
     prev.isLastMessage === next.isLastMessage &&
     prev.hasForkAnchor === next.hasForkAnchor &&
+    prev.foldOpen === next.foldOpen &&
+    prev.onFoldToggle === next.onFoldToggle &&
     // Compare by content: the map is rebuilt per render, so reference equality
     // would defeat the memo for the one row that carries the copy button.
     (prev.turnTexts === next.turnTexts ||
@@ -628,6 +640,38 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
     // turn starts → Lead detailed prompt steered while running).
     return normalizeTimelineSenderGroups(groupedItems);
   }, [activityMode, artifacts, list, turnActivityMap]);
+
+  // REQ-039: teammate replies fold to a single line by default; expansion is
+  // remembered by message id across re-renders/resyncs. Bulk expand/collapse
+  // applies only to these foldable rows.
+  const workspace = conversationContext?.workspace;
+  const [openTeammateIds, setOpenTeammateIds] = useState<Record<string, boolean>>({});
+  const toggleTeammateFold = useCallback((id: string) => {
+    setOpenTeammateIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }, []);
+  const foldableTeammateIds = useMemo(
+    () => collectFoldableTeammateIds(processedList as unknown as TeammateFoldCandidate[], workspace),
+    [processedList, workspace]
+  );
+  const setAllTeammateFold = useCallback(
+    (open: boolean) => {
+      setOpenTeammateIds((prev) => {
+        const next = { ...prev };
+        for (const id of foldableTeammateIds) next[id] = open;
+        return next;
+      });
+    },
+    [foldableTeammateIds]
+  );
+  const foldAllOpen = foldableTeammateIds.length > 0 && foldableTeammateIds.every((id) => openTeammateIds[id] === true);
+  const firstFoldableIndex = useMemo(() => {
+    if (foldableTeammateIds.length < 2) return -1;
+    return processedList.findIndex(
+      (item) =>
+        collectFoldableTeammateIds([item] as unknown as TeammateFoldCandidate[], workspace)[0] ===
+        foldableTeammateIds[0]
+    );
+  }, [foldableTeammateIds, processedList, workspace]);
 
   // An AI reply can be split into several messages (thinking / multiple text /
   // tool blocks). The hover copy + timestamp row should appear once per turn,
@@ -942,6 +986,8 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
         isLastMessage={message.id === lastMessageId}
         hasForkAnchor={forkAnchoredIds.has(message.id)}
         turnTexts={aiTurnTextsById.get(message.id)}
+        foldOpen={message.type === 'text' ? openTeammateIds[message.id] === true : undefined}
+        onFoldToggle={message.type === 'text' ? toggleTeammateFold : undefined}
       ></MessageItem>
     );
   };
@@ -984,6 +1030,15 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
                   <div className='h-10px' />
                   {processedList.map((item, index) => (
                     <React.Fragment key={getProcessedItemAnchorId(item) || index}>
+                      {index === firstFoldableIndex && foldableTeammateIds.length >= 2 && (
+                        <div className={`${rowWidthClass} min-w-0 message-item px-8px m-t-10px`}>
+                          <TeammateFoldToolbar
+                            bodyIds={foldableTeammateIds.map(teammateFoldBodyId)}
+                            allOpen={foldAllOpen}
+                            onToggleAll={setAllTeammateFold}
+                          />
+                        </div>
+                      )}
                       {renderItem(index, item)}
                     </React.Fragment>
                   ))}
