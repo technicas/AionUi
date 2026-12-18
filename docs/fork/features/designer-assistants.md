@@ -59,7 +59,7 @@
 3. **XIAS 精简范围**：未带 `design-systems/`（约 28MB）与 `examples/`、`tests/`、`evals/`；`apply-aesthetic`/`migrate-design-system`/`design-screen` 等引用该库或示例时按 §2 降级。上游 `CLAUDE.md` 含大量规则且引用部分缺失路径，需靠根 `SKILL.md` 与规则入口提醒。
 4. **XIAS 路径与子技能**：AionUi 不提供 26 个独立内置技能，只提供根 `ux-ui-agent-skills` 一个；子技能需由助手按根 `SKILL.md` 索引读取；上游路径变量 `${CLAUDE_SKILL_DIR}` 不保证由 aionrs 自动注入，规则要求执行前显式替换。
 5. **英文为主**：三者技能正文/参考均为英文（`frontend-design`/`hallmark`/XIAS），中文/俄文体验依赖三语规则入口与模型响应语言；未翻译技能正文。
-6. **体积**：三技能合计约 8.28 MB（内置二进制与 `{data_dir}/builtin-skills/` 各增同量级；安装包/二进制增量未测），不包含上游 `design-systems/` 的 28MB。
+6. **体积**：三技能合计 366 文件 8,258,804 B（约 8.26 MB；内置二进制与 `{data_dir}/builtin-skills/` 各增同量级；安装包/二进制增量未测），不包含上游 `design-systems/` 的 28MB。
 7. **许可与再分发**：`frontend-design` 为 Apache-2.0（随包保留 `LICENSE.txt`）；`hallmark`、`ux-ui-agent-skills` 为 MIT（保留 `LICENSE`）；三者 `PROVENANCE.md` 记录来源 commit 与裁剪项。`anthropics/skills` 整仓含多种许可，本仓库仅随包 `frontend-design` 单个技能。
 8. **输出质量未评估**：本轮只做集成交付，未在真机跑摘要模式同题对比；谁更符合用户要求由后续对比测试决定。
 
