@@ -8,6 +8,8 @@ import { ipcBridge } from '@/common';
 import useModeModeList from '@renderer/hooks/agent/useModeModeList';
 import { getProviderLogo } from '@/renderer/utils/model/modelPlatforms';
 import { ProviderLogo } from '@/renderer/components/agent/ThemedLogo';
+import { withContextLimit } from '@/common/utils/providerContextLimit';
+import ProviderContextLimitItem from './ProviderContextLimitItem';
 
 const EditModeModal = ModalHOC<{ data?: IProvider; onChange(data: IProvider): void }>(
   ({ modalProps, modalCtrl, ...props }) => {
@@ -139,12 +141,13 @@ const EditModeModal = ModalHOC<{ data?: IProvider; onChange(data: IProvider): vo
         onOk={async () => {
           try {
             const values = await form.validate();
-            const updatedProvider: IProvider = {
+            const baseProvider: IProvider = {
               ...data,
               ...values,
               // Ensure models is always an array
               models: Array.isArray(values.model) ? values.model : [values.model],
             };
+            const updatedProvider: IProvider = withContextLimit(baseProvider, values.context_limit);
 
             // Add Bedrock configuration if platform is Bedrock
             if (isBedrock) {
@@ -373,6 +376,8 @@ const EditModeModal = ModalHOC<{ data?: IProvider; onChange(data: IProvider): vo
                 options={isFullUrl ? [] : modelListState.data?.models || []}
               />
             </Form.Item>
+
+            <ProviderContextLimitItem existingValue={data?.context_limit} />
           </Form>
         </div>
       </AionModal>

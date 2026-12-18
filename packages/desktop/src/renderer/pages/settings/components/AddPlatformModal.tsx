@@ -8,7 +8,9 @@ import {
 import type { ProtocolDetectionResponse, ProtocolType } from '@/common/utils/protocolDetector';
 import { ipcBridge } from '@/common';
 import { uuid } from '@/common/utils';
+import { withContextLimit } from '@/common/utils/providerContextLimit';
 import { isGoogleApisHost } from '@/common/utils/urlValidation';
+import ProviderContextLimitItem from './ProviderContextLimitItem';
 import ModalHOC from '@/renderer/utils/ui/ModalHOC';
 import { Form, Input, Message, Select, Switch } from '@arco-design/web-react';
 import { Loading, PreviewOpen, Refresh, Search } from '@icon-park/react';
@@ -393,7 +395,7 @@ const AddPlatformModal = ModalHOC<{
           showOpenAiApiMode ? openAiApiMode : 'auto'
         );
 
-        onSubmit(provider);
+        onSubmit(withContextLimit(provider, values.context_limit));
         modalCtrl.close();
       })
       .catch(() => {
@@ -715,6 +717,8 @@ const AddPlatformModal = ModalHOC<{
               options={isFullUrl ? [] : modelListState.data?.models || []}
             />
           </Form.Item>
+
+          <ProviderContextLimitItem />
 
           {/* New API 协议选择 / New API Protocol Selection */}
           {isNewApi && (
