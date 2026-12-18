@@ -1,6 +1,6 @@
 # 内置开源设计助手对比组（frontend-design / hallmark / ux-ui-agent-skills / huashu-design / unslop）
 
-关联：REQ-040（见 [ISSUES.md](../ISSUES.md#req-040)）；选型调研 `D:\doc-center\01-oa-dev\notes\2026-12-18-p5-876-designer-assistant-research.md`（P5-876）；状态：**open（P5-877 已实施 AionCore `4423fc1c` + `5b37cc7a`，本地提交未 push；待真机 MT-142~146 与摘要模式同题对比）**。
+关联：REQ-040（见 [ISSUES.md](../ISSUES.md#req-040)）；选型调研 `D:\doc-center\01-oa-dev\notes\2026-12-18-p5-876-designer-assistant-research.md`（P5-876）；状态：**fixed（P5-877 已实施 AionCore `4423fc1c` + `5b37cc7a`；待真机 MT-142~146 与摘要模式同题对比；`2.2.2-fork.52` 起包含，fork.51 及更早不含）**。
 
 > 事实口径：本文的来源 commit、资产裁剪范围与字节数基于 2026-12-18 从 GitHub（经 Clash 代理 `127.0.0.1:17895`）下载的 pinned tarball 与 `AionCore` 实际落库目录统计；测试结果见 P5-877 报告（doc-center）。未实机验证五助手运行期表现。
 
@@ -80,7 +80,7 @@
 ## 6. 验证与 MT 建议
 
 - 自动验证（P5-877，AionCore `4423fc1c` + `5b37cc7a`）：`cargo test -p aionui-assistant --offline` → 121 passed（含新嵌入清单/规则/头像断言，覆盖 5 个助手）；`cargo test -p aionui-extension --offline` → lib 414 passed + 全部集成测试通过（含新 `builtin_design_assistants` 2：5 个技能 3/166/197/407/19 文件、无 fixtures/tests、省略目录、materialize、`list_available_skills`）；`cargo clippy -p aionui-assistant -p aionui-extension --all-targets --offline -- -D warnings` 通过；`cargo fmt --all -- --check` 与 `git diff --cached --check` 通过。详见 P5-877 报告。
-- 手动验收建议（真机，需含 P5-877 AionCore 提交的新包）：
+- 手动验收 MT-142~146（真机，`2.2.2-fork.52` 起包含；fork.51 及更早不含；需含 P5-877 AionCore 提交的新包）：
   - **MT-142**（`frontend-design`）：添加/选中「前端视觉设计师」→ 发送设计类问题 → 确认技能 `frontend-design` 已物化/注入、回复体现技能审美准则、无脚本报错；确认其他助手不受影响。
   - **MT-143**（`hallmark`）：添加/选中「Hallmark 设计师」→ 做一次组件/应用屏设计请求 → 确认 `hallmark` 技能物化；若有 Node 确认能执行 `sloplint.mjs`（无 Node/Chrome 时按规则降级并明示未跑渲染检查）；确认不自动联网/安装、`TOGETHER_API_KEY` 未设置时不报错。
   - **MT-144**（`ux-ui-agent-skills`）：添加/选中「设计系统工程师（XIAS）」→ 请求组件规范或评审 → 确认根 `SKILL.md` 与子技能可读、路径变量替换说明生效；有 Node 20+/Python 3/Chrome 时跑一条门禁并报告真实结果，缺失时进入 guidance-only 且不编造数值；确认不引用缺失的 `design-systems/`/`examples/`。
