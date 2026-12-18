@@ -1,12 +1,12 @@
 # 自定义 provider 上下文窗口配置（REQ-041）
 
-关联：REQ-041（见 [ISSUES.md](../ISSUES.md#req-041)）；状态：**已实施（P5-883，AionUi 前端本地提交，未 push；待用户预览/真机验收；fork.52 及更早不含；AionCore 侧 aionrs 阈值策略 P5-884 结论待补记）**。
+关联：REQ-041（见 [ISSUES.md](../ISSUES.md#req-041)）；状态：**已实施（P5-883，AionUi 前端本地提交，未 push；P5-884 已补记：AionCore `4644c97c` 大窗口 75% 硬上限阈值策略；待用户预览/真机验收；fork.52 及更早不含）**。
 
 ## 1. 背景与问题
 
 - 现象：自定义 provider（platform=custom「自定义」，如 `ba8eacba` / 模型 `deepseek-flash`）在 DB 中 `context_limit = NULL`；1M 上下文模型仍在约 167,000 tokens 触发 autocompact。
 - 根因（Lead 已核实，只读 AionCore）：
-  - `AionCore/crates/aionui-ai-agent/src/manager/aionrs/compact_window.rs:23` `apply_context_window` 只在 `provider.context_limit > 0` 时把真实窗口传给 aionrs；
+  - `AionCore/crates/aionui-ai-agent/src/manager/aionrs/compact_window.rs` `apply_context_window`（P5-884 后位于 `:38`）只在 `provider.context_limit > 0` 时把真实窗口传给 aionrs；
   - `context_limit` 为 NULL 时 aionrs 用默认 `context_window = 200,000`，autocompact 阈值 `167,000`（= 200000 − 20000 output reserve − 13000 buffer）；
   - 前端 provider 新增/编辑表单没有「上下文窗口」输入项：字段已在 `providerApi.ts:31,52` 与 `storage.ts:539`（`IProvider.context_limit?: number`）存在，但 UI 未暴露。
 - 用户决定：长期修（前端暴露 provider 级 `context_limit` 设置），不做临时改配置。
@@ -36,6 +36,20 @@
 - `crates/aionui-system/src/provider.rs:101` 更新补丁为 `req.context_limit.map(Some)`，仅当请求带非空数值时更新（底层 repository `context_limit: Option<Option<i64>>` 本可清空，但 API 未暴露）；
 - 因此当前版本编辑表单禁止清空已设置的 `context_limit`（校验提示）；如需恢复默认窗口，需要后端后续把更新请求改为可区分「缺省 vs null」或提供清除语义。新建 provider 留空仍为 NULL。
 
+## 5.1 AionCore 阈值策略（P5-884，AionCore `4644c97c`）
+
+- 提交：`4644c97c4e25c2335d6c10ae03267b7900acdfea`（`修复：aionrs 大窗口压缩阈值按 75% 硬上限适配（P5-884）`，`crates/aionui-ai-agent/src/manager/aionrs/compact_window.rs` 1 文件 +105/−2，本地提交未 push，无 AI 签名；Lead 已复核 diff）。
+- 常量：`AUTOCOMPACT_HARD_CAP_PERCENT = 75`（对齐 AionCore `compact_policy::COMPACT_FORCE_PERCENT` 75）。
+- `apply_context_window(compact, provider_context_limit)` 规则（仅 `context_limit > 0` 生效）：
+  1. 设置 `compact.context_window = window`；
+  2. `window <= declared_floor`（`output_reserve + autocompact_buffer`，默认 33k = 20k + 13k）→ `autocompact_threshold_pct = Some(50)`（50% 兜底，避免阈值饱和为 0）；
+  3. 否则若 `autocompact_threshold_pct.is_none()`（未显式配置 aionrs pct）且 `window − reserves > 75% × window`（默认预留下即 `window > 132,000`）→ `autocompact_threshold_pct = Some(75)`；等价触发阈值 `min(window − reserves, 75% × window)`；
+  4. 显式配置的 aionrs `autocompact_threshold_pct` 用户覆盖不被改；
+  5. `context_limit` 为 `NULL` / `≤ 0` 完全不进入该逻辑，aionrs 沿用默认 200,000 窗口 / 167,000 阈值。
+- 实际触发阈值（默认 33k 预留）：1M → `750,000`；500k → `375,000`；200k → `150,000`（原 167,000；显式填 `200000` 也走 75% → 150,000）；121k → `88,000` 不变；边界 132,000 保持预留公式（132,000 − 33,000 = 99,000，与 75% 相等）；133,000 → `99,750`；≤33k 保留 50% 兜底。
+- 测试（AionCore P5-884 报告，AionUi 侧未复跑 AionCore 测试）：`cargo test -p aionui-ai-agent --offline` lib 1144 passed（新增 5 个单测，含阈值 ±1 断言）、clippy/fmt 通过。
+- 限制：AionCore 60% 软咨询未接入 aionrs；真机 1M 阈值行为未验证。
+
 ## 6. 实现落点
 
 | 文件                                                                                         | 改动                                                                                                                                                                                                    |
@@ -51,5 +65,5 @@
 ## 7. 验收与验证
 
 - 单测：`tests/unit/common-config/providerContextLimit.test.ts`（5 用例：解析/校验/`withContextLimit` create/update 语义/清除拦截）、`tests/unit/common-config/providerContextWindow.dom.test.tsx`（6 用例：AddPlatformModal 填 `1000000` 提交 `context_limit: 1000000`、留空省略键、越界 `500` 被控件钳制为 `1000`、EditModeModal 回显 `1000000` 并改值回传、原值空留空省略键、原值 >0 清空被校验拦截）。`bun x vitest run` 相关 4 文件 **35 passed**（含既有 `modelCapabilities`/`modelProviders` 回归）；`bun x tsc --noEmit` exit 0；oxlint 新文件 0 warnings/0 errors（改动文件仅余既有 `catch (error: any)` 告警，未引入）；`bun x oxfmt --check` 通过；`node scripts/check-i18n.js` passed；`bun run i18n:types` 已重建 `i18n-keys.d.ts`。
-- 预览/真机：设置 → 模型 → 自定义 provider → 编辑 → 填 `1000000` → 保存 → 刷新后回显 `1000000`，接口/DB `context_limit = 1000000`；新建 provider 留空保存 → `context_limit` 保持 NULL；重置或非法值被拦截。AionCore 运行时阈值效果由 P5-884 结论补充。
-- 关联：P5-883（AionUi 前端实现）、P5-884（AionCore aionrs 阈值策略评估，结论待补记）、`AionCore/crates/aionui-ai-agent/src/manager/aionrs/compact_window.rs:23`、`providerApi.ts:31,52`、`storage.ts:539`。
+- 预览/真机：设置 → 模型 → 自定义 provider → 编辑 → 填 `1000000` → 保存 → 刷新后回显 `1000000`，接口/DB `context_limit = 1000000`；新建 provider 留空保存 → `context_limit` 保持 NULL；重置或非法值被拦截。AionCore 运行时阈值效果已补记（§5.1，AionCore `4644c97c`）；真机 1M 未验证。
+- 关联：P5-883（AionUi 前端实现）、P5-884（AionCore `4644c97c`，aionrs 大窗口 75% 硬上限阈值策略）、`AionCore/crates/aionui-ai-agent/src/manager/aionrs/compact_window.rs`（`apply_context_window` `:38`）、`providerApi.ts:31,52`、`storage.ts:539`。
