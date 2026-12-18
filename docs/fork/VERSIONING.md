@@ -32,6 +32,8 @@
 4. 出包后把 N、日期、两仓 HEAD、产物 sha256 写入映射表。
 
 > 出包通知格式见 `AGENTS.md` 第 18 条：`update-app.cmd` 必须写成行内代码（或纯文本），不得放进 fenced code block（代码块不参与路径识别，用户点不开）。
+>
+> 出包流程见 `.claude/skills/fork-release/SKILL.md`（逐项检查表 `references/checklist.md`），包内只读校验脚本 `scripts/verify-fork-pack.ps1`。
 
 ## 版本映射表
 

@@ -192,11 +192,12 @@ When opening a PR, fill in the PR body using [.github/pull_request_template.md](
 
 ## Skills Index
 
-| Skill            | Purpose                                                                     | Triggers                                                                                                                    |
-| ---------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| **architecture** | File & directory structure conventions for all process types                | Creating files, adding modules, architectural decisions                                                                     |
-| **i18n**         | Internationalization workflow and standards                                 | Adding or changing user-facing text, modifying `packages/desktop/src/renderer/services/i18n/locales/` or `i18n-config.json` |
-| **testing**      | Testing workflow and quality standards                                      | Writing tests, changing runtime behavior, fixing bugs, or claiming behavior is verified                                     |
-| **bump-version** | Version bump workflow: update package.json, checks, branch, PR, tag release | Bumping version, `/bump-version`                                                                                            |
+| Skill            | Purpose                                                                                                                | Triggers                                                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **architecture** | File & directory structure conventions for all process types                                                           | Creating files, adding modules, architectural decisions                                                                     |
+| **i18n**         | Internationalization workflow and standards                                                                            | Adding or changing user-facing text, modifying `packages/desktop/src/renderer/services/i18n/locales/` or `i18n-config.json` |
+| **testing**      | Testing workflow and quality standards                                                                                 | Writing tests, changing runtime behavior, fixing bugs, or claiming behavior is verified                                     |
+| **bump-version** | Version bump workflow: update package.json, checks, branch, PR, tag release                                            | Bumping version, `/bump-version`                                                                                            |
+| **fork-release** | Fork release workflow (2.2.2-fork.N): placeholder, AionCore bundle, NSIS, verify script, update-app, backfill, archive | 「出包」「出个包」「正式包」, 2.2.2-fork.N release packaging, verify-fork-pack                                              |
 
 > Skills are located in `.claude/skills/` and contain project conventions that apply to **all** agents and contributors.
