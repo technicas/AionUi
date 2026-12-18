@@ -1,6 +1,6 @@
 # 内置开源设计助手对比组（frontend-design / hallmark / ux-ui-agent-skills）
 
-关联：REQ-040（见 [ISSUES.md](../ISSUES.md#req-040)）；选型调研 `D:\doc-center\01-oa-dev\notes\2026-12-18-p5-876-designer-assistant-research.md`（P5-876）；状态：**open / in_progress（P5-877 实施，AionCore 本地提交待回填；待真机 MT-142~144 与摘要模式同题对比）**。
+关联：REQ-040（见 [ISSUES.md](../ISSUES.md#req-040)）；选型调研 `D:\doc-center\01-oa-dev\notes\2026-12-18-p5-876-designer-assistant-research.md`（P5-876）；状态：**open（P5-877 已实施 AionCore `4423fc1c7e3624099fb7742001c5934dbd4b7d28`，本地提交未 push；待真机 MT-142~144 与摘要模式同题对比）**。
 
 > 事实口径：本文的来源 commit、资产裁剪范围与字节数基于 2026-12-18 从 GitHub（经 Clash 代理 `127.0.0.1:17895`）下载的 pinned tarball 与 `AionCore` 实际落库目录统计；测试结果见 P5-877 报告（doc-center）。未实机验证三助手运行期表现。
 
@@ -27,6 +27,7 @@
 | `ux-ui-agent-skills` | `plugin87/ux-ui-agent-skills` @ `d0ee2fa38edea5eba0b3d3a4a43f6b7e9ab923a6`（v3.1.1，2026-11-18）     | MIT（`LICENSE`，Copyright (c) 2026 Thientan Soparat）                    | 仓库多处（`.claude/`、`components/` 等） | 核心 195 文件 1,321,067 B：`.claude/{skills,rules,agents}`、`accessibility/`、`bin/`、`components/`、`content/`、`docs/`、`frameworks/`、`hooks/`、`mcp/`、`reference/`、`scripts/`、`taste/`、`templates/`、`tokens/`、`workflows/` 及根 `CLAUDE.md`/`AGENTS.md`/`README.md`/`CHANGELOG.md`/`LICENSE`/`SECURITY.md`/`CONTEXT.md`/`package.json`/`stats.json`；**排除 `design-systems/`（约 28MB，2,144 个命名设计系统）、`examples/`（5.1MB）、`tests/`、`evals/`、`plugin-evals/`、`.github/`、`.claude-plugin/`、`.claude/settings.json`、`package-lock.json` 等**；+ 本地 `SKILL.md`（6,767 B）与 `PROVENANCE.md` | 197 文件 / 1,329,595 B                    |
 
 - 资产路径：`crates/aionui-app/assets/builtin-skills/{frontend-design,hallmark,ux-ui-agent-skills}/`；各目录均含上游 `SKILL.md` 与许可文件（`LICENSE.txt`/`LICENSE`）及 `PROVENANCE.md`。
+- 仓库规则：`.gitignore` 增加 `!crates/aionui-app/assets/builtin-skills/ux-ui-agent-skills/.claude/`（含 `**`）与 `templates/**/.claude/`（含 `**`）例外——全局 `.claude/` 规则会忽略上游 26 子技能/7 规则/模板；无 `data/` 目录因此无需 data 白名单。
 - XIAS 的 26 个子技能位于 `.claude/skills/<name>/SKILL.md`；上游 WIP 路径依赖 `${CLAUDE_SKILL_DIR}/../../..` 指向套件根，AionUi 内置技能加载器只识别顶层目录的根 `SKILL.md`，因此由本地根 `SKILL.md` 提供总入口、子技能索引与路径映射：`CLAUDE_SKILL_DIR = <KIT_ROOT>/.claude/skills/<name>`（`../../..` 即 `<KIT_ROOT>`）；上游文件字节未改。
 - 省略目录的降级：`apply-aesthetic` 不再使用命名 library system（改用 archetype/项目自身设计系统）；`migrate-design-system` 的 crosswalk 表缺失时按角色/意图推导并标注；子技能引用的 `examples/*` 不存在时自行构建 harness 并说明；不运行缺失的 `tests/`/`evals/`。
 
@@ -64,7 +65,7 @@
 
 ## 6. 验证与 MT 建议
 
-- 自动验证（P5-877 实施）：AionCore `aionui-assistant` 嵌入助手清单/规则断言、`aionui-extension` 嵌入技能资产/materialize/`list_available_skills` 断言，`cargo fmt --check`；详见 P5-877 报告与提交记录。
+- 自动验证（P5-877，AionCore `4423fc1c`）：`cargo test -p aionui-assistant --offline` → 121 passed（含新嵌入清单/规则/头像断言）；`cargo test -p aionui-extension --offline` → lib 414 passed + 全部集成测试通过（含新 `builtin_design_assistants` 2：3/166/197 文件、无 fixtures/tests、materialize、`list_available_skills`）；`cargo clippy -p aionui-assistant -p aionui-extension --all-targets --offline -- -D warnings` 通过；`cargo fmt --all -- --check` 与 `git diff --cached --check` 通过。详见 P5-877 报告。
 - 手动验收建议（真机，需含 P5-877 AionCore 提交的新包）：
   - **MT-142**（`frontend-design`）：添加/选中「前端视觉设计师」→ 发送设计类问题 → 确认技能 `frontend-design` 已物化/注入、回复体现技能审美准则、无脚本报错；确认其他助手不受影响。
   - **MT-143**（`hallmark`）：添加/选中「Hallmark 设计师」→ 做一次组件/应用屏设计请求 → 确认 `hallmark` 技能物化；若有 Node 确认能执行 `sloplint.mjs`（无 Node/Chrome 时按规则降级并明示未跑渲染检查）；确认不自动联网/安装、`TOGETHER_API_KEY` 未设置时不报错。
