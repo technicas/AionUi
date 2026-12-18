@@ -81,6 +81,10 @@
     "confirmContentActive": "This member is working. Remove it anyway? Its current work will be interrupted."
   },
   "setLeader": "Tornar líder",
+  "manageMembers": "Gerenciar membros",
+  "panelManage": "Gerenciar",
+  "panelDone": "Concluir",
+  "memberActions": "Ações de membros",
   "setLeaderBusy": "A equipe está em execução; tente novamente quando estiver ociosa",
   "setLeaderAlreadyLeader": "Este membro já é o líder",
   "setLeaderSuccess": "Líder alterado",

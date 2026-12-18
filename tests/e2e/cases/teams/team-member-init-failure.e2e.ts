@@ -99,8 +99,8 @@ test.describe('Team Member Slot UI', () => {
 
     await page.screenshot({ path: 'tests/e2e/results/team-member-fail-02.png' });
 
-    // [assert] A remove button/icon is accessible for the failed slot
-    await memberTab.hover();
+    // [assert] A remove action is accessible for the failed slot via the member context menu
+    await memberTab.click({ button: 'right' });
     const removeBtn = page.locator(`[data-testid="team-tab-remove-${slotId}"]`);
     await expect(removeBtn).toBeVisible({ timeout: 3_000 });
 

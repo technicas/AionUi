@@ -1,0 +1,370 @@
+/**
+ * @license
+ * Copyright 2025 AionUi (aionui.com)
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* BUG-170 / P5-901: "All members" panel + member context menu (ported to body). */
+.panel {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  max-width: calc(100vw - 16px);
+  max-height: min(58vh, 430px);
+  border: 1px solid var(--border-base);
+  border-radius: 12px;
+  background: var(--bg-1);
+  box-shadow: 0 10px 28px -12px color-mix(in srgb, var(--text-primary) 22%, transparent);
+  color: var(--text-primary);
+  outline: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-block-end: 1px solid var(--border-base);
+  flex: none;
+}
+
+.titleGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.title {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.countBadge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg-2);
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ghostButton {
+  flex: none;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.ghostButton:hover:not(:disabled) {
+  background: var(--bg-2);
+  color: var(--text-primary);
+}
+
+.ghostButton[aria-pressed='true'] {
+  background: var(--bg-2);
+  color: var(--brand);
+}
+
+.ghostButton:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.ghostButton:focus-visible,
+.iconButton:focus-visible,
+.rowMain:focus-visible,
+.rowAction:focus-visible,
+.grip:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.iconButton {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.iconButton:hover {
+  background: var(--bg-2);
+  color: var(--text-primary);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.row:hover {
+  background: var(--bg-2);
+}
+
+.rowMain {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.row[data-active='true'] .rowMain {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 55%, transparent);
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+}
+
+.rowMain:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.rowName {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  unicode-bidi: plaintext;
+}
+
+.rowInput {
+  min-width: 0;
+  flex: 1;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--brand);
+  border-radius: 6px;
+  background: var(--bg-1);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 18px;
+  outline: none;
+}
+
+.rowRules {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.rowCrown {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  color: var(--warning);
+}
+
+.rowCheck {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  color: var(--brand);
+}
+
+.rowPending {
+  flex: none;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.rowActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  padding-inline-end: 4px;
+}
+
+.rowAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.rowAction:hover:not(:disabled) {
+  background: var(--bg-3);
+  color: var(--text-primary);
+}
+
+.rowAction[aria-disabled='true'] {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.rowAction:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.rowActionDanger:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.grip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: grab;
+  touch-action: none;
+}
+
+.grip:hover {
+  color: var(--text-primary);
+  background: var(--bg-3);
+}
+
+.grip:active {
+  cursor: grabbing;
+}
+
+.menu {
+  position: fixed;
+  z-index: 1001;
+  min-width: 176px;
+  max-width: 280px;
+  padding: 4px;
+  border: 1px solid var(--border-base);
+  border-radius: 10px;
+  background: var(--bg-1);
+  box-shadow: 0 10px 28px -12px color-mix(in srgb, var(--text-primary) 22%, transparent);
+  color: var(--text-primary);
+  outline: none;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.menuItem:hover:not([aria-disabled='true']),
+.menuItem:focus-visible {
+  background: var(--bg-2);
+  outline: none;
+}
+
+.menuItem[aria-disabled='true'] {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.menuItemDanger:not([aria-disabled='true']) {
+  color: var(--danger);
+}
+
+.menuIcon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+
+.menuSeparator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border-base);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghostButton,
+  .iconButton,
+  .rowAction {
+    transition: none;
+  }
+}

@@ -87,6 +87,10 @@
     "confirmContentActive": "This member is working. Remove it anyway? Its current work will be interrupted."
   },
   "setLeader": "Make leader",
+  "manageMembers": "Manage members",
+  "panelManage": "Manage",
+  "panelDone": "Done",
+  "memberActions": "Member actions",
   "setLeaderBusy": "Team is running; try again when it is idle",
   "setLeaderAlreadyLeader": "This member is already the leader",
   "setLeaderSuccess": "Leader changed",

@@ -81,6 +81,10 @@
     "confirmContentActive": "This member is working. Remove it anyway? Its current work will be interrupted."
   },
   "setLeader": "Leader로 설정",
+  "manageMembers": "구성원 관리",
+  "panelManage": "관리",
+  "panelDone": "완료",
+  "memberActions": "구성원 작업",
   "setLeaderBusy": "팀이 실행 중입니다. 유휴 상태가 되면 다시 시도하세요",
   "setLeaderAlreadyLeader": "이 멤버는 이미 Leader입니다",
   "setLeaderSuccess": "Leader가 변경되었습니다",

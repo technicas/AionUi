@@ -118,9 +118,17 @@ test.describe('Team Member Ops', () => {
     const tabsBefore = await tabBar.locator('[data-testid^="team-tab-"][data-team-tab-role]').count();
     expect(tabsBefore).toBeGreaterThanOrEqual(2);
 
+    // BUG-170 / P5-901: hovering must not widen the pill or add inline controls.
+    const beforeHover = await memberTab.boundingBox();
     await memberTab.hover();
+    const afterHover = await memberTab.boundingBox();
+    expect(beforeHover?.width ?? 0).toBeGreaterThan(0);
+    expect(Math.abs((afterHover?.width ?? 0) - (beforeHover?.width ?? 0))).toBeLessThan(0.5);
+    await expect(memberTab.locator(`[data-testid="team-tab-remove-${addResult.slot_id}"]`)).toHaveCount(0);
 
-    const closeBtn = memberTab.locator(`[data-testid="team-tab-remove-${addResult.slot_id}"]`);
+    // Member actions live in the context menu (right-click / long-press / Shift+F10).
+    await memberTab.click({ button: 'right' });
+    const closeBtn = page.locator(`[data-testid="team-tab-remove-${addResult.slot_id}"]`);
     await expect(closeBtn).toBeVisible({ timeout: 3_000 });
     await closeBtn.click();
 
@@ -145,5 +153,57 @@ test.describe('Team Member Ops', () => {
 
     const tabsAfter = await tabBar.locator('[data-testid^="team-tab-"][data-team-tab-role]').count();
     expect(tabsAfter).toBeLessThan(tabsBefore);
+  });
+
+  test('opens the all-members panel from the fixed manage-members button', async ({ page }) => {
+    test.setTimeout(120_000);
+
+    await navigateTo(page, '#/team');
+    let teamId: string;
+    try {
+      teamId = await createTeam(page, TEAM_NAME);
+    } catch {
+      console.log('[E2E] createTeam unavailable — skipping member-ops panel test');
+      test.skip();
+      return;
+    }
+    expect(teamId).toBeTruthy();
+
+    const tabBar = page.locator('[data-testid="team-tab-bar"]');
+    await expect(tabBar).toBeVisible({ timeout: 15_000 });
+    const tabs = tabBar.locator('[data-testid^="team-tab-"][data-team-tab-role]');
+    const memberCount = await tabs.count();
+    expect(memberCount).toBeGreaterThanOrEqual(2);
+
+    const launcher = page.locator('[data-testid="team-members-launcher"]');
+    const addButton = page.locator('[data-testid="team-tab-add-member"]');
+    await expect(launcher).toBeVisible();
+    await expect(addButton).toBeVisible();
+    await expect(launcher.locator('svg')).toHaveCount(1);
+    await expect(addButton.locator('svg')).toHaveCount(1);
+    await expect(page.locator('[data-testid="team-tab-overflow-chip"]')).toHaveCount(0);
+
+    const launcherBoxBefore = await launcher.boundingBox();
+    await launcher.click();
+    const panel = page.locator('[data-testid="team-members-panel"]');
+    await expect(panel).toBeVisible();
+    await expect(launcher).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+      panel.locator('[data-testid^="team-panel-row-"]:not([data-testid^="team-panel-row-wrap-"])')
+    ).toHaveCount(memberCount);
+
+    await panel.locator('[data-testid="team-panel-manage"]').click();
+    await expect(panel.locator('[data-testid="team-panel-manage"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(panel.locator('[data-testid^="team-tab-drag-"]')).toHaveCount(memberCount - 1);
+    await expect(panel.locator('[data-testid^="team-tab-edit-"]')).toHaveCount(memberCount);
+    await expect(panel.locator('[data-testid^="team-tab-remove-"]')).toHaveCount(memberCount - 1);
+
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(launcher).toHaveAttribute('aria-expanded', 'false');
+    const launcherBoxAfter = await launcher.boundingBox();
+    expect(Math.abs((launcherBoxAfter?.x ?? 0) - (launcherBoxBefore?.x ?? 0))).toBeLessThan(0.5);
   });
 });

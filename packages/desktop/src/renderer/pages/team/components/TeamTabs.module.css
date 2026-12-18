@@ -1,0 +1,67 @@
+/**
+ * @license
+ * Copyright 2025 AionUi (aionui.com)
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* BUG-170 / P5-901: team member pill + fixed action buttons. Colors use only
+   semantic tokens; hover/active states never change geometry. */
+.pill {
+  box-sizing: border-box;
+  background: var(--bg-2);
+}
+
+@media (hover: hover) {
+  .pill:hover {
+    background: color-mix(in srgb, var(--bg-2) 66%, var(--bg-3));
+  }
+}
+
+.pill:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.iconButton:hover:not(:disabled) {
+  background: var(--bg-2);
+  color: var(--brand);
+}
+
+.iconButton[aria-expanded='true'] {
+  background: var(--bg-2);
+  color: var(--brand);
+}
+
+.iconButton:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.iconButton:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconButton,
+  .pill {
+    transition: none;
+  }
+}

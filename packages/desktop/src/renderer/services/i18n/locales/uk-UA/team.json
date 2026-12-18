@@ -81,6 +81,10 @@
     "confirmContentActive": "This member is working. Remove it anyway? Its current work will be interrupted."
   },
   "setLeader": "Зробити лідером",
+  "manageMembers": "Керування учасниками",
+  "panelManage": "Керувати",
+  "panelDone": "Готово",
+  "memberActions": "Дії з учасниками",
   "setLeaderBusy": "Команда виконується; повторіть спробу, коли вона буде неактивною",
   "setLeaderAlreadyLeader": "Цей учасник уже лідер",
   "setLeaderSuccess": "Лідера змінено",

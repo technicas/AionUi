@@ -20,6 +20,8 @@ type Props = {
   nameClassName?: string;
   nameStyle?: React.CSSProperties;
   nameTestId?: string;
+  /** Optional custom name content (e.g. an inline rename input). */
+  nameNode?: React.ReactNode;
   crownClassName?: string;
   /** 叠加在头像右下角的节点（如状态点）。传入时头像外层为 relative 定位容器。 */
   avatarOverlay?: React.ReactNode;
@@ -37,6 +39,7 @@ const TeamAgentIdentity: React.FC<Props> = ({
   nameClassName,
   nameStyle,
   nameTestId,
+  nameNode,
   crownClassName,
   avatarOverlay,
 }) => {
@@ -117,7 +120,7 @@ const TeamAgentIdentity: React.FC<Props> = ({
         className={['min-w-0 flex-1 truncate', nameClassName].filter(Boolean).join(' ')}
         style={nameStyle}
       >
-        {displayName}
+        {nameNode ?? displayName}
       </span>
       {isLeader && (
         <span

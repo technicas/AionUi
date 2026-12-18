@@ -81,6 +81,10 @@
     "confirmContentActive": "This member is working. Remove it anyway? Its current work will be interrupted."
   },
   "setLeader": "تعیین به‌عنوان Leader",
+  "manageMembers": "مدیریت اعضا",
+  "panelManage": "مدیریت",
+  "panelDone": "انجام شد",
+  "memberActions": "عملیات اعضا",
   "setLeaderBusy": "تیم در حال اجرا است؛ وقتی بی‌کار شد دوباره تلاش کنید",
   "setLeaderAlreadyLeader": "این عضو از قبل Leader است",
   "setLeaderSuccess": "Leader تغییر کرد",

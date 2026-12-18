@@ -81,6 +81,10 @@
     "confirmContentActive": "Ce membre est en train de travailler. Le retirer quand même ? Son travail en cours sera interrompu."
   },
   "setLeader": "Définir comme Leader",
+  "manageMembers": "Gérer les membres",
+  "panelManage": "Gérer",
+  "panelDone": "Terminé",
+  "memberActions": "Actions des membres",
   "setLeaderBusy": "L'équipe est en cours d'exécution ; réessayez quand elle est inactive",
   "setLeaderAlreadyLeader": "Ce membre est déjà le Leader",
   "setLeaderSuccess": "Leader changé",

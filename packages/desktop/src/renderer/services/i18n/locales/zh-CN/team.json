@@ -87,6 +87,10 @@
     "confirmContentActive": "该成员正在工作中，确定要强制移除吗？其当前工作会被中断。"
   },
   "setLeader": "设为 Leader",
+  "manageMembers": "管理成员",
+  "panelManage": "管理",
+  "panelDone": "完成",
+  "memberActions": "成员操作",
   "setLeaderBusy": "团队运行中，结束后再切换 Leader",
   "setLeaderAlreadyLeader": "该成员已是 Leader",
   "setLeaderSuccess": "已更换 Leader",

@@ -225,12 +225,13 @@ warmup（`phase==='warming'`）期间：
 
 `TeamMemberCapsuleBar`（替换 `TeamTabs` 的呈现，保留其 context 消费与 data-testid 契约）：
 
-- 每成员 = 胶囊：`rav`(头像，无描边) + 名称 + `AgentStatusBadge` + 身份色浅底；hover 出重命名/移除小图标（复用现 `onRename`/`onRemove`/`membershipMutationBusy` 门控）。
-- 选中态：底色加深 + `box-shadow:0 0 0 1.5px var(--mc)`。
-- 溢出：横向滚动 + 两侧渐隐（复用现 `TAB_OVERFLOW_THRESHOLD` 逻辑）。
-- 加号：`TeamAddMemberPopover` 固定最右、虚线胶囊样式，不随列表滚（wrap 成 `flex` 两段：左滚动列表 + 右固定加号，参照已实现的移动端加成员模式）。
+- 每成员 = 胶囊：`role="tab"`，头像（`rav`，无描边）+ 名称 + `AgentStatusBadge` + 身份色浅底；hover/focus/active 只变色阶与描边，**不增删节点、不改变宽度/位置**（零增宽）。成员操作不在胶囊内联：右键 / 触摸长按 520ms / `ContextMenu` / `Shift+F10` 打开情境菜单（首项「全部成员」、重命名、设为 Leader、移除，含禁用原因；双击胶囊改名锁宽）。
+- 选中态：`border-color` 身份色 `--mc`（保留原有底色与可读性）。
+- 溢出与横向滚动：列表原生横向滚动 + 两侧渐隐（逻辑 start/end，RTL 镜像）；`ref + addEventListener('wheel', ..., { passive: false })` 把纵向滚轮转横向（`|deltaY|>|deltaX|` 且该方向可动时拦截，`deltaMode` 归一化，LTR/RTL 方向，到端点交还页面）；触控板原生横向/无溢出不拦截；tablist 键盘 ←/→/Home/End（RTL 反向）并自动滚入视野。
+- 右侧固定区：复用添加成员 cell 布局 `[1px 分隔线][8][管理成员 28×28][gap 4][＋ 添加成员 28×28][8]`（77px，两枚 icon-only、无 `+N`，LTR 加号最右 / RTL 镜像；在 `tablist` 之外不参与 `scrollWidth`）。管理成员 `data-testid="team-members-launcher"`（`aria-haspopup="dialog"`/`aria-controls="members-panel"`/`aria-expanded`/`aria-label`/`title`，永不 disabled），点击开/关「全部成员」面板；添加成员 `data-testid="team-tab-add-member"`（`aria-label` 恒为添加成员，仅 warmup disabled、`title=原因`，仍走 `TeamAddMemberPopover`）。标题行只保留 `TeamViewToggle`，无成员入口。
+- 「全部成员」面板：portal `role="dialog"` `aria-modal="false"`（`data-testid="team-members-panel"`，约 360px、可滚，Leader 首位、active 高亮）；点击行切换并滚入视野、焦点回胶囊；行内「管理」态提供拖拽排序（dnd-kit + 键盘 ↑/↓，grip 仅管理态非 Leader 行出现）、行内重命名、设为 Leader、移除（沿用二次确认）；Esc 逐级退出/关闭并回焦管理成员按钮，外部点击关闭。testid 契约：`team-members-launcher`、`team-tab-add-member`、`team-members-panel`、`team-panel-manage`、`team-panel-row-${slot}`、`team-tab-drag-${slot}`、`team-tab-edit-${slot}`、`team-tab-set-leader-${slot}`、`team-tab-remove-${slot}`、`team-tab-all-members-${slot}`；无 `team-tab-overflow-chip`。
 
-**测试契约**：保留现有 `data-testid`（`team-tab-${slot_id}`、`team-tab-name-${slot_id}`、`team-tab-add-member`、`team-tab-remove-${slot_id}` 等），E2E/单测不破。若 DOM 结构变化影响 selector，同步更新对应测试（参照本仓既有 [E2E SYNC] 约定）。
+**测试契约**：保留现有 `team-tab-${slot_id}`、`team-tab-name-${slot_id}`、`team-tab-status-${slot_id}`、`team-tab-failed-${slot_id}`、`team-tab-rules-${slot_id}`、`team-tab-pending-${slot_id}`、`team-tab-add-member`、`team-tab-bar`、`data-team-tab-role`、`data-active`；成员操作 testid（`team-tab-edit/set-leader/remove-${slot}`）现仅出现在情境菜单/面板管理态，e2e 改为页面级定位菜单/面板项。DOM 结构变化同步更新对应测试（参照本仓既有 [E2E SYNC] 约定）。
 
 ---
 

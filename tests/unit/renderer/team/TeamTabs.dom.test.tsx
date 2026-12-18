@@ -1,6 +1,6 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TeamAssistant } from '@/common/types/team/teamTypes';
 
 vi.mock('@/renderer/pages/team/components/AgentStatusBadge', () => ({
@@ -8,23 +8,45 @@ vi.mock('@/renderer/pages/team/components/AgentStatusBadge', () => ({
 }));
 
 vi.mock('@/renderer/pages/team/components/TeamAgentIdentity', () => ({
-  default: ({ assistant_name, nameTestId }: { assistant_name: string; nameTestId?: string }) => (
-    <span data-testid={nameTestId}>{assistant_name}</span>
-  ),
+  default: ({
+    assistant_name,
+    nameTestId,
+    nameNode,
+  }: {
+    assistant_name: string;
+    nameTestId?: string;
+    nameNode?: React.ReactNode;
+  }) => <span data-testid={nameTestId}>{nameNode ?? assistant_name}</span>,
 }));
 
 vi.mock('@/renderer/pages/team/components/memberPicker/TeamAddMemberPopover', () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
+function makeIcon(name: string) {
+  return (props: { size?: number }) => <span data-testid={`icon-${name}`} data-size={String(props?.size ?? '')} />;
+}
+
+vi.mock('@icon-park/react', () => ({
+  CheckOne: makeIcon('check'),
+  CloseSmall: makeIcon('close'),
+  Crown: makeIcon('crown'),
+  Drag: makeIcon('drag'),
+  Edit: makeIcon('edit'),
+  Peoples: makeIcon('peoples'),
+  Plus: makeIcon('plus'),
+}));
+
 import TeamTabs from '@/renderer/pages/team/components/TeamTabs';
 import type { AssistantRulesStatus } from '@/renderer/pages/team/hooks/useTeamAssistantRulesStatus';
 import { TeamTabsProvider } from '@/renderer/pages/team/hooks/TeamTabsContext';
 
-const renameAssistantMock = vi.fn();
+const renameAssistantMock = vi.fn().mockResolvedValue(undefined);
+const removeAssistantMock = vi.fn();
 const setLeaderMock = vi.fn().mockResolvedValue(undefined);
+const addAssistantMock = vi.fn().mockResolvedValue({ slot_id: 'new-slot' });
 
-const assistants: TeamAssistant[] = [
+const baseAssistants = (): TeamAssistant[] => [
   {
     slot_id: 'lead-slot',
     conversation_id: 'lead-conv',
@@ -43,6 +65,18 @@ const assistants: TeamAssistant[] = [
   },
 ];
 
+const threeAssistants = (): TeamAssistant[] => [
+  ...baseAssistants(),
+  {
+    slot_id: 'worker2-slot',
+    conversation_id: 'worker2-conv',
+    role: 'teammate',
+    assistant_backend: 'claude',
+    assistant_name: 'Worker 2',
+    status: 'idle',
+  },
+];
+
 const renderTabs = (
   warmingUp: boolean,
   rulesStatusBySlot?: Map<string, AssistantRulesStatus>,
@@ -52,15 +86,19 @@ const renderTabs = (
     onTabClick?: (slot_id: string) => void;
     onPendingClick?: (slot_id: string) => void;
     membershipMutationBusy?: boolean;
+    assistants?: TeamAssistant[];
+    failedSlotIds?: Set<string>;
   }
 ) =>
   render(
     <TeamTabsProvider
-      assistants={assistants}
+      assistants={extra?.assistants ?? baseAssistants()}
       statusMap={statusMap}
       defaultActiveSlotId='lead-slot'
       team_id='team-1'
       renameAssistant={renameAssistantMock}
+      removeAssistant={removeAssistantMock}
+      addAssistant={addAssistantMock}
       setLeader={setLeaderMock}
       membershipMutationBusy={extra?.membershipMutationBusy}
     >
@@ -70,45 +108,114 @@ const renderTabs = (
         pendingCounts={extra?.pendingCounts}
         onTabClick={extra?.onTabClick}
         onPendingClick={extra?.onPendingClick}
+        failedSlotIds={extra?.failedSlotIds}
       />
     </TeamTabsProvider>
   );
 
-describe('TeamTabs', () => {
+const openMenu = (slotId: string) => {
+  fireEvent.contextMenu(screen.getByTestId(`team-tab-${slotId}`), { clientX: 120, clientY: 60 });
+  return screen.getByTestId('team-member-menu');
+};
+
+const openPanel = () => {
+  const launcher = screen.getByTestId('team-members-launcher');
+  fireEvent.click(launcher);
+  return screen.getByTestId('team-members-panel');
+};
+
+const setLayout = (
+  container: HTMLElement,
+  metrics: { scrollWidth: number; clientWidth: number; clientHeight: number }
+) => {
+  Object.defineProperty(container, 'scrollWidth', { configurable: true, value: metrics.scrollWidth });
+  Object.defineProperty(container, 'clientWidth', { configurable: true, value: metrics.clientWidth });
+  Object.defineProperty(container, 'clientHeight', { configurable: true, value: metrics.clientHeight });
+  container.scrollLeft = 0;
+};
+
+describe('TeamTabs (BUG-170 / P5-901)', () => {
   beforeEach(() => {
-    renameAssistantMock.mockReset();
+    renameAssistantMock.mockReset().mockResolvedValue(undefined);
+    removeAssistantMock.mockReset();
     setLeaderMock.mockReset().mockResolvedValue(undefined);
+    addAssistantMock.mockReset().mockResolvedValue({ slot_id: 'new-slot' });
     localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('renders the member list as a tablist with roving tabindex and no inline hover controls', () => {
+    renderTabs(false);
+    const tablist = screen.getByRole('tablist');
+    expect(tablist).toBeInTheDocument();
+    const leadTab = screen.getByTestId('team-tab-lead-slot');
+    const workerTab = screen.getByTestId('team-tab-worker-slot');
+    expect(leadTab).toHaveAttribute('role', 'tab');
+    expect(leadTab).toHaveAttribute('aria-selected', 'true');
+    expect(leadTab).toHaveAttribute('tabindex', '0');
+    expect(workerTab).toHaveAttribute('tabindex', '-1');
+
+    const nodesBefore = workerTab.innerHTML;
+    const childCountBefore = workerTab.childElementCount;
+    fireEvent.mouseEnter(workerTab);
+    expect(workerTab.innerHTML).toBe(nodesBefore);
+    expect(workerTab.childElementCount).toBe(childCountBefore);
+    expect(workerTab).not.toHaveAttribute('style', expect.stringContaining('width'));
+    expect(screen.queryByTestId('team-tab-drag-worker-slot')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('team-tab-edit-worker-slot')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('team-tab-remove-worker-slot')).not.toBeInTheDocument();
+    fireEvent.mouseLeave(workerTab);
+    expect(workerTab.innerHTML).toBe(nodesBefore);
   });
 
   it('does not allow tab rename while the team is still warming up', () => {
     renderTabs(true);
-
     fireEvent.doubleClick(screen.getByTestId('team-tab-worker-slot'));
-
     expect(screen.queryByTestId('team-tab-edit-worker-slot')).not.toBeInTheDocument();
     expect(screen.queryByDisplayValue('Worker')).not.toBeInTheDocument();
     expect(renameAssistantMock).not.toHaveBeenCalled();
   });
 
-  it('allows member ops once warmup has ended (ready or failed)', () => {
+  it('locks the pill width while renaming via double-click and commits with Enter', async () => {
     renderTabs(false);
+    const pill = screen.getByTestId('team-tab-worker-slot');
+    vi.spyOn(pill, 'getBoundingClientRect').mockReturnValue({
+      width: 149,
+      height: 34,
+      left: 100,
+      right: 249,
+      top: 0,
+      bottom: 34,
+      x: 100,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
 
-    // hover reveals the rename affordance and double-click enters edit mode
-    fireEvent.mouseEnter(screen.getByTestId('team-tab-worker-slot'));
-    fireEvent.doubleClick(screen.getByTestId('team-tab-worker-slot'));
+    fireEvent.doubleClick(pill);
+    expect(pill).toHaveAttribute('data-editing', 'true');
+    expect(pill.style.width).toBe('149px');
+    const input = screen.getByTestId('team-tab-rename-input-worker-slot') as HTMLInputElement;
+    expect(input.value).toBe('Worker');
+    fireEvent.change(input, { target: { value: 'Renamed Worker' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
 
-    expect(screen.getByDisplayValue('Worker')).toBeInTheDocument();
+    expect(renameAssistantMock).toHaveBeenCalledWith('worker-slot', 'Renamed Worker');
+    await waitFor(() => expect(screen.getByTestId('team-tab-worker-slot')).toHaveAttribute('data-editing', 'false'));
+    expect(screen.getByTestId('team-tab-worker-slot').style.width).toBe('');
   });
 
-  it('reveals a drag handle on teammate hover but never on the leader', () => {
+  it('cancels rename with Escape without calling rename', () => {
     renderTabs(false);
-
-    fireEvent.mouseEnter(screen.getByTestId('team-tab-worker-slot'));
-    expect(screen.getByTestId('team-tab-drag-worker-slot')).toBeInTheDocument();
-
-    fireEvent.mouseEnter(screen.getByTestId('team-tab-lead-slot'));
-    expect(screen.queryByTestId('team-tab-drag-lead-slot')).not.toBeInTheDocument();
+    fireEvent.doubleClick(screen.getByTestId('team-tab-worker-slot'));
+    const input = screen.getByTestId('team-tab-rename-input-worker-slot');
+    fireEvent.change(input, { target: { value: 'Nope' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(renameAssistantMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('team-tab-rename-input-worker-slot')).not.toBeInTheDocument();
   });
 
   it('shows a rules badge per member state and highlights failures', () => {
@@ -119,26 +226,11 @@ describe('TeamTabs', () => {
         ['lead-slot', { status: 'pending' }],
       ])
     );
-
     const failed = screen.getByTestId('team-tab-rules-worker-slot');
     expect(failed.getAttribute('style')).toContain('--danger');
     expect(failed.getAttribute('title')).toContain('EACCES');
-
     const pending = screen.getByTestId('team-tab-rules-lead-slot');
     expect(pending.getAttribute('style')).toContain('--text-tertiary');
-  });
-
-  it('does not switch tabs when the drag handle is clicked', () => {
-    renderTabs(false);
-
-    // Active tab starts as the leader
-    expect(screen.getByTestId('team-tab-lead-slot')).toHaveAttribute('data-active', 'true');
-
-    fireEvent.mouseEnter(screen.getByTestId('team-tab-worker-slot'));
-    fireEvent.click(screen.getByTestId('team-tab-drag-worker-slot'));
-
-    expect(screen.getByTestId('team-tab-lead-slot')).toHaveAttribute('data-active', 'true');
-    expect(screen.getByTestId('team-tab-worker-slot')).toHaveAttribute('data-active', 'false');
   });
 
   describe('pending permission badge (#4357)', () => {
@@ -150,12 +242,9 @@ describe('TeamTabs', () => {
         onTabClick,
         onPendingClick,
       });
-
       const badge = screen.getByTestId('team-tab-pending-worker-slot');
       expect(badge).toHaveAttribute('title', '2 · Pending permission request — click to open this chat');
-
       fireEvent.click(badge);
-
       expect(onPendingClick).toHaveBeenCalledWith('worker-slot');
       expect(onPendingClick).toHaveBeenCalledTimes(1);
       expect(onTabClick).not.toHaveBeenCalled();
@@ -163,70 +252,159 @@ describe('TeamTabs', () => {
 
     it('renders no badge when the member has no pending confirmation', () => {
       renderTabs(false, undefined, new Map(), { pendingCounts: new Map([['worker-slot', 0]]) });
-
       expect(screen.queryByTestId('team-tab-pending-worker-slot')).not.toBeInTheDocument();
     });
   });
 
-  describe('promote to leader (#4269)', () => {
-    it('shows the action on teammates only, never on the leader pill', () => {
+  describe('fixed right cluster', () => {
+    it('renders [manage][add] as icon-only 28px buttons outside the tablist', () => {
       renderTabs(false);
-
-      fireEvent.mouseEnter(screen.getByTestId('team-tab-worker-slot'));
-      expect(screen.getByTestId('team-tab-set-leader-worker-slot')).toBeInTheDocument();
-
-      fireEvent.mouseEnter(screen.getByTestId('team-tab-lead-slot'));
-      expect(screen.queryByTestId('team-tab-set-leader-lead-slot')).not.toBeInTheDocument();
-      expect(screen.getByTestId('team-tab-lead-slot')).toHaveAttribute('title', 'Current leader');
+      const tablist = screen.getByRole('tablist');
+      const launcher = screen.getByTestId('team-members-launcher');
+      const add = screen.getByTestId('team-tab-add-member');
+      expect(tablist.contains(launcher)).toBe(false);
+      expect(tablist.contains(add)).toBe(false);
+      expect(launcher.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(launcher.textContent).toBe('');
+      expect(add.textContent).toBe('');
+      expect(launcher).toHaveAttribute('aria-label', 'Manage members');
+      expect(add).toHaveAttribute('aria-label', 'Add member');
+      expect(launcher).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(launcher).toHaveAttribute('aria-controls', 'members-panel');
+      expect(launcher).toHaveAttribute('aria-expanded', 'false');
+      expect(launcher).not.toBeDisabled();
+      expect(add).not.toBeDisabled();
+      expect(screen.queryByText(/^\+\d+$/)).not.toBeInTheDocument();
+      expect(document.querySelector('[data-testid="team-tab-overflow-chip"]')).toBeNull();
     });
 
-    it('disables the action with a reason while a member is working', () => {
+    it('keeps the manage button enabled but disables add with a reason during warmup', () => {
+      renderTabs(true);
+      const launcher = screen.getByTestId('team-members-launcher');
+      const add = screen.getByTestId('team-tab-add-member');
+      expect(launcher).not.toBeDisabled();
+      expect(add).toBeDisabled();
+      expect(add).toHaveAttribute('aria-label', 'Add member');
+      expect(add).toHaveAttribute('title', 'Wait for the team to finish starting');
+      fireEvent.click(launcher);
+      expect(screen.getByTestId('team-members-panel')).toBeInTheDocument();
+      expect(screen.getByTestId('team-panel-manage')).toBeDisabled();
+    });
+
+    it('keeps add enabled while a member is working (busy)', () => {
       const statusMap = new Map([['worker-slot', { slot_id: 'worker-slot', status: 'active' as const }]]);
       renderTabs(false, undefined, statusMap);
-
-      const tab = screen.getByTestId('team-tab-worker-slot');
-      fireEvent.mouseEnter(tab);
-      const button = screen.getByTestId('team-tab-set-leader-worker-slot');
-
-      expect(button).toHaveAttribute('aria-disabled', 'true');
-      expect(button).toHaveAttribute('title', 'Team is running; try again when it is idle');
-
-      fireEvent.click(button);
-      expect(setLeaderMock).not.toHaveBeenCalled();
+      expect(screen.getByTestId('team-tab-add-member')).not.toBeDisabled();
+      expect(screen.getByTestId('team-members-launcher')).not.toBeDisabled();
     });
+  });
 
-    it('calls the promote handler once when the team is idle', () => {
+  describe('member context menu', () => {
+    it('opens on right-click with all-members first and leaders have no leader/remove items', async () => {
       renderTabs(false);
+      const menu = openMenu('worker-slot');
+      const items = within(menu).getAllByRole('menuitem');
+      expect(items.map((item) => item.getAttribute('data-testid'))).toEqual([
+        'team-tab-all-members-worker-slot',
+        'team-tab-edit-worker-slot',
+        'team-tab-set-leader-worker-slot',
+        'team-tab-remove-worker-slot',
+      ]);
+      expect(items[0]).toHaveFocus();
 
-      fireEvent.mouseEnter(screen.getByTestId('team-tab-worker-slot'));
-      fireEvent.click(screen.getByTestId('team-tab-set-leader-worker-slot'));
+      fireEvent.keyDown(menu, { key: 'Escape' });
+      expect(screen.queryByTestId('team-member-menu')).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByTestId('team-tab-worker-slot')).toHaveFocus());
 
-      expect(setLeaderMock).toHaveBeenCalledTimes(1);
-      expect(setLeaderMock).toHaveBeenCalledWith('worker-slot');
+      fireEvent.contextMenu(screen.getByTestId('team-tab-lead-slot'), { clientX: 80, clientY: 40 });
+      const leadItems = within(screen.getByTestId('team-member-menu')).getAllByRole('menuitem');
+      expect(leadItems.map((item) => item.getAttribute('data-testid'))).toEqual([
+        'team-tab-all-members-lead-slot',
+        'team-tab-edit-lead-slot',
+      ]);
     });
 
-    it('disables the action while a membership mutation is busy', () => {
-      renderTabs(false, undefined, new Map(), { membershipMutationBusy: true });
+    it('supports keyboard menu open (Shift+F10 / ContextMenu) and arrow navigation', () => {
+      renderTabs(false);
+      const pill = screen.getByTestId('team-tab-worker-slot');
+      fireEvent.keyDown(pill, { key: 'F10', shiftKey: true });
+      const menu = screen.getByTestId('team-member-menu');
+      const items = within(menu).getAllByRole('menuitem');
+      expect(items[0]).toHaveFocus();
+      fireEvent.keyDown(menu, { key: 'ArrowDown' });
+      expect(items[1]).toHaveFocus();
+      fireEvent.keyDown(menu, { key: 'End' });
+      expect(items[items.length - 1]).toHaveFocus();
+      fireEvent.keyDown(menu, { key: 'Home' });
+      expect(items[0]).toHaveFocus();
+      fireEvent.keyDown(menu, { key: 'Escape' });
 
-      fireEvent.mouseEnter(screen.getByTestId('team-tab-worker-slot'));
+      fireEvent.keyDown(pill, { key: 'ContextMenu' });
+      expect(screen.getByTestId('team-member-menu')).toBeInTheDocument();
+    });
+
+    it('runs menu actions: rename, set leader, remove, and all-members opens the panel', () => {
+      renderTabs(false);
+      openMenu('worker-slot');
+      fireEvent.click(screen.getByTestId('team-tab-edit-worker-slot'));
+      expect(screen.getByTestId('team-tab-rename-input-worker-slot')).toBeInTheDocument();
+      fireEvent.keyDown(screen.getByTestId('team-tab-rename-input-worker-slot'), { key: 'Escape' });
+
+      openMenu('worker-slot');
+      fireEvent.click(screen.getByTestId('team-tab-set-leader-worker-slot'));
+      expect(setLeaderMock).toHaveBeenCalledWith('worker-slot');
+      expect(screen.queryByTestId('team-member-menu')).not.toBeInTheDocument();
+
+      openMenu('worker-slot');
+      fireEvent.click(screen.getByTestId('team-tab-remove-worker-slot'));
+      expect(removeAssistantMock).toHaveBeenCalledWith('worker-slot');
+
+      openMenu('worker-slot');
+      fireEvent.click(screen.getByTestId('team-tab-all-members-worker-slot'));
+      expect(screen.queryByTestId('team-member-menu')).not.toBeInTheDocument();
+      expect(screen.getByTestId('team-members-panel')).toBeInTheDocument();
+      expect(screen.getByTestId('team-members-launcher')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('disables set leader with a reason while a member is working', () => {
+      const statusMap = new Map([['worker-slot', { slot_id: 'worker-slot', status: 'active' as const }]]);
+      renderTabs(false, undefined, statusMap);
+      openMenu('worker-slot');
       const button = screen.getByTestId('team-tab-set-leader-worker-slot');
-
       expect(button).toHaveAttribute('aria-disabled', 'true');
       expect(button).toHaveAttribute('title', 'Team is running; try again when it is idle');
       fireEvent.click(button);
       expect(setLeaderMock).not.toHaveBeenCalled();
     });
 
-    it('uses a starting-up reason instead of running-busy while warming up', () => {
-      renderTabs(true);
-
-      fireEvent.mouseEnter(screen.getByTestId('team-tab-worker-slot'));
+    it('disables set leader while a membership mutation is busy', () => {
+      renderTabs(false, undefined, new Map(), { membershipMutationBusy: true });
+      openMenu('worker-slot');
       const button = screen.getByTestId('team-tab-set-leader-worker-slot');
-
       expect(button).toHaveAttribute('aria-disabled', 'true');
-      expect(button).toHaveAttribute('title', 'Wait for the team to finish starting');
+      expect(button).toHaveAttribute('title', 'Team is running; try again when it is idle');
       fireEvent.click(button);
       expect(setLeaderMock).not.toHaveBeenCalled();
+    });
+
+    it('uses the starting-up reason and disables member ops during warmup', () => {
+      renderTabs(true);
+      openMenu('worker-slot');
+      const setLeader = screen.getByTestId('team-tab-set-leader-worker-slot');
+      expect(setLeader).toHaveAttribute('aria-disabled', 'true');
+      expect(setLeader).toHaveAttribute('title', 'Wait for the team to finish starting');
+      const edit = screen.getByTestId('team-tab-edit-worker-slot');
+      expect(edit).toHaveAttribute('aria-disabled', 'true');
+      expect(edit).toHaveAttribute('title', 'Wait for the team to finish starting');
+      const remove = screen.getByTestId('team-tab-remove-worker-slot');
+      expect(remove).toHaveAttribute('aria-disabled', 'true');
+      expect(remove).toHaveAttribute('title', 'Wait for the team to finish starting');
+      fireEvent.click(setLeader);
+      fireEvent.click(remove);
+      expect(setLeaderMock).not.toHaveBeenCalled();
+      expect(removeAssistantMock).not.toHaveBeenCalled();
+      // "All members" stays enabled even in warmup.
+      expect(screen.getByTestId('team-tab-all-members-worker-slot')).not.toHaveAttribute('aria-disabled');
     });
 
     it('ignores double clicks while the set-leader request is still pending', async () => {
@@ -238,38 +416,313 @@ describe('TeamTabs', () => {
           })
       );
       renderTabs(false);
-
-      fireEvent.mouseEnter(screen.getByTestId('team-tab-worker-slot'));
+      openMenu('worker-slot');
       const button = screen.getByTestId('team-tab-set-leader-worker-slot');
       fireEvent.click(button);
-      fireEvent.click(button);
-
+      openMenu('worker-slot');
+      fireEvent.click(screen.getByTestId('team-tab-set-leader-worker-slot'));
       expect(setLeaderMock).toHaveBeenCalledTimes(1);
-      expect(button).toHaveAttribute('aria-disabled', 'true');
 
       await act(async () => {
         resolveLeader?.();
       });
-      expect(button).not.toHaveAttribute('aria-disabled');
     });
 
-    it('supports keyboard activation on the crown button', async () => {
+    it('supports keyboard activation on the crown menu item', async () => {
       renderTabs(false);
-
-      fireEvent.mouseEnter(screen.getByTestId('team-tab-worker-slot'));
-      const button = screen.getByTestId('team-tab-set-leader-worker-slot');
-      expect(button).toHaveAttribute('role', 'button');
-      expect(button).toHaveAttribute('tabindex', '0');
-
+      openMenu('worker-slot');
+      const items = within(screen.getByTestId('team-member-menu')).getAllByRole('menuitem');
+      const crown = screen.getByTestId('team-tab-set-leader-worker-slot');
+      crown.focus();
+      expect(items).toContain(crown);
       await act(async () => {
-        fireEvent.keyDown(button, { key: 'Enter' });
+        fireEvent.keyDown(crown.parentElement as HTMLElement, { key: 'Enter' });
       });
-      await act(async () => {
-        fireEvent.keyDown(button, { key: ' ' });
-      });
+      expect(setLeaderMock).toHaveBeenCalledWith('worker-slot');
+    });
 
-      expect(setLeaderMock).toHaveBeenCalledTimes(2);
-      expect(setLeaderMock).toHaveBeenNthCalledWith(1, 'worker-slot');
+    it('opens on long press and suppresses the following click switch', () => {
+      vi.useFakeTimers();
+      renderTabs(false);
+      const pill = screen.getByTestId('team-tab-worker-slot');
+      fireEvent.pointerDown(pill, { pointerType: 'touch', button: 0, clientX: 50, clientY: 50 });
+      act(() => {
+        vi.advanceTimersByTime(530);
+      });
+      expect(screen.getByTestId('team-member-menu')).toBeInTheDocument();
+      fireEvent.pointerUp(pill, { pointerType: 'touch', button: 0, clientX: 50, clientY: 50 });
+      fireEvent.click(pill);
+      expect(pill).toHaveAttribute('data-active', 'false');
+      act(() => {
+        vi.advanceTimersByTime(950);
+      });
+      fireEvent.click(pill);
+      expect(pill).toHaveAttribute('data-active', 'true');
+    });
+
+    it('cancels long press when the pointer moves', () => {
+      vi.useFakeTimers();
+      renderTabs(false);
+      const pill = screen.getByTestId('team-tab-worker-slot');
+      fireEvent.pointerDown(pill, { pointerType: 'touch', clientX: 50, clientY: 50 });
+      fireEvent.pointerMove(pill, { pointerType: 'touch', clientX: 80, clientY: 50 });
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+      expect(screen.queryByTestId('team-member-menu')).not.toBeInTheDocument();
+    });
+
+    it('closes the menu on outside pointer down', () => {
+      renderTabs(false);
+      openMenu('worker-slot');
+      fireEvent.pointerDown(document.body);
+      expect(screen.queryByTestId('team-member-menu')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('tablist keyboard navigation', () => {
+    it('switches tabs with ArrowRight/ArrowLeft/Home/End and keeps the active tab focused', async () => {
+      renderTabs(false);
+      const lead = screen.getByTestId('team-tab-lead-slot');
+      const worker = screen.getByTestId('team-tab-worker-slot');
+      lead.focus();
+      fireEvent.keyDown(lead, { key: 'ArrowRight' });
+      await waitFor(() => expect(worker).toHaveAttribute('data-active', 'true'));
+      await waitFor(() => expect(worker).toHaveFocus());
+      fireEvent.keyDown(worker, { key: 'Home' });
+      await waitFor(() => expect(lead).toHaveAttribute('data-active', 'true'));
+      expect(lead).toHaveAttribute('tabindex', '0');
+      expect(worker).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('reverses ArrowLeft/ArrowRight in RTL', async () => {
+      const original = window.getComputedStyle.bind(window);
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
+        const style = original(el, pseudo);
+        if ((el as HTMLElement).getAttribute('role') === 'tablist') {
+          return new Proxy(style, {
+            get(target, prop) {
+              if (prop === 'direction') return 'rtl';
+              return Reflect.get(target, prop);
+            },
+          });
+        }
+        return style;
+      });
+      renderTabs(false);
+      const lead = screen.getByTestId('team-tab-lead-slot');
+      const worker = screen.getByTestId('team-tab-worker-slot');
+      lead.focus();
+      fireEvent.keyDown(lead, { key: 'ArrowRight' });
+      // RTL: ArrowRight wraps to the last tab (worker).
+      await waitFor(() => expect(worker).toHaveAttribute('data-active', 'true'));
+      fireEvent.keyDown(worker, { key: 'ArrowLeft' });
+      await waitFor(() => expect(lead).toHaveAttribute('data-active', 'true'));
+    });
+  });
+
+  describe('all-members panel', () => {
+    it('opens from the launcher, lists all members with leader first and selects a row', async () => {
+      const onTabClick = vi.fn();
+      renderTabs(false, undefined, new Map(), { assistants: threeAssistants(), onTabClick });
+      const launcher = screen.getByTestId('team-members-launcher');
+      const panel = openPanel();
+      expect(panel).toHaveAttribute('role', 'dialog');
+      expect(panel).toHaveAttribute('aria-modal', 'false');
+      expect(launcher).toHaveAttribute('aria-expanded', 'true');
+      const rows = within(panel).getAllByTestId(/^team-panel-row-(?!wrap-)/);
+      expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual([
+        'team-panel-row-lead-slot',
+        'team-panel-row-worker-slot',
+        'team-panel-row-worker2-slot',
+      ]);
+      expect(rows[0]).toHaveAttribute('aria-current', 'true');
+      await waitFor(() => expect(screen.getByTestId('team-panel-row-lead-slot')).toHaveFocus());
+
+      fireEvent.click(screen.getByTestId('team-panel-row-worker2-slot'));
+      await waitFor(() => expect(screen.queryByTestId('team-members-panel')).not.toBeInTheDocument());
+      expect(onTabClick).toHaveBeenCalledWith('worker2-slot');
+      await waitFor(() => expect(screen.getByTestId('team-tab-worker2-slot')).toHaveAttribute('data-active', 'true'));
+      expect(launcher).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('returns focus to the launcher on Escape and toggles closed on launcher click', async () => {
+      renderTabs(false);
+      const launcher = screen.getByTestId('team-members-launcher');
+      openPanel();
+      const panel = screen.getByTestId('team-members-panel');
+      fireEvent.keyDown(panel, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByTestId('team-members-panel')).not.toBeInTheDocument());
+      await waitFor(() => expect(launcher).toHaveFocus());
+
+      fireEvent.click(launcher);
+      expect(screen.getByTestId('team-members-panel')).toBeInTheDocument();
+      fireEvent.click(launcher);
+      await waitFor(() => expect(screen.queryByTestId('team-members-panel')).not.toBeInTheDocument());
+      await waitFor(() => expect(launcher).toHaveFocus());
+    });
+
+    it('closes the panel on outside click', async () => {
+      renderTabs(false);
+      openPanel();
+      fireEvent.pointerDown(document.body);
+      await waitFor(() => expect(screen.queryByTestId('team-members-panel')).not.toBeInTheDocument());
+    });
+
+    it('enters manage mode with grips for non-leaders and row actions', () => {
+      renderTabs(false, undefined, new Map(), { assistants: threeAssistants() });
+      openPanel();
+      const manage = screen.getByTestId('team-panel-manage');
+      expect(manage).toHaveAttribute('aria-pressed', 'false');
+      fireEvent.click(manage);
+      expect(manage).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByTestId('team-tab-drag-worker-slot')).toBeInTheDocument();
+      expect(screen.getByTestId('team-tab-drag-worker2-slot')).toBeInTheDocument();
+      expect(screen.queryByTestId('team-tab-drag-lead-slot')).not.toBeInTheDocument();
+      expect(within(screen.getByTestId('team-members-panel')).getAllByTestId(/^team-tab-edit-/)).toHaveLength(3);
+      expect(within(screen.getByTestId('team-members-panel')).getAllByTestId(/^team-tab-remove-/)).toHaveLength(2);
+      expect(within(screen.getByTestId('team-members-panel')).getAllByTestId(/^team-tab-set-leader-/)).toHaveLength(2);
+    });
+
+    it('renames a row inline and syncs the pill name', async () => {
+      renderTabs(false);
+      openPanel();
+      fireEvent.click(screen.getByTestId('team-panel-manage'));
+      fireEvent.click(screen.getByTestId('team-tab-edit-worker-slot'));
+      const input = screen.getByTestId('team-panel-rename-input-worker-slot') as HTMLInputElement;
+      fireEvent.change(input, { target: { value: 'Renamed Worker' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      await waitFor(() => expect(renameAssistantMock).toHaveBeenCalledWith('worker-slot', 'Renamed Worker'));
+      await waitFor(() => expect(screen.getByTestId('team-tab-name-worker-slot')).toHaveTextContent('Renamed Worker'));
+    });
+
+    it('cancels row rename with Escape', () => {
+      renderTabs(false);
+      openPanel();
+      fireEvent.click(screen.getByTestId('team-panel-manage'));
+      fireEvent.click(screen.getByTestId('team-tab-edit-worker-slot'));
+      const input = screen.getByTestId('team-panel-rename-input-worker-slot');
+      fireEvent.change(input, { target: { value: 'Nope' } });
+      fireEvent.keyDown(input, { key: 'Escape' });
+      expect(screen.queryByTestId('team-panel-rename-input-worker-slot')).not.toBeInTheDocument();
+      expect(renameAssistantMock).not.toHaveBeenCalled();
+    });
+
+    it('promotes and removes from the panel using existing handlers', () => {
+      renderTabs(false);
+      openPanel();
+      fireEvent.click(screen.getByTestId('team-panel-manage'));
+      fireEvent.click(screen.getByTestId('team-tab-set-leader-worker-slot'));
+      expect(setLeaderMock).toHaveBeenCalledWith('worker-slot');
+      fireEvent.click(screen.getByTestId('team-tab-remove-worker-slot'));
+      expect(removeAssistantMock).toHaveBeenCalledWith('worker-slot');
+    });
+
+    it('disables set-leader with a reason while working and all member ops in warmup', () => {
+      const statusMap = new Map([['worker-slot', { slot_id: 'worker-slot', status: 'active' as const }]]);
+      const { unmount } = renderTabs(false, undefined, statusMap);
+      openPanel();
+      fireEvent.click(screen.getByTestId('team-panel-manage'));
+      const setLeader = screen.getByTestId('team-tab-set-leader-worker-slot');
+      expect(setLeader).toHaveAttribute('aria-disabled', 'true');
+      expect(setLeader).toHaveAttribute('title', 'Team is running; try again when it is idle');
+      unmount();
+
+      renderTabs(true);
+      openPanel();
+      expect(screen.getByTestId('team-panel-manage')).toBeDisabled();
+      expect(screen.getByTestId('team-panel-manage')).toHaveAttribute('title', 'Wait for the team to finish starting');
+    });
+
+    it('reorders with keyboard on a grip and Escape returns focus to the manage button', async () => {
+      renderTabs(false, undefined, new Map(), { assistants: threeAssistants() });
+      openPanel();
+      fireEvent.click(screen.getByTestId('team-panel-manage'));
+      const grip = screen.getByTestId('team-tab-drag-worker-slot');
+      grip.focus();
+      fireEvent.keyDown(grip, { key: 'ArrowDown' });
+      await waitFor(() => {
+        const rows = within(screen.getByTestId('team-members-panel')).getAllByTestId(/^team-panel-row-(?!wrap-)/);
+        expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual([
+          'team-panel-row-lead-slot',
+          'team-panel-row-worker2-slot',
+          'team-panel-row-worker-slot',
+        ]);
+      });
+      fireEvent.keyDown(screen.getByTestId('team-members-panel'), { key: 'Escape' });
+      await waitFor(() => expect(screen.getByTestId('team-panel-manage')).toHaveFocus());
+      expect(screen.getByTestId('team-panel-manage')).toHaveAttribute('aria-pressed', 'false');
+      fireEvent.keyDown(screen.getByTestId('team-members-panel'), { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByTestId('team-members-panel')).not.toBeInTheDocument());
+    });
+  });
+
+  describe('wheel converts vertical scroll to horizontal', () => {
+    it('scrolls horizontally in LTR and lets the page take over at the end', () => {
+      renderTabs(false);
+      const tablist = screen.getByRole('tablist');
+      setLayout(tablist, { scrollWidth: 1000, clientWidth: 400, clientHeight: 300 });
+
+      const down = new WheelEvent('wheel', { deltaY: 120, deltaX: 0, bubbles: true, cancelable: true });
+      tablist.dispatchEvent(down);
+      expect(down.defaultPrevented).toBe(true);
+      expect(tablist.scrollLeft).toBe(120);
+
+      tablist.scrollLeft = 600;
+      const atEnd = new WheelEvent('wheel', { deltaY: 120, deltaX: 0, bubbles: true, cancelable: true });
+      tablist.dispatchEvent(atEnd);
+      expect(atEnd.defaultPrevented).toBe(false);
+      expect(tablist.scrollLeft).toBe(600);
+
+      const up = new WheelEvent('wheel', { deltaY: -100, deltaX: 0, bubbles: true, cancelable: true });
+      tablist.dispatchEvent(up);
+      expect(up.defaultPrevented).toBe(true);
+      expect(tablist.scrollLeft).toBe(500);
+    });
+
+    it('does not intercept native horizontal gestures or non-overflowing lists', () => {
+      renderTabs(false);
+      const tablist = screen.getByRole('tablist');
+      setLayout(tablist, { scrollWidth: 1000, clientWidth: 400, clientHeight: 300 });
+      const horizontal = new WheelEvent('wheel', { deltaY: 10, deltaX: 80, bubbles: true, cancelable: true });
+      tablist.dispatchEvent(horizontal);
+      expect(horizontal.defaultPrevented).toBe(false);
+      expect(tablist.scrollLeft).toBe(0);
+
+      setLayout(tablist, { scrollWidth: 400, clientWidth: 400, clientHeight: 300 });
+      const noOverflow = new WheelEvent('wheel', { deltaY: 120, deltaX: 0, bubbles: true, cancelable: true });
+      tablist.dispatchEvent(noOverflow);
+      expect(noOverflow.defaultPrevented).toBe(false);
+    });
+
+    it('scrolls negatively in RTL and hands off at the RTL end', () => {
+      const original = window.getComputedStyle.bind(window);
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
+        const style = original(el, pseudo);
+        if ((el as HTMLElement).getAttribute('role') === 'tablist') {
+          return new Proxy(style, {
+            get(target, prop) {
+              if (prop === 'direction') return 'rtl';
+              return Reflect.get(target, prop);
+            },
+          });
+        }
+        return style;
+      });
+      renderTabs(false);
+      const tablist = screen.getByRole('tablist');
+      setLayout(tablist, { scrollWidth: 1000, clientWidth: 400, clientHeight: 300 });
+
+      const down = new WheelEvent('wheel', { deltaY: 120, deltaX: 0, bubbles: true, cancelable: true });
+      tablist.dispatchEvent(down);
+      expect(down.defaultPrevented).toBe(true);
+      expect(tablist.scrollLeft).toBe(-120);
+
+      tablist.scrollLeft = -600;
+      const atEnd = new WheelEvent('wheel', { deltaY: 120, deltaX: 0, bubbles: true, cancelable: true });
+      tablist.dispatchEvent(atEnd);
+      expect(atEnd.defaultPrevented).toBe(false);
+      expect(tablist.scrollLeft).toBe(-600);
     });
   });
 });

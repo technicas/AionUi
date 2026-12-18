@@ -81,6 +81,10 @@
     "confirmContentActive": "This member is working. Remove it anyway? Its current work will be interrupted."
   },
   "setLeader": "Leader に設定",
+  "manageMembers": "メンバー管理",
+  "panelManage": "管理",
+  "panelDone": "完了",
+  "memberActions": "メンバー操作",
   "setLeaderBusy": "チーム実行中です。完了してからもう一度お試しください",
   "setLeaderAlreadyLeader": "このメンバーはすでに Leader です",
   "setLeaderSuccess": "Leader を変更しました",
