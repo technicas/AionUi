@@ -6,6 +6,9 @@
   Verifies installer/latest.yml/bundled aioncore/asar strings/update-app.cmd/ledger
   state without writing or modifying any file. Exits non-zero if any check fails.
 
+  Run this AFTER update-app.cmd has been repointed at the new pack-out directory:
+  the default checks assert that update-app.cmd line 22 equals this AppDir.
+
   Typical usage:
     pwsh -NoProfile -File scripts/verify-fork-pack.ps1 `
       -PackPath  D:\AionUi\.build\pack-out-p890\AionUi-2.2.2-fork.53-win-x64.exe `
@@ -14,11 +17,22 @@
 
   Release-specific strings can be added with -Strings (checked in asar OR aioncore),
   -AsarStrings (asar only) or -AionCoreStrings (aioncore only).
+
+  Lightweight options (default behavior stays the full check):
+    -SkipPrev        do not read/scan the previous pack (no old/delta string counts)
+    -SkipStrings     skip the whole string-count section
+    -OnlyGit         only report git HEAD/branch/clean/unpushed for both repos
+    -LenientStrings  string-count failures are reported as [WARN] and do not fail the run
+    -SkipGit         skip the git state section
+
+  Note: the built-in exact counts (sessionDisplayMode=146, contextWindow=174, etc.) are
+  release-coupled. When a release legitimately changes them, update the default list in
+  this script (or pass -Strings / use -LenientStrings) and record it in the release report.
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory = $true)][string]$PackPath,
-  [Parameter(Mandatory = $true)][string]$BundlePath,
+  [string]$PackPath,
+  [string]$BundlePath,
   [string]$AppDir,
   [string]$PrevPackOut,
   [string]$UpdateAppCmd = 'D:\AionUi\update-app.cmd',
@@ -27,7 +41,11 @@ param(
   [string[]]$Strings = @(),
   [string[]]$AsarStrings = @(),
   [string[]]$AionCoreStrings = @(),
-  [switch]$SkipGit
+  [switch]$SkipGit,
+  [switch]$SkipPrev,
+  [switch]$SkipStrings,
+  [switch]$OnlyGit,
+  [switch]$LenientStrings
 )
 
 Set-StrictMode -Version Latest
@@ -35,16 +53,26 @@ $ErrorActionPreference = 'Stop'
 
 $script:Failures = New-Object System.Collections.Generic.List[string]
 $script:Checks = 0
+$script:Warns = 0
+$script:LenientMode = [bool]$LenientStrings
 
 function Add-Check {
-  param([bool]$Ok, [string]$Name, [string]$Detail = '')
+  param([bool]$Ok, [string]$Name, [string]$Detail = '', [bool]$Lenient = $false)
   $script:Checks++
   if ($Ok) {
     Write-Host ("[PASS] {0}{1}" -f $Name, $(if ($Detail) { " :: $Detail" } else { '' }))
+  } elseif ($Lenient) {
+    $script:Warns++
+    Write-Host ("[WARN] {0}{1}" -f $Name, $(if ($Detail) { " :: $Detail" } else { '' }))
   } else {
     $script:Failures.Add($Name)
     Write-Host ("[FAIL] {0}{1}" -f $Name, $(if ($Detail) { " :: $Detail" } else { '' }))
   }
+}
+
+function Add-StringCheck {
+  param([bool]$Ok, [string]$Name, [string]$Detail = '')
+  Add-Check $Ok $Name $Detail -Lenient $script:LenientMode
 }
 
 function Write-Info {
@@ -167,6 +195,27 @@ function Get-GitState {
 # ---------------------------------------------------------------------------
 Write-Host '== AionUi fork package verification (read-only) =='
 $failBefore = $script:Failures.Count
+
+if ($OnlyGit) {
+  Write-Host 'Mode: -OnlyGit (skip installer/asar/strings/update-app)'
+  Get-GitState $AionUiRepo 'AionUi'
+  Get-GitState $AionCoreRepo 'AionCore'
+  Write-Host ''
+  Write-Host ("== Summary: {0} checks, {1} failed ==" -f $script:Checks, ($script:Failures.Count - $failBefore))
+  if ($script:Failures.Count - $failBefore -gt 0) {
+    foreach ($f in $script:Failures) { Write-Host ("FAILED: {0}" -f $f) }
+    Write-Host 'RESULT: FAIL'
+    exit 1
+  }
+  Write-Host 'RESULT: PASS'
+  exit 0
+}
+
+if ([string]::IsNullOrWhiteSpace($PackPath) -or [string]::IsNullOrWhiteSpace($BundlePath)) {
+  Write-Host '[FAIL] -PackPath and -BundlePath are required unless -OnlyGit is used'
+  Write-Host 'RESULT: FAIL'
+  exit 1
+}
 
 # 1. Installer
 if (-not (Test-Path -LiteralPath $PackPath)) {
@@ -298,6 +347,10 @@ if (-not (Test-Path -LiteralPath $bundledExe)) {
 }
 
 # 6. String counts
+if ($SkipStrings) {
+  Write-Host ''
+  Write-Host '== Key string counts skipped (-SkipStrings) =='
+} else {
 Write-Host ''
 Write-Host '== Key string counts (grep -cF equivalent: lines containing literal) =='
 $asarChecks = @(
@@ -347,9 +400,12 @@ foreach ($s in $Strings) { $asarChecks += @{ s = $s; req = 'gt0'; either = $true
 foreach ($s in $AsarStrings) { $asarChecks += @{ s = $s; req = 'gt0' } }
 foreach ($s in $AionCoreStrings) { $coreChecks += @{ s = $s; req = 'gt0' } }
 
+$nonStableCoreMetrics = @('enabled_skills', 'SKILL.md', '9109ee0')
 $prevAsar = $null
 $prevCore = $null
-if ($PrevPackOut) {
+if ($SkipPrev) {
+  Write-Info 'previous pack comparison skipped (-SkipPrev)'
+} elseif ($PrevPackOut) {
   $prevAsarCandidate = Join-Path $PrevPackOut 'win-unpacked\resources\app.asar'
   $prevCoreCandidate = Join-Path $PrevPackOut 'win-unpacked\resources\bundled-aioncore\win32-x64\aioncore.exe'
   if (Test-Path -LiteralPath $prevAsarCandidate) { $prevAsar = $prevAsarCandidate }
@@ -359,7 +415,7 @@ if ($PrevPackOut) {
 }
 
 $asarNeedles = @($asarChecks | ForEach-Object { $_.s })
-$coreNeedles = @($coreChecks | ForEach-Object { $_.s }) + @($Strings)
+$coreNeedles = @($coreChecks | ForEach-Object { $_.s }) + @($Strings) + $nonStableCoreMetrics
 $asarNewMap = if ($asarIndex) { Count-LineContainsMany $asarPath $asarNeedles } else { @{} }
 $asarOldMap = if ($asarIndex -and $prevAsar) { Count-LineContainsMany $prevAsar $asarNeedles } else { $null }
 $coreNewMap = if (Test-Path -LiteralPath $bundledExe) { Count-LineContainsMany $bundledExe $coreNeedles } else { @{} }
@@ -378,11 +434,11 @@ if ($asarIndex) {
     $isEither = $c.ContainsKey('either') -and $c['either']
     if ($isEither) {
       $coreNew = if ($coreNewMap.ContainsKey($c.s)) { $coreNewMap[$c.s] } else { 0 }
-      Add-Check ($new -gt 0 -or $coreNew -gt 0) ("string present (asar or aioncore): {0}" -f $c.s) "asar=$new core=$coreNew"
+      Add-StringCheck ($new -gt 0 -or $coreNew -gt 0) ("string present (asar or aioncore): {0}" -f $c.s) "asar=$new core=$coreNew"
     } elseif ($c.req -eq 'gt0') {
-      Add-Check ($new -gt 0) ("string present: {0}" -f $c.s) "count=$new"
+      Add-StringCheck ($new -gt 0) ("string present: {0}" -f $c.s) "count=$new"
     } else {
-      Add-Check ($new -eq [int]$c.n) ("string count == {0}: {1}" -f $c.n, $c.s) "count=$new"
+      Add-StringCheck ($new -eq [int]$c.n) ("string count == {0}: {1}" -f $c.n, $c.s) "count=$new"
     }
   }
 } else {
@@ -400,13 +456,24 @@ if (Test-Path -LiteralPath $bundledExe) {
       Write-Info ("{0}: new={1}" -f $c.s, $new)
     }
     if ($c.req -eq 'gt0') {
-      Add-Check ($new -gt 0) ("aioncore string present: {0}" -f $c.s) "count=$new"
+      Add-StringCheck ($new -gt 0) ("aioncore string present: {0}" -f $c.s) "count=$new"
     } else {
-      Add-Check ($new -eq [int]$c.n) ("aioncore string count == {0}: {1}" -f $c.n, $c.s) "count=$new"
+      Add-StringCheck ($new -eq [int]$c.n) ("aioncore string count == {0}: {1}" -f $c.n, $c.s) "count=$new"
+    }
+  }
+  Write-Host '-- aioncore non-regression metrics (info only; counts fluctuate across rebuilds) --'
+  foreach ($m in $nonStableCoreMetrics) {
+    $new = $coreNewMap[$m]
+    $old = if ($null -ne $coreOldMap) { $coreOldMap[$m] } else { $null }
+    if ($null -ne $old) {
+      Write-Info ("{0}: new={1} old={2} delta={3}" -f $m, $new, $old, ($new - $old))
+    } else {
+      Write-Info ("{0}: new={1}" -f $m, $new)
     }
   }
 } else {
   Add-Check $false 'aioncore string checks ran' 'bundled aioncore.exe missing'
+}
 }
 
 # 7. update-app.cmd
@@ -436,7 +503,7 @@ if (-not $SkipGit) {
 
 # Summary
 Write-Host ''
-Write-Host ("== Summary: {0} checks, {1} failed ==" -f $script:Checks, ($script:Failures.Count - $failBefore))
+Write-Host ("== Summary: {0} checks, {1} failed, {2} warned ==" -f $script:Checks, ($script:Failures.Count - $failBefore), $script:Warns)
 if ($script:Failures.Count - $failBefore -gt 0) {
   foreach ($f in $script:Failures) { Write-Host ("FAILED: {0}" -f $f) }
   Write-Host 'RESULT: FAIL'

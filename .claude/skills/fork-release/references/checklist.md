@@ -4,6 +4,11 @@ Tick every item. Items marked **必查** are required for every fork release; it
 **按版本选查** apply only when the release touches that area or when the listed
 condition holds. Any unchecked 必查 item blocks delivery.
 
+**Execution order (mandatory):** A pre-flight → B placeholder commit → C AionCore bundle →
+D NSIS → **E update-app.cmd → F verify script** → G version-selective checks → H backfill
+commit + doc-center. The verify script asserts update-app.cmd line 22 equals this AppDir,
+so E must happen before F; backfill commits before the final clean-tree verification.
+
 ## A. Pre-flight (必查)
 
 - [ ] AionUi repo: branch `maintain/v2.2.x`, HEAD matches task baseline, `git status --porcelain` empty.
@@ -18,24 +23,24 @@ condition holds. Any unchecked 必查 item blocks delivery.
 
 - [ ] `CHANGELOG.md` version-map + entry placeholders created (`<待 <TOPIC> 回填>`), all prior rows intact.
 - [ ] `VERSIONING.md` placeholder row + backfill note updated.
-- [ ] `ISSUES.md` / `FEATURES.md` / `features/<slug>.md` wording agrees:「`<VERSION>` 起包含，`<PREV_VERSION>` 及更早不含」, status matches ledger (fixed only when implementation landed; pending real-device test noted).
-- [ ] `MANUAL-TESTS.md` has new MT entry with `pending` status and version column.
+- [ ] **核对** `ISSUES.md` / `FEATURES.md` / `bugs/BUG-<n>.md` / `features/<slug>.md` / `MANUAL-TESTS.md`: wording agrees「`<VERSION>` 起包含，`<PREV_VERSION>` 及更早不含」, status matches ledger (开发任务通常已写好；仅在缺漏/矛盾时修正), MT entry exists with `pending` and version column.
 - [ ] No contradictory commit hashes / statuses / known limitations across the five docs.
 - [ ] `bun x oxfmt` run on changed docs; `git diff --check` exit 0.
 - [ ] Placeholder commit created locally (Chinese message, no AI signature) and recorded as build-time HEAD.
 
 ## C. AionCore bundle
 
-- [ ] **必查**: Decide rebuild vs reuse from source diff (`git -C D:\AionUi\AionCore diff --name-only <prev>..HEAD`).
+- [ ] **必查**: Decide rebuild vs reuse from source diff (`git -C D:\AionUi\AionCore diff --name-only <PREV_CORE_HEAD>..<AIONCORE_HEAD>`).
 - [ ] If rebuild (**必查**):
   - [ ] Plain cargo release env: `RUSTUP_HOME`/`CARGO_HOME=D:\AionUi\.tools\rust`, `CARGO_TARGET_DIR=D:/AionUi/.build/aioncore-target`, `CARGO_NET_OFFLINE=true`.
   - [ ] Launched detached (WMI/Start-Process) — agent turn would kill child processes.
   - [ ] **include_dir trap**: `cargo clean -p aionui-extension -p aionui-assistant --release` only when embedded assets changed without Rust source triggering rebuild; not needed for pure Rust source changes.
-  - [ ] Log shows `Compiling aionui-ai-agent` + downstream crates re-linked; `exit=0`; warning count recorded (compare with previous).
+  - [ ] Compile log includes the crates derived from the AionCore source diff (`git diff --name-only`) and their downstream re-link. `aionui-ai-agent` is mandatory only when the diff touches it (fork.53: 9 crates incl. `aionui-ai-agent`; fork.54: 7 crates, `aionui-ai-agent` not recompiled); `exit=0`; warning count recorded (compare with previous).
   - [ ] New `aioncore.exe` sha256/size **different** from previous bundle; `--version` → `aioncore 0.2.2`; mtime recorded.
 - [ ] If reuse (**必查**): record reused `PREV_BUNDLE_DIR`, sha256/size and `--version`; do not claim a rebuild.
 - [ ] `managed-resources` copied from previous bundle (no redownload); `diff -rq` exit 0.
 - [ ] String regression vs previous: 5 design assistants (`frontend-design`, `hallmark`, `ux-ui-agent-skills`, `huashu-design`, `unslop`), `sloplint`, `design_lint.py`; old REQ-033 `ContextResetAdvisory`=0 and `AIONUI_TEAM_CONTEXT_ADVISORY`=0.
+- [ ] `enabled_skills` / `SKILL.md` / `9109ee0` are **non-regression metrics** — record deltas as info only (±1~6 seen on unchanged assets across fork.52→54 rebuilds).
 
 ## D. NSIS package (必查)
 
@@ -46,44 +51,47 @@ condition holds. Any unchecked 必查 item blocks delivery.
 - [ ] No failure hidden/retried; `D:\AionUi\App` untouched.
 - [ ] Migration file count recorded (`ls crates/aionui-db/migrations/*.sql | wc -l`) vs previous.
 
-## E. Package verification (`scripts/verify-fork-pack.ps1`, 必查)
+## E. update-app.cmd (必查 — before verify)
 
+- [ ] Line 22 `PACKSRC` → new `<PACK_OUT>\win-unpacked`.
+- [ ] Line 23 fallback → previous `<PREV_PACK_OUT>\win-unpacked`.
+- [ ] Line 24+ shows older pack-out dirs shifted down, none removed.
+- [ ] File encoding/line endings preserved; `D:\AionUi\App` not referenced as copy target and not modified.
+- [ ] Script verification (`verify-fork-pack.ps1`) later confirms lines 22–25.
+
+## F. Package verification (`scripts/verify-fork-pack.ps1`, 必查 — after E)
+
+- [ ] Run after E: `pwsh -NoProfile -File scripts/verify-fork-pack.ps1 -PackPath <exe> -BundlePath <bundle> -PrevPackOut <prev pack-out>`; default full run ~45–60s.
 - [ ] Installer size + sha256 recorded; latest.yml `version` matches and sha512 equals installer SHA512 base64.
 - [ ] `win-unpacked\AionUi.exe` FileVersion / ProductVersion / FileDescription recorded.
 - [ ] asar root `package.json` `version`/`main` matches.
 - [ ] Bundled `resources\bundled-aioncore\win32-x64\aioncore.exe` sha256/size equals bundle dir; `--version` matches.
 - [ ] Script exit code 0; output archived in report/backfill.
-- [ ] New release strings included via `-Strings` when built-in defaults miss them.
+- [ ] New release strings included via `-Strings` (asar OR aioncore), `-AsarStrings`, `-AionCoreStrings` when built-in defaults miss them.
+- [ ] Built-in exact counts are **release-coupled**: when a release legitimately changes `sessionDisplayMode` / `contextWindow` / key counts, update the default list in the script (and SKILL reference) or record use of `-LenientStrings`; never silently ignore a red result.
+- [ ] Optional lighter checks (default remains full): `-SkipPrev` (no previous-pack scan), `-SkipStrings` (skip string counts), `-OnlyGit` (repos only, no PackPath needed), `-LenientStrings` (string failures → WARN).
 
-## F. Version-selective checks (按版本选查)
+## G. Version-selective checks (按版本选查)
 
 - [ ] No regression in existing UI folds: `teammate-fold-toggle`=1, `teammate-fold-body`=2, `teammate-fold-toolbar`=1, `teammate-fold-all`=1, `teammate-fold`=3.
 - [ ] Turn ledger/tail strings: `turn-activity-tail`=2, `turn-activity-truncated-chip`=1, `truncatedTail`=27, `turn-activity-row-toggle`=1, `data-scroll-mode`=1, `turn-activities`=3.
 - [ ] Settings/display: `sessionDisplayMode`=146, `TurnActivity`=3, `toolSteps`=46, `查看步骤`=2, `停止任务`=2, `后台任务`=3.
 - [ ] Encoding/channel: `unsupportedEncoding`=27, `saveUnmappable`=27, `AIONUI_CHANNEL_SEND`=1, `UNSUPPORTED_ENCODING`=1, `ENCODING_UNMAPPABLE`=1 (asar); `AIONUI_CHANNEL_SEND`=5, `channel-file-send`=4, `im/v1/files`=1 (aioncore).
 - [ ] REQ-033 absent: `ContextResetAdvisory`=0, `AIONUI_TEAM_CONTEXT_ADVISORY`=0 (both asar & aioncore).
-- [ ] BUG-166 CSS (when `MessageList-*.css` contains `._tf*_`): all three `._tfShell_` / `._tfToggle_` / `._tfBody_` rules contain `box-sizing:border-box` (3/3); CSS hash unchanged vs previous.
+- [ ] BUG-166 CSS (when `MessageList-*.css` contains `._tf*_`): all three `._tfShell_` / `._tfToggle_` / `._tfBody_` rules contain `box-sizing:border-box` (3/3); CSS file name/hash unchanged vs previous when no CSS edits.
 - [ ] REQ-041 / context window (when release includes it): `contextWindow`=174, `contextWindowPlaceholder/Tip/Range/ClearUnsupported`=40 each (fork.52 baseline: 174→30, new keys 0).
-- [ ] REQ-040 design assistants (when present): 5 assistant counts 32/247/419/519/69, `sloplint`=64, `design_lint.py`=49; `enabled_skills` and `9109ee0` deltas noted.
+- [ ] REQ-040 design assistants (when present): 5 assistant counts 32/247/419/519/69, `sloplint`=64, `design_lint.py`=49; non-stable `enabled_skills` / `SKILL.md` / `9109ee0` deltas noted as info only.
 - [ ] REQ-038 / REQ-039 / other earlier features: compare key counts against previous asar/exe and explain every change.
-- [ ] Front-end asset hashes changed where expected (`MessageList-*.js`, `index-*.js`); CSS unchanged if no CSS edits.
-- [ ] If new binary differs only by a rebuild with no unique embedded string: evidence = sha/size delta + `Compiling <crate>` log line; state it explicitly.
-
-## G. update-app.cmd (必查)
-
-- [ ] Line 22 `PACKSRC` → new `<PACK_OUT>\win-unpacked`.
-- [ ] Line 23 fallback → previous `<PREV_PACK_OUT>\win-unpacked`.
-- [ ] Line 24+ shows older pack-out dirs shifted down, none removed.
-- [ ] File encoding/line endings preserved; `D:\AionUi\App` not referenced as copy target and not modified.
-- [ ] Script verification (`verify-fork-pack.ps1`) confirms lines 22–25.
+- [ ] **Frontend asset names**: JS chunk file names (`MessageList-*.js`, `index-*.js`) are **not deterministic** — fork.54 changed them with zero AionUi source change while all CSS names stayed identical. Treat JS names as info only; regression verdict comes from string counts + CSS hash.
+- [ ] If new binary differs only by a rebuild with no unique embedded string: evidence = sha/size delta + change-set-derived `Compiling <crate>` log lines; state it explicitly.
 
 ## H. Backfill, archive, report (必查)
 
 - [ ] CHANGELOG/VERSIONING placeholders fully replaced (search `<待 <TOPIC>` returns 0).
 - [ ] Backfill includes actual fingerprints, cargo/NSIS timings, warning comparison, verification summary, update-app lines, unpushed before/after, migration count.
 - [ ] `bun x oxfmt` + `git diff --check`; backfill commit local only, Chinese, no AI signature.
-- [ ] `verify-fork-pack.ps1` re-run after backfill shows clean repos and expected unpushed counts.
+- [ ] `verify-fork-pack.ps1` re-run after backfill (`-OnlyGit` minimum, full recommended) shows clean repos and expected unpushed counts.
 - [ ] doc-center report written (conclusion / evidence / unverified + assumptions + 与你描述有出入 if any), explicit `git add`, Chinese commit, no AI signature, pushed to local Gitea.
 - [ ] Memory index line appended with topic + conclusion + doc-center path.
-- [ ] Lead report sent with fixed first line + all fingerprints + unverified items.
+- [ ] Lead report sent with fixed first line + all fingerprints + unverified items + skill/script gaps found.
 - [ ] No push to GitHub, no `just push`, no tag unless milestone explicitly declared.

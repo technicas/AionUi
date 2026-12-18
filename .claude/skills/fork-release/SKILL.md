@@ -26,6 +26,7 @@ this skill is parameterized — never hardcode a version, path, commit or sha256
 | `PREV_VERSION`    | Previous shipped version                                              | `2.2.2-fork.52`                                              |
 | `AIONUI_BASE`     | AionUi source baseline commit (before version bump)                   | `6289da0bb`                                                  |
 | `AIONCORE_HEAD`   | AionCore HEAD frozen at build time                                    | `4644c97c`                                                   |
+| `PREV_CORE_HEAD`  | Previous AionCore HEAD (baseline for the source diff)                 | `5b37cc7a`                                                   |
 | `REBUILD_CORE`    | Whether AionCore must be rebuilt (`yes` when any Rust source changed) | `yes`                                                        |
 | `BUNDLE_DIR`      | New AionCore bundle dir                                               | `D:\AionUi\.build\aioncore-bundle-p890`                      |
 | `PACK_OUT`        | New pack-out dir                                                      | `D:\AionUi\.build\pack-out-p890`                             |
@@ -43,6 +44,11 @@ Fixed machine paths (verify they still hold; do not invent new ones):
 
 ## Workflow
 
+**Order matters:** `update-app.cmd` (step 5) MUST be updated before the verify script
+(step 6), because `verify-fork-pack.ps1` asserts that line 22 equals this pack-out's
+`win-unpacked`. Backfill (step 7) comes last so the verify script's clean-tree check runs
+on committed state.
+
 ### 1. Pre-flight (evidence first)
 
 - [ ] `git -C <repo> rev-parse HEAD`, `git -C <repo> branch --show-current`, `git -C <repo> status --porcelain` for **both** repos: must be on `maintain/v2.2.x`, clean working tree, HEADs equal the task baseline.
@@ -52,26 +58,26 @@ Fixed machine paths (verify they still hold; do not invent new ones):
 - [ ] Create scratch dir `%TEMP%\<TOPIC>\`; all logs/scripts live there.
 - [ ] Read `docs/fork/{CHANGELOG,VERSIONING,ISSUES,FEATURES,MANUAL-TESTS}.md` and check release consistency (AGENTS.md #5): commit hashes, fixed/partial states, known limitations, `2.2.2-fork.N 起包含；fork.(N-1) 及更早不含` wording, MT entries. Fix contradictions before building.
 
-### 2. Version placeholder (local commit, no push)
+### 2. Version placeholder (核对台账 + 本地提交，不推送)
 
 - `package.json` root `version` → `VERSION`.
 - `docs/fork/VERSIONING.md`: append placeholder row after previous version; update the backfill note.
 - `docs/fork/CHANGELOG.md`: append placeholder row in the version map + `待构建` entry with `<待 <TOPIC> 回填>` placeholders.
-- `docs/fork/ISSUES.md`, `FEATURES.md`, `features/<slug>.md`: update wording to「`<VERSION>` 起包含，`<PREV_VERSION>` 及更早不含」; keep/derive status from ledger.
-- `docs/fork/MANUAL-TESTS.md`: add next MT ID(s) for user-visible behavior, status `pending`, verification version column `—（<VERSION> 起可验；<PREV_VERSION> 及更早不含）`.
+- **核对** `docs/fork/ISSUES.md`, `FEATURES.md`, `bugs/BUG-<n>.md`, `features/<slug>.md`, `MANUAL-TESTS.md` 口径：开发任务通常已写成「`<VERSION>` 起包含，`<PREV_VERSION>` 及更早不含」并登记 MT；确认与 CHANGELOG 版本号、提交哈希、状态一致即可，**仅在缺漏/矛盾时修正**（不要为改而改）。
 - Format changed docs: `bun x oxfmt <files>`; verify `git diff --check` exit 0.
-- Commit locally only (Chinese message, `chore(release): 占位 <VERSION> 并准备更新日志`, **no AI signature / no Co-Authored-By**). Record the placeholder commit hash — it is the build-time HEAD.
+- Commit locally only (Chinese message, `chore(release): 占位 <VERSION> 并准备更新日志`, **no AI signature / no Co-Authored-By**). Record the placeholder commit hash — it is the build-time HEAD for NSIS.
 
 ### 3. AionCore bundle (only when `REBUILD_CORE=yes`)
 
 - When no Rust source changed: reuse `PREV_BUNDLE_DIR`; verify its `aioncore.exe` sha256/size and record that it is reused (no rebuild claims).
 - When source changed: plain cargo release, detached from the agent turn (WMI `Win32_Process.Create` or `Start-Process`; the agent turn reclaims child process trees):
+  - Derive the affected crates from the real AionCore change set: `git -C D:\AionUi\AionCore diff --name-only <PREV_CORE_HEAD>..<AIONCORE_HEAD>`. The compile log MUST include those crates and their downstream re-link (e.g. fork.53 touched `compact_window.rs` → 9 crates incl. `aionui-ai-agent`; fork.54 touched conversation/team → 7 crates `aionui-conversation`/`aionui-team`/`aionui-cron`/`aionui-session-message`/`aionui-sidebar`/`aionui-channel`/`aionui-app`, and `aionui-ai-agent` was **not** recompiled). `aionui-ai-agent` is mandatory only when that crate is in the change set.
   - Write `%TEMP%\<TOPIC>\bundle.cmd` with: `RUSTUP_HOME=<tools>\rust`, `CARGO_HOME=<tools>\rust`, `CARGO_TARGET_DIR=D:/AionUi/.build/aioncore-target`, `CARGO_NET_OFFLINE=true`, `PATH=<tools>\rust\bin;%PATH%`, `cargo build --release > bundle.log 2>&1`, write `bundle.exit` (`exit=%ERRORLEVEL%`) and `bundle.end`.
   - **include_dir trap**: `cargo clean -p aionui-extension -p aionui-assistant --release` is required only when embedded asset files changed but Rust sources did not trigger recompilation. Do **not** clean when only Rust source changed unless assets also changed.
-  - Wait for `bundle.exit`; confirm `exit=0`, record `Finished ... target(s) in ...`, warning count, compiled crates (must include `aionui-ai-agent` + downstream re-link when it changed).
+  - Wait for `bundle.exit`; confirm `exit=0`, record `Finished ... target(s) in ...`, warning count, compiled crates as above.
   - Copy `aioncore-target/release/aioncore.exe` → `BUNDLE_DIR\aioncore.exe`; copy `PREV_BUNDLE_DIR\managed-resources` → `BUNDLE_DIR\managed-resources` (do not redownload) and confirm `diff -rq` exit 0.
   - Record size/sha256 (must differ from previous when rebuilt), mtime, `--version` (`aioncore 0.2.2`).
-  - String check: 5 builtin design assistants + `sloplint` / `design_lint.py` regression; compare against previous bundle and note deltas.
+  - String check: 5 builtin design assistants + `sloplint` / `design_lint.py` regression; compare against previous bundle and note deltas. Treat `enabled_skills`, `SKILL.md`, `9109ee0` counts as **non-regression metrics** (they fluctuate ±1~6 across rebuilds even without asset changes); do not fail on them.
 
 ### 4. NSIS package (detached)
 
@@ -83,7 +89,14 @@ Fixed machine paths (verify they still hold; do not invent new ones):
 - Record wall time, Vite module counts, warning counts (`(!)`, prebuild-install warn, DEP0190) **compared to previous version's log**, not absolute.
 - Never touch `D:\AionUi\App`; never delete previous pack-out dirs.
 
-### 5. Verify package (read-only script)
+### 5. Update `D:\AionUi\update-app.cmd` (before verify)
+
+- Line 22 → `set "PACKSRC=<PACK_OUT>\win-unpacked"`.
+- Line 23 → `if not exist "%PACKSRC%\AionUi.exe" set "PACKSRC=<PREV_PACK_OUT>\win-unpacked"`.
+- Following lines keep older rollbacks shifted down by one (p880/p875/...). Preserve file line endings; never point at unverified output; never touch `D:\AionUi\App`.
+- Update this **before** running the verify script (step 6).
+
+### 6. Verify package (read-only script, after update-app)
 
 Run:
 
@@ -95,20 +108,23 @@ pwsh -NoProfile -File scripts/verify-fork-pack.ps1 `
   -UpdateAppCmd "D:\AionUi\update-app.cmd"
 ```
 
-- Script checks installer size/sha256, `latest.yml` version + sha512, `AionUi.exe` FileVersion/ProductVersion, asar root `package.json` version, bundled `aioncore.exe` sha256/size/`--version`, key string counts vs previous pack, BUG-166 CSS when present, `update-app.cmd` lines 22–25, both repos HEAD/clean/unpushed.
+- Default full run takes ~45–60s (scans new + previous asar/exe for literal string counts). Checks: installer size/sha256, `latest.yml` version + sha512, `AionUi.exe` FileVersion/ProductVersion, asar root `package.json` version, bundled `aioncore.exe` sha256/size/`--version`, key string counts vs previous pack, BUG-166 CSS when present, `update-app.cmd` lines 22–25, both repos HEAD/clean/unpushed.
+- Lightweight options (default behavior remains the full check):
+  - `-SkipPrev` — skip reading/scanning the previous pack (no old/delta columns); still runs all built-in assertions.
+  - `-SkipStrings` — skip the string-count section entirely.
+  - `-OnlyGit` — only report git HEAD/branch/clean/unpushed for both repos (accepts no `-PackPath`/`-BundlePath`).
+  - `-LenientStrings` — string-count failures become `[WARN]` (exit stays 0 if nothing else failed).
+  - `-SkipGit` — skip the git section.
 - Non-zero exit = not deliverable; fix the cause (do not paper over). Record the full output in the report/backfill.
-- Add version-specific new strings with `-Strings` (e.g. `REQ-041` keys) when the built-in list does not cover the release.
-
-### 6. Update `D:\AionUi\update-app.cmd`
-
-- Line 22 → `set "PACKSRC=<PACK_OUT>\win-unpacked"`.
-- Line 23 → `if not exist "%PACKSRC%\AionUi.exe" set "PACKSRC=<PREV_PACK_OUT>\win-unpacked"`.
-- Following lines keep older rollbacks shifted down by one (p875/p870/...). Preserve file line endings; never point at unverified output; never touch `D:\AionUi\App`.
+- Add version-specific new strings with `-Strings` (asar OR aioncore), `-AsarStrings`, `-AionCoreStrings`.
+- **Version coupling**: the built-in exact counts (`sessionDisplayMode=146`, `contextWindow=174`, per-key 40, etc.) are release-coupled. If a release legitimately changes them, update the default list in the script (and the reference table here) or use `-LenientStrings`; never silently ignore a red result. `enabled_skills` / `SKILL.md` / `9109ee0` are info-only non-regression metrics.
+- Re-run once after the backfill commit (step 7) to confirm clean repos and the final unpushed counts; after backfill a fastest check is `-OnlyGit` or the full run (~50s) per checklist.
 
 ### 7. Backfill (local commit, no push)
 
 - Replace every `<待 <TOPIC> 回填>` in `CHANGELOG.md` / `VERSIONING.md` with measured values: placeholder commit, build-time HEAD, installer path/size/sha256, latest.yml sha512, bundle sha256/size/build time/cargo time/warnings, package verification summary, update-app lines, unpushed counts (before/after backfill), migration file count, change list (`git diff --name-only`).
 - Run `bun x oxfmt` on changed docs; `git diff --check`; commit locally (`chore(release): 回填 <VERSION> 构建记录`); no AI signature; no push.
+- Re-run the verify script (`-OnlyGit` minimum, full recommended) and record the result.
 
 ### 8. doc-center archive
 
@@ -119,7 +135,7 @@ pwsh -NoProfile -File scripts/verify-fork-pack.ps1 `
 ### 9. Report to Lead (final read-only review)
 
 - Fixed first line: `<任务>完成：<commit> <提交标题>；改动 N 处、触及 M 个文件、门禁状态、是否推送、工作区是否干净。`
-- Include: version, installer path/size/sha256, latest.yml sha512, FileVersion, aioncore sha256/size/`--version`/diff vs previous, REQ/new-string counts + regression counts, update-app lines, placeholder/backfill commits, doc-center commit, unpushed counts, unverified items, assumptions.
+- Include: version, installer path/size/sha256, latest.yml sha512, FileVersion, aioncore sha256/size/`--version`/diff vs previous, new-string counts + regression counts, update-app lines, placeholder/backfill commits, doc-center commit, unpushed counts, unverified items, assumptions, and any skill/script gaps found during the run.
 - Lead performs final read-only review; only then deliver to user.
 
 ## Red Lines
@@ -133,19 +149,27 @@ pwsh -NoProfile -File scripts/verify-fork-pack.ps1 `
 - Never build or deliver from an unrecorded HEAD; never skip sha256; never use cached/remote artifacts as this build's output.
 - Do not hardcode version numbers, paths, hashes or commit IDs in this skill — always take them from the task inputs and measured output.
 
-## Reference: P5-886 / fork.53 actual run
+## Reference: actual runs
 
-| Step               | Actual value (2026-12-18)                                                                                                                                                                            |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Baseline           | AionUi `6289da0bb` → placeholder `6593df3b0`; AionCore `4644c97c`; aionrs `v0.2.18` (`9109ee0`) unchanged                                                                                            |
-| Core rebuild       | WMI PID 48508, `cargo build --release` 2m41s, exit 0, 0 warning, 9 crates (`aionui-ai-agent` + 7 downstream + `aionui-app`); exe 134,853,632 B sha256 `34fcf471…` (p880 `270c917b…` / 134,849,024 B) |
-| managed-resources  | copied from p880, `diff -rq` exit 0                                                                                                                                                                  |
-| NSIS               | WMI PID 28968, 16:53:13→16:58:55 = 5m42s, exit 0; Vite 577/6/8437 modules; warnings 10 `(!)` + 2 prebuild + 1 DEP0190 (same as fork.52)                                                              |
-| Installer          | `D:\AionUi\.build\pack-out-p890\AionUi-2.2.2-fork.53-win-x64.exe` 211,799,097 B sha256 `6f63e99d…`; latest.yml sha512 `2OOIWS/B3…` matched openssl                                                   |
-| New strings        | app.asar `contextWindowPlaceholder/Tip/Range/ClearUnsupported`=40 each (fork.52=0), `contextWindow`=174/30; `contextWindow` new in REQ-041                                                           |
-| Regression         | 5 design assistants (32/247/419/519/69), `sloplint` 64, `design_lint.py` 49; old REQ-033 `ContextResetAdvisory`=0; CSS `MessageList-*.css` 3 rules contain `box-sizing:border-box`                   |
-| update-app         | line 22 `pack-out-p890\win-unpacked`, line 23 `pack-out-p880`, line 24 `p875`                                                                                                                        |
-| Backfill & archive | local commit `b6f5493c7`; doc-center `d4815e7`; unpushed AionUi 286 / AionCore 74                                                                                                                    |
-| Pitfall note       | `provider context window is smaller...` string existed in both p880/p890; distinguishing rebuilt vs reused binary relied on sha/size + `Compiling aionui-ai-agent`, not on a single embedded string  |
+| Step               | fork.53 (P5-886)                                                                                                                                                   | fork.54 (P5-893, first skill run)                                                                                                                                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Baseline           | AionUi `6289da0bb` → placeholder `6593df3b0`; AionCore `4644c97c`; aionrs `v0.2.18` (`9109ee0`) unchanged                                                          | AionUi `8ea1e4b96` → placeholder `306adab69`; AionCore `b9b86955`; aionrs `v0.2.18` unchanged                                                                                                                                                                                  |
+| Core rebuild       | WMI PID 48508, cargo 2m41s, exit 0, 0 warning, 9 crates (`aionui-ai-agent` + 7 downstream + `aionui-app`); exe 134,853,632 B sha256 `34fcf471…` (p880 `270c917b…`) | WMI PID 35564, cargo 2m15s, exit 0, 0 warning, 7 crates (`aionui-conversation`/`aionui-team`/`aionui-cron`/`aionui-session-message`/`aionui-sidebar`/`aionui-channel`/`aionui-app`; `aionui-ai-agent` not recompiled); exe 134,792,704 B sha256 `8c118ba3…` (p890 `34fcf471…`) |
+| managed-resources  | copied from p880, `diff -rq` exit 0                                                                                                                                | copied from p890, `diff -rq` exit 0                                                                                                                                                                                                                                            |
+| NSIS               | WMI PID 28968, 5m42s, exit 0; Vite 577/6/8437 modules; warnings 10 `(!)` + 2 prebuild + 1 DEP0190                                                                  | WMI PID 43780, 5m34.6s, exit 0; Vite 577/6/8437; warnings 10/2/1 same                                                                                                                                                                                                          |
+| Installer          | `pack-out-p890\AionUi-2.2.2-fork.53-win-x64.exe` 211,799,097 B sha256 `6f63e99d…`; latest.yml sha512 `2OOIWS/B3…`                                                  | `pack-out-p891\AionUi-2.2.2-fork.54-win-x64.exe` 211,808,990 B sha256 `30aa9b06…`; latest.yml sha512 `F6enHeFt6+…`; verify `56 checks, 0 failed` PASS                                                                                                                          |
+| Strings/regression | REQ-041 `contextWindow`=174/30, new 4 keys=40/0; 5 assistants 32/247/419/519/69; old REQ-033=0; CSS 3/3 box-sizing                                                 | contextWindow=174/174, 4 keys 40/40; 5 assistants same; non-stable `enabled_skills` 61→62, `SKILL.md` 272→273, `9109ee0` 129→123; JS chunk hashes changed with no source change (CSS identical)                                                                                |
+| update-app         | line 22 p890, line 23 p880, line 24 p875                                                                                                                           | line 22 p891, line 23 p890, line 24 p880, line 25 p875                                                                                                                                                                                                                         |
+| Backfill & archive | local `b6f5493c7`; doc-center `d4815e7`; unpushed AionUi 286 / AionCore 74                                                                                         | local `6b56b7baf`; doc-center `e4e4d7d`; unpushed AionUi 291 / AionCore 75                                                                                                                                                                                                     |
+
+**Lessons from the fork.54 first run (folded into this revision):**
+
+1. Verify used to run before update-app → the line-22 assertion failed on fork.53; steps 5/6 swapped here.
+2. Compiled-crate list must come from the actual AionCore diff, not a fixed `aionui-ai-agent`.
+3. Frontend JS chunk file names are not deterministic across builds with identical source (CSS names stay stable); use string counts + CSS hash for regression, treat JS names as info only.
+4. `enabled_skills` / `SKILL.md` / `9109ee0` counts wobble ±1~6 on rebuild — info-only.
+5. Default run ~45–60s; use `-SkipPrev` / `-SkipStrings` / `-OnlyGit` for lighter checks.
+6. Built-in exact counts are version-coupled — sync the script when a release legitimately changes them (or `-LenientStrings`).
+7. Doc-ledger wording is usually already written by the development task — step 2 verifies, only fixes gaps.
 
 See `references/checklist.md` for the per-release tick list.
