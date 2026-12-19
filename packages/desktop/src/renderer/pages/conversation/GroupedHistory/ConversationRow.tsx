@@ -157,7 +157,13 @@ const ConversationRow: React.FC<ConversationRowProps> = (props) => {
 
     return (
       <span className='absolute end-8px top-1/2 -translate-y-1/2 flex items-center justify-center group-hover:hidden'>
-        <span className='h-8px w-8px rounded-full bg-#2C7FFF shadow-[0_0_0_2px_rgba(44,127,255,0.18)]' />
+        <span
+          className='h-8px w-8px rounded-full'
+          style={{
+            backgroundColor: 'var(--primary)',
+            boxShadow: '0 0 0 2px color-mix(in srgb, var(--primary) 18%, transparent)',
+          }}
+        />
       </span>
     );
   };

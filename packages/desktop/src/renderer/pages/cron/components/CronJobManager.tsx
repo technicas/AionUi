@@ -114,7 +114,8 @@ const CronJobManager: React.FC<CronJobManagerProps> = ({ conversation_id, cron_j
         >
           <AlarmClock theme='outline' size={16} fill={iconColors.primary} />
           <span
-            className={`ms-4px w-8px h-8px rounded-full ${hasError ? 'bg-[#f53f3f]' : isPaused ? 'bg-[#ff7d00]' : 'bg-[#00b42a]'}`}
+            className='ms-4px w-8px h-8px rounded-full'
+            style={{ backgroundColor: hasError ? 'var(--danger)' : isPaused ? 'var(--warning)' : 'var(--success)' }}
           />
         </span>
       </Button>

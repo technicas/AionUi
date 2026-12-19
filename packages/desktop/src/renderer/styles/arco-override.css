@@ -67,17 +67,14 @@
      it, so the code-region weight follows the selection for free. */
   --font-mono-weight: var(--code-font-weight, inherit);
   --code-font-size: 13px;
-  --aion-overlay-bg: #ffffff;
-  --aion-overlay-text: #1d2129;
-  --aion-overlay-border: #e5e6eb;
+  --aion-overlay-bg: var(--bg-base);
+  --aion-overlay-text: var(--text-primary);
+  --aion-overlay-border: var(--border-base);
   --aion-overlay-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
 }
 
 html[data-theme='dark'],
 body[arco-theme='dark'] {
-  --aion-overlay-bg: #0e0e0e;
-  --aion-overlay-text: #f2f3f5;
-  --aion-overlay-border: #333333;
   --aion-overlay-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
@@ -182,8 +179,8 @@ html body .arco-popconfirm-arrow.arco-trigger-arrow {
 
 .arco-btn {
   &.arco-btn-outline {
-    border-color: #86909c;
-    color: #86909c;
+    border-color: var(--border-base);
+    color: var(--text-secondary);
   }
 }
 
@@ -234,8 +231,8 @@ body[arco-theme='dark'] .arco-tag-checked.arco-tag-gray {
 }
 
 .aionui-steps .arco-steps-item-finish .arco-steps-item-icon {
-  background-color: #e8f3ff !important;
-  border-color: #e8f3ff !important;
+  background-color: color-mix(in srgb, var(--primary) 14%, transparent) !important;
+  border-color: color-mix(in srgb, var(--primary) 14%, transparent) !important;
   border-radius: 50% !important;
 }
 
@@ -429,38 +426,70 @@ body[arco-theme='dark'] .arco-modal-confirm-icon {
   border-radius: 8px !important;
 }
 
-/* Light mode */
+/* Light mode — derived from semantic tokens so custom themes follow */
 .arco-message-success {
-  background: linear-gradient(270deg, #f9fff2 0%, #d2ffd9 100%) !important;
+  background: linear-gradient(
+    270deg,
+    color-mix(in srgb, var(--success) 6%, var(--bg-base)) 0%,
+    color-mix(in srgb, var(--success) 18%, var(--bg-base)) 100%
+  ) !important;
 }
 
 .arco-message-warning {
-  background: linear-gradient(90deg, #fff3dc 0%, #fff8de 100%) !important;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--warning) 8%, var(--bg-base)) 0%,
+    color-mix(in srgb, var(--warning) 14%, var(--bg-base)) 100%
+  ) !important;
 }
 
 .arco-message-info {
-  background: linear-gradient(90deg, #e8f3ff 0%, #f8f8ff 49.52%) !important;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--info) 8%, var(--bg-base)) 0%,
+    color-mix(in srgb, var(--info) 4%, var(--bg-base)) 49.52%
+  ) !important;
 }
 
 .arco-message-error {
-  background: linear-gradient(90deg, #ffdddb 0%, #fff3f0 100%) !important;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--danger) 10%, var(--bg-base)) 0%,
+    color-mix(in srgb, var(--danger) 6%, var(--bg-base)) 100%
+  ) !important;
 }
 
-/* Dark mode */
+/* Dark mode — same tokens at translucent opacity */
 body[arco-theme='dark'] .arco-message-success {
-  background: linear-gradient(270deg, rgba(249, 255, 242, 0.3) 0%, rgba(210, 255, 217, 0.3) 100%) !important;
+  background: linear-gradient(
+    270deg,
+    color-mix(in srgb, var(--success) 18%, transparent) 0%,
+    color-mix(in srgb, var(--success) 28%, transparent) 100%
+  ) !important;
 }
 
 body[arco-theme='dark'] .arco-message-warning {
-  background: linear-gradient(90deg, rgba(255, 243, 220, 0.3) 0%, rgba(255, 248, 222, 0.3) 100%) !important;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--warning) 18%, transparent) 0%,
+    color-mix(in srgb, var(--warning) 24%, transparent) 100%
+  ) !important;
 }
 
 body[arco-theme='dark'] .arco-message-info {
-  background: linear-gradient(90deg, rgba(232, 243, 255, 0.3) 0%, rgba(248, 248, 255, 0.3) 49.52%) !important;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--info) 18%, transparent) 0%,
+    color-mix(in srgb, var(--info) 10%, transparent) 49.52%
+  ) !important;
 }
 
 body[arco-theme='dark'] .arco-message-error {
-  background: linear-gradient(90deg, rgba(255, 221, 219, 0.3) 0%, rgba(255, 243, 240, 0.3) 100%) !important;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--danger) 20%, transparent) 0%,
+    color-mix(in srgb, var(--danger) 12%, transparent) 100%
+  ) !important;
 }
 
 /* Workspace tree: full-row hover & selection backgrounds (VSCode-style).

@@ -1,17 +1,17 @@
 .conversation-search-modal {
-  --conversation-search-mask-bg: rgba(15, 23, 42, 0.1);
-  --conversation-search-panel-bg: rgba(255, 255, 255, 0.72);
-  --conversation-search-panel-inner-bg: rgba(255, 255, 255, 0.82);
-  --conversation-search-panel-border: rgba(229, 230, 235, 0.92);
+  --conversation-search-mask-bg: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  --conversation-search-panel-bg: color-mix(in srgb, var(--bg-base) 72%, transparent);
+  --conversation-search-panel-inner-bg: color-mix(in srgb, var(--bg-base) 82%, transparent);
+  --conversation-search-panel-border: color-mix(in srgb, var(--border-base) 92%, transparent);
   --conversation-search-panel-shadow: 0 14px 34px rgba(29, 33, 41, 0.14);
-  --conversation-search-panel-outline: rgba(255, 255, 255, 0.64);
-  --conversation-search-surface-bg: rgba(247, 248, 250, 0.92);
-  --conversation-search-input-bg: rgba(255, 255, 255, 0.94);
-  --conversation-search-input-border: rgba(196, 201, 209, 0.78);
+  --conversation-search-panel-outline: color-mix(in srgb, var(--bg-base) 64%, transparent);
+  --conversation-search-surface-bg: color-mix(in srgb, var(--bg-1) 92%, transparent);
+  --conversation-search-input-bg: color-mix(in srgb, var(--bg-base) 94%, transparent);
+  --conversation-search-input-border: color-mix(in srgb, var(--text-disabled) 78%, transparent);
   --conversation-search-input-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 14px rgba(15, 23, 42, 0.05);
-  --conversation-search-divider: rgba(229, 230, 235, 0.72);
-  --conversation-search-hover-bg: rgba(243, 244, 246, 0.74);
-  --conversation-search-highlight-fg: #2563eb;
+  --conversation-search-divider: color-mix(in srgb, var(--border-base) 72%, transparent);
+  --conversation-search-hover-bg: color-mix(in srgb, var(--bg-2) 74%, transparent);
+  --conversation-search-highlight-fg: var(--primary);
 }
 
 .conversation-search-trigger-full {
@@ -40,19 +40,19 @@
 
 [data-theme='dark'] .conversation-search-modal,
 body[arco-theme='dark'] .conversation-search-modal {
-  --conversation-search-mask-bg: color-mix(in srgb, var(--color-bg-5) 58%, transparent);
-  --conversation-search-panel-bg: color-mix(in srgb, var(--color-bg-2) 76%, transparent);
-  --conversation-search-panel-inner-bg: color-mix(in srgb, var(--color-bg-3) 82%, transparent);
-  --conversation-search-panel-border: var(--color-border-2);
+  --conversation-search-mask-bg: color-mix(in srgb, var(--bg-base) 60%, transparent);
+  --conversation-search-panel-bg: color-mix(in srgb, var(--bg-2) 76%, transparent);
+  --conversation-search-panel-inner-bg: color-mix(in srgb, var(--bg-3) 82%, transparent);
+  --conversation-search-panel-border: var(--border-base);
   --conversation-search-panel-shadow: 0 20px 44px rgba(0, 0, 0, 0.38);
-  --conversation-search-panel-outline: color-mix(in srgb, var(--color-border-3) 56%, transparent);
-  --conversation-search-surface-bg: color-mix(in srgb, var(--color-fill-2) 88%, transparent);
-  --conversation-search-input-bg: color-mix(in srgb, var(--color-fill-2) 92%, transparent);
-  --conversation-search-input-border: var(--color-border-2);
+  --conversation-search-panel-outline: color-mix(in srgb, var(--border-base) 56%, transparent);
+  --conversation-search-surface-bg: color-mix(in srgb, var(--bg-2) 88%, transparent);
+  --conversation-search-input-bg: color-mix(in srgb, var(--bg-2) 92%, transparent);
+  --conversation-search-input-border: var(--border-base);
   --conversation-search-input-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), 0 8px 18px rgba(0, 0, 0, 0.18);
-  --conversation-search-divider: var(--color-border-2);
-  --conversation-search-hover-bg: var(--color-fill-2);
-  --conversation-search-highlight-fg: #93c5fd;
+  --conversation-search-divider: var(--border-base);
+  --conversation-search-hover-bg: var(--bg-2);
+  --conversation-search-highlight-fg: var(--primary);
 }
 
 .conversation-search-modal.aionui-modal .arco-modal,

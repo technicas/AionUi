@@ -266,7 +266,7 @@ body[arco-theme='dark'] .sendbox-panel .send-button-custom--disabled svg * {
 
 /* Input placeholder color */
 ::placeholder {
-  color: #a1a2aa !important;
+  color: var(--text-disabled) !important;
 }
 
 /* Sendbox tools buttons - prevent layout jitter from theme hover transforms (#1075) */
@@ -586,8 +586,8 @@ body[arco-theme='dark'] .sendbox-panel .send-button-custom--disabled svg * {
 }
 
 .sendbox-highlight-textarea::placeholder {
-  color: #a1a2aa !important;
-  -webkit-text-fill-color: #a1a2aa !important;
+  color: var(--text-disabled) !important;
+  -webkit-text-fill-color: var(--text-disabled) !important;
 }
 
 /* Mobile compact: `+` launcher button replaces inline tools when the
@@ -738,11 +738,9 @@ span:has(.send-button-custom) {
   font-size: 14px;
   font-weight: 400;
   line-height: 20px;
-  /* Match the composer placeholder exactly (see the two #a1a2aa rules above).
-   * `var(--text-tertiary)` was never defined, so the hint inherited the primary
-   * text colour and read as normal black text. Keep the literal value rather
-   * than inventing a token: light and dark both show this placeholder grey. */
-  color: #a1a2aa;
+  /* Match the composer placeholder exactly: derive from the disabled text
+   * token so light, dark and custom themes stay in sync. */
+  color: var(--text-disabled);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

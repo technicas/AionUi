@@ -172,7 +172,7 @@ const MenuDivider: React.FC = () => <div className='h-1px bg-border-1 my-4px mx-
 const PreviewContextMenu: React.FC<PreviewContextMenuProps> = ({
   contextMenu,
   tabs,
-  currentTheme,
+  currentTheme: _currentTheme,
   onClose,
   onCloseTab,
   onCloseLeft,
@@ -293,8 +293,8 @@ const PreviewContextMenu: React.FC<PreviewContextMenuProps> = ({
       style={{
         left: `${position.x}px`,
         top: `${position.y}px`,
-        backgroundColor: currentTheme === 'dark' ? '#1d1d1f' : '#ffffff',
-        border: '1px solid var(--border-base, #e5e6eb)',
+        backgroundColor: 'var(--bg-1)',
+        border: '1px solid var(--border-base)',
         minWidth: '180px',
       }}
     >
