@@ -360,6 +360,8 @@ export const extractPlanEntries = (message: TurnActivityMessageLike): PlanEntryV
 const COPY_RESET_MS = 1600;
 const CLIP_LINE_THRESHOLD = 6;
 const CLIP_CHAR_THRESHOLD = 280;
+/** Bounded auto-retry delays after a running→done detail fetch fails (persist race). */
+const DETAIL_AUTO_RETRY_DELAYS_MS = [1000, 2000, 4000];
 
 const copyTextToClipboard = async (text: string): Promise<boolean> => {
   try {
@@ -586,51 +588,82 @@ const TurnActivityRowDetail: React.FC<TurnActivityRowDetailProps> = ({ id, block
   const [retryKey, setRetryKey] = useState(0);
 
   const refMessageId = block.detail_ref?.message_id;
-  const canFetch = !localMessage && !fetchedMessage && Boolean(refMessageId) && Boolean(conversationId);
+  const isRunningThinking = block.kind === 'thinking' && block.status === 'running';
+  const hasTarget = Boolean(refMessageId) && Boolean(conversationId);
+  // A running thinking segment is only persisted once it ends; do not fetch (404) while it runs.
+  const awaitingPersistence = isRunningThinking && !localMessage && !fetchedMessage && hasTarget;
+  const canFetch = !localMessage && !fetchedMessage && hasTarget && !isRunningThinking;
+
+  const sawRunningRef = useRef(false);
+  const isRunningThinkingRef = useRef(isRunningThinking);
+  useEffect(() => {
+    isRunningThinkingRef.current = isRunningThinking;
+    if (isRunningThinking) sawRunningRef.current = true;
+  }, [isRunningThinking]);
 
   useEffect(() => {
     if (!canFetch || !refMessageId || !conversationId) return;
     let cancelled = false;
-    setLoading(true);
-    setFailed(false);
-    void ipcBridge.database.getConversationMessage
-      .invoke({ conversation_id: conversationId, message_id: refMessageId })
-      .then((message) => {
-        if (cancelled) return;
-        setFetchedMessage((message as TurnActivityMessageLike | undefined) ?? null);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setFailed(true);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let autoAttempt = 0;
+    const load = () => {
+      setLoading(true);
+      setFailed(false);
+      void ipcBridge.database.getConversationMessage
+        .invoke({ conversation_id: conversationId, message_id: refMessageId })
+        .then((message) => {
+          if (cancelled) return;
+          setFetchedMessage((message as TurnActivityMessageLike | undefined) ?? null);
+          setLoading(false);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          if (isRunningThinkingRef.current) {
+            // Status flipped back to running (activity race): wait for it to finish.
+            setLoading(false);
+            return;
+          }
+          if (sawRunningRef.current && autoAttempt < DETAIL_AUTO_RETRY_DELAYS_MS.length) {
+            const delay = DETAIL_AUTO_RETRY_DELAYS_MS[autoAttempt];
+            autoAttempt += 1;
+            timer = setTimeout(load, delay);
+            return;
+          }
+          setFailed(true);
+          setLoading(false);
+        });
+    };
+    load();
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
     };
   }, [canFetch, conversationId, refMessageId, retryKey]);
 
   const message = localMessage ?? fetchedMessage ?? undefined;
+  const showFailed = failed && !isRunningThinking;
   const richTool = Boolean(message && block.kind !== 'thinking' && isNormalizableToolMessage(message));
   const planEntries = useMemo(() => (message ? extractPlanEntries(message) : []), [message]);
   const hasPlan = planEntries.length > 0;
   let text: string | undefined;
   if (message) {
     text = richTool || hasPlan ? undefined : (describeMessage(block, message, t) ?? fallbackText(block, t));
-  } else if (!loading && !failed) {
+  } else if (!loading && !showFailed && !awaitingPersistence) {
     text = fallbackText(block, t);
   }
+  const runningText = awaitingPersistence
+    ? (fallbackText(block, t) ?? t('conversation.turnActivity.running', { defaultValue: 'Running' }))
+    : undefined;
   const progressLines = describeProgress(block.progress, t);
   const progressText = richTool && progressLines.length > 0 ? progressLines.join('\n') : undefined;
 
   return (
     <div
       id={id}
-      className={`${styles.detail} ${failed && !text ? styles.detailError : ''}`}
+      className={`${styles.detail} ${showFailed && !text ? styles.detailError : ''}`}
       data-testid='turn-activity-row-detail'
       data-kind={block.kind}
-      data-state={loading ? 'loading' : failed && !text ? 'error' : 'ready'}
+      data-state={loading ? 'loading' : showFailed && !text ? 'error' : awaitingPersistence ? 'running' : 'ready'}
       role='region'
       aria-label={block.title_text ?? block.kind}
     >
@@ -639,13 +672,19 @@ const TurnActivityRowDetail: React.FC<TurnActivityRowDetailProps> = ({ id, block
           {t('conversation.turnActivity.loadingDetails', { defaultValue: 'Loading details…' })}
         </span>
       )}
-      {!loading && failed && !text && (
+      {!loading && awaitingPersistence && runningText && (
+        <span className={styles.text} data-testid='turn-activity-detail-running'>
+          {runningText}
+        </span>
+      )}
+      {!loading && showFailed && !text && (
         <span className='inline-flex items-center gap-8px'>
           <span>{t('conversation.turnActivity.loadDetailsFailed', { defaultValue: 'Failed to load details' })}</span>
           <Button
             size='mini'
             type='text'
             onClick={() => {
+              sawRunningRef.current = false;
               setFailed(false);
               setRetryKey((value) => value + 1);
             }}
@@ -667,7 +706,7 @@ const TurnActivityRowDetail: React.FC<TurnActivityRowDetailProps> = ({ id, block
           {text}
         </span>
       )}
-      {!loading && !failed && !text && !richTool && !hasPlan && (
+      {!loading && !showFailed && !text && !richTool && !hasPlan && !awaitingPersistence && (
         <span className={styles.text} data-testid='turn-activity-detail-empty'>
           {t('conversation.turnActivity.noDetails', { defaultValue: 'No details available' })}
         </span>

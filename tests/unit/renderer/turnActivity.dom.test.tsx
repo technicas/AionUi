@@ -1433,6 +1433,223 @@ describe('BUG-157 thinking detail exact matching', () => {
   });
 });
 
+describe('BUG-167 running thinking detail tolerance', () => {
+  const flushMicrotasks = async () => {
+    await act(async () => {
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+  };
+
+  it('does not fetch or fail for a running thinking block without a local message, and shows its excerpt', async () => {
+    const block = makeBlock({
+      id: 'think:running-excerpt',
+      kind: 'thinking',
+      status: 'running',
+      title_text: '正在分析设计文件',
+      detail_ref: { message_id: 'seg-running-1' },
+    });
+    render(<TurnActivityRowDetail id='d-run-1' block={block} messages={[]} conversationId='conv-1' />);
+    const detail = screen.getByTestId('turn-activity-row-detail');
+    expect(detail.getAttribute('data-state')).toBe('running');
+    expect(screen.getByTestId('turn-activity-detail-running').textContent).toBe('正在分析设计文件');
+    expect(screen.queryByTestId('turn-activity-detail-retry')).not.toBeInTheDocument();
+    expect(detail.textContent).not.toContain('Failed to load details');
+    await flushMicrotasks();
+    expect(getConversationMessageInvoke).not.toHaveBeenCalled();
+  });
+
+  it('shows the running placeholder when no excerpt is available', async () => {
+    const block = makeBlock({
+      id: 'think:running-plain',
+      kind: 'thinking',
+      status: 'running',
+      detail_ref: { message_id: 'seg-running-2' },
+    });
+    render(<TurnActivityRowDetail id='d-run-2' block={block} messages={[]} conversationId='conv-1' />);
+    expect(screen.getByTestId('turn-activity-detail-running').textContent).toBe('Running');
+    expect(screen.queryByTestId('turn-activity-detail-empty')).not.toBeInTheDocument();
+    await flushMicrotasks();
+    expect(getConversationMessageInvoke).not.toHaveBeenCalled();
+  });
+
+  it('auto-loads once the running thinking block turns done', async () => {
+    const running = makeBlock({
+      id: 'think:running-to-done',
+      kind: 'thinking',
+      status: 'running',
+      title_text: '运行中摘要',
+      detail_ref: { message_id: 'seg-done-1' },
+    });
+    const { rerender } = render(
+      <TurnActivityRowDetail id='d-run-3' block={running} messages={[]} conversationId='conv-1' />
+    );
+    expect(getConversationMessageInvoke).not.toHaveBeenCalled();
+
+    getConversationMessageInvoke.mockResolvedValueOnce({
+      id: 'seg-done-1',
+      msg_id: 'seg-done-1',
+      type: 'thinking',
+      content: { content: '完整思考正文' },
+    });
+    rerender(
+      <TurnActivityRowDetail
+        id='d-run-3'
+        block={{ ...running, status: 'done' }}
+        messages={[]}
+        conversationId='conv-1'
+      />
+    );
+    await waitFor(() => expect(screen.getByTestId('turn-activity-detail-text').textContent).toBe('完整思考正文'));
+    expect(getConversationMessageInvoke).toHaveBeenCalledTimes(1);
+    expect(getConversationMessageInvoke).toHaveBeenCalledWith({
+      conversation_id: 'conv-1',
+      message_id: 'seg-done-1',
+    });
+  });
+
+  it('shows failure and retry after done when the detail is still missing, and retry recovers', async () => {
+    getConversationMessageInvoke.mockRejectedValueOnce(new Error('404'));
+    const block = makeBlock({
+      id: 'think:done-404',
+      kind: 'thinking',
+      status: 'done',
+      detail_ref: { message_id: 'seg-done-404' },
+    });
+    render(<TurnActivityRowDetail id='d-done-404' block={block} messages={[]} conversationId='conv-1' />);
+    await waitFor(() =>
+      expect(screen.getByTestId('turn-activity-row-detail').getAttribute('data-state')).toBe('error')
+    );
+    expect(screen.getByTestId('turn-activity-row-detail').textContent).toContain('Failed to load details');
+
+    getConversationMessageInvoke.mockResolvedValueOnce({
+      id: 'seg-done-404',
+      msg_id: 'seg-done-404',
+      type: 'thinking',
+      content: { content: '重试恢复的思考正文' },
+    });
+    fireEvent.click(screen.getByTestId('turn-activity-detail-retry'));
+    await waitFor(() => expect(screen.getByTestId('turn-activity-detail-text').textContent).toBe('重试恢复的思考正文'));
+  });
+
+  it('retries a running→done fetch failure with bounded backoff before showing failure', async () => {
+    vi.useFakeTimers();
+    getConversationMessageInvoke.mockRejectedValueOnce(new Error('404')).mockResolvedValueOnce({
+      id: 'seg-retry-ok',
+      msg_id: 'seg-retry-ok',
+      type: 'thinking',
+      content: { content: '退避重试成功正文' },
+    });
+    const running = makeBlock({
+      id: 'think:retry-ok',
+      kind: 'thinking',
+      status: 'running',
+      detail_ref: { message_id: 'seg-retry-ok' },
+    });
+    const { rerender } = render(
+      <TurnActivityRowDetail id='d-retry-ok' block={running} messages={[]} conversationId='conv-1' />
+    );
+    rerender(
+      <TurnActivityRowDetail
+        id='d-retry-ok'
+        block={{ ...running, status: 'done' }}
+        messages={[]}
+        conversationId='conv-1'
+      />
+    );
+    await flushMicrotasks();
+    expect(getConversationMessageInvoke).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('turn-activity-row-detail').getAttribute('data-state')).toBe('loading');
+
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    await flushMicrotasks();
+    expect(getConversationMessageInvoke).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('turn-activity-detail-text').textContent).toBe('退避重试成功正文');
+  });
+
+  it('stops after bounded retries and clears timers on unmount', async () => {
+    vi.useFakeTimers();
+    getConversationMessageInvoke.mockRejectedValue(new Error('404'));
+    const running = makeBlock({
+      id: 'think:retry-bounded',
+      kind: 'thinking',
+      status: 'running',
+      detail_ref: { message_id: 'seg-retry-bounded' },
+    });
+    const { rerender, unmount } = render(
+      <TurnActivityRowDetail id='d-retry-bounded' block={running} messages={[]} conversationId='conv-1' />
+    );
+    rerender(
+      <TurnActivityRowDetail
+        id='d-retry-bounded'
+        block={{ ...running, status: 'done' }}
+        messages={[]}
+        conversationId='conv-1'
+      />
+    );
+    await flushMicrotasks();
+    expect(getConversationMessageInvoke).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    await flushMicrotasks();
+    expect(getConversationMessageInvoke).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    await flushMicrotasks();
+    expect(getConversationMessageInvoke).toHaveBeenCalledTimes(3);
+    await act(async () => {
+      vi.advanceTimersByTime(4000);
+    });
+    await flushMicrotasks();
+    expect(getConversationMessageInvoke).toHaveBeenCalledTimes(4);
+    expect(screen.getByTestId('turn-activity-row-detail').getAttribute('data-state')).toBe('error');
+
+    unmount();
+    await act(async () => {
+      vi.advanceTimersByTime(30000);
+    });
+    await flushMicrotasks();
+    expect(getConversationMessageInvoke).toHaveBeenCalledTimes(4);
+  });
+
+  it('clears a pending auto-retry timer when unmounted before it fires', async () => {
+    vi.useFakeTimers();
+    getConversationMessageInvoke.mockRejectedValue(new Error('404'));
+    const running = makeBlock({
+      id: 'think:retry-unmount',
+      kind: 'thinking',
+      status: 'running',
+      detail_ref: { message_id: 'seg-retry-unmount' },
+    });
+    const { rerender, unmount } = render(
+      <TurnActivityRowDetail id='d-retry-unmount' block={running} messages={[]} conversationId='conv-1' />
+    );
+    rerender(
+      <TurnActivityRowDetail
+        id='d-retry-unmount'
+        block={{ ...running, status: 'done' }}
+        messages={[]}
+        conversationId='conv-1'
+      />
+    );
+    await flushMicrotasks();
+    expect(getConversationMessageInvoke).toHaveBeenCalledTimes(1);
+    unmount();
+    await act(async () => {
+      vi.advanceTimersByTime(10000);
+    });
+    await flushMicrotasks();
+    expect(getConversationMessageInvoke).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('BUG-160 panel header scroll anchoring', () => {
   it('captures the panel header element before toggling via click and keyboard', async () => {
     const capture = vi.fn();
