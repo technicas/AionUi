@@ -403,7 +403,7 @@ describe('P5-843 Turn Ledger v2 CSS invariants', () => {
     expect(rowHeaderRule.replace(/\s+/g, ' ')).toContain(
       'grid-template-columns: 24px minmax(0, 1fr) var(--ta-col-meta) 16px'
     );
-    expect(rowHeaderRule).toContain('min-height: 36px');
+    expect(rowHeaderRule).toContain('height: 36px');
     expect(rowHeaderRule).toContain('border-radius: 0');
     const listRule = cssRule('.list');
     expect(listRule).toContain('gap: 0');
@@ -593,5 +593,121 @@ describe('BUG-162 collapsed summary bar visibility (P5-850 / design v1.4 §4.14)
     expect(countBadgeRule).toContain('background: var(--color-bg-1)');
     expect(countBadgeRule).toContain('border-color: var(--ta-border)');
     expect(cssSource).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+});
+
+describe('BUG-165 uniform fixed row heights (P5-866 / design v1.6)', () => {
+  it('fixes root rows at 36px and child rows at 32px, single-line with inline description', () => {
+    const rowHeaderRule = cssRule('.rowHeader');
+    expect(rowHeaderRule).toContain('height: 36px');
+    expect(rowHeaderRule).toContain('padding-block: 0');
+    expect(rowHeaderRule).toContain('padding-inline: 10px');
+    expect(rowHeaderRule).toContain('overflow: hidden');
+    expect(rowHeaderRule).not.toContain('min-height');
+
+    const cellRule = cssRule('.rowTitleCell');
+    expect(cellRule).toContain('flex-direction: row');
+    expect(cellRule).toContain('align-items: baseline');
+    expect(cellRule).toContain('gap: 6px');
+    expect(cellRule).toContain('overflow: hidden');
+
+    const titleRule = cssRule('.rowTitle');
+    expect(titleRule).toContain('flex: 0 1 auto');
+    expect(titleRule).toContain('white-space: nowrap');
+    expect(titleRule).toContain('text-overflow: ellipsis');
+
+    const descRule = cssRule('.rowDescription');
+    expect(descRule).toContain('flex: 0 1 auto');
+    expect(descRule).toContain('max-width: 55%');
+    expect(descRule).toContain('white-space: nowrap');
+    expect(descRule).toContain('text-overflow: ellipsis');
+
+    expect(cssSource).not.toContain('rowTitleExpanded');
+
+    const childHeaderMatch = cssSource.match(/\.row:not\(\[data-depth='0'\]\)\s*>\s*\.rowHeader\s*\{([^}]*)\}/);
+    const childHeaderRule = childHeaderMatch?.[1] ?? '';
+    expect(childHeaderRule).toContain('height: 32px');
+    expect(childHeaderRule).toContain('padding-block: 0');
+    expect(childHeaderRule).toContain('padding-inline: 8px 10px');
+    expect(childHeaderRule).toContain('overflow: hidden');
+    expect(childHeaderRule).not.toContain('min-height');
+    expect(cssSource).not.toMatch(/\.row:not\(\[data-depth='0'\]\)\s*>\s*\.rowHeader\s*\{[^}]*padding-block:\s*4px/);
+  });
+
+  it('keeps only the header two-row on narrow containers and collapses step rows to one line', () => {
+    const narrowStart = cssSource.indexOf('@container (max-width: 430px)');
+    expect(narrowStart).toBeGreaterThan(-1);
+    const narrow = cssSource.slice(narrowStart);
+    expect(narrow).toContain("'mark title chev'\n      'mark meta chev'");
+    expect(narrow).toContain("grid-template-areas: 'icon main meta chev'");
+    expect(narrow).toContain('grid-template-columns: 24px minmax(0, 1fr) auto 16px');
+    expect(narrow).toContain('grid-template-columns: 20px minmax(0, 1fr) auto 16px');
+    expect(narrow).toMatch(/\.rowHeader\s+\.rowDescription\s*\{[^}]*display:\s*none/);
+    expect(narrow).toMatch(/\.rowHeader\s+\.rowMetaCell\s*\{[^}]*justify-self:\s*end/);
+    expect(narrow).not.toContain("'icon main chev'");
+  });
+
+  it('keeps the inline row title/description layout when expanded and places details below the header', () => {
+    const block = makeBlock({
+      id: 'row-height-1',
+      seq: 1,
+      kind: 'thinking',
+      status: 'done',
+      title_text: '非常长的标题'.repeat(8),
+      description: '一段比较长的描述内容'.repeat(4),
+      detail_ref: { call_id: 'call-height-1' },
+    });
+    render(<TurnActivityView activity={makeActivity({ blocks: [block] })} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const row = screen.getAllByTestId('turn-activity-row')[0];
+    const toggle = within(row).getByTestId('turn-activity-row-toggle');
+    const title = within(row).getByTestId('turn-activity-row-title');
+    const description = within(row).getByTestId('turn-activity-row-description');
+    expect(description.parentElement).toBe(title.parentElement);
+    expect(title.className).not.toContain('rowTitleExpanded');
+    expect(title.className).toContain('rowTitle');
+    // Inline siblings in DOM order: title then description inside the main cell.
+    expect([...(title.parentElement?.children ?? [])]).toEqual([title, description]);
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(title.className).not.toContain('rowTitleExpanded');
+    expect(screen.getByTestId('turn-activity-row-detail')).toBeInTheDocument();
+    expect(row.getAttribute('data-expanded')).toBe('true');
+  });
+
+  it('renders nested child rows with depth and the same inline title cell structure', () => {
+    const parent = makeBlock({
+      id: 'parent-group',
+      seq: 1,
+      kind: 'tool_group',
+      group_kind: 'workflow',
+      status: 'running',
+      title_text: 'Workflow',
+      description: '2 running',
+      children: [
+        makeBlock({
+          id: 'child-row',
+          seq: 2,
+          kind: 'thinking',
+          status: 'running',
+          title_text: 'Child title',
+          description: 'child description',
+          detail_ref: { call_id: 'child-call' },
+        }),
+      ],
+    });
+    render(<TurnActivityView activity={makeActivity({ blocks: [parent] })} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const parentRow = screen.getAllByTestId('turn-activity-row')[0];
+    fireEvent.click(within(parentRow).getByTestId('turn-activity-row-toggle'));
+    const child = screen
+      .getAllByTestId('turn-activity-row')
+      .find((el) => el.getAttribute('data-block-id') === 'child-row')!;
+    expect(child.getAttribute('data-depth')).toBe('1');
+    const childTitle = within(child).getByTestId('turn-activity-row-title');
+    const childDescription = within(child).getByTestId('turn-activity-row-description');
+    expect(childDescription.parentElement).toBe(childTitle.parentElement);
+    expect([...(childTitle.parentElement?.children ?? [])]).toEqual([childTitle, childDescription]);
   });
 });

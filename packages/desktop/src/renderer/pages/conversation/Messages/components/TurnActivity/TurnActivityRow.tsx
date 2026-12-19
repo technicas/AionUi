@@ -347,7 +347,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
         </span>
         <span className={styles.rowTitleCell}>
           <span
-            className={`${styles.rowTitle} ${expanded ? styles.rowTitleExpanded : ''}`}
+            className={styles.rowTitle}
             data-testid='turn-activity-row-title'
             data-verbatim={title.verbatim ? 'true' : 'false'}
           >
