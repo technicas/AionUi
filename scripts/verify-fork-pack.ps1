@@ -16,7 +16,11 @@
       -PrevPackOut D:\AionUi\.build\pack-out-p880
 
   Release-specific strings can be added with -Strings (checked in asar OR aioncore),
-  -AsarStrings (asar only) or -AionCoreStrings (aioncore only).
+  -AsarStrings (asar only) or -AionCoreStrings (aioncore only). Values may be an array
+  (`-AsarStrings @('a','b')`) or a comma-joined string (`-AsarStrings a,b` or
+  `-AsarStrings "a,b"`): the script splits on commas, strips surrounding single/double
+  quotes and whitespace, drops empty items and de-duplicates, so both forms behave the
+  same (including when the argument was flattened by `pwsh -File`).
 
   Lightweight options (default behavior stays the full check):
     -SkipPrev        do not read/scan the previous pack (no old/delta string counts)
@@ -79,6 +83,30 @@ function Write-Info {
   param([string]$Text)
   Write-Host ("[info] {0}" -f $Text)
 }
+
+function Normalize-StringList {
+  param([string[]]$Values)
+  $result = New-Object System.Collections.Generic.List[string]
+  $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+  if ($null -eq $Values) { return ,$result.ToArray() }
+  foreach ($value in $Values) {
+    if ($null -eq $value) { continue }
+    foreach ($part in ([string]$value).Split(',')) {
+      $item = $part.Trim()
+      while ($item.Length -ge 2 -and (
+          ($item[0] -eq [char]39 -and $item[$item.Length - 1] -eq [char]39) -or
+          ($item[0] -eq [char]34 -and $item[$item.Length - 1] -eq [char]34))) {
+        $item = $item.Substring(1, $item.Length - 2).Trim()
+      }
+      if ($item.Length -gt 0 -and $seen.Add($item)) { $result.Add($item) }
+    }
+  }
+  return ,$result.ToArray()
+}
+
+$Strings = Normalize-StringList $Strings
+$AsarStrings = Normalize-StringList $AsarStrings
+$AionCoreStrings = Normalize-StringList $AionCoreStrings
 
 $script:Latin1 = if ($PSVersionTable.PSVersion.Major -ge 6) { [Text.Encoding]::Latin1 } else { [Text.Encoding]::GetEncoding(28591) }
 
@@ -201,7 +229,7 @@ if ($OnlyGit) {
   Get-GitState $AionUiRepo 'AionUi'
   Get-GitState $AionCoreRepo 'AionCore'
   Write-Host ''
-  Write-Host ("== Summary: {0} checks, {1} failed ==" -f $script:Checks, ($script:Failures.Count - $failBefore))
+  Write-Host ("== Summary: {0} checks, {1} failed, {2} warned ==" -f $script:Checks, ($script:Failures.Count - $failBefore), $script:Warns)
   if ($script:Failures.Count - $failBefore -gt 0) {
     foreach ($f in $script:Failures) { Write-Host ("FAILED: {0}" -f $f) }
     Write-Host 'RESULT: FAIL'

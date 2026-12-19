@@ -24,6 +24,8 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] `CHANGELOG.md` version-map + entry placeholders created (`<待 <TOPIC> 回填>`), all prior rows intact.
 - [ ] `VERSIONING.md` placeholder row + backfill note updated.
 - [ ] **核对** `ISSUES.md` / `FEATURES.md` / `bugs/BUG-<n>.md` / `features/<slug>.md` / `MANUAL-TESTS.md`: wording agrees「`<VERSION>` 起包含，`<PREV_VERSION>` 及更早不含」, status matches ledger (开发任务通常已写好；仅在缺漏/矛盾时修正), MT entry exists with `pending` and version column.
+- [ ] **回写「待发」措辞**：`ISSUES.md` / `BUGFIXES.md` / `bugs/BUG-<n>.md` / `MANUAL-TESTS.md` 不得残留「待发」「待 <VERSION> 出包」「含本修复的新版本待发」「待 fork.N 出包后验证」；统一为「`<VERSION>` 起包含/可验；`<PREV_VERSION>` 及更早仍含（缺陷类：仍含 BUG-xxx）」，`grep -rn '待发\|待 fork' docs/fork` 残留 0。
+- [ ] **未接入功能**：尚未接入 AionCore/未随包的修复（如 BUG-168 aionrs `1705cde`）未写成 `<VERSION>` 已含；保持「待接入 AionCore/后续版本；`<VERSION>` 及更早仍含」，CHANGELOG 注明「本包不含」。
 - [ ] No contradictory commit hashes / statuses / known limitations across the five docs.
 - [ ] `bun x oxfmt` run on changed docs; `git diff --check` exit 0.
 - [ ] Placeholder commit created locally (Chinese message, no AI signature) and recorded as build-time HEAD.
@@ -67,9 +69,9 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] asar root `package.json` `version`/`main` matches.
 - [ ] Bundled `resources\bundled-aioncore\win32-x64\aioncore.exe` sha256/size equals bundle dir; `--version` matches.
 - [ ] Script exit code 0; output archived in report/backfill.
-- [ ] New release strings included via `-Strings` (asar OR aioncore), `-AsarStrings`, `-AionCoreStrings` when built-in defaults miss them.
+- [ ] New release strings included via `-Strings` (asar OR aioncore), `-AsarStrings`, `-AionCoreStrings` when built-in defaults miss them; array `@('a','b')` and comma string `"a,b"` / `'a','b'` are normalized identically (split, trim, strip quotes, drop empty, dedupe) — in-session `& .\scripts\verify-fork-pack.ps1 ... -AsarStrings @('a','b')` avoids quoting pitfalls.
 - [ ] Built-in exact counts are **release-coupled**: when a release legitimately changes `sessionDisplayMode` / `contextWindow` / key counts, update the default list in the script (and SKILL reference) or record use of `-LenientStrings`; never silently ignore a red result.
-- [ ] Optional lighter checks (default remains full): `-SkipPrev` (no previous-pack scan), `-SkipStrings` (skip string counts), `-OnlyGit` (repos only, no PackPath needed), `-LenientStrings` (string failures → WARN).
+- [ ] Optional lighter checks (default remains full): `-SkipPrev` (no previous-pack scan), `-SkipStrings` (skip string counts), `-OnlyGit` (repos only, no PackPath needed), `-LenientStrings` (string failures → WARN); every Summary (including `-OnlyGit`) prints `checks, failed, warned`.
 
 ## G. Version-selective checks (按版本选查)
 
@@ -84,6 +86,7 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] REQ-038 / REQ-039 / other earlier features: compare key counts against previous asar/exe and explain every change.
 - [ ] **Frontend asset names**: JS chunk file names (`MessageList-*.js`, `index-*.js`) are **not deterministic** — fork.54 changed them with zero AionUi source change while all CSS names stayed identical. Treat JS names as info only; regression verdict comes from string counts + CSS hash.
 - [ ] If new binary differs only by a rebuild with no unique embedded string: evidence = sha/size delta + change-set-derived `Compiling <crate>` log lines; state it explicitly.
+- [ ] **未接入功能不写成已含**：尚未接入 AionCore/未随包的修复（如 BUG-168 aionrs `1705cde` 仍钉 `Cargo.lock` v0.2.18）不得写成 `<VERSION>` 已含；保持「待接入 AionCore/后续版本；`<VERSION>` 及更早仍含」，CHANGELOG 与报告注明本包不含。
 
 ## H. Backfill, archive, report (必查)
 

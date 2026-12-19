@@ -64,6 +64,8 @@ on committed state.
 - `docs/fork/VERSIONING.md`: append placeholder row after previous version; update the backfill note.
 - `docs/fork/CHANGELOG.md`: append placeholder row in the version map + `待构建` entry with `<待 <TOPIC> 回填>` placeholders.
 - **核对** `docs/fork/ISSUES.md`, `FEATURES.md`, `bugs/BUG-<n>.md`, `features/<slug>.md`, `MANUAL-TESTS.md` 口径：开发任务通常已写成「`<VERSION>` 起包含，`<PREV_VERSION>` 及更早不含」并登记 MT；确认与 CHANGELOG 版本号、提交哈希、状态一致即可，**仅在缺漏/矛盾时修正**（不要为改而改）。
+- **回写「待发」措辞**：检查 `ISSUES.md` / `BUGFIXES.md` / `bugs/BUG-<n>.md` / `MANUAL-TESTS.md` 是否仍写「待发」「待 `<VERSION>` 出包」「含本修复的新版本待发」「待 fork.N 出包后验证」；必须在占位提交中统一改为「`<VERSION>` 起包含/可验；`<PREV_VERSION>` 及更早仍含」（缺陷类为「仍含 BUG-xxx」），并确认 `grep -rn '待发\|待 fork' docs/fork` 残留为 0。开发任务的文档常停在「待发」，fork.56/57 均因此项靠人工补写。
+- **未接入功能检查**：尚未接入 AionCore/未随包的修复（如 BUG-168 aionrs `1705cde` 未进 `Cargo.lock`）不得写成 `<VERSION>` 已含；保持「待接入 AionCore/后续版本；`<VERSION>` 及更早仍含」，并在 CHANGELOG 注明「本包不含」。
 - Format changed docs: `bun x oxfmt <files>`; verify `git diff --check` exit 0.
 - Commit locally only (Chinese message, `chore(release): 占位 <VERSION> 并准备更新日志`, **no AI signature / no Co-Authored-By**). Record the placeholder commit hash — it is the build-time HEAD for NSIS.
 
@@ -112,11 +114,11 @@ pwsh -NoProfile -File scripts/verify-fork-pack.ps1 `
 - Lightweight options (default behavior remains the full check):
   - `-SkipPrev` — skip reading/scanning the previous pack (no old/delta columns); still runs all built-in assertions.
   - `-SkipStrings` — skip the string-count section entirely.
-  - `-OnlyGit` — only report git HEAD/branch/clean/unpushed for both repos (accepts no `-PackPath`/`-BundlePath`).
+  - `-OnlyGit` — only report git HEAD/branch/clean/unpushed for both repos (accepts no `-PackPath`/`-BundlePath`); Summary always prints `checks, failed, warned`.
   - `-LenientStrings` — string-count failures become `[WARN]` (exit stays 0 if nothing else failed).
   - `-SkipGit` — skip the git section.
 - Non-zero exit = not deliverable; fix the cause (do not paper over). Record the full output in the report/backfill.
-- Add version-specific new strings with `-Strings` (asar OR aioncore), `-AsarStrings`, `-AionCoreStrings`.
+- Add version-specific new strings with `-Strings` (asar OR aioncore), `-AsarStrings`, `-AionCoreStrings`. Both forms are accepted and normalized identically (split on comma, trim, strip single/double quotes, drop empty, dedupe): in-session `& .\scripts\verify-fork-pack.ps1 ... -AsarStrings @('a','b')` or a comma string `-AsarStrings "a,b"` / `-AsarStrings 'a','b'` (also works through `pwsh -File`). Example (fork.57): `-AionCoreStrings @('channel attachment policy rejected','outside_allowed_roots','invalid_path','sensitive_name')`.
 - **Version coupling**: the built-in exact counts (`sessionDisplayMode=146`, `contextWindow=174`, per-key 40, etc.) are release-coupled. If a release legitimately changes them, update the default list in the script (and the reference table here) or use `-LenientStrings`; never silently ignore a red result. `enabled_skills` / `SKILL.md` / `9109ee0` are info-only non-regression metrics.
 - Re-run once after the backfill commit (step 7) to confirm clean repos and the final unpushed counts; after backfill a fastest check is `-OnlyGit` or the full run (~50s) per checklist.
 
@@ -162,6 +164,14 @@ pwsh -NoProfile -File scripts/verify-fork-pack.ps1 `
 | update-app         | line 22 p890, line 23 p880, line 24 p875                                                                                                                           | line 22 p891, line 23 p890, line 24 p880, line 25 p875                                                                                                                                                                                                                         |
 | Backfill & archive | local `b6f5493c7`; doc-center `d4815e7`; unpushed AionUi 286 / AionCore 74                                                                                         | local `6b56b7baf`; doc-center `e4e4d7d`; unpushed AionUi 291 / AionCore 75                                                                                                                                                                                                     |
 
+**Later runs (short):**
+
+| Run              | Notes                                                                                                                                                                                                                                                                        |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| fork.55 (P5-905) | AionCore reused p891 (no Rust diff); no new i18n; verify first failed because `pwsh -File -AsarStrings 'a','b'` flattened to one string (fixed by script normalization) — re-run in-session array gave `60 checks, 0 failed`; BUG-170 keys 40/0; BUG-168 noted not included. |
+| fork.56 (P5-912) | AionCore reused p891; BUG-171 + BUG-167 frontend; verify `56 checks, 0 failed`; CSS `MessageList-*.css` name/size changed due to style edits (BUG-166 check still 3/3); BUG-168 still not included.                                                                          |
+| fork.57 (P5-916) | AionCore `94e1e957` rebuilt p913 (2 crates `aionui-channel`+`aionui-app`, +16,384 B); `-AionCoreStrings` 4 new strings (1/1/3/1); verify `60 checks, 0 failed`; BUG-168 wording corrected to「待接入 AionCore/后续版本；`2.2.2-fork.57` 及更早仍含」.                        |
+
 **Lessons from the fork.54 first run (folded into this revision):**
 
 1. Verify used to run before update-app → the line-22 assertion failed on fork.53; steps 5/6 swapped here.
@@ -170,6 +180,9 @@ pwsh -NoProfile -File scripts/verify-fork-pack.ps1 `
 4. `enabled_skills` / `SKILL.md` / `9109ee0` counts wobble ±1~6 on rebuild — info-only.
 5. Default run ~45–60s; use `-SkipPrev` / `-SkipStrings` / `-OnlyGit` for lighter checks.
 6. Built-in exact counts are version-coupled — sync the script when a release legitimately changes them (or `-LenientStrings`).
-7. Doc-ledger wording is usually already written by the development task — step 2 verifies, only fixes gaps.
+7. Doc-ledger wording is usually already written by the development task — step 2 verifies, only fixes gaps; still check「待发」and rewrite it in the placeholder commit (residual 0).
+8. Never write a not-yet-integrated fix (e.g. BUG-168 `aionrs 1705cde` not in `Cargo.lock`) as included; keep「待接入 AionCore/后续版本；`<VERSION>` 及更早仍含」and say「本包不含」in CHANGELOG.
+9. String array arguments (`-Strings`/`-AsarStrings`/`-AionCoreStrings`) are normalized in-script (comma split, quote/whitespace strip, dedupe); both `@('a','b')` and `"a,b"` / `'a','b'` are valid, including via `pwsh -File`.
+10. `-OnlyGit` Summary prints `checks, failed, warned` like the full run (fork.55 gap fixed).
 
 See `references/checklist.md` for the per-release tick list.
