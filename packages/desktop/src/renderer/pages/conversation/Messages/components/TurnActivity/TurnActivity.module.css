@@ -9,6 +9,7 @@
 .container {
   --ta-meta: color-mix(in srgb, var(--color-text-2) 76%, var(--color-text-3));
   --ta-border: var(--color-border-2);
+  --ta-rest: color-mix(in srgb, var(--color-fill-2) 60%, transparent);
   --ta-surface: var(--color-bg-1);
   --ta-rule: var(--color-border-2);
   --ta-tree-line: color-mix(in srgb, var(--color-border-3, var(--color-border-2)) 85%, transparent);
@@ -16,9 +17,9 @@
   --ta-code-bg: var(--color-fill-2);
   width: 100%;
   margin: 6px 0;
-  border: 1px solid transparent;
+  border: 1px solid var(--ta-border);
   border-radius: 12px;
-  background: transparent;
+  background: var(--ta-rest);
   container-type: inline-size;
   transition:
     background-color 0.18s ease,
@@ -35,10 +36,32 @@
 }
 
 .headerRow {
+  --ta-rail: var(--color-text-3);
   display: flex;
   flex-direction: column;
   min-width: 0;
   border-radius: 12px;
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--ta-rail) 55%, transparent);
+}
+
+.headerRow[data-tone='running'] {
+  --ta-rail: var(--color-primary);
+}
+
+.headerRow[data-tone='success'] {
+  --ta-rail: var(--color-success);
+}
+
+.headerRow[data-tone='danger'] {
+  --ta-rail: var(--color-danger);
+}
+
+.headerRow[data-tone='warning'] {
+  --ta-rail: var(--color-warning);
+}
+
+[dir='rtl'] .headerRow {
+  box-shadow: inset -3px 0 0 color-mix(in srgb, var(--ta-rail) 55%, transparent);
 }
 
 .container[data-expanded='true'] .headerRow {
@@ -72,8 +95,8 @@
   align-items: center;
   width: 100%;
   min-width: 0;
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 40px;
+  padding: 8px 10px;
   border: 0;
   border-radius: 12px;
   background: transparent;
@@ -87,7 +110,7 @@
 }
 
 .toggle:hover {
-  background: var(--color-fill-1);
+  background: var(--color-fill-2);
   color: var(--color-text-1);
 }
 
@@ -97,32 +120,43 @@
 }
 
 .statusDot {
+  --st: var(--color-text-3);
   grid-area: mark;
   position: relative;
   display: grid;
   place-items: center;
   width: 24px;
   height: 24px;
-  color: var(--ta-meta);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--st) 12%, transparent);
+  color: color-mix(in srgb, var(--st) 78%, var(--color-text-1));
+}
+
+.statusDot[data-tone='running'] {
+  --st: var(--color-primary);
+  color: var(--color-primary);
 }
 
 .statusDot[data-tone='success'] {
-  color: var(--color-success);
+  --st: var(--color-success);
+  color: color-mix(in srgb, var(--st) 72%, var(--color-text-1));
 }
 
 .statusDot[data-tone='danger'] {
-  color: var(--color-danger);
+  --st: var(--color-danger);
+  color: color-mix(in srgb, var(--st) 72%, var(--color-text-1));
 }
 
 .statusDot[data-tone='warning'] {
-  color: var(--color-warning);
+  --st: var(--color-warning);
+  color: color-mix(in srgb, var(--st) 72%, var(--color-text-1));
 }
 
 .markRing {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, var(--color-primary) 32%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--color-primary) 42%, transparent);
   display: grid;
   place-items: center;
 }
@@ -131,8 +165,8 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--color-primary);
   transform: translate(-50%, -50%);
@@ -146,9 +180,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
   font-weight: 600;
+  letter-spacing: -0.005em;
   color: var(--color-text-1);
   unicode-bidi: plaintext;
 }
@@ -175,7 +210,7 @@
   padding: 0 7px;
   border-radius: 999px;
   border: 1px solid var(--ta-border);
-  background: transparent;
+  background: var(--color-bg-1);
   color: var(--ta-meta);
   font-size: 11px;
   line-height: 1;
@@ -188,10 +223,14 @@
   unicode-bidi: plaintext;
 }
 
+.stepsChip {
+  color: var(--color-text-2);
+}
+
 .countBadge {
   color: var(--color-text-2);
-  background: var(--color-fill-2);
-  border-color: transparent;
+  background: var(--color-bg-1);
+  border-color: var(--ta-border);
 }
 
 .countBadge[data-tone='danger'] {
@@ -214,7 +253,7 @@
   place-items: center;
   width: 16px;
   height: 16px;
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   transition: transform 0.18s ease;
 }
 

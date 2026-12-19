@@ -86,11 +86,19 @@ const TurnActivityHeader: React.FC<TurnActivityHeaderProps> = ({ activity, heade
   const showCountBadges = view.titleKind !== 'CompletedSteps' && countBadges.length > 0;
   const running = activity.status === 'running';
   const statusIcon = running ? null : resolveStatusIcon(activity.status);
+  const headerTone = running ? 'running' : statusIcon?.tone;
+  // BUG-162 §4.14: persistent step-count chip on collapsed and expanded headers.
+  const showStepsChip =
+    activity.blocks.length > 0 &&
+    view.stepCount > 0 &&
+    view.counts.steps == null &&
+    view.titleKind !== 'CompletedSteps';
 
   return (
     <div
       className={styles.headerRow}
       data-testid='turn-activity-header'
+      data-tone={headerTone}
       data-blocked={view.waitingApproval ? 'true' : undefined}
     >
       <Button
@@ -116,7 +124,7 @@ const TurnActivityHeader: React.FC<TurnActivityHeaderProps> = ({ activity, heade
           ) : (
             statusIcon && (
               <statusIcon.Icon
-                size={18}
+                size={16}
                 theme={statusIcon.filled ? 'filled' : 'outline'}
                 strokeWidth={4}
                 aria-hidden='true'
@@ -134,6 +142,18 @@ const TurnActivityHeader: React.FC<TurnActivityHeaderProps> = ({ activity, heade
           {view.text}
         </span>
         <span className={styles.chips}>
+          {showStepsChip && (
+            <span
+              className={`${styles.elapsed} ${styles.stepsChip}`}
+              data-testid='turn-activity-steps-chip'
+              data-count={view.stepCount}
+            >
+              {t('conversation.turnActivity.steps', {
+                count: view.stepCount,
+                defaultValue: `${view.stepCount} steps`,
+              })}
+            </span>
+          )}
           {showCountBadges &&
             countBadges.map((entry) => (
               <span

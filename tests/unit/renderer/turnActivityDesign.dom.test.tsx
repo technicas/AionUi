@@ -440,3 +440,158 @@ describe('P5-843 Turn Ledger v2 CSS invariants', () => {
     expect(windowedRule).toContain('max-height: 360px');
   });
 });
+
+describe('BUG-162 collapsed summary bar visibility (P5-850 / design v1.4 §4.14)', () => {
+  it('exposes data-tone on the header and renders 16px status icons in a tinted mark', () => {
+    const cases: Array<{ status: TurnActivity['status']; tone: string; icon: string | null }> = [
+      { status: 'running', tone: 'running', icon: null },
+      { status: 'done', tone: 'success', icon: 'CheckOne' },
+      { status: 'failed', tone: 'danger', icon: 'Close' },
+      { status: 'denied', tone: 'danger', icon: 'Forbid' },
+      { status: 'blocked', tone: 'warning', icon: 'Lock' },
+      { status: 'stopped', tone: 'neutral', icon: 'Square' },
+    ];
+    for (const item of cases) {
+      const { unmount } = render(
+        <TurnActivityHeader
+          activity={makeActivity({ status: item.status })}
+          headerId='h'
+          panelId='p'
+          expanded={false}
+          onToggle={() => {}}
+        />
+      );
+      const header = screen.getByTestId('turn-activity-header');
+      expect(header.getAttribute('data-tone')).toBe(item.tone);
+      const mark = header.querySelector('[data-status]');
+      const icon = mark?.querySelector('[data-icon]');
+      if (item.icon) {
+        expect(icon?.getAttribute('data-icon')).toBe(item.icon);
+        expect(icon?.getAttribute('data-size')).toBe('16');
+      } else {
+        expect(icon).toBeNull();
+        expect(mark?.getAttribute('data-pulse')).toBe('true');
+      }
+      unmount();
+    }
+  });
+
+  it('shows the step-count chip on collapsed and expanded headers without duplicating CompletedSteps or counts.steps', () => {
+    const base = makeActivity({
+      status: 'running',
+      header: { title_kind: 'ThinkingText', title_text: '分析', step_count: 3 },
+      blocks: [makeBlock({ id: 'b1', seq: 1, kind: 'thinking', status: 'running' })],
+    });
+    const collapsed = render(<TurnActivityView activity={base} />);
+    const chip = screen.getByTestId('turn-activity-steps-chip');
+    expect(chip.textContent).toBe('3 steps');
+    expect(chip.getAttribute('data-count')).toBe('3');
+    collapsed.unmount();
+
+    const expanded = render(
+      <TurnActivityHeader activity={base} headerId='h' panelId='p' expanded onToggle={() => {}} />
+    );
+    expect(screen.getByTestId('turn-activity-steps-chip').textContent).toBe('3 steps');
+    expanded.unmount();
+
+    const completed = render(
+      <TurnActivityView
+        activity={makeActivity({
+          status: 'done',
+          header: { title_kind: 'CompletedSteps', title_source: 'Completed', step_count: 4 },
+          blocks: [makeBlock({ id: 'b1', seq: 1, kind: 'thinking', status: 'done' })],
+        })}
+      />
+    );
+    expect(screen.queryByTestId('turn-activity-steps-chip')).not.toBeInTheDocument();
+    completed.unmount();
+
+    const withStepsCount = render(
+      <TurnActivityView
+        activity={makeActivity({
+          status: 'done',
+          header: { title_kind: 'WorkedFor', title_source: 'Completed', step_count: 4, counts: { steps: 4 } },
+          blocks: [makeBlock({ id: 'b1', seq: 1, kind: 'thinking', status: 'done' })],
+        })}
+      />
+    );
+    expect(screen.queryByTestId('turn-activity-steps-chip')).not.toBeInTheDocument();
+    withStepsCount.unmount();
+
+    const emptyBlocks = render(
+      <TurnActivityView
+        activity={makeActivity({
+          status: 'running',
+          header: { title_kind: 'Working', step_count: 2 },
+          blocks: [],
+        })}
+      />
+    );
+    expect(screen.queryByTestId('turn-activity-steps-chip')).not.toBeInTheDocument();
+    emptyBlocks.unmount();
+  });
+
+  it('orders the steps chip before count badges and elapsed, and keeps existing chips intact', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-20T10:00:00.000Z'));
+    const now = Date.now();
+    render(
+      <TurnActivityView
+        activity={makeActivity({
+          status: 'failed',
+          started_at_ms: now - 1500,
+          ended_at_ms: now,
+          header: { title_kind: 'Failed', title_source: 'Status', step_count: 2, counts: { failed: 2 } },
+          blocks: [makeBlock({ id: 'b1', seq: 1, kind: 'tool_call', status: 'failed' })],
+        })}
+      />
+    );
+    const chips = screen.getByTestId('turn-activity-steps-chip').parentElement;
+    const order = [...(chips?.children ?? [])].map((node) => node.getAttribute('data-testid'));
+    expect(order).toEqual(['turn-activity-steps-chip', 'turn-activity-count-failed', 'turn-activity-elapsed']);
+    expect(screen.getByTestId('turn-activity-count-failed').textContent).toBe('2 failed');
+    expect(screen.getByTestId('turn-activity-elapsed').textContent).toBe('1s');
+  });
+
+  it('implements the resting surface, rail, tinted mark and chip CSS tokens without hardcoded colors', () => {
+    const containerRule = cssRule('.container');
+    expect(containerRule).toContain('--ta-rest: color-mix(in srgb, var(--color-fill-2) 60%, transparent)');
+    expect(containerRule).toContain('background: var(--ta-rest)');
+    expect(containerRule).toContain('border: 1px solid var(--ta-border)');
+
+    const headerRule = cssRule('.headerRow');
+    expect(headerRule).toContain('--ta-rail: var(--color-text-3)');
+    expect(headerRule).toContain('box-shadow: inset 3px 0 0 color-mix(in srgb, var(--ta-rail) 55%, transparent)');
+    expect(cssRule(".headerRow[data-tone='running']")).toContain('--ta-rail: var(--color-primary)');
+    expect(cssRule(".headerRow[data-tone='success']")).toContain('--ta-rail: var(--color-success)');
+    expect(cssRule(".headerRow[data-tone='danger']")).toContain('--ta-rail: var(--color-danger)');
+    expect(cssRule(".headerRow[data-tone='warning']")).toContain('--ta-rail: var(--color-warning)');
+    expect(cssSource).toMatch(/\[dir='rtl'\]\s+\.headerRow\s*\{[^}]*inset -3px 0 0/);
+
+    const toggleRule = cssRule('.toggle');
+    expect(toggleRule).toContain('min-height: 40px');
+    expect(toggleRule).toContain('padding: 8px 10px');
+    expect(cssSource).toMatch(/^\.toggle:hover\s*\{[^}]*background: var\(--color-fill-2\)/m);
+
+    const markRule = cssRule('.statusDot');
+    expect(markRule).toContain('width: 24px');
+    expect(markRule).toContain('height: 24px');
+    expect(markRule).toContain('border-radius: 7px');
+    expect(markRule).toContain('background: color-mix(in srgb, var(--st) 12%, transparent)');
+    expect(cssRule('.markRing')).toContain('color-mix(in srgb, var(--color-primary) 42%, transparent)');
+    expect(cssRule('.pulseDot')).toContain('width: 8px');
+    expect(cssRule('.pulseDot')).toContain('height: 8px');
+
+    const titleMatch = cssSource.match(/^\.title\s*\{([^}]*)\}/m);
+    const titleRule = titleMatch?.[1] ?? '';
+    expect(titleRule).toContain('font-size: 14px');
+    expect(titleRule).toContain('font-weight: 600');
+    expect(titleRule).toContain('letter-spacing: -0.005em');
+    expect(cssRule('.arrow')).toContain('color: var(--color-text-2)');
+    expect(cssRule('.elapsed')).toContain('background: var(--color-bg-1)');
+    const countBadgeRule = cssRule('.countBadge');
+    expect(countBadgeRule).toContain('background: var(--color-bg-1)');
+    expect(countBadgeRule).toContain('border-color: var(--ta-border)');
+    expect(cssSource).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+});
