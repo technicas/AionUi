@@ -207,7 +207,7 @@ module.exports = async function afterPack(context) {
       continue;
     }
 
-    const verified = verifyModuleBinary(moduleRoot, moduleName);
+    const verified = verifyModuleBinary(moduleRoot, moduleName, electronPlatformName, targetArch);
     if (verified) {
       console.log(`     ✓ Binary verification passed`);
     } else {

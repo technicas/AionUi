@@ -66,6 +66,32 @@ function normalizeArch(arch) {
 }
 
 /**
+ * Find an existing target-architecture prebuild for a native module.
+ * Supports both layouts:
+ * - N-API file form: prebuilds/<platform>-<arch>.node (better-sqlite3 13.x)
+ * - directory form: prebuilds/<platform>-<arch>/*.node
+ */
+function findExistingPrebuild(moduleRoot, platform, arch) {
+  const targetArch = normalizeArch(arch);
+  const prebuildsDir = path.join(moduleRoot, 'prebuilds');
+  const filePrebuild = path.join(prebuildsDir, `${platform}-${targetArch}.node`);
+  if (fs.existsSync(filePrebuild) && fs.statSync(filePrebuild).isFile()) {
+    return { kind: 'file', path: filePrebuild };
+  }
+  const dirPrebuild = path.join(prebuildsDir, `${platform}-${targetArch}`);
+  if (fs.existsSync(dirPrebuild) && fs.statSync(dirPrebuild).isDirectory()) {
+    const files = fs
+      .readdirSync(dirPrebuild)
+      .filter((f) => f.endsWith('.node'))
+      .map((f) => path.join(dirPrebuild, f));
+    if (files.length > 0) {
+      return { kind: 'dir', path: dirPrebuild, files };
+    }
+  }
+  return null;
+}
+
+/**
  * Get modules to rebuild based on platform
  */
 function getModulesToRebuild(platform) {
@@ -201,33 +227,39 @@ function rebuildSingleModule(options) {
 
   if (mustUsePrebuild) {
     console.log(`     Linux cross-compilation detected (${normalizedBuildArch} → ${targetArch})`);
+  }
 
-    // Check if module already has prebuilds
-    const prebuildsDir = path.join(moduleRoot, 'prebuilds', `${platform}-${targetArch}`);
-    if (fs.existsSync(prebuildsDir)) {
-      const files = fs.readdirSync(prebuildsDir);
-      const hasNodeFile = files.some((f) => f.endsWith('.node'));
-      if (hasNodeFile) {
-        console.log(`     ✓ Found existing prebuilds in ${prebuildsDir}, skipping rebuild`);
+  // Use bundled prebuilds when present. better-sqlite3 13.x ships N-API prebuilt
+  // binaries as flat files (prebuilds/<platform>-<arch>.node) instead of
+  // per-platform directories; older modules use prebuilds/<platform>-<arch>/*.node.
+  // N-API binaries are ABI-stable across Electron versions, so they can be used
+  // as-is without prebuild-install/electron-rebuild. `forceRebuild` still forces a
+  // rebuild from source, except for Linux cross-compilation which cannot compile.
+  const existingPrebuild = findExistingPrebuild(moduleRoot, platform, targetArch);
+  const allowExistingPrebuild = !forceRebuild || mustUsePrebuild;
+  if (existingPrebuild && allowExistingPrebuild) {
+    console.log(
+      `     ✓ Found existing N-API prebuild (${existingPrebuild.kind}) ${existingPrebuild.path}, skipping rebuild`
+    );
 
-        // Delete build/ and bin/ to prevent node-gyp-build from loading wrong architecture
-        // node-gyp-build search order: bin/ -> build/Release/ -> prebuilds/
-        const buildDir = path.join(moduleRoot, 'build');
-        if (fs.existsSync(buildDir)) {
-          console.log(`     Removing build/ directory to force use of prebuilds/`);
-          fs.rmSync(buildDir, { recursive: true, force: true });
-        }
-
-        const binDir = path.join(moduleRoot, 'bin');
-        if (fs.existsSync(binDir)) {
-          console.log(`     Removing bin/ directory to force use of prebuilds/`);
-          fs.rmSync(binDir, { recursive: true, force: true });
-        }
-
-        return true;
-      }
+    // Delete build/ and bin/ to prevent node-gyp-build from loading wrong architecture
+    // node-gyp-build search order: bin/ -> build/Release/ -> prebuilds/
+    const buildDir = path.join(moduleRoot, 'build');
+    if (fs.existsSync(buildDir)) {
+      console.log(`     Removing build/ directory to force use of prebuilds/`);
+      fs.rmSync(buildDir, { recursive: true, force: true });
     }
 
+    const binDir = path.join(moduleRoot, 'bin');
+    if (fs.existsSync(binDir)) {
+      console.log(`     Removing bin/ directory to force use of prebuilds/`);
+      fs.rmSync(binDir, { recursive: true, force: true });
+    }
+
+    return true;
+  }
+
+  if (mustUsePrebuild) {
     console.log(`     No existing prebuilds found, trying prebuild-install...`);
   }
 
@@ -354,7 +386,7 @@ function findNodeFiles(dir, maxDepth = 3, currentDepth = 0) {
 /**
  * Verify native module binary exists
  */
-function verifyModuleBinary(moduleRoot, moduleName) {
+function verifyModuleBinary(moduleRoot, moduleName, platform, arch) {
   const binaryPathsToCheck = {
     'better-sqlite3': [path.join(moduleRoot, 'build', 'Release', 'better_sqlite3.node')],
     'node-pty': [
@@ -364,14 +396,34 @@ function verifyModuleBinary(moduleRoot, moduleName) {
     ],
   };
 
-  const pathsToCheck = binaryPathsToCheck[moduleName] || [];
+  const targetArch = arch ? normalizeArch(arch) : null;
+  const pathsToCheck = [...(binaryPathsToCheck[moduleName] || [])];
+  if (platform && targetArch) {
+    const prebuildsDir = path.join(moduleRoot, 'prebuilds');
+    pathsToCheck.push(path.join(prebuildsDir, `${platform}-${targetArch}.node`));
+    const dirPrebuild = path.join(prebuildsDir, `${platform}-${targetArch}`);
+    if (fs.existsSync(dirPrebuild) && fs.statSync(dirPrebuild).isDirectory()) {
+      for (const f of fs.readdirSync(dirPrebuild)) {
+        if (f.endsWith('.node')) pathsToCheck.push(path.join(dirPrebuild, f));
+      }
+    }
+  }
 
-  // First check known paths
+  // First check known paths (including target-arch prebuilds when platform/arch given)
   for (const binaryPath of pathsToCheck) {
-    if (fs.existsSync(binaryPath)) {
+    if (fs.existsSync(binaryPath) && fs.statSync(binaryPath).isFile() && fs.statSync(binaryPath).size > 0) {
       console.log(`     Debug: Found binary at ${binaryPath}`);
       return true;
     }
+  }
+
+  // With an explicit platform/arch, do not accept a .node file from another
+  // platform/architecture (e.g. prebuilds/darwin-arm64.node in a win32-x64 pack).
+  if (platform && targetArch) {
+    console.log(
+      `     Debug: No target-arch binary found for ${moduleName} (${platform}-${targetArch}) in ${moduleRoot}`
+    );
+    return false;
   }
 
   // If not found, search recursively
@@ -389,6 +441,7 @@ function verifyModuleBinary(moduleRoot, moduleName) {
 
 module.exports = {
   normalizeArch,
+  findExistingPrebuild,
   getModulesToRebuild,
   buildEnvironment,
   rebuildWithElectronRebuild,
