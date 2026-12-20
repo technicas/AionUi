@@ -57,7 +57,7 @@ describe('OpenAI2AnthropicConverter', () => {
       expect(result.max_tokens).toBe(1000);
     });
 
-    it('converts temperature parameter', () => {
+    it('does not forward temperature (removed from Anthropic SDK v1 message params)', () => {
       const converter = new OpenAI2AnthropicConverter();
       const input: OpenAIChatCompletionParams = {
         model: 'gpt-4',
@@ -67,10 +67,10 @@ describe('OpenAI2AnthropicConverter', () => {
 
       const result = converter.convertRequest(input);
 
-      expect(result.temperature).toBe(0.7);
+      expect(result).not.toHaveProperty('temperature');
     });
 
-    it('converts top_p parameter when temperature not set', () => {
+    it('does not forward top_p (removed from Anthropic SDK v1 message params)', () => {
       const converter = new OpenAI2AnthropicConverter();
       const input: OpenAIChatCompletionParams = {
         model: 'gpt-4',
@@ -80,10 +80,10 @@ describe('OpenAI2AnthropicConverter', () => {
 
       const result = converter.convertRequest(input);
 
-      expect(result.top_p).toBe(0.9);
+      expect(result).not.toHaveProperty('top_p');
     });
 
-    it('prefers temperature when both temperature and top_p are set (Anthropic API constraint)', () => {
+    it('ignores both temperature and top_p when both are set', () => {
       const converter = new OpenAI2AnthropicConverter();
       const input: OpenAIChatCompletionParams = {
         model: 'gpt-4',
@@ -94,9 +94,8 @@ describe('OpenAI2AnthropicConverter', () => {
 
       const result = converter.convertRequest(input);
 
-      // Anthropic API forbids both; implementation chooses temperature
-      expect(result.temperature).toBe(0.7);
-      expect(result.top_p).toBeUndefined();
+      expect(result).not.toHaveProperty('temperature');
+      expect(result).not.toHaveProperty('top_p');
     });
 
     it('converts stop sequences', () => {
@@ -342,7 +341,7 @@ describe('OpenAI2AnthropicConverter', () => {
       expect(anthropicRequest.system).toBe('You are helpful.');
       expect(anthropicRequest.messages).toHaveLength(1);
       expect(anthropicRequest.max_tokens).toBe(100);
-      expect(anthropicRequest.temperature).toBe(0.7);
+      expect(anthropicRequest).not.toHaveProperty('temperature');
 
       const mockAnthropicResponse = {
         id: 'msg_123',
