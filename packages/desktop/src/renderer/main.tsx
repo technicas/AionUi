@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { SENTRY_DATA_COLLECTION_V10_BASELINE } from '@/common/utils/sentryDataCollection';
+
 // Sentry must be initialized first
 // Use electron-specific renderer package only inside Electron; fall back to the
 // browser SDK when running as a web server (no window.electronAPI).
@@ -12,6 +14,7 @@ if ((window as { electronAPI?: unknown }).electronAPI) {
   import('@sentry/electron/renderer')
     .then((Sentry) =>
       Sentry.init({
+        dataCollection: SENTRY_DATA_COLLECTION_V10_BASELINE,
         beforeSend(event) {
           if (!(window as { __backendStartupFailed?: boolean }).__backendStartupFailed) {
             return event;

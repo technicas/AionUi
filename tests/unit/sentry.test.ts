@@ -19,13 +19,15 @@ vi.mock('electron', () => ({
   app: { getVersion: () => '0.0.0-test', getPath: () => '/tmp', isPackaged: false },
 }));
 
-let sentryInitOptions: { beforeSend?: (event: unknown) => unknown } | undefined;
+let sentryInitOptions:
+  | { beforeSend?: (event: unknown) => unknown; dataCollection?: Record<string, unknown> }
+  | undefined;
 const scopeSetContext = vi.fn();
 const scopeSetExtra = vi.fn();
 const scopeSetTag = vi.fn();
 
 vi.mock('@sentry/electron/main', () => ({
-  init: vi.fn((options: { beforeSend?: (event: unknown) => unknown }) => {
+  init: vi.fn((options: { beforeSend?: (event: unknown) => unknown; dataCollection?: Record<string, unknown> }) => {
     sentryInitOptions = options;
   }),
   setTag: vi.fn(),
@@ -302,6 +304,24 @@ describe('captureBackendStartupFailure', () => {
 });
 
 describe('initSentry beforeSend', () => {
+  it('preserves the v10 privacy baseline via an explicit dataCollection option', () => {
+    initSentry();
+    expect(sentryInitOptions?.dataCollection).toEqual({
+      userInfo: false,
+      cookies: false,
+      httpHeaders: {
+        request: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
+        response: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
+      },
+      httpBodies: [],
+      urlQueryParams: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
+      genAI: { inputs: false, outputs: false },
+      databaseQueryData: false,
+      queues: false,
+      graphQL: { document: false, variables: false },
+    });
+  });
+
   it('drops native GPU unusable crashes reported only through crashpad context', () => {
     initSentry();
 

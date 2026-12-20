@@ -102,7 +102,7 @@
     "@lezer/highlight": "^1.2.5",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@monaco-editor/react": "^4.7.0",
-    "@sentry/electron": "^7.20.2",
+    "@sentry/electron": "8.5.0",
     "@types/bcryptjs": "3.0.0",
     "@types/jsonwebtoken": "^9.0.10",
     "@uiw/codemirror-extensions-langs": "^4.25.15",
