@@ -95,6 +95,9 @@
   "askDeclined": "Omitido",
   "askOther": "Otro",
   "askOtherPlaceholder": "Escribe tu respuesta",
+  "askSubmitting": "Enviando…",
+  "askSubmitError": "Error al enviar. Inténtalo de nuevo.",
+  "askRetry": "Reintentar",
   "requestDetails": "Detalles de la solicitud:",
   "delivery": {
     "pending": "No leído"

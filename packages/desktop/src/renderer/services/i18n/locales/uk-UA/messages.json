@@ -101,6 +101,9 @@
   "askDeclined": "Пропущено",
   "askOther": "Інше",
   "askOtherPlaceholder": "Введіть свою відповідь",
+  "askSubmitting": "Надсилання…",
+  "askSubmitError": "Не вдалося надіслати. Спробуйте ще раз.",
+  "askRetry": "Повторити",
   "requestDetails": "Деталі запиту:",
   "delivery": {
     "pending": "Непрочитано"

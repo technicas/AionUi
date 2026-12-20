@@ -95,6 +95,9 @@
   "askDeclined": "已跳過",
   "askOther": "其它",
   "askOtherPlaceholder": "輸入你的回答",
+  "askSubmitting": "提交中…",
+  "askSubmitError": "提交失敗，請重試",
+  "askRetry": "重試",
   "requestDetails": "請求內容：",
   "delivery": {
     "pending": "未讀"

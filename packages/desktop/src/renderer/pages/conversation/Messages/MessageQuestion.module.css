@@ -2,10 +2,11 @@
  * same card chrome, same bordered full-width option-row list, same tokens.
  * Extreme-content rules: long question/label/description text wraps (never
  * clips, never pushes the row wide); descriptions sit UNDER their label as a
- * secondary line so a paragraph-length description stays readable. */
+ * secondary line so a paragraph-length description stays readable.
+ * Physical margins/paddings are logical properties so RTL (fa-IR) mirrors. */
 
 .header {
-  margin-bottom: 2px;
+  margin-block-end: 2px;
   color: var(--color-text-3);
   font-size: 12px;
   font-weight: 500;
@@ -13,7 +14,7 @@
 }
 
 .question {
-  margin-bottom: 8px;
+  margin-block-end: 8px;
   color: var(--color-text-1);
   font-size: 14px;
   font-weight: 600;
@@ -22,7 +23,7 @@
 }
 
 .questionBlock + .questionBlock {
-  margin-top: 16px;
+  margin-block-start: 16px;
 }
 
 /* Same bordered list container as the permission card's optionsGroup. */
@@ -48,7 +49,8 @@
   box-sizing: border-box;
   margin: 0;
   align-items: flex-start;
-  padding: 10px 12px;
+  padding-block: 10px;
+  padding-inline: 12px;
   transition: background-color 0.16s ease;
 }
 
@@ -57,7 +59,7 @@
 }
 
 .optionRow + .optionRow {
-  border-top: 1px solid var(--color-border-2);
+  border-block-start: 1px solid var(--color-border-2);
 }
 
 /* Optically center the radio/checkbox control on the FIRST text line: rows are
@@ -65,7 +67,7 @@
  * block top — 3px nudges its 15px circle to the middle of the 21px label line
  * (14px * 1.5 line-height). Without this the circle floats visibly high. */
 .optionRow :global(.arco-icon-hover) {
-  margin-top: 3px;
+  margin-block-start: 3px;
 }
 
 /* The Arco text span must own the remaining row width and shrink inside it —
@@ -99,13 +101,31 @@
 }
 
 .otherInput {
-  margin: 8px 12px 12px;
+  margin-block: 8px 12px;
+  margin-inline: 12px;
   width: calc(100% - 24px);
+}
+
+/* Free-text fallback (no options): the input stands alone, full width. */
+.freeTextInput {
+  margin-block: 0;
+  margin-inline: 0;
+  width: 100%;
+}
+
+.errorBox {
+  margin-block-start: 12px;
+  align-items: center;
+}
+
+.errorText {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .actions {
   display: flex;
-  margin-top: 16px;
+  margin-block-start: 16px;
   align-items: center;
   gap: 8px;
 }

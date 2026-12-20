@@ -95,6 +95,9 @@
   "askDeclined": "رد شد",
   "askOther": "سایر",
   "askOtherPlaceholder": "پاسخ خود را بنویسید",
+  "askSubmitting": "در حال ارسال…",
+  "askSubmitError": "ارسال ناموفق بود. لطفاً دوباره تلاش کنید.",
+  "askRetry": "تلاش مجدد",
   "requestDetails": "جزئیات درخواست:",
   "delivery": {
     "pending": "خوانده‌نشده"

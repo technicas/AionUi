@@ -95,6 +95,9 @@
   "askDeclined": "건너뜀",
   "askOther": "기타",
   "askOtherPlaceholder": "답변을 입력하세요",
+  "askSubmitting": "제출 중…",
+  "askSubmitError": "제출하지 못했습니다. 다시 시도해 주세요.",
+  "askRetry": "다시 시도",
   "requestDetails": "요청 내용:",
   "delivery": {
     "pending": "읽지 않음"

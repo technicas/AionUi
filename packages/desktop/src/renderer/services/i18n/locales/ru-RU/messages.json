@@ -99,6 +99,9 @@
   "askDeclined": "Пропущено",
   "askOther": "Другое",
   "askOtherPlaceholder": "Введите свой ответ",
+  "askSubmitting": "Отправка…",
+  "askSubmitError": "Не удалось отправить. Попробуйте ещё раз.",
+  "askRetry": "Повторить",
   "requestDetails": "Детали запроса:",
   "delivery": {
     "pending": "Непрочитано"

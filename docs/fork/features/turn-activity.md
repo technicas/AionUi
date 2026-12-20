@@ -150,6 +150,8 @@ pub struct TurnActivity {
 
 权限决议能力（阶段 1 P5-811/P5-813 + 阶段 2 P5-815/P5-818）：Claude 直连（allow/deny + `AskResolved`，retraction=Unknown）、ACP 双 lane（`AcpAgentManager`+`PermissionRouter` 与 `AcpSessionBackend`，allow/deny；selected 未匹配回落 `Unknown`）、Antigravity（确认/超时/`deny_all_pending`，allow/deny）已接线；**阶段 2 补齐 Codex**（`PendingPermissionDecisions` 有界 64、`serverRequest/resolved` 双键匹配 `request_id/elicit:{id}` + 先记录后写帧 + Unknown 回退，残留 L8/L9）与 **aionrs**（confirm 发 `PermissionResolved` allow/deny，Confirmation 块 id 对齐 `call_id`）；均经 `translate_event` → `StreamRelay` → tracker `resolve_permission` 生效；`AskResolved` 仅 Claude 直连有生产者。未决权限保持 `blocked`，`Stopped` 终态统一关闭所有开放块为 `stopped`，`Done`/`Failed` 保留未决 `blocked`。
 
+REQ-045 阶段 C（2026-12-21，P5-965）：AionUi `MessageQuestion` 前端已就绪（多选 Other、空 options 自由文本、提交中与错误重试、a11y、RTL 逻辑属性，13 locale 新键）；**aionrs `AskUserQuestion` 事件接入与 `AskResolved` 生产者待阶段 B（AionCore），当前尚未生效**。
+
 ## 7. 持久化与历史 API
 
 ### 7.1 迁移 `046_turn_activity.sql`

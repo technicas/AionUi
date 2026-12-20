@@ -95,6 +95,9 @@
   "askDeclined": "Atlandı",
   "askOther": "Diğer",
   "askOtherPlaceholder": "Yanıtınızı yazın",
+  "askSubmitting": "Gönderiliyor…",
+  "askSubmitError": "Gönderilemedi. Lütfen tekrar deneyin.",
+  "askRetry": "Tekrar dene",
   "requestDetails": "İstek ayrıntıları:",
   "delivery": {
     "pending": "Okunmadı"

@@ -95,6 +95,9 @@
   "askDeclined": "Übersprungen",
   "askOther": "Andere",
   "askOtherPlaceholder": "Antwort eingeben",
+  "askSubmitting": "Wird gesendet…",
+  "askSubmitError": "Senden fehlgeschlagen. Bitte erneut versuchen.",
+  "askRetry": "Erneut versuchen",
   "requestDetails": "Anfragedetails:",
   "delivery": {
     "pending": "Ungelesen"

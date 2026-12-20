@@ -95,6 +95,9 @@
   "askDeclined": "スキップ済み",
   "askOther": "その他",
   "askOtherPlaceholder": "回答を入力",
+  "askSubmitting": "送信中…",
+  "askSubmitError": "送信に失敗しました。もう一度お試しください。",
+  "askRetry": "再試行",
   "requestDetails": "リクエスト内容:",
   "delivery": {
     "pending": "未読"
