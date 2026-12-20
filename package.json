@@ -229,7 +229,7 @@
     "unocss": "^66.14.0",
     "unocss-preset-extra": "^1.0.0",
     "vite": "^6.4.6",
-    "vite-plugin-static-copy": "^3.4.0",
+    "vite-plugin-static-copy": "4.1.1",
     "vitest": "^4.1.12"
   },
   "optionalDependencies": {

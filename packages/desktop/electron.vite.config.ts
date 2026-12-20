@@ -118,14 +118,19 @@ export default defineConfig(({ mode }) => {
         ...(!isDevelopment
           ? [
               viteStaticCopy({
-                structured: false,
                 // electron-vite builds main process as SSR; viteStaticCopy defaults
                 // to environment: "client" and silently skips non-client environments.
                 environment: 'ssr',
                 targets: [
-                  // Use single * glob to copy top-level items (directories) with their contents intact.
-                  // Using ** would flatten all nested files into the dest root.
-                  { src: 'packages/desktop/src/renderer/assets/logos/*', dest: 'static/images' },
+                  // vite-plugin-static-copy v4 always preserves directory structure,
+                  // only matches files (directories are no longer glob matches), and
+                  // removed the `structured` option. Use `**/*` to include nested files
+                  // and strip the 6 repo-relative path segments before `brand/`.
+                  {
+                    src: 'packages/desktop/src/renderer/assets/logos/**/*',
+                    dest: 'static/images',
+                    rename: { stripBase: 6 },
+                  },
                 ],
               }),
             ]
