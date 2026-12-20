@@ -36,7 +36,8 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] If rebuild (**必查**):
   - [ ] Plain cargo release env: `RUSTUP_HOME`/`CARGO_HOME=D:\AionUi\.tools\rust`, `CARGO_TARGET_DIR=D:/AionUi/.build/aioncore-target`, `CARGO_NET_OFFLINE=true`.
   - [ ] Launched detached (WMI/Start-Process) — agent turn would kill child processes.
-  - [ ] **include_dir trap**: `cargo clean -p aionui-extension -p aionui-assistant --release` only when embedded assets changed without Rust source triggering rebuild; not needed for pure Rust source changes.
+  - [ ] **include_dir trap**: locate the embedding crate with `grep -rn "include_dir!" D:\AionUi\AionCore\crates` (fork.59: `aionui-extension/src/skill_service.rs` embeds `builtin-skills`, not `aionui-app`/`aionui-assistant`). When embedded assets changed without that crate's Rust source recompiling, run `cargo clean -p <that-crate> --release` before building and verify via a new unique feature string in `aioncore.exe`; not needed for pure Rust source changes.
+  - [ ] `bundle.exit` is non-empty and contains `exit=0`. Write it as `> "%TEMP%\<TOPIC>\bundle.exit" echo exit=%ERRORLEVEL%` or `(echo exit=%ERRORLEVEL%)>...`; never `echo exit=%ERRORLEVEL%> file` (when 0, cmd parses `0>` as handle-0 redirection and writes an empty file). If empty/missing, re-capture the exit code or use a freshness re-run (`bundle-exit.exit=exit=0`) plus `bundle.log` ending in `Finished`, and record the gap.
   - [ ] **Offline cargo git cache (git dependency tag bumps)**: when the AionCore diff bumps a git dep tag (e.g. aionrs `v0.2.18` → `v0.2.19`), confirm `D:\AionUi\.tools\rust\git\db\<repo>-*` has `refs/remotes/origin/tags/<tag>` / the target commit before building; if missing, offline cargo fails `exit=101` (`can't checkout ... offline mode`) → import from the local clone `git -C <db> fetch <local-path> refs/tags/<tag>:refs/remotes/origin/tags/<tag>`, verify the commit, rerun; keep `bundle-failN.log`, record the failure text + import command in report/backfill; never disable offline or change dependency URLs.
   - [ ] Compile log includes the crates derived from the AionCore source diff (`git diff --name-only`) and their downstream re-link. `aionui-ai-agent` is mandatory only when the diff touches it (fork.53: 9 crates incl. `aionui-ai-agent`; fork.54: 7 crates, `aionui-ai-agent` not recompiled); `exit=0`; warning count recorded (compare with previous).
   - [ ] New `aioncore.exe` sha256/size **different** from previous bundle; `--version` → `aioncore 0.2.2`; mtime recorded.
@@ -52,6 +53,8 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] `nsis.log` contains `Using local aioncore bundle: <BUNDLE_DIR>` and `Build completed!`; `nsis.exit` = `exit=0`.
 - [ ] Wall time, Vite module counts, warning counts (`(!)`, prebuild-install warn, DEP0190) recorded **vs previous log**.
 - [ ] No failure hidden/retried; `D:\AionUi\App` untouched.
+- [ ] Build/package scripts did **not** `taskkill` running user processes (`AionUi.exe`/`aioncore.exe`/`electron.exe`); locked pack output is cleaned or aborts with an error (BUG-173 / `f5860ca55`), and the running app stayed alive during the build.
+- [ ] AfterPack accepted the N-API file-form prebuild (`Found existing N-API prebuild ... skipping rebuild` + `Binary verification passed`); packaged `app.asar.unpacked\node_modules\better-sqlite3\prebuilds\win32-x64.node` exists and passes a minimal `ELECTRON_RUN_AS_NODE=1` require/DB smoke (fork.59 `c722e5751`).
 - [ ] Migration file count recorded (`ls crates/aionui-db/migrations/*.sql | wc -l`) vs previous.
 
 ## E. update-app.cmd (必查 — before verify)
@@ -61,6 +64,7 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] Line 24+ shows older pack-out dirs shifted down, none removed.
 - [ ] File encoding/line endings preserved; `D:\AionUi\App` not referenced as copy target and not modified.
 - [ ] Script verification (`verify-fork-pack.ps1`) later confirms lines 22–25.
+- [ ] (P5-951) `update-app.cmd` appends `D:\AionUi\update-app.log` (header with time/selected PACKSRC/source+target FileVersion, step results, robocopy full output + exit code, after-copy FileVersion, error/STATUS, final `Log:` line); edits verified only in a `%TEMP%` copy with paths rewritten and `taskkill`/`Start-Process`/`Get-Process` neutralized — never run the real script while AionUi is running.
 
 ## F. Package verification (`scripts/verify-fork-pack.ps1`, 必查 — after E)
 
