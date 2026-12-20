@@ -17,6 +17,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Button, Dropdown, Menu, Modal, Tooltip, Typography } from '@arco-design/web-react';
 import { CornerDownRight, Delete, Drag, Edit, MoreOne, SendOne, SortTwo } from '@icon-park/react';
 import React, { useMemo, useRef } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 const getCommandPreview = (input: string): string => input.replace(/\s+/g, ' ').trim();
@@ -93,7 +94,7 @@ type SortableQueueItemProps = {
   dragHandleLabel: string;
   preview: string;
   fileCountLabel: string | null;
-  t: (key: string, options?: Record<string, unknown>) => string;
+  t: TFunction;
   onEdit?: (item: ConversationCommandQueueItem) => void;
   onSendNow: (item: ConversationCommandQueueItem) => void;
   onRemove: (commandId: string) => void;
@@ -108,7 +109,7 @@ type QueueItemCardProps = {
   dragHandleLabel: string;
   preview: string;
   fileCountLabel: string | null;
-  t: (key: string, options?: Record<string, unknown>) => string;
+  t: TFunction;
   onEdit?: (item: ConversationCommandQueueItem) => void;
   onSendNow: (item: ConversationCommandQueueItem) => void;
   onRemove: (commandId: string) => void;

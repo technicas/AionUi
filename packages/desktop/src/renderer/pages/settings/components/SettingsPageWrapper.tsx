@@ -22,6 +22,7 @@ import {
   System,
   Toolkit,
 } from '@icon-park/react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useExtI18n } from '@/renderer/hooks/system/useExtI18n';
@@ -36,7 +37,7 @@ interface SettingsPageWrapperProps {
 
 type NavItem = { label: string; icon: React.ReactElement; path: string; id: string };
 
-type TranslateFn = (key: string, options?: { defaultValue?: string }) => string;
+type TranslateFn = TFunction;
 
 export function getBuiltinSettingsNavItems(isDesktop: boolean, t: TranslateFn): NavItem[] {
   const builtinMap: Record<string, NavItem> = {

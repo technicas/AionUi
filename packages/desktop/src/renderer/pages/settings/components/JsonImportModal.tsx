@@ -1,6 +1,7 @@
 import type { IMcpServer, IMcpServerTransport } from '@/common/config/storage';
 import { Alert, Button } from '@arco-design/web-react';
 import React, { useState, useCallback } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import CodeMirror from '@uiw/react-codemirror';
 import { json } from '@codemirror/lang-json';
@@ -136,11 +137,7 @@ const buildOriginalJson = (name: string, description: string | undefined, transp
   );
 };
 
-const validateEditServerNames = (
-  currentName: string,
-  serverKeys: string[],
-  t: (key: string, options?: Record<string, string>) => string
-): ValidationResult => {
+const validateEditServerNames = (currentName: string, serverKeys: string[], t: TFunction): ValidationResult => {
   if (serverKeys.length !== 1) {
     return {
       isValid: false,

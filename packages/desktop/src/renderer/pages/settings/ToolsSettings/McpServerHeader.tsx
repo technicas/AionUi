@@ -2,6 +2,7 @@ import type { IMcpServer } from '@/common/config/storage';
 import { Button, Dropdown, Menu, Popover, Tooltip } from '@arco-design/web-react';
 import { Check, CloseSmall, Info, LoadingOne, Refresh, Write, DeleteFour, SettingOne, Login } from '@icon-park/react';
 import React from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { McpOAuthStatus } from '@/renderer/hooks/mcp/useMcpOAuth';
 import FeedbackButton from '@/renderer/components/base/FeedbackButton';
@@ -57,11 +58,7 @@ const formatStatusTimestamp = (timestamp: number | undefined, locale: string): s
   return formatDateTime(timestamp, locale);
 };
 
-const getStatusPopoverContent = (
-  server: IMcpServer,
-  locale: string,
-  t?: (key: string, options?: Record<string, unknown>) => string
-) => {
+const getStatusPopoverContent = (server: IMcpServer, locale: string, t?: TFunction) => {
   if (server.last_test_status !== 'error' && server.last_test_status !== 'connected') {
     return null;
   }
@@ -109,7 +106,7 @@ const getStatusText = (
   last_test_status?: IMcpServer['last_test_status'],
   oauthStatus?: McpOAuthStatus,
   isTestingConnection?: boolean,
-  t?: (key: string, options?: Record<string, unknown>) => string
+  t?: TFunction
 ) => {
   if (isTestingConnection || last_test_status === 'testing' || oauthStatus?.isChecking) {
     return t?.('settings.mcpTesting') || 'testing';

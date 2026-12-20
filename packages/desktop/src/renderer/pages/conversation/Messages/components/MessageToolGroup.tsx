@@ -11,6 +11,7 @@ import { iconColors } from '@/renderer/styles/colors';
 import { Alert, Button, Image, Message, Radio, Tag, Tooltip } from '@arco-design/web-react';
 import { Copy, Download, LoadingOne } from '@icon-park/react';
 import React, { useCallback, useContext, useMemo, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import ButlerDiagnoseButton from '@/renderer/components/base/ButlerDiagnoseButton';
 import FeedbackButton from '@/renderer/components/base/FeedbackButton';
@@ -43,7 +44,7 @@ interface IMessageToolGroupProps {
 
 const useConfirmationButtons = (
   confirmationDetails: IMessageToolGroupProps['message']['content'][number]['confirmationDetails'],
-  t: (key: string, options?: any) => string
+  t: TFunction
 ) => {
   return useMemo(() => {
     if (!confirmationDetails) return {};

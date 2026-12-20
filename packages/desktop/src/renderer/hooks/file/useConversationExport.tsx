@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { ipcBridge } from '@/common';
 import type { TMessage } from '@/common/chat/chatLib';
 import type { TChatConversation } from '@/common/config/storage';
@@ -34,7 +35,7 @@ type MessageApi = {
 type UseConversationExportOptions = {
   conversation_id?: string;
   workspace?: string;
-  t: (key: string, options?: Record<string, unknown>) => string;
+  t: TFunction;
   messageApi: MessageApi;
 };
 

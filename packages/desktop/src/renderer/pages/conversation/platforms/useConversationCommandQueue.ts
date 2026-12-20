@@ -9,6 +9,7 @@ import {
 import { useAddEventListener } from '@/renderer/utils/emitter';
 import { Message } from '@arco-design/web-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import useSWR from 'swr';
 import { classifyConversationBusyError } from './conversationBusyError';
@@ -566,10 +567,7 @@ export const resetConversationCommandQueueBackgroundRunnerForTest = (): void => 
   backgroundTurnCompletedUnsubscribe = null;
 };
 
-const getQueueValidationMessage = (
-  t: (key: string, options?: Record<string, unknown>) => string,
-  reason: QueueValidationFailureReason
-): string => {
+const getQueueValidationMessage = (t: TFunction, reason: QueueValidationFailureReason): string => {
   const warningKeyMap = {
     emptyInput: 'conversation.commandQueue.emptyInput',
     queueFull: 'conversation.commandQueue.queueFull',

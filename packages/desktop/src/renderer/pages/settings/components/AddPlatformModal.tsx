@@ -15,6 +15,7 @@ import ModalHOC from '@/renderer/utils/ui/ModalHOC';
 import { Form, Input, Message, Select, Switch } from '@arco-design/web-react';
 import { Loading, PreviewOpen, Refresh, Search } from '@icon-park/react';
 import React, { useEffect, useMemo, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import useModeModeList from '@renderer/hooks/agent/useModeModeList';
 import useProtocolDetection from '@renderer/hooks/system/useProtocolDetection';
@@ -46,10 +47,7 @@ const PROTOCOL_ICONS: Record<ProtocolType, { color: string; bgColor: string }> =
 /**
  * Get translated suggestion message
  */
-const getSuggestionMessage = (
-  suggestion: ProtocolDetectionResponse['suggestion'],
-  t: (key: string, params?: Record<string, string>) => string
-): string => {
+const getSuggestionMessage = (suggestion: ProtocolDetectionResponse['suggestion'], t: TFunction): string => {
   if (!suggestion) return '';
 
   // Use i18n key for translation if available
