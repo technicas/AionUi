@@ -4433,7 +4433,7 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 
 ### REQ-047 aionrs 多模态/PDF 读取 + 多文件 patch 编辑
 
-- 状态：**open（待实现；P5-942 调研候选）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945。
+- 状态：**open（待实现；P5-942 调研候选；P5-970 设计完成待批准）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945；设计 P5-970。
 - 背景/缺口：`Read` 仅文本，二进制只回 `(binary file, N bytes)`（`aionrs/crates/aion-tools/src/read.rs:40-46,114-117,160`），图像另走 `ViewImage`（仅 JPEG/PNG/GIF/WebP，`view_image.rs:111-130`），无 PDF/音频/Notebook；编辑仅单文件精确替换（`edit.rs`），无多文件 patch/delete/move；跨文件改动用 shell 绕过、无原子/审批粒度。
 - 源码证据：`aionrs/crates/aion-tools/src/{read.rs:40-46,114-117,160,view_image.rs:111-130,edit.rs}`；`aion-agent/src/bootstrap.rs:233-258`。
 - 建议方案：`Read` 扩展图像/PDF（复用 ViewImage 能力），按范围考虑 `.ipynb`；编辑增 `apply_patch`/多文件 add/update/delete/move（可借鉴 Codex `apply_patch`、OpenCode `patch`）；AionUi 复用文件变更卡/预览与审批粒度。
@@ -4441,13 +4441,14 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 - 验收方向：PDF/图像直接进入模型上下文且大小/配额/模型图像能力过滤明确；多文件 patch 原子应用、失败可诊断、路径/权限策略一致；AionUi 预览/文件变更卡不回归。
 - 未验证项：PDF 分页/大文件性能；模型多模态能力过滤扩展；AionCore 事件/持久化映射；真机。
 - 已登记不重复：与 REQ-043/BUG-122 方案 A/REQ-032 不重叠。
-- 关联：P5-942 调研（doc-center `f53a421`）、P5-945（登记）、REQ-045（模型能力/交互）。
+- 设计（2026-12-21，待批准）：`D:\doc-center\01-oa-dev\plans\2026-12-21-req047-read-pdf-patch-design.md`（doc-center `4acb5a0`，校订 `a73e63c`，P5-970）。要点：① Read 扩展图像（复用 ViewImage 的扩展名+magic+20 MB+data URL+`follow_up_blocks`；抽公共 `image_loader`；新增按输入判定 `Tool::requires_image_input_for` 避免非视觉模型整工具隐藏，无能力时明确回落）与 PDF（一期纯文本抽取：`pages` 页范围、页数/50 MB/100K 字符上限、无文本层/损坏明确提示；需新增纯 Rust PDF crate，当前 `Cargo.lock` 无 PDF 依赖；`ContentBlock::Document`/页图渲染列二期）；② 新增 `ApplyPatch`（结构化 JSON；add/update/delete/move；复用 Edit 精确匹配+EOL 归一+`replace_all` 与 Write 的 workspace+`write_allow_paths`；两阶段先全量校验后提交、每文件 temp+rename 原子、失败回滚+逐项明细；Edit 类→Plan Mode 自动隐藏、Default 走审批卡/AutoEdit 自动批准）；③ AionCore Phase 1 仅升 aionrs tag（`follow_up_blocks` 在 aionrs 内部进 history；ApplyPatch 走既有事件/审批）；Phase 2 可选 `file_diff` 文件变更卡映射；④ AionUi Phase 1 0 改动可用，Phase 2 可选复用到 `MessageFileChanges`/`FileChangesPanel`/预览；⑤ 开放问题：PDF crate 选型/是否允许新增依赖、二期 Document/页图、delete/move 是否强制 Read-first、add 禁覆盖/update 整文件替换、保留 ViewImage、`.ipynb`、上限数值、Unknown 能力行为；⑥ 全部只读设计，未编译/未测/未真机。
+- 关联：P5-942 调研（doc-center `f53a421`）、P5-945（登记）、P5-970 设计（doc-center `4acb5a0`：`D:\doc-center\01-oa-dev\plans\2026-12-21-req047-read-pdf-patch-design.md`，待批准）、REQ-045（模型能力/交互）。
 
 <a id="req-048"></a>
 
 ### REQ-048 aionrs Plan Mode 审批闭环
 
-- 状态：**open（待实现；P5-942 调研候选）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945。
+- 状态：**open（待实现；P5-942 调研候选；P5-970 设计完成待批准）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945；设计 P5-970。
 - 背景/缺口：Plan Mode 只有 Enter/Exit 状态切换与只读过滤（`aionrs/crates/aion-agent/src/engine.rs:1570-1587`、`:749-760`）；`ExitPlanMode` 无 `plan_path`/计划文本参数、`plan_content: None`（`plan/tools.rs:80,159`）；`plan/file.rs` 的 `plan_file_path/write_plan/read_plan` 在 `aion-agent/src` 内无调用点；无用户批准/拒绝/反馈等待逻辑；AionCore 对 aionrs `EnterPlanMode/ExitPlanMode` 暂无专用事件映射（调研 grep AionCore `manager/aionrs` 无专用命中，未真机验证，不等于不存在于通用 tool_call 翻译）。
 - 源码证据：`aionrs/crates/aion-agent/src/{plan/tools.rs:80,159,plan/file.rs,engine.rs:1570-1587,749-760}`。
 - 建议方案：`ExitPlanMode` 呈交计划内容/文件路径并等待用户批准/拒绝与反馈；AionCore 映射计划事件并接入 AionUi 计划展示（可复用活动摘要/计划 UI，衔接 REQ-043 清单与 REQ-045 问答通道）。
@@ -4455,13 +4456,14 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 - 验收方向：进入/退出计划模式状态正确；退出时呈交计划正文/文件、UI 可见并等待批准/拒绝，反馈回传模型；拒绝后可继续规划；只读过滤/权限不回归；13 locale/无障碍。
 - 未验证项：AionCore 通用 tool_call 翻译是否已展示 aionrs plan 内容；审批超时/并发；真机。
 - 已登记不重复：与 REQ-043（todo 清单展示）、BUG-122 方案 A、REQ-032 不重叠。
-- 关联：P5-942 调研（doc-center `f53a421`）、P5-945（登记）、REQ-043、REQ-045。
+- 设计（2026-12-21，待批准）：`D:\doc-center\01-oa-dev\plans\2026-12-21-req048-plan-mode-approval-design.md`（doc-center `4acb5a0`，校订 `a73e63c`，P5-970）。要点：① 推荐独立 `PlanApprovalManager`（aion-protocol，镜像 `QuestionManager`）+ `ProtocolEvent::PlanSubmitted` + `ProtocolCommand::DecidePlan`，不复用 `QuestionManager`（计划正文/批准拒绝反馈/拒绝后留 Plan Mode 与 Ask 卡语义不同，question ≤500 字符上限不适用）；② aionrs `ExitPlanMode` 增 `plan`/`plan_path`（限计划目录，回退读取 `plan_file_path` 复用 `plan/file.rs`），引擎/编排层于审批检查前拦截并阻塞等待：Approved → ToolResult + `ContextModifier{Exit{plan_content}}` 退出并恢复工具；Rejected{feedback} → `is_error=false` 结构化 JSON + modifier None 留 Plan Mode 继续规划；Cancelled/掉线处理；`auto_approve`/Yolo 不自动通过；抑制 ExitPlanMode 普通工具行；③ AionCore：`Confirmation.plan` 新字段（`id==call_id==request_id` 供恢复）、新 `AgentStreamEvent::PlanApproval` 与内部 `PlanApprovalResolved`、`AionrsAgentManager::answer_plan_approval`、新路由 `POST /api/conversations/{id}/plan-approvals/{requestId}/decision`（body `{approved, feedback?}`）、`request_stop` cancel_all+Unknown、IM 渠道 deny `EnterPlanMode`/`ExitPlanMode`（同 REQ-045 Ask）；`stream_relay`/`background_stream`/`message_service`/`turn_activity` 接入；④ AionUi 新增 `MessagePlanApproval`（MarkdownView 渲染计划 + 批准/拒绝+反馈 + submitting/错误重试/a11y，卡片样式复用权限卡、状态模式同 MessageQuestion）、chatLib `plan_approval` 类型、恢复 hook、侧栏等待态、活动摘要 permission 块、13 locale；`ConversationPlanBar`/TurnTodo 保持 REQ-043 任务清单不变；⑤ 分期 A aionrs→B AionCore→C AionUi；⑥ 开放问题：拒绝反馈是否必填、拒绝 `is_error` 口径（建议 false）、计划是否落 `.aionrs/plans`、是否持久化历史、终端 CLI 行为、团队/渠道会话策略、长计划折叠、正文/反馈上限、是否发进入计划模式事件；⑦ 全部只读设计，未编译/未测/未真机。
+- 关联：P5-942 调研（doc-center `f53a421`）、P5-945（登记）、P5-970 设计（doc-center `4acb5a0`：`D:\doc-center\01-oa-dev\plans\2026-12-21-req048-plan-mode-approval-design.md`，待批准）、REQ-043、REQ-045。
 
 <a id="req-049"></a>
 
 ### REQ-049 aionrs 子代理管理增强（后台/消息/中断/恢复/列表）
 
-- 状态：**open（待实现；P5-942 调研候选）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945。
+- 状态：**open（待实现；P5-942 调研候选；P5-970 设计完成待批准）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945；设计 P5-970。
 - 背景/缺口：`Spawn` 一次最多 5 个并行子代理、每个最多 200 turns / 4096 output tokens、阻塞收集结果（`aionrs/crates/aion-agent/src/spawn_tool.rs:12-16,73`），无后台运行/状态查询/消息/中断/恢复/列表；子代理继承父 provider/config/workspace/policy 且 `auto_approve=true`（`spawner.rs:76`）。
 - 源码证据：`aionrs/crates/aion-agent/src/{spawn_tool.rs:12-16,73,spawner.rs:76,209-219}`。
 - 建议方案：`Spawn` 增加后台运行、状态查询、消息/追加、中断/恢复/关闭、列表；放宽/可配并发数与 token/turns 上限；对齐 Codex multi-agent v2 与 Claude Agent/TaskStop/Workflow。
@@ -4475,7 +4477,7 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 
 ### REQ-050 aionrs hooks 生命周期扩展（其余三家 hooks 未完整核实）
 
-- 状态：**open（待实现；P5-942 调研候选）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945。
+- 状态：**open（待实现；P5-942 调研候选；P5-970 设计完成待批准）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945；设计 P5-970。
 - 背景/缺口：`HooksConfig` 仅 `pre_tool_use`/`post_tool_use`/`stop`（`aionrs/crates/aion-config/src/hooks.rs:12-18`）；`HookEngine` 支持 command 匹配/超时/block；skill frontmatter hooks 经 `SkillTool::skill_hooks_for` 合并（`orchestration.rs:363-378`）；无 SessionStart/UserPromptSubmit/PreCompact/Subagent/PermissionRequest 等事件（`engine.rs:1660` 为 stop hook 处）。
 - 源码证据：`aionrs/crates/aion-config/src/hooks.rs:12-18`、`aion-agent/src/orchestration.rs:363-378`、`engine.rs:1660`。
 - 建议方案：扩展 HookConfig 事件集合（会话开始、用户提交、压缩前、子代理开始/结束、权限请求等）并映射 AionCore；保持现有 3 事件兼容；命令执行权限/环境做安全审查。
