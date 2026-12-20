@@ -204,3 +204,50 @@ describe('MessageToolGroupSummary ACP image output', () => {
     expect(screen.queryByLabelText('acp.image.download_aria')).not.toBeInTheDocument();
   });
 });
+
+describe('REQ-044 aionrs background task classic row', () => {
+  const backgroundCard = (status: string, elapsedMs: number, clock: string): IMessageToolCall => ({
+    id: 'aionrs-tu-1',
+    msg_id: 'turn-msg-1',
+    conversation_id: 'conv-1',
+    type: 'tool_call',
+    position: 'left',
+    created_at: 1,
+    content: {
+      call_id: 'aionrs-tu-1',
+      name: 'ExecCommand',
+      args: { cmd: 'npm run dev', run_in_background: true },
+      status,
+      output: 'Command running in background with ID: bg7k2m\nStatus: running',
+      description: `npm run dev · bg task bg7k2m · ${clock}`,
+      progress: {
+        kind: 'background_task',
+        task_kind: 'bg_task',
+        task_id: 'bg7k2m',
+        description: 'npm run dev',
+        elapsed_ms: elapsedMs,
+      },
+    },
+  });
+
+  it.each([
+    ['running', '00:05', 5000],
+    ['completed', '00:09', 9000],
+    ['error', '00:11', 11000],
+    ['canceled', '00:13', 13000],
+  ] as const)('renders the localized background_task headline for %s', (status, clock, elapsedMs) => {
+    render(<MessageToolGroupSummary messages={[backgroundCard(status, elapsedMs, clock)]} />);
+    // A running tool call opens the summary body by default; finished ones are collapsed.
+    if (!screen.queryByText('ExecCommand')) fireEvent.click(screen.getByText('View Steps · 1'));
+
+    expect(screen.getByText('ExecCommand')).toBeInTheDocument();
+    expect(screen.getByText(`npm run dev · bg task bg7k2m · ${clock}`)).toBeInTheDocument();
+  });
+
+  it('shows the launching output in the expanded detail', () => {
+    render(<MessageToolGroupSummary messages={[backgroundCard('completed', 5000, '00:05')]} />);
+    if (!screen.queryByText('ExecCommand')) fireEvent.click(screen.getByText('View Steps · 1'));
+    fireEvent.click(screen.getByText('ExecCommand'));
+    expect(screen.getByText(/Command running in background with ID: bg7k2m/)).toBeInTheDocument();
+  });
+});

@@ -711,3 +711,92 @@ describe('BUG-165 uniform fixed row heights (P5-866 / design v1.6)', () => {
     expect([...(childTitle.parentElement?.children ?? [])]).toEqual([childTitle, childDescription]);
   });
 });
+
+describe('REQ-044 aionrs background task block rendering', () => {
+  it('titles and icons a cross-turn settled workflow group carrying background_task progress as a background task', () => {
+    // Card opened in an earlier turn and settled by BashOutput in this turn:
+    // the tracker emits a rosterless workflow group whose progress is BackgroundTask.
+    const blocks: TurnActivityBlock[] = [
+      makeBlock({
+        id: 'aionrs-tu-1',
+        seq: 1,
+        kind: 'tool_group',
+        status: 'done',
+        group_kind: 'workflow',
+        raw_name: 'ExecCommand',
+        description: 'npm run dev · bg task bg7k2m · 00:05',
+        detail_ref: { call_id: 'aionrs-tu-1', source: 'workflow' },
+        progress: {
+          kind: 'background_task',
+          task_kind: 'bg_task',
+          task_id: 'bg7k2m',
+          description: 'npm run dev',
+          elapsed_ms: 5000,
+        },
+      }),
+    ];
+    render(<TurnActivityView activity={makeActivity({ status: 'done', blocks })} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const row = screen.getAllByTestId('turn-activity-row')[0];
+    expect(within(row).getByTestId('turn-activity-row-title').textContent).toBe('Background task');
+    expect(within(row).getByTestId('turn-activity-row-description').textContent).toBe(
+      'npm run dev · bg task bg7k2m · 00:05'
+    );
+    expect(
+      within(row).getByTestId('turn-activity-row-icon').querySelector('[data-icon]')?.getAttribute('data-icon')
+    ).toBe('Time');
+  });
+
+  it('renders a running launching tool_call block with background_task progress and its detail', () => {
+    const blocks: TurnActivityBlock[] = [
+      makeBlock({
+        id: 'aionrs-tu-1',
+        seq: 1,
+        kind: 'tool_call',
+        status: 'running',
+        raw_name: 'ExecCommand',
+        description: 'npm run dev · bg task bg7k2m · 00:05',
+        detail_ref: { call_id: 'aionrs-tu-1', source: 'tool_call' },
+        progress: {
+          kind: 'background_task',
+          task_kind: 'bg_task',
+          task_id: 'bg7k2m',
+          description: 'npm run dev',
+          elapsed_ms: 5000,
+        },
+      }),
+    ];
+    const messages: TurnActivityMessageLike[] = [
+      {
+        id: 'live-tool-row',
+        msg_id: 'turn-msg-1',
+        type: 'tool_call',
+        content: {
+          call_id: 'aionrs-tu-1',
+          name: 'ExecCommand',
+          status: 'running',
+          args: { cmd: 'npm run dev', run_in_background: true },
+          output: 'Command running in background with ID: bg7k2m',
+        },
+      },
+    ];
+    render(<TurnActivityView activity={makeActivity({ status: 'running', blocks })} messages={messages} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const row = screen.getAllByTestId('turn-activity-row')[0];
+    expect(row.getAttribute('data-block-status')).toBe('running');
+    expect(within(row).getByTestId('turn-activity-row-title').textContent).toBe('ExecCommand');
+    expect(within(row).getByTestId('turn-activity-row-description').textContent).toBe(
+      'npm run dev · bg task bg7k2m · 00:05'
+    );
+    expect(within(row).getByTestId('turn-activity-row-status').textContent).toBe('running');
+
+    fireEvent.click(within(row).getByTestId('turn-activity-row-toggle'));
+    const detail = screen.getByTestId('turn-activity-row-detail');
+    expect(detail.getAttribute('data-kind')).toBe('tool_call');
+    expect(within(detail).getByTestId('turn-activity-tool-detail').textContent).toContain(
+      'Command running in background'
+    );
+    expect(detail.textContent).toContain('npm run dev');
+    expect(detail.textContent).toContain('5s');
+  });
+});

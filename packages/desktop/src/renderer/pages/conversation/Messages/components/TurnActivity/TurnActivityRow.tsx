@@ -124,6 +124,10 @@ const resolveBlockIcon = (block: TurnActivityBlock): IconComponent | undefined =
     if (mapped) return mapped;
   }
   if (block.kind === 'tool_group') {
+    // REQ-044: a rosterless background task settled in a later turn arrives as
+    // a workflow group carrying BackgroundTask progress; label it as the task,
+    // not as a multi-agent workflow.
+    if (block.progress?.kind === 'background_task') return Time;
     if (block.group_kind === 'workflow') return Connection;
     if (block.group_kind === 'parallel_tasks') return List;
   }
@@ -158,6 +162,14 @@ export const blockTitle = (block: TurnActivityBlock, t: TFunction): { text: stri
       if (block.raw_name) return { text: block.raw_name, verbatim: true };
       return { text: t('conversation.turnActivity.toolCall', { defaultValue: 'Tool call' }), verbatim: false };
     case 'tool_group':
+      // REQ-044: BackgroundTask progress on a group block (cross-turn settle)
+      // renders as a background task row; roster workflow groups stay "Workflow".
+      if (block.progress?.kind === 'background_task') {
+        return {
+          text: titleText ?? t('conversation.turnActivity.backgroundTask', { defaultValue: 'Background task' }),
+          verbatim: Boolean(titleText),
+        };
+      }
       if (block.group_kind === 'workflow') {
         return {
           text: titleText ?? t('conversation.turnActivity.workflow', { defaultValue: 'Workflow' }),
