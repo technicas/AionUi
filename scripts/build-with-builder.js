@@ -471,15 +471,6 @@ function isProcessRunningWindows(imageName) {
   }
 }
 
-function killWindowsProcesses(imageNames) {
-  if (process.platform !== 'win32') return;
-  for (const name of imageNames) {
-    try {
-      execSync(`taskkill /F /IM ${name}`, { stdio: 'ignore' });
-    } catch {}
-  }
-}
-
 function formatExecError(error) {
   return [error?.message, error?.stdout?.toString?.(), error?.stderr?.toString?.()].filter(Boolean).join('\n').trim();
 }
@@ -856,22 +847,24 @@ try {
   // Fork: allow an isolated packaging directory (AIONUI_PACK_OUT_DIR) so a
   // running AionUi launched from out/win-unpacked is neither deleted nor killed.
   // 本 fork 支持独立打包目录，避免删除/杀掉正在运行的 AionUi。
+  // Never terminate user processes (BUG-173): if the pack output is locked,
+  // report it and abort the build instead of killing AionUi/Electron.
   const packOutDir = process.env.AIONUI_PACK_OUT_DIR ? path.resolve(process.env.AIONUI_PACK_OUT_DIR) : outDir;
 
   if (process.platform === 'win32' && builderArgs.includes('--win')) {
     const winUnpackedDir = path.join(packOutDir, 'win-unpacked');
-    let cleaned = tryRemoveDir(winUnpackedDir);
+    const cleaned = tryRemoveDir(winUnpackedDir);
     if (!cleaned) {
       const aionRunning = isProcessRunningWindows('AionUi.exe');
       const electronRunning = isProcessRunningWindows('electron.exe');
       if (aionRunning || electronRunning) {
-        console.log('⚠️  Detected running AionUi/Electron process. Attempting to close...');
-        killWindowsProcesses(['AionUi.exe', 'electron.exe']);
-        cleaned = tryRemoveDir(winUnpackedDir);
-        if (!cleaned) {
-          console.log('⚠️  Directory still locked. Please close any running AionUi/Electron processes and retry.');
-        }
+        console.error('❌ Cannot clean win-unpacked: a running AionUi.exe or electron.exe is locking files.');
+        console.error('   Please close the process locking the pack output directory and retry.');
+      } else {
+        console.error(`❌ Cannot clean win-unpacked: failed to remove ${winUnpackedDir}`);
       }
+      console.error('   Build aborted without terminating any running processes.');
+      throw new Error(`Failed to clean Windows pack output directory: ${winUnpackedDir}`);
     }
   }
 
@@ -908,8 +901,8 @@ try {
     }
     console.log('   Retrying local build with win.signAndEditExecutable=false...');
     console.log('   This fallback is intended for transient rcedit / file-lock failures on developer machines.');
-    killWindowsProcesses(['AionUi.exe', 'electron.exe']);
-    cleanupWindowsPackOutput();
+    // BUG-173: never kill a running AionUi/Electron user process here; only clean pack output.
+    cleanupWindowsPackOutput(packOutDir);
 
     try {
       buildWithDmgRetry(`${builderCommand} --config.win.signAndEditExecutable=false`, targetArch);
