@@ -166,7 +166,7 @@
     "sharp": "0.35.6",
     "smol-toml": "^1.9.1",
     "stream-browserify": "^3.0.0",
-    "streamdown": "^1.6.11",
+    "streamdown": "2.8.3",
     "strip-json-comments": "5.1.0",
     "swr": "^2.5.1",
     "tiny-csrf": "^1.1.6",
