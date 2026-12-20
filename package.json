@@ -108,7 +108,7 @@
     "@uiw/codemirror-extensions-langs": "^4.25.15",
     "@uiw/react-codemirror": "^4.25.15",
     "@wecom/aibot-node-sdk": "^1.0.7",
-    "@xmldom/xmldom": "^0.8.15",
+    "@xmldom/xmldom": "0.9.12",
     "bcryptjs": "3.0.3",
     "better-sqlite3": "^12.11.1",
     "buffer": "^6.0.3",
