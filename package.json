@@ -110,7 +110,7 @@
     "@wecom/aibot-node-sdk": "^1.0.7",
     "@xmldom/xmldom": "0.9.12",
     "bcryptjs": "3.0.3",
-    "better-sqlite3": "^12.11.1",
+    "better-sqlite3": "13.2.0",
     "buffer": "^6.0.3",
     "builder-util-runtime": "9.7.0",
     "classnames": "^2.5.1",
