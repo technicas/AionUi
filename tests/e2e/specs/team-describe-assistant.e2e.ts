@@ -83,11 +83,9 @@ class FramedTcpClient {
         reject: (error: Error) => void;
       }
     | undefined;
-  private readonly timeoutMs: number;
 
   constructor(socket: net.Socket, timeoutMs = 15_000) {
     this.socket = socket;
-    this.timeoutMs = timeoutMs;
     this.socket.setTimeout(timeoutMs);
     this.socket.on('data', (chunk) => {
       this.buffer = Buffer.concat([this.buffer, chunk]);

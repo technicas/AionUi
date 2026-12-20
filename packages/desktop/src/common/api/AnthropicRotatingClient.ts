@@ -21,7 +21,6 @@ export interface AnthropicClientConfig {
 }
 
 export class AnthropicRotatingClient extends RotatingApiClient<Anthropic> {
-  private readonly config: AnthropicClientConfig;
   private readonly converter: OpenAI2AnthropicConverter;
 
   constructor(apiKeys: string, config: AnthropicClientConfig = {}, options: RotatingApiClientOptions = {}) {
@@ -44,7 +43,6 @@ export class AnthropicRotatingClient extends RotatingApiClient<Anthropic> {
     };
 
     super(apiKeys, AuthType.USE_ANTHROPIC, createClient, options);
-    this.config = config;
     this.converter = new OpenAI2AnthropicConverter({
       defaultModel: config.model || 'claude-sonnet-4-20250514',
     });

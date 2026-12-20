@@ -11,8 +11,6 @@ export interface OpenAIClientConfig {
 }
 
 export class OpenAIRotatingClient extends RotatingApiClient<OpenAI> {
-  private readonly baseConfig: OpenAIClientConfig;
-
   constructor(api_keys: string, config: OpenAIClientConfig = {}, options: RotatingApiClientOptions = {}) {
     const createClient = (api_key: string) => {
       const cleanedApiKey = api_key.replace(/[\s\r\n\t]/g, '').trim();
@@ -30,7 +28,6 @@ export class OpenAIRotatingClient extends RotatingApiClient<OpenAI> {
     };
 
     super(api_keys, AuthType.USE_OPENAI, createClient, options);
-    this.baseConfig = config;
   }
 
   protected getCurrentApiKey(): string | undefined {
