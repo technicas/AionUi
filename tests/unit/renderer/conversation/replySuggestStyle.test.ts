@@ -39,14 +39,17 @@ const ruleBody = (selector: string): string => {
 describe('reply suggestion colour', () => {
   it('uses the same grey as the composer placeholder', () => {
     const hint = ruleBody('.sendbox-reply-suggest {');
-    expect(hint).toContain('color: #a1a2aa');
-    // The regression was an undefined custom property falling back to inherited
-    // black; comments may mention it, a declaration may not.
+    // BUG-171: hint and placeholders share the disabled-text token so light,
+    // dark and custom themes stay in sync (no literal hex).
+    expect(hint).toContain('color: var(--text-disabled)');
+    expect(hint).not.toMatch(/color:\s*#[0-9a-fA-F]{3,8}/);
+    // The regression was an undefined custom property falling back to
+    // inherited black; comments may mention it, a declaration may not.
     expect(hint).not.toContain('color: var(--text-tertiary)');
   });
 
-  it('keeps the placeholder rules on the same literal grey', () => {
-    const greyPlaceholderRules = css.match(/::placeholder[^{]*\{[^}]*color:\s*#a1a2aa[^}]*\}/g) ?? [];
+  it('keeps the placeholder rules on the same token grey', () => {
+    const greyPlaceholderRules = css.match(/::placeholder[^{]*\{[^}]*color:\s*var\(--text-disabled\)[^}]*\}/g) ?? [];
     expect(greyPlaceholderRules.length).toBeGreaterThanOrEqual(2);
   });
 });

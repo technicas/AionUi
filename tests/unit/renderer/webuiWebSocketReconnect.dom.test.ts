@@ -120,10 +120,10 @@ describe('WebUI browser bridge socket', () => {
     vi.unstubAllGlobals();
   });
 
-  it('connects once on load', async () => {
+  it('connects once on load with the heartbeat query enabled', async () => {
     await loadBrowserAdapter();
     expect(FakeWebSocket.instances).toHaveLength(1);
-    expect(latestSocket().url).toMatch(/\/ws$/);
+    expect(latestSocket().url).toMatch(/\/ws\?heartbeat=1$/);
   });
 
   it('does not re-dial on every emit while a backoff reconnect is pending', async () => {

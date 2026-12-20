@@ -37,6 +37,11 @@ vi.mock('@/common', () => ({
         invoke: vi.fn(),
       },
     },
+    realtime: {
+      reconnected: {
+        on: vi.fn().mockReturnValue(() => {}),
+      },
+    },
   },
 }));
 

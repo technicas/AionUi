@@ -8,11 +8,12 @@ describe('arco tooltip and popover overlay styles', () => {
   it('defines shared light and dark overlay tokens for tooltip-like surfaces', () => {
     const css = fs.readFileSync(arcoOverridePath, 'utf8');
 
-    expect(css).toContain('--aion-overlay-bg: #ffffff;');
-    expect(css).toContain('--aion-overlay-text: #1d2129;');
-    expect(css).toContain("body[arco-theme='dark'] {");
-    expect(css).toContain('--aion-overlay-bg: #0e0e0e;');
-    expect(css).toContain('--aion-overlay-text: #f2f3f5;');
+    // BUG-171: overlay tokens derive from semantic theme tokens (custom-theme safe).
+    expect(css).toContain('--aion-overlay-bg: var(--bg-base);');
+    expect(css).toContain('--aion-overlay-text: var(--text-primary);');
+    expect(css).toContain('--aion-overlay-border: var(--border-base);');
+    expect(css).toContain("html[data-theme='dark'],\nbody[arco-theme='dark'] {");
+    expect(css).toContain('--aion-overlay-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);');
   });
 
   it('applies the shared overlay tokens to tooltip, popover, and popconfirm surfaces', () => {
