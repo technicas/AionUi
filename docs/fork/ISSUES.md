@@ -4363,7 +4363,7 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 
 ### REQ-045 aionrs 结构化用户问答工具（Ask/Question）
 
-- 状态：**open（待实现；P5-942 调研候选）**；优先级 高；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.1）；登记 P5-945。
+- 状态：**open（待实现；P5-942 调研候选；P5-963 设计完成待批准）**；优先级 高；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.1）；登记 P5-945；设计 P5-963。
 - 背景/缺口：aionrs 无 `AskUserQuestion`/`ask_user` 类工具；AionCore `crates/aionui-ai-agent/src/agent_task.rs:376` 注释明示 `AskUserQuestion（claude 直连）；ACP/aionrs have none to answer on`；AionUi 前端已有 `Messages/MessageQuestion.tsx` 问答卡，但 `AskResolved` 仅 Claude 直连有生产者（`docs/fork/features/turn-activity.md:151`）；aionrs 需求澄清/多选决策只能纯文本。
 - 源码证据：`AionCore/crates/aionui-ai-agent/src/agent_task.rs:376`；`AionUi/packages/desktop/src/renderer/pages/conversation/Messages/MessageQuestion.tsx`；`docs/fork/features/turn-activity.md:151`。
 - 建议方案：aionrs 新增 `AskUserQuestion` 工具（questions/options/multiSelect/Other），AionCore 映射为既有 Ask 事件/卡并补齐 `AskResolved` 生产者，支持超时/取消与自由文本回退。
@@ -4371,7 +4371,8 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 - 验收方向：aionrs 会话发起提问弹问答卡，选项/多选/Other 结果回传模型；超时/取消语义明确；Claude 直连通道不回归；13 locale/主题/无障碍。
 - 未验证项：真机回合内暂停/恢复与超时；前端卡片与 aionrs 事件接线；AionCore 既有 Ask 通道对 ACP/aionrs 的约束未核实。
 - 已登记不重复：与 REQ-043（todo）、BUG-122 方案 A、REQ-032（websearch）不重叠。
-- 关联：P5-942 调研（doc-center `f53a421`）、P5-945（登记）、REQ-043（同属前端卡片/交互通道）、REQ-048（审批反馈可复用）。
+- 设计（2026-12-21，待批准）：`D:\doc-center\01-oa-dev\plans\2026-12-21-req045-ask-user-question-design.md`（doc-center `8bf3b4f`，P5-963）。要点：① aionrs 新增 `AskUserQuestion` 工具（`Info`、非并发、非 deferred；schema：`questions` 1–4 题，`options[{label,description}]`、`multiSelect`、空 `options`=自由文本；Other 由前端追加 label）；由引擎/编排层拦截，经新 `aion-protocol` `QuestionManager`（oneshot）+ `ProtocolEvent::AskUserQuestion` 阻塞等待，答案 JSON 以 ToolResult 回传（全答一次；decline/cancel/timeout 明确回结构化 declined 或错误，不用空成功；Ask 不发 tool_call/tool_result 卡，不进入审批/auto_approve 路径）；② AionCore 复用现有 `AgentStreamEvent::Ask`/`MessageQuestion`/专用 `/asks/{id}/answer` 路由：`BackendProtocolSink` 把 `AskUserQuestion` 映射为 `Confirmation`（`id==call_id==request_id`、`questions` 原样，供 `/confirmations` 刷新恢复）并转发 `Ask` 帧，`AgentInstance::answer_ask` 接 `Aionrs` 委派、补 `AskResolved`（Allow/Deny）生产者，`request_stop` `cancel_all`+`AskResolved Unknown`；③ AionUi 复用 `MessageQuestion.tsx`（13 locale 6 键齐全），缺口 G1 多选无 Other、G2 空 options 无自由文本、G3 无 submitting/错误重试、G4 跨端移除依赖 `id==request_id`、G6 a11y（role/aria-labelledby/Other input label）、G10 无专属测试；④ 分期 A（aionrs 协议/工具/引擎/CLI/docs/测试）→ B（AionCore 接线/依赖升级/测试）→ C（AionUi 前端补齐/测试/MT 草案，编号待出包，当前最大 MT-159）；⑤ 开放问题：默认超时策略（建议一期不自动超时）、IM 渠道会话是否禁用 Ask（`message_service` 不渲染 Ask，不拦会挂起）、团队会话提问展示/路由、已答问答是否持久化、schema 上限/多选 Other、独立 CLI 终端模式、Plan Mode 是否允许（建议允许）、命名（建议 `AskUserQuestion`）；⑥ 全部为只读设计，未编译/未测/未真机。
+- 关联：P5-942 调研（doc-center `f53a421`）、P5-945（登记）、P5-963 设计（doc-center `8bf3b4f`：`D:\doc-center\01-oa-dev\plans\2026-12-21-req045-ask-user-question-design.md`，待批准）、REQ-043（同属前端卡片/交互通道）、REQ-048（审批反馈可复用）。
 
 <a id="req-046"></a>
 
