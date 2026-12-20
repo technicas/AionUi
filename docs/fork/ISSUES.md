@@ -4463,7 +4463,7 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 
 ### REQ-049 aionrs 子代理管理增强（后台/消息/中断/恢复/列表）
 
-- 状态：**open（待实现；P5-942 调研候选）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945。
+- 状态：**open（待实现；P5-942 调研候选；P5-972 设计完成待批准）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945；设计 P5-972。
 - 背景/缺口：`Spawn` 一次最多 5 个并行子代理、每个最多 200 turns / 4096 output tokens、阻塞收集结果（`aionrs/crates/aion-agent/src/spawn_tool.rs:12-16,73`），无后台运行/状态查询/消息/中断/恢复/列表；子代理继承父 provider/config/workspace/policy 且 `auto_approve=true`（`spawner.rs:76`）。
 - 源码证据：`aionrs/crates/aion-agent/src/{spawn_tool.rs:12-16,73,spawner.rs:76,209-219}`。
 - 建议方案：`Spawn` 增加后台运行、状态查询、消息/追加、中断/恢复/关闭、列表；放宽/可配并发数与 token/turns 上限；对齐 Codex multi-agent v2 与 Claude Agent/TaskStop/Workflow。
@@ -4471,13 +4471,14 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 - 验收方向：子代理后台运行与生命周期操作可用、可列/收结果；父子权限继承/收窄不回归；并发/资源上限可配并有日志；失败/超时清理无孤儿。
 - 未验证项：与 AionCore team MCP 13 工具（团队级）的边界与冲突；真机资源占用；未做性能评估。
 - 已登记不重复：与 REQ-043/BUG-122 方案 A/REQ-032 不重叠。
-- 关联：P5-942 调研（doc-center `f53a421`）、P5-945（登记）、REQ-045（子代理提问）、REQ-048（审批）。
+- 设计（2026-12-21，待批准）：`D:\doc-center\01-oa-dev\plans\2026-12-21-req049-subagent-management-design.md`（doc-center `8671f15`，P5-972）。要点：① 保留 `Spawn` 阻塞语义并新增可选 `run_in_background`/`max_turns`/`max_output_tokens`（前台输出逐字节不变）；新增 6 个 deferred 生命周期工具：`ListAgents`（Info）/ `SendMessage` / `WaitAgent` / `InterruptAgent` / `ResumeAgent` / `CloseAgent`（均受 `ToolPolicy` 过滤，子代理仍不可递归 `Spawn`）；② aion-agent 新增会话内 `SubagentManager`：每后台子代理一个驱动任务持有独立 `AgentEngine`（沿用 `spawn_one` 构造：session 关闭、`auto_approve=true`、child policy 只收窄、6 工具），状态机 running/completed/failed/interrupted/closed；中断改用引擎协作取消标志（LLM 流/轮次/工具轮边界检查）+ 既有 `abort_current_turn` 补全悬挂 tool_use，历史可续聊；③ 新增 `[subagent]` 配置（用户级 config.toml 生效、项目级忽略并 warn）：`max_parallel=5`/`max_turns=200`/`max_output_tokens=4096`/`max_total=32`，默认值等于现有常量；④ 事件：`OutputSink::emit_subagent_update`（默认 no-op）+ `ProtocolEvent::SubagentUpdate`；AionCore 仿 REQ-044 增加 `subagent_bridge.rs` 复用 `WorkflowCard::new_subagent` / `ToolProgress::BackgroundTask{task_kind:Subagent}` / `live_background_tasks()`，`request_stop`/`Drop` 调 `close_all()`；AionUi 已有 `formatToolProgress` 与 TurnActivity `subagent` 块，预计一期 0 新增组件；⑤ 边界：team MCP 13 工具为跨会话团队成员，不合并；`spawn_fork` 保持阻塞不动；⑥ 分期 A aionrs→B AionCore→C AionUi；⑦ 开放问题：后台完成是否主动通知父回合、子代理工具步骤是否嵌套展示、子代理工具集是否扩 `ViewImage`/MCP/REQ-051 工具、`ResumeAgent` 是否并入 `SendMessage`、超并发报错或排队、上限 UI；⑧ 全部只读设计，未编译/未测/未真机。
+- 关联：P5-942 调研（doc-center `f53a421`）、P5-945（登记）、P5-972 设计（doc-center `8671f15`：`D:\doc-center\01-oa-dev\plans\2026-12-21-req049-subagent-management-design.md`，待批准）、REQ-045（子代理提问）、REQ-048（审批）。
 
 <a id="req-050"></a>
 
 ### REQ-050 aionrs hooks 生命周期扩展（其余三家 hooks 未完整核实）
 
-- 状态：**open（待实现；P5-942 调研候选）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945。
+- 状态：**open（待实现；P5-942 调研候选；P5-972 设计完成待批准）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945；设计 P5-972。
 - 背景/缺口：`HooksConfig` 仅 `pre_tool_use`/`post_tool_use`/`stop`（`aionrs/crates/aion-config/src/hooks.rs:12-18`）；`HookEngine` 支持 command 匹配/超时/block；skill frontmatter hooks 经 `SkillTool::skill_hooks_for` 合并（`orchestration.rs:363-378`）；无 SessionStart/UserPromptSubmit/PreCompact/Subagent/PermissionRequest 等事件（`engine.rs:1660` 为 stop hook 处）。
 - 源码证据：`aionrs/crates/aion-config/src/hooks.rs:12-18`、`aion-agent/src/orchestration.rs:363-378`、`engine.rs:1660`。
 - 建议方案：扩展 HookConfig 事件集合（会话开始、用户提交、压缩前、子代理开始/结束、权限请求等）并映射 AionCore；保持现有 3 事件兼容；命令执行权限/环境做安全审查。
@@ -4485,13 +4486,14 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 - 验收方向：新增事件按配置触发、超时/block 语义与现有事件一致、现有 3 事件不回归；AionCore 侧可观测；安全审查通过。
 - 未验证项：其余三家 hooks 缺证据（实施前补证）；AionCore 需映射哪些事件未定；真机。
 - 已登记不重复：与 REQ-043/BUG-122 方案 A/REQ-032 不重叠。
-- 关联：P5-942 调研（doc-center `f53a421`）、P5-945（登记）、REQ-048（Plan 审批可选经 hooks 校验）。
+- 设计（2026-12-21，待批准）：`D:\doc-center\01-oa-dev\plans\2026-12-21-req050-hooks-lifecycle-design.md`（doc-center `8671f15`，P5-972）。要点：① 保留现有 `pre_tool_use`/`post_tool_use`/`stop` 字段与语义逐字节兼容，新增 7 个同构事件：`session_start`/`user_prompt_submit`/`pre_compact`/`subagent_start`/`subagent_stop`/`permission_request`/`post_tool_use_failure`；`HookDef` 新增可选 `matcher`；② `HookEngine` 新增统一 `run_event(HookEvent, HookContext)`，现有 3 方法签名不变；全部变量只走 env（绝不拼命令），新增 `HOOK_EVENT` 与逐事件变量（`SESSION_SOURCE`/`USER_PROMPT`/`COMPACT_TRIGGER`/`SUBAGENT_*` 等）并做 64 KiB 截断；③ 语义：`user_prompt_submit` 可阻塞（非零退出中止本回合不调 LLM）；`pre_compact` 一期 advisory 非阻塞；`permission_request` 一期仅允许拒绝（fail-closed，不允许自动放行，审批前触发）；`post_tool_use_failure` 非阻塞；`subagent_start/stop`、`session_start` 非阻塞；④ 配置合并（`config.rs:750-761`）与技能 frontmatter hooks 解析扩展到全部事件（MCP 技能仍忽略、`trust_project_hooks` 门控不变）；⑤ AionCore 映射：`Config::resolve` 已读用户级 config.toml（hooks 自动生效，事实）；当前嵌入态无 `run_stop_hooks` 调用（全仓 grep 零命中）——一期补 `kill_and_wait`/`cancel` 触发 stop、首个 `send_message` 触发 session_start（`startup|resume`，探针 `provider_health` 不触发）、`ProtocolEvent::HookEvent`/`OutputSink::emit_hook_event` 仅输出无敏感载荷的 `info/warn` 日志，无新 WS 事件/无 UI；⑥ 分期 A aionrs→B AionCore→C AionUi（一期无产品改动）；⑦ 开放问题：`user_prompt_submit` stdout 是否注入、`permission_request` 是否允许自动 allow、`pre_compact` 是否可阻断、`stop` 触发时机（会话结束 vs 每轮）、`PostToolUseFailure` 是否同时触发 `post_tool_use`、Notification/Task 事件二期；⑧ 其余三家 CLI hooks 未核实（实施前补证）；全部只读设计，未编译/未测/未真机。
+- 关联：P5-942 调研（doc-center `f53a421`）、P5-945（登记）、P5-972 设计（doc-center `8671f15`：`D:\doc-center\01-oa-dev\plans\2026-12-21-req050-hooks-lifecycle-design.md`，待批准）、REQ-048（Plan 审批可选经 hooks 校验）。
 
 <a id="req-051"></a>
 
 ### REQ-051 aionrs Grep/Glob 参数 + MCP resources 补全
 
-- 状态：**open（待实现；P5-942 调研候选）**；优先级 低-中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945。
+- 状态：**open（待实现；P5-942 调研候选；P5-972 设计完成待批准）**；优先级 低-中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945；设计 P5-972。
 - 背景/缺口：`Grep` 只有 pattern/path/glob/case_insensitive，输出截断 250 行、max 20,000 字符（`aionrs/crates/aion-tools/src/grep.rs:24-55,99`）；`Glob` 只有 pattern/path、按 mtime 新→旧、最多 100 条、仅文件（`glob.rs:25-53`）；无目录列举/批量读；MCP 只把 `skill://` resources 用于技能加载（`aion-skills/src/mcp.rs`、`aion-mcp/src/tool_proxy.rs:100-145`），无模型可调的 list/read MCP resource 工具、无 MCP prompts。
 - 源码证据：`aionrs/crates/aion-tools/src/{grep.rs:24-55,99,glob.rs:25-53}`、`aion-mcp/src/tool_proxy.rs:100-145`、`aion-skills/src/mcp.rs`。
 - 建议方案：Grep 增设 `output_mode`/`context`/`multiline`/`head_limit`/`type` 等；Glob 支持 hidden/ignore/limit；新增 `ListMcpResources`/`ReadMcpResource`（须处理权限与二进制资源）；按需增加目录列举/批量读。
@@ -4499,7 +4501,8 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 - 验收方向：新参数与边界/截断行为明确且向后兼容；MCP resource list/read 权限控制与错误可诊断；大输出/二进制资源不撑爆上下文。
 - 未验证项：MCP resources 权限与敏感内容策略；各家参数细节为调研报告口径未本地复验；真机。
 - 已登记不重复：与 REQ-043/BUG-122 方案 A/REQ-032（websearch MCP 已实现）不重叠。
-- 关联：P5-942 调研（doc-center `f53a421`）、P5-945（登记）、REQ-032（既有 MCP/websearch）。
+- 设计（2026-12-21，待批准）：`D:\doc-center\01-oa-dev\plans\2026-12-21-req051-grep-glob-mcp-resources-design.md`（doc-center `8671f15`，P5-972）。要点：① Grep 保留现有 4 参数与 250 行/20,000 字符上限，新增 `output_mode`（content/files_with_matches/count）、`context`（0..=20）、`multiline`（`rg -U`）、`head_limit`（1..=1000，默认 250）、`type`（`rg --type`）；新增截断提示；无 `rg` fallback 对 `multiline`/`type` 明确报错、其余近似降级；② Glob 新增 `hidden`（默认 false）、`ignore`（排除模式数组，一期不支持 `!` 取反）、`limit`（默认 100，1..=1000）；修正「先截前 100 再按 mtime 排序」为扫描上限 `SCAN_CAP=20,000` 内全局排序后取 `limit` 并附截断提示；③ 新增 `ListMcpResources`/`ReadMcpResource` 两个 deferred 只读 Info 工具（`connect_mcp` 有 MCP 时注册、先于 MCP 工具以保留内置名），复用 `McpManager` 的 `server_supports_resources/list_resources/read_resource`；`ResourceContent` 补 `blob`、`McpManager::read_resource_content` 返回 Text|Binary，二进制仅回摘要不入上下文、文本按 `max_chars`（默认 20,000）截断、逐 server 错误可诊断；`skill://` 默认隐藏（`include_skill` 可控）；受 `ToolPolicy` 与审批约束（Default 会弹审批、Plan Mode 可见、AutoEdit/Yolo 自动批）；④ 目录列举/批量读评估：一期不新增 `ListDirectory`/批量读（Glob 覆盖目录列举、批量读上下文风险大），列二期候选；⑤ 分期 A aionrs→B AionCore（仅升级 tag + 复核策略；无预期业务改动）→C AionUi（无产品改动）；⑥ 开放问题：Grep 参数命名/`head_limit=0`、fallback 策略与分发是否带 `rg`、Glob `hidden` 默认是否改现状与是否引入 `ignore` crate、`skill://` 可读性、`resources/templates/list`、per-server resources opt-out、渠道/Plan Mode 策略、是否补 REQ-035 标签；⑦ 全部只读设计，未编译/未测/未真机。
+- 关联：P5-942 调研（doc-center `f53a421`）、P5-945（登记）、P5-972 设计（doc-center `8671f15`：`D:\doc-center\01-oa-dev\plans\2026-12-21-req051-grep-glob-mcp-resources-design.md`，待批准）、REQ-032（既有 MCP/websearch）。
 
 ## 二、已完成（fixed / verified / wontfix）
 
