@@ -17,7 +17,7 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] No residual `cargo` / `rustc` / `makensis` processes; running app processes left untouched.
 - [ ] `BUNDLE_DIR` and `PACK_OUT` do not exist; previous pack-out/bundle dirs retained as rollback.
 - [ ] Scratch directory `%TEMP%\<TOPIC>\` created; nothing written into repo/user data/desktop.
-- [ ] `aionrs` tag/rev unchanged unless task says otherwise (`Cargo.lock` pinned `v0.2.18` = `9109ee0d…`).
+- [ ] `aionrs` tag/rev matches the task (fork.58 upgraded to `v0.2.19` = `0640155…`; earlier releases pinned `v0.2.18` = `9109ee0d…`).
 
 ## B. Documentation consistency before build (必查, AGENTS #5)
 
@@ -37,6 +37,7 @@ so E must happen before F; backfill commits before the final clean-tree verifica
   - [ ] Plain cargo release env: `RUSTUP_HOME`/`CARGO_HOME=D:\AionUi\.tools\rust`, `CARGO_TARGET_DIR=D:/AionUi/.build/aioncore-target`, `CARGO_NET_OFFLINE=true`.
   - [ ] Launched detached (WMI/Start-Process) — agent turn would kill child processes.
   - [ ] **include_dir trap**: `cargo clean -p aionui-extension -p aionui-assistant --release` only when embedded assets changed without Rust source triggering rebuild; not needed for pure Rust source changes.
+  - [ ] **Offline cargo git cache (git dependency tag bumps)**: when the AionCore diff bumps a git dep tag (e.g. aionrs `v0.2.18` → `v0.2.19`), confirm `D:\AionUi\.tools\rust\git\db\<repo>-*` has `refs/remotes/origin/tags/<tag>` / the target commit before building; if missing, offline cargo fails `exit=101` (`can't checkout ... offline mode`) → import from the local clone `git -C <db> fetch <local-path> refs/tags/<tag>:refs/remotes/origin/tags/<tag>`, verify the commit, rerun; keep `bundle-failN.log`, record the failure text + import command in report/backfill; never disable offline or change dependency URLs.
   - [ ] Compile log includes the crates derived from the AionCore source diff (`git diff --name-only`) and their downstream re-link. `aionui-ai-agent` is mandatory only when the diff touches it (fork.53: 9 crates incl. `aionui-ai-agent`; fork.54: 7 crates, `aionui-ai-agent` not recompiled); `exit=0`; warning count recorded (compare with previous).
   - [ ] New `aioncore.exe` sha256/size **different** from previous bundle; `--version` → `aioncore 0.2.2`; mtime recorded.
 - [ ] If reuse (**必查**): record reused `PREV_BUNDLE_DIR`, sha256/size and `--version`; do not claim a rebuild.
