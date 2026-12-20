@@ -4463,7 +4463,7 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 
 ### REQ-049 aionrs 子代理管理增强（后台/消息/中断/恢复/列表）
 
-- 状态：**open（待实现；P5-942 调研候选；P5-970 设计完成待批准）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945；设计 P5-970。
+- 状态：**open（待实现；P5-942 调研候选）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945。
 - 背景/缺口：`Spawn` 一次最多 5 个并行子代理、每个最多 200 turns / 4096 output tokens、阻塞收集结果（`aionrs/crates/aion-agent/src/spawn_tool.rs:12-16,73`），无后台运行/状态查询/消息/中断/恢复/列表；子代理继承父 provider/config/workspace/policy 且 `auto_approve=true`（`spawner.rs:76`）。
 - 源码证据：`aionrs/crates/aion-agent/src/{spawn_tool.rs:12-16,73,spawner.rs:76,209-219}`。
 - 建议方案：`Spawn` 增加后台运行、状态查询、消息/追加、中断/恢复/关闭、列表；放宽/可配并发数与 token/turns 上限；对齐 Codex multi-agent v2 与 Claude Agent/TaskStop/Workflow。
@@ -4477,7 +4477,7 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 
 ### REQ-050 aionrs hooks 生命周期扩展（其余三家 hooks 未完整核实）
 
-- 状态：**open（待实现；P5-942 调研候选；P5-970 设计完成待批准）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945；设计 P5-970。
+- 状态：**open（待实现；P5-942 调研候选）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945。
 - 背景/缺口：`HooksConfig` 仅 `pre_tool_use`/`post_tool_use`/`stop`（`aionrs/crates/aion-config/src/hooks.rs:12-18`）；`HookEngine` 支持 command 匹配/超时/block；skill frontmatter hooks 经 `SkillTool::skill_hooks_for` 合并（`orchestration.rs:363-378`）；无 SessionStart/UserPromptSubmit/PreCompact/Subagent/PermissionRequest 等事件（`engine.rs:1660` 为 stop hook 处）。
 - 源码证据：`aionrs/crates/aion-config/src/hooks.rs:12-18`、`aion-agent/src/orchestration.rs:363-378`、`engine.rs:1660`。
 - 建议方案：扩展 HookConfig 事件集合（会话开始、用户提交、压缩前、子代理开始/结束、权限请求等）并映射 AionCore；保持现有 3 事件兼容；命令执行权限/环境做安全审查。
