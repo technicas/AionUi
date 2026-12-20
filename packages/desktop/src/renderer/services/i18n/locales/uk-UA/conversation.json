@@ -929,5 +929,21 @@
     "showRaw": "Показати оригінал",
     "expandAll": "Показати все",
     "toolGroupDesc": "{{count}} викликів інструментів"
+  },
+  "todo": {
+    "title": "Список завдань",
+    "expand": "Розгорнути список завдань",
+    "collapse": "Згорнути список завдань",
+    "copy": "Копіювати список",
+    "now": "Зараз: {{content}}",
+    "progressLabel": "Виконано {{completed}} з {{total}}",
+    "status": {
+      "pending": "Очікує",
+      "inProgress": "У роботі",
+      "completed": "Виконано",
+      "failed": "Помилка",
+      "cancelled": "Скасовано",
+      "skipped": "Пропущено"
+    }
   }
 }

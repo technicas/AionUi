@@ -5,9 +5,16 @@
  */
 
 import type { IConversationArtifact } from '@/common/adapter/ipcBridge';
-import type { IMessageAcpToolCall, IMessageToolCall, IMessageToolGroup, TMessage } from '@/common/chat/chatLib';
+import type {
+  IMessageAcpToolCall,
+  IMessagePlan,
+  IMessageToolCall,
+  IMessageToolGroup,
+  TMessage,
+} from '@/common/chat/chatLib';
 import type { TurnActivity } from '@/common/chat/turnActivity';
 import { collectTruncatedActivityTails, coveredLegacyMessageIds } from '@/common/chat/turnActivity';
+import { normalizeTodoEntries, planKey } from '@/common/chat/todo';
 import { useSessionDisplayMode, resolveSessionDisplayMode } from '@/renderer/hooks/chat/useSessionDisplayMode';
 import { useConversationContextSafe } from '@/renderer/hooks/context/ConversationContext';
 import { useConversationRuntimeView } from '@/renderer/pages/conversation/runtime/useConversationRuntimeView';
@@ -43,6 +50,7 @@ import {
 import { useTurnActivities } from './hooks/useTurnActivities';
 import TurnActivityView from './components/TurnActivity/TurnActivityView';
 import { TurnActivityScrollAnchorContext } from './components/TurnActivity/TurnActivityScrollAnchorContext';
+import TurnTodoView from './components/TurnTodo/TurnTodoView';
 import MessageAgentStatus from './components/MessageAgentStatus';
 import MessageTips from './components/MessageTips';
 import MessageToolCall from './components/MessageToolCall';
@@ -71,6 +79,7 @@ type IMessageVO =
       created_at: number;
     }
   | { type: 'turn_activity'; id: string; activity: TurnActivity; created_at: number }
+  | { type: 'turn_todo'; id: string; plan: IMessagePlan; created_at: number }
   | {
       type: 'turn_activity_tail';
       id: string;
@@ -131,6 +140,9 @@ type ConversationLocationState = {
 };
 
 const getProcessedItemSourceMessageIds = (item: IProcessedItem): string[] => {
+  if ('type' in item && item.type === 'turn_todo') {
+    return [];
+  }
   if ('type' in item && item.type === 'turn_activity_tail') {
     return item.items.flatMap((child) => getProcessedItemSourceMessageIds(child));
   }
@@ -378,7 +390,8 @@ const lastRealMessageId = (items: IProcessedItem[]): string | undefined => {
       (item.type === 'file_summary' ||
         item.type === 'tool_summary' ||
         item.type === 'artifact' ||
-        item.type === 'turn_activity')
+        item.type === 'turn_activity' ||
+        item.type === 'turn_todo')
     ) {
       continue;
     }
@@ -399,7 +412,7 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
   // While the agent is still streaming, the in-progress turn's last text keeps
   // moving down, so we defer its copy/timestamp row until the turn finishes to
   // avoid the row flashing in and the layout reflowing mid-stream.
-  const { isProcessing } = useConversationRuntimeView(conversationContext?.conversation_id ?? '');
+  const { isProcessing, activeTurnId } = useConversationRuntimeView(conversationContext?.conversation_id ?? '');
   const { t } = useTranslation();
   const location = useLocation();
   const locationState = (location.state || {}) as ConversationLocationState;
@@ -513,13 +526,58 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
       created_at: createdAt,
     });
 
+    // REQ-043: collect the latest plan snapshot per turn and anchor each todo
+    // card to the first message of its turn (falling back to the plan row).
+    const plansByTurn = new Map<string, IMessagePlan>();
+    for (const message of list) {
+      if (message.type !== 'plan' || !message.content?.entries) continue;
+      if (normalizeTodoEntries(message).length === 0) continue;
+      const key = planKey(message);
+      const previous = plansByTurn.get(key);
+      if (!previous || (message.created_at ?? 0) >= (previous.created_at ?? 0)) {
+        plansByTurn.set(key, message);
+      }
+    }
+    const todoBefore = new Map<string, IMessageVO[]>();
+    const todoFallbackByPlanId = new Map<string, IMessageVO>();
+    for (const [key, plan] of plansByTurn) {
+      const turnId = plan.content.turn_id;
+      const anchor = turnId
+        ? list.find((message) => message.backend_turn_id === turnId || message.msg_id === turnId)
+        : undefined;
+      const todoItem: IMessageVO = {
+        type: 'turn_todo',
+        id: `turn-todo:${key}`,
+        plan,
+        created_at: anchor?.created_at ?? plan.created_at ?? 0,
+      };
+      if (anchor) {
+        const bucket = todoBefore.get(anchor.id) ?? [];
+        bucket.push(todoItem);
+        todoBefore.set(anchor.id, bucket);
+      } else {
+        todoFallbackByPlanId.set(plan.id, todoItem);
+      }
+    }
+
     for (let i = 0, len = list.length; i < len; i++) {
       const message = list[i];
+      const anchoredTodos = todoBefore.get(message.id);
+      if (anchoredTodos) {
+        for (const todo of anchoredTodos) result.push(todo);
+      }
       const anchoredActivities = activityMode ? activitiesByAnchor.get(message.id) : undefined;
       if (anchoredActivities) {
         for (const activity of anchoredActivities) {
           result.push(createActivityItem(activity, message.created_at ?? activity.started_at_ms));
         }
+      }
+      // A plan never renders as a stream row; unanchored legacy plans render the
+      // todo card at the plan row's original position.
+      if (message.type === 'plan') {
+        const fallbackTodo = todoFallbackByPlanId.get(message.id);
+        if (fallbackTodo) result.push(fallbackTodo);
+        continue;
       }
       // Activity-summary mode hides only the legacy rows covered by this turn's snapshot.
       if (activityMode && coveredIds.has(message.id)) continue;
@@ -528,9 +586,6 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
       if (message.type === 'available_commands') continue;
       // REQ-009: the composer's grey suggestion, never a stream row.
       if (message.type === 'reply_suggestion') continue;
-      // A plan renders in ConversationPlanBar, never in the stream. Filtered
-      // here rather than rendered as null: a null row still occupies a slot.
-      if (message.type === 'plan') continue;
       if (message.type === 'tool_group') {
         const writeFileResults = message.content.flatMap((item) =>
           item.name === 'WriteFile' && isWriteFileResult(item.result_display) ? [item.result_display] : []
@@ -899,6 +954,24 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
 
   const renderItem = (_index: number, item: (typeof processedList)[0]) => {
     const highlighted = matchesTargetMessage(item, highlightedMessageId);
+    if ('type' in item && item.type === 'turn_todo') {
+      const entries = normalizeTodoEntries(item.plan);
+      if (entries.length === 0) return null;
+      const turnId = item.plan.content.turn_id;
+      const running = isProcessing && (turnId == null || turnId === activeTurnId);
+      return (
+        <div
+          key={item.id}
+          id={`message-${getProcessedItemAnchorId(item)}`}
+          data-testid='turn-todo-item'
+          data-turn-id={turnId ?? ''}
+          className={`${rowWidthClass} min-w-0 message-item px-8px m-t-10px`}
+          style={highlighted ? highlightStyle : undefined}
+        >
+          <TurnTodoView entries={entries} running={running} variant='card' uid={planKey(item.plan)} />
+        </div>
+      );
+    }
     if ('type' in item && item.type === 'turn_activity') {
       return (
         <div

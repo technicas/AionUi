@@ -913,5 +913,21 @@
     "showRaw": "Afficher l’original",
     "expandAll": "Tout afficher",
     "toolGroupDesc": "{{count}} appels d’outil"
+  },
+  "todo": {
+    "title": "Liste des tâches",
+    "expand": "Développer la liste des tâches",
+    "collapse": "Réduire la liste des tâches",
+    "copy": "Copier la liste",
+    "now": "En cours : {{content}}",
+    "progressLabel": "{{completed}} sur {{total}} terminées",
+    "status": {
+      "pending": "À faire",
+      "inProgress": "En cours",
+      "completed": "Terminée",
+      "failed": "Échouée",
+      "cancelled": "Annulée",
+      "skipped": "Ignorée"
+    }
   }
 }

@@ -68,7 +68,7 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
   const pinnedRef = useRef(true);
   const previousSignatureRef = useRef<string>('');
   const [showNewSteps, setShowNewSteps] = useState(false);
-  const blocks = activity.blocks;
+  const blocks = useMemo(() => activity.blocks.filter((block) => block.kind !== 'task_plan'), [activity.blocks]);
   // L6: >200-block panels open at the latest steps instead of the top.
   const [scrollTop, setScrollTop] = useState(() => initialWindowTop(blocks.length));
   const [viewportHeight, setViewportHeight] = useState(DEFAULT_VIEWPORT_HEIGHT);

@@ -914,5 +914,21 @@
     "showRaw": "Original anzeigen",
     "expandAll": "Alle anzeigen",
     "toolGroupDesc": "{{count}} Tool-Aufrufe"
+  },
+  "todo": {
+    "title": "Aufgabenliste",
+    "expand": "Aufgabenliste ausklappen",
+    "collapse": "Aufgabenliste einklappen",
+    "copy": "Liste kopieren",
+    "now": "Aktuell: {{content}}",
+    "progressLabel": "{{completed}} von {{total}} erledigt",
+    "status": {
+      "pending": "Offen",
+      "inProgress": "In Arbeit",
+      "completed": "Erledigt",
+      "failed": "Fehlgeschlagen",
+      "cancelled": "Abgebrochen",
+      "skipped": "Übersprungen"
+    }
   }
 }

@@ -915,5 +915,21 @@
     "showRaw": "查看原文",
     "expandAll": "展開全部",
     "toolGroupDesc": "{{count}} 項工具呼叫"
+  },
+  "todo": {
+    "title": "任務清單",
+    "expand": "展開任務清單",
+    "collapse": "收起任務清單",
+    "copy": "複製清單",
+    "now": "正在做：{{content}}",
+    "progressLabel": "已完成 {{completed}}/{{total}}",
+    "status": {
+      "pending": "待辦",
+      "inProgress": "進行中",
+      "completed": "已完成",
+      "failed": "失敗",
+      "cancelled": "已取消",
+      "skipped": "已略過"
+    }
   }
 }

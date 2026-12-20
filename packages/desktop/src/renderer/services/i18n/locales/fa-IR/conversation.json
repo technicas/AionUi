@@ -913,5 +913,21 @@
     "showRaw": "نمایش متن اصلی",
     "expandAll": "نمایش همه",
     "toolGroupDesc": "{{count}} فراخوانی ابزار"
+  },
+  "todo": {
+    "title": "فهرست کارها",
+    "expand": "گسترش فهرست کارها",
+    "collapse": "جمع کردن فهرست کارها",
+    "copy": "کپی فهرست",
+    "now": "اکنون: {{content}}",
+    "progressLabel": "{{completed}} از {{total}} انجام شد",
+    "status": {
+      "pending": "در انتظار",
+      "inProgress": "در حال انجام",
+      "completed": "انجام‌شده",
+      "failed": "ناموفق",
+      "cancelled": "لغوشده",
+      "skipped": "ردشده"
+    }
   }
 }

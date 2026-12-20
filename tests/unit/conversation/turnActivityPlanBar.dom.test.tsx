@@ -2,6 +2,10 @@
  * @license
  * Copyright 2025 AionUi (aionui.com)
  * SPDX-License-Identifier: Apache-2.0
+ *
+ * REQ-043: activity-summary mode no longer hides the mirror via a task_plan
+ * row (TurnActivityPanel filters task_plan); mirror visibility is governed by
+ * whether the in-stream todo card is in view.
  */
 
 import React from 'react';
@@ -16,8 +20,6 @@ vi.mock('react-i18next', () => ({
 
 const latestPlan = vi.fn();
 const runtimeView = vi.fn();
-const sessionDisplayMode = vi.fn();
-const turnActivities = vi.fn();
 
 vi.mock('@renderer/pages/conversation/PlanBar/useLatestPlan', () => ({
   __esModule: true,
@@ -30,17 +32,11 @@ vi.mock('@renderer/pages/conversation/runtime/useConversationRuntimeView', () =>
   useConversationRuntimeView: () => runtimeView(),
 }));
 
-vi.mock('@/renderer/hooks/chat/useSessionDisplayMode', () => ({
-  normalizeSessionDisplayMode: (value: unknown) => (value === 'activity' ? 'activity' : 'classic'),
-  resolveSessionDisplayMode: (value: unknown) => (value === 'activity' ? 'activity' : 'classic'),
-  useSessionDisplayMode: () => [sessionDisplayMode()],
-}));
-
-vi.mock('@renderer/pages/conversation/Messages/hooks/useTurnActivities', () => ({
-  useTurnActivities: () => ({ activities: turnActivities(), activityList: [], getTurnActivities: async () => [] }),
-}));
-
 import ConversationPlanBar from '@renderer/pages/conversation/PlanBar/ConversationPlanBar';
+import {
+  resetTodoStoresForTest,
+  setTodoCardVisibility,
+} from '@renderer/pages/conversation/Messages/components/TurnTodo/todoStores';
 
 const ENTRIES = [{ content: 'read the readme', status: 'in_progress' }];
 
@@ -54,61 +50,44 @@ const plan = (turnId?: string) => ({
   content: { entries: ENTRIES, turn_id: turnId },
 });
 
-const setup = (opts: { mode?: 'classic' | 'activity'; activities?: Record<string, unknown> }) => {
+const setup = () => {
   latestPlan.mockReturnValue(plan('turn-id-1'));
   runtimeView.mockReturnValue({ isProcessing: true, activeTurnId: 'turn-id-1', hydrated: true });
-  sessionDisplayMode.mockReturnValue(opts.mode ?? 'classic');
-  turnActivities.mockReturnValue(opts.activities ?? {});
   return render(<ConversationPlanBar conversation_id='conv-1' />);
 };
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  resetTodoStoresForTest();
 });
 
-describe('ConversationPlanBar activity-summary coordination (M5)', () => {
-  const coveringActivities = {
-    'turn-id-1': {
-      conversation_id: 'conv-1',
-      turn_id: 'turn-id-1',
-      status: 'running',
-      revision: 1,
-      header: { title_kind: 'Plan', step_count: 1 },
-      blocks: [{ id: 'plan:turn-a', seq: 1, kind: 'task_plan', detail_ref: { message_id: 'plan:turn-a' } }],
-    },
-  };
-
-  it('keeps the plan bar in classic mode even when an activity carries task_plan', () => {
-    setup({ mode: 'classic', activities: coveringActivities });
+describe('ConversationPlanBar card-visibility coordination (REQ-043)', () => {
+  it('shows the mirror when the in-stream card is not visible', () => {
+    setup();
     expect(screen.getByTestId('conversation-plan-bar')).toBeInTheDocument();
   });
 
-  it('hides the plan bar in activity mode when task_plan covers the plan', () => {
-    const { container } = setup({ mode: 'activity', activities: coveringActivities });
+  it('hides the mirror when the in-stream card is visible (regardless of activity summary mode)', () => {
+    setTodoCardVisibility('turn-id-1', true);
+    const { container } = setup();
     expect(screen.queryByTestId('conversation-plan-bar')).not.toBeInTheDocument();
     expect(container.innerHTML).toBe('');
   });
 
-  it('keeps the plan bar in activity mode when no activity covers the plan yet', () => {
-    setup({ mode: 'activity', activities: {} });
+  it('only reacts to visibility of its own turn', () => {
+    setTodoCardVisibility('turn-other', true);
+    setup();
     expect(screen.getByTestId('conversation-plan-bar')).toBeInTheDocument();
   });
 
-  it('keeps the plan bar when the task_plan belongs to an unrelated plan', () => {
-    setup({
-      mode: 'activity',
-      activities: {
-        'turn-other': {
-          conversation_id: 'conv-1',
-          turn_id: 'turn-other',
-          status: 'running',
-          revision: 1,
-          header: { title_kind: 'Plan', step_count: 1 },
-          blocks: [{ id: 'plan:turn-other', seq: 1, kind: 'task_plan', detail_ref: { message_id: 'plan:turn-other' } }],
-        },
-      },
-    });
+  it('shows the mirror again once the card leaves the viewport', () => {
+    setTodoCardVisibility('turn-id-1', true);
+    const { rerender } = setup();
+    expect(screen.queryByTestId('conversation-plan-bar')).not.toBeInTheDocument();
+
+    setTodoCardVisibility('turn-id-1', false);
+    rerender(<ConversationPlanBar conversation_id='conv-1' />);
     expect(screen.getByTestId('conversation-plan-bar')).toBeInTheDocument();
   });
 });

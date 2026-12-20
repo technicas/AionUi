@@ -913,5 +913,21 @@
     "showRaw": "원본 보기",
     "expandAll": "모두 펼치기",
     "toolGroupDesc": "도구 호출 {{count}}개"
+  },
+  "todo": {
+    "title": "작업 목록",
+    "expand": "작업 목록 펼치기",
+    "collapse": "작업 목록 접기",
+    "copy": "목록 복사",
+    "now": "진행 중: {{content}}",
+    "progressLabel": "{{completed}}/{{total}} 완료",
+    "status": {
+      "pending": "대기",
+      "inProgress": "진행 중",
+      "completed": "완료",
+      "failed": "실패",
+      "cancelled": "취소됨",
+      "skipped": "건너뜀"
+    }
   }
 }

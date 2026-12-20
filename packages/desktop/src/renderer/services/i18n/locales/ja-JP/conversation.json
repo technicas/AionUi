@@ -913,5 +913,21 @@
     "showRaw": "原文を表示",
     "expandAll": "すべて表示",
     "toolGroupDesc": "{{count}} 件のツール呼び出し"
+  },
+  "todo": {
+    "title": "タスクリスト",
+    "expand": "タスクリストを展開",
+    "collapse": "タスクリストを折りたたむ",
+    "copy": "リストをコピー",
+    "now": "実行中：{{content}}",
+    "progressLabel": "{{completed}}/{{total}} 完了",
+    "status": {
+      "pending": "未着手",
+      "inProgress": "進行中",
+      "completed": "完了",
+      "failed": "失敗",
+      "cancelled": "キャンセル",
+      "skipped": "スキップ"
+    }
   }
 }

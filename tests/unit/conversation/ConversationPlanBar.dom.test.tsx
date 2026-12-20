@@ -3,9 +3,9 @@
  * Copyright 2025 AionUi (aionui.com)
  * SPDX-License-Identifier: Apache-2.0
  *
- * The plan bar is a LIVE progress view, not history. It must render only while
- * the plan's own turn is still running — a finished turn's "all completed"
- * checklist lingering over the next turn is the failure mode this guards.
+ * REQ-043: the plan bar is now the `bar` variant of TurnTodoView and renders
+ * only while the plan's own turn is still running AND the in-stream todo card
+ * is out of view (no visibility signal → fallback to showing the bar).
  */
 
 import React from 'react';
@@ -14,7 +14,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, params?: Record<string, unknown>) => (params ? `${key}:${Object.values(params).join('/')}` : key),
+    t: (key: string, params?: Record<string, unknown>) => {
+      if (!params) return key;
+      const values = Object.entries(params)
+        .filter(([name]) => name !== 'defaultValue')
+        .map(([, value]) => value);
+      return values.length ? `${key}:${values.join('/')}` : key;
+    },
   }),
 }));
 
@@ -34,6 +40,10 @@ vi.mock('@renderer/pages/conversation/runtime/useConversationRuntimeView', () =>
 
 import { getChatSurfaceWidthClass } from '@renderer/pages/conversation/utils/chatSurfaceWidth';
 import ConversationPlanBar from '@renderer/pages/conversation/PlanBar/ConversationPlanBar';
+import {
+  resetTodoStoresForTest,
+  setTodoCardVisibility,
+} from '@renderer/pages/conversation/Messages/components/TurnTodo/todoStores';
 
 const ENTRIES = [
   { content: 'read the readme', status: 'completed' },
@@ -64,12 +74,14 @@ const setup = (opts: { plan?: unknown; isProcessing?: boolean; activeTurnId?: st
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  resetTodoStoresForTest();
 });
 
 describe('ConversationPlanBar', () => {
-  it('renders the plan while its own turn is running', () => {
+  it('renders the todo bar while its own turn is running and the card is not visible', () => {
     setup({ plan: plan('turn-id-1'), isProcessing: true, activeTurnId: 'turn-id-1' });
-    expect(screen.getByText('conversation.planBar.title')).toBeTruthy();
+    expect(screen.getByTestId('turn-todo').getAttribute('data-variant')).toBe('bar');
+    expect(screen.getByText('conversation.todo.title')).toBeTruthy();
     expect(screen.getByText('conversation.planBar.progress:1/3')).toBeTruthy();
   });
 
@@ -85,12 +97,26 @@ describe('ConversationPlanBar', () => {
 
   it('falls back to the isProcessing check when the plan carries no turn_id', () => {
     setup({ plan: plan(undefined), isProcessing: true, activeTurnId: 'turn-id-1' });
-    expect(screen.getByText('conversation.planBar.title')).toBeTruthy();
+    expect(screen.getByTestId('turn-todo')).toBeTruthy();
   });
 
   it('renders nothing when there is no plan at all', () => {
     const { container } = setup({ plan: undefined, isProcessing: true, activeTurnId: 'turn-id-1' });
     expect(container.innerHTML).toBe('');
+  });
+
+  it('hides the mirror while the in-stream todo card is visible and shows it again when the card leaves view', () => {
+    const first = setup({ plan: plan('turn-id-1'), isProcessing: true, activeTurnId: 'turn-id-1' });
+    expect(screen.getByTestId('conversation-plan-bar')).toBeTruthy();
+    first.unmount();
+
+    setTodoCardVisibility('turn-id-1', true);
+    const { container, rerender } = setup({ plan: plan('turn-id-1'), isProcessing: true, activeTurnId: 'turn-id-1' });
+    expect(container.innerHTML).toBe('');
+
+    setTodoCardVisibility('turn-id-1', false);
+    rerender(<ConversationPlanBar conversation_id='conv-1' />);
+    expect(screen.getByTestId('conversation-plan-bar')).toBeTruthy();
   });
 
   it('uses the same width class as the send box so the bar does not overhang it', () => {
@@ -113,15 +139,12 @@ describe('ConversationPlanBar', () => {
     expect(bar.className).not.toMatch(/(^|\s)-?p[xlre]-/);
   });
 
-  it('caps its height relative to the viewport, not at a fixed pixel value', () => {
-    // The zone above the send box also holds CommandQueuePanel (capped at
-    // min(36vh, 320px)), ThoughtDisplay and a growable input. A fixed cap here
-    // takes a large share of a short window and squeezes the message list, so
-    // this bar follows the same viewport-relative convention as its neighbour.
-    const { container } = setup({ plan: plan('turn-id-1'), isProcessing: true, activeTurnId: 'turn-id-1' });
-    const scroller = container.querySelector('[data-testid="conversation-plan-bar"] .overflow-y-auto') as HTMLElement;
-    expect(scroller).toBeTruthy();
-    expect(scroller.style.maxHeight).toContain('vh');
+  it('renders the bar list inside the scroll container capped by the bar CSS', () => {
+    // The bar variant always wraps its list in `turn-todo-scroll`
+    // (`.todo[data-variant='bar'] .scroll { max-height: min(22vh, 180px) }`),
+    // keeping the viewport-relative cap rather than a fixed pixel height.
+    setup({ plan: plan('turn-id-1'), isProcessing: true, activeTurnId: 'turn-id-1' });
+    expect(screen.getByTestId('turn-todo-scroll')).toBeTruthy();
   });
 
   it('is expanded by default so the live progress is visible without a click', () => {
@@ -133,9 +156,12 @@ describe('ConversationPlanBar', () => {
 
   it('collapses to the header on click and keeps the progress label', () => {
     setup({ plan: plan('turn-id-1'), isProcessing: true, activeTurnId: 'turn-id-1' });
-    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByTestId('turn-todo-list-wrap').hasAttribute('hidden')).toBe(false);
+    fireEvent.click(screen.getByTestId('turn-todo-toggle'));
 
-    expect(screen.queryByText('read the readme')).toBeNull();
+    // The list stays in the DOM for aria-controls but is hidden from layout/AT.
+    expect(screen.getByTestId('turn-todo-list-wrap').hasAttribute('hidden')).toBe(true);
     expect(screen.getByText('conversation.planBar.progress:1/3')).toBeTruthy();
+    expect(screen.getByTestId('turn-todo-toggle').getAttribute('aria-expanded')).toBe('false');
   });
 });

@@ -920,5 +920,21 @@
     "showRaw": "Show raw",
     "expandAll": "Show all",
     "toolGroupDesc": "{{count}} tool calls"
+  },
+  "todo": {
+    "title": "Task list",
+    "expand": "Expand task list",
+    "collapse": "Collapse task list",
+    "copy": "Copy list",
+    "now": "Now: {{content}}",
+    "progressLabel": "{{completed}} of {{total}} done",
+    "status": {
+      "pending": "Pending",
+      "inProgress": "In progress",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "skipped": "Skipped"
+    }
   }
 }

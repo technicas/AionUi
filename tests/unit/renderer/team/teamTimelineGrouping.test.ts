@@ -37,6 +37,12 @@ const otherSender = (id: string, created_at: number): TestItem => ({
   content: { content: id, teammateMessage: true, senderName: 'Other', senderConversationId: 'other-conv' },
 });
 
+const todo = (id: string, created_at: number): TestItem => ({
+  id: `turn-todo:${id}`,
+  type: 'turn_todo',
+  created_at,
+});
+
 const activity = (id: string, created_at: number): TestItem => ({
   id: `turn-activity:${id}`,
   type: 'turn_activity',
@@ -162,5 +168,33 @@ describe('normalizeTimelineSenderGroups (BUG-159)', () => {
         ])
       )
     ).toEqual(['notice', 'prompt', 'turn-activity:turn-1']);
+  });
+
+  describe('normalizeTimelineSenderGroups (REQ-043 turn_todo)', () => {
+    it('moves a turn_todo item past a contiguous same-sender run and keeps turn_todo/turn_activity together', () => {
+      const input = [
+        lead('lead-notice', 100),
+        todo('turn-1', 110),
+        activity('turn-1', 115),
+        lead('lead-prompt', 150),
+        lead('lead-extra', 160),
+        memberAnswer('member-answer', 200),
+      ];
+      expect(ids(normalizeTimelineSenderGroups(input))).toEqual([
+        'lead-notice',
+        'lead-prompt',
+        'lead-extra',
+        'turn-todo:turn-1',
+        'turn-activity:turn-1',
+        'member-answer',
+      ]);
+    });
+
+    it('does not move a turn_todo item across a non-teammate or different sender item', () => {
+      const input = [lead('lead-notice', 100), todo('turn-1', 110), otherSender('other-msg', 150)];
+      const out = normalizeTimelineSenderGroups(input);
+      expect(ids(out)).toEqual(['lead-notice', 'turn-todo:turn-1', 'other-msg']);
+      expect(out).toBe(input);
+    });
   });
 });

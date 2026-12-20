@@ -580,14 +580,14 @@ describe('stage 2 advanced blocks, details and windowing', () => {
     );
     fireEvent.click(screen.getByTestId('turn-activity-toggle'));
     const rows = screen.getAllByTestId('turn-activity-row');
-    expect(rows).toHaveLength(12);
+    // REQ-043: task_plan rows are rendered by the TurnTodo card, not in the panel.
+    expect(rows).toHaveLength(11);
     expect(rows.map((row) => row.getAttribute('data-block-kind'))).toEqual([
       'thinking',
       'text_note',
       'tool_call',
       'tool_group',
       'tool_group',
-      'task_plan',
       'subagent',
       'background_task',
       'permission',
@@ -596,20 +596,7 @@ describe('stage 2 advanced blocks, details and windowing', () => {
       'future_kind',
     ]);
     const titles = screen.getAllByTestId('turn-activity-row-title').map((el) => el.textContent);
-    expect(titles).toEqual([
-      'think',
-      'note',
-      'Bash',
-      'par',
-      'wf',
-      'plan',
-      'sub',
-      'bg',
-      'perm',
-      'stat',
-      'boom',
-      'future',
-    ]);
+    expect(titles).toEqual(['think', 'note', 'Bash', 'par', 'wf', 'sub', 'bg', 'perm', 'stat', 'boom', 'future']);
     // Permission block waiting indicator is visible while blocked.
     expect(screen.getByTestId('turn-activity-row-waiting').textContent).toBe('Waiting for approval');
   });

@@ -914,5 +914,21 @@
     "showRaw": "Ver original",
     "expandAll": "Mostrar todo",
     "toolGroupDesc": "{{count}} llamadas de herramienta"
+  },
+  "todo": {
+    "title": "Lista de tareas",
+    "expand": "Expandir lista de tareas",
+    "collapse": "Contraer lista de tareas",
+    "copy": "Copiar lista",
+    "now": "Ahora: {{content}}",
+    "progressLabel": "{{completed}} de {{total}} completadas",
+    "status": {
+      "pending": "Pendiente",
+      "inProgress": "En curso",
+      "completed": "Completada",
+      "failed": "Fallida",
+      "cancelled": "Cancelada",
+      "skipped": "Omitida"
+    }
   }
 }

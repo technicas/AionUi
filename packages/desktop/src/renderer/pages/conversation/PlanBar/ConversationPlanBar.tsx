@@ -4,52 +4,33 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { isPlanCoveredByActivity } from '@/common/chat/turnActivity';
-import { Badge } from '@arco-design/web-react';
-import { CheckOne, Down, Right } from '@icon-park/react';
-import { useSessionDisplayMode, resolveSessionDisplayMode } from '@/renderer/hooks/chat/useSessionDisplayMode';
+import { normalizeTodoEntries, planKey } from '@/common/chat/todo';
 import { getChatSurfaceWidthClass } from '@renderer/pages/conversation/utils/chatSurfaceWidth';
-import { useTurnActivities } from '@renderer/pages/conversation/Messages/hooks/useTurnActivities';
 import { useConversationRuntimeView } from '@renderer/pages/conversation/runtime/useConversationRuntimeView';
-import React, { useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import TurnTodoView from '@renderer/pages/conversation/Messages/components/TurnTodo/TurnTodoView';
+import { useTodoCardVisible } from '@renderer/pages/conversation/Messages/components/TurnTodo/todoStores';
+import React, { useMemo } from 'react';
 import { useLatestPlan } from './useLatestPlan';
 
 /**
- * Live plan / to-do progress for the running turn, pinned above the send box.
- *
- * Deliberately NOT a message row: a plan is a snapshot that gets replaced, so
- * streaming it into the conversation both duplicated cards and buried the
- * current state under later messages.
- *
- * Renders nothing — and reserves no space — unless a plan belongs to the turn
- * running right now.
+ * REQ-043 mirror bar: the same TurnTodoView (`bar` variant) pinned above the
+ * send box. It renders ONLY while the turn is running, the plan belongs to the
+ * active turn and the in-stream todo card is out of view. When the card is
+ * visible (or no card is registered yet — no IntersectionObserver support)
+ * behaviour falls back to showing the bar.
  */
 const ConversationPlanBar: React.FC<{ conversation_id: string }> = ({ conversation_id }) => {
-  const { t } = useTranslation();
-  const [expanded, setExpanded] = useState(true);
   const plan = useLatestPlan();
   const { isProcessing, activeTurnId } = useConversationRuntimeView(conversation_id);
-  const [sessionDisplayMode] = useSessionDisplayMode();
-  const activityMode = resolveSessionDisplayMode(sessionDisplayMode) === 'activity';
-  const { activities } = useTurnActivities(conversation_id, { enabled: activityMode });
+  const entries = useMemo(() => normalizeTodoEntries(plan), [plan]);
+  const uid = plan ? planKey(plan) : '';
+  const cardVisible = useTodoCardVisible(uid);
 
-  const entries = useMemo(() => plan?.content.entries ?? [], [plan]);
-  const completed = useMemo(() => entries.filter((entry) => entry.status === 'completed').length, [entries]);
-  const coveredByActivity = useMemo(
-    () => activityMode && isPlanCoveredByActivity(Object.values(activities), plan),
-    [activities, activityMode, plan]
-  );
-
-  if (!plan || !entries.length || !isProcessing) return null;
+  if (!plan || entries.length === 0 || !isProcessing) return null;
   // A plan whose turn already ended must not hang over the next turn. Rows
   // written before turn_id existed degrade to the isProcessing check alone.
   if (plan.content.turn_id && plan.content.turn_id !== activeTurnId) return null;
-  // Activity-summary mode renders the plan as a task_plan row; suppress the
-  // separate bar so the same plan is not shown twice.
-  if (coveredByActivity) return null;
-
-  const toggle = () => setExpanded((value) => !value);
+  if (cardVisible) return null;
 
   return (
     // Same width class the send box and message rows use: the bar sits directly
@@ -64,45 +45,7 @@ const ConversationPlanBar: React.FC<{ conversation_id: string }> = ({ conversati
       // how CommandQueuePanel and ThoughtDisplay do it in this same stack.
       className={`${getChatSurfaceWidthClass()} shrink-0 border-t border-solid border-3 border-s-0 border-e-0 border-b-0 py-6px`}
     >
-      <div
-        className='flex items-center gap-8px px-8px cursor-pointer text-t-secondary select-none'
-        role='button'
-        tabIndex={0}
-        aria-expanded={expanded}
-        aria-label={expanded ? t('conversation.planBar.collapse') : t('conversation.planBar.expand')}
-        onClick={toggle}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            toggle();
-          }
-        }}
-      >
-        {expanded ? <Down size={14} /> : <Right size={14} />}
-        <Badge status='default' text={t('conversation.planBar.title')} />
-        <span className='text-12px'>{t('conversation.planBar.progress', { completed, total: entries.length })}</span>
-      </div>
-      {expanded && (
-        <div
-          className='flex flex-col gap-6px pt-6px pl-30px pr-8px overflow-y-auto overscroll-contain'
-          // Viewport-relative, matching CommandQueuePanel's cap in this same
-          // stack. The zone above the send box can hold the queue, the thought
-          // bar and a multi-line input at once; a FIXED cap here eats a large
-          // share of a short window and squeezes the message list.
-          style={{ maxHeight: 'min(22vh, 180px)' }}
-        >
-          {entries.map((entry, index) => (
-            <div key={`${index}-${entry.content}`} className='flex items-center gap-8px text-t-secondary text-13px'>
-              {entry.status === 'completed' ? (
-                <CheckOne size={16} theme='filled' className='flex text-success shrink-0' />
-              ) : (
-                <div className='size-14px rd-full b-2px b-solid border-3 shrink-0' />
-              )}
-              <span className={entry.status === 'in_progress' ? 'text-t-primary' : undefined}>{entry.content}</span>
-            </div>
-          ))}
-        </div>
-      )}
+      <TurnTodoView entries={entries} running variant='bar' uid={uid} />
     </div>
   );
 };

@@ -929,5 +929,21 @@
     "showRaw": "Показать исходник",
     "expandAll": "Показать все",
     "toolGroupDesc": "{{count}} вызовов инструментов"
+  },
+  "todo": {
+    "title": "Список задач",
+    "expand": "Развернуть список задач",
+    "collapse": "Свернуть список задач",
+    "copy": "Копировать список",
+    "now": "Сейчас: {{content}}",
+    "progressLabel": "Выполнено {{completed}} из {{total}}",
+    "status": {
+      "pending": "Ожидает",
+      "inProgress": "В работе",
+      "completed": "Выполнено",
+      "failed": "Ошибка",
+      "cancelled": "Отменено",
+      "skipped": "Пропущено"
+    }
   }
 }

@@ -915,5 +915,21 @@
     "showRaw": "Ham hâli göster",
     "expandAll": "Tümünü göster",
     "toolGroupDesc": "{{count}} araç çağrısı"
+  },
+  "todo": {
+    "title": "Görev listesi",
+    "expand": "Görev listesini genişlet",
+    "collapse": "Görev listesini daralt",
+    "copy": "Listeyi kopyala",
+    "now": "Şu an: {{content}}",
+    "progressLabel": "{{total}} görevden {{completed}} tamamlandı",
+    "status": {
+      "pending": "Bekliyor",
+      "inProgress": "Devam ediyor",
+      "completed": "Tamamlandı",
+      "failed": "Başarısız",
+      "cancelled": "İptal edildi",
+      "skipped": "Atlandı"
+    }
   }
 }

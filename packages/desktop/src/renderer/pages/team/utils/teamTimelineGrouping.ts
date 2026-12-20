@@ -5,14 +5,14 @@
  */
 
 /**
- * BUG-159: keep a sender's teammate messages together when a synthetic
- * `turn_activity` item sits between two messages from that same sender
- * (e.g. Lead's auto "Task assigned to you" notice, a member turn starting,
- * then Lead's detailed prompt arriving via steer).
+ * BUG-159 / REQ-043: keep a sender's teammate messages together when a synthetic
+ * `turn_activity` or `turn_todo` item sits between two messages from that same
+ * sender (e.g. Lead's auto "Task assigned to you" notice, a member turn
+ * starting, then Lead's detailed prompt arriving via steer).
  *
- * Only synthetic `turn_activity` items move; the relative order of all real
- * messages is never changed. If the activity is followed by a member-visible
- * answer, a different sender, or any other non-teammate item, nothing moves.
+ * Only synthetic items move; the relative order of all real messages is never
+ * changed. If the synthetic item is followed by a member-visible answer, a
+ * different sender, or any other non-teammate item, nothing moves.
  */
 
 export type TimelineGroupingEntry = {
@@ -24,7 +24,8 @@ export type TimelineGroupingEntry = {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isTurnActivityItem = (item: TimelineGroupingEntry): boolean => item.type === 'turn_activity';
+const isTurnActivityItem = (item: TimelineGroupingEntry): boolean =>
+  item.type === 'turn_activity' || item.type === 'turn_todo';
 
 /**
  * Stable sender key for a teammate text row: `senderConversationId` first,

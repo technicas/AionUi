@@ -107,8 +107,10 @@ async function endPlanTurn(page: Page, conversationId: string): Promise<void> {
   }, conversationId);
 }
 
-test.describe('conversation plan bar', () => {
-  test('shows live plan progress above the send box and clears it when the turn ends', async ({ page }) => {
+test.describe('conversation plan bar (REQ-043 turn todo card + mirror)', () => {
+  test('shows the in-stream todo card for the running plan, keeps it after the turn ends and never renders plan rows', async ({
+    page,
+  }) => {
     let conversationId: string | null = null;
 
     try {
@@ -116,34 +118,43 @@ test.describe('conversation plan bar', () => {
       await openConversationPage(page, conversationId);
       await waitForController(page, conversationId);
 
-      const bar = page.locator('[data-testid="conversation-plan-bar"]');
-      await expect(bar).toHaveCount(0);
+      const todoCard = page.locator('[data-testid="message-list-content"] [data-testid="turn-todo"]');
+      const mirror = page.locator('[data-testid="conversation-plan-bar"]');
+      await expect(todoCard).toHaveCount(0);
+      await expect(mirror).toHaveCount(0);
 
-      // 1. The plan appears, expanded, with every entry and a 0/3 progress label.
+      // 1. The plan produces an in-stream todo card (running, expanded) with its
+      //    entries and a 0/3 progress label. The mirror stays hidden while the
+      //    card is in view.
       await emitPlan(page, conversationId, ENTRIES);
-      await expect(bar).toBeVisible({ timeout: 15_000 });
-      await expect(bar).toContainText('0/3');
+      await expect(todoCard).toHaveCount(1, { timeout: 15_000 });
+      await expect(todoCard).toBeVisible();
+      await expect(todoCard).toContainText('0/3');
       for (const entry of ENTRIES) {
-        await expect(bar).toContainText(entry.content);
+        await expect(todoCard).toContainText(entry.content);
       }
+      await expect(mirror).toHaveCount(0);
 
-      // 2. A plan is a full-replacement snapshot: the update must land in the SAME
-      //    bar, not stack a second one. This is the end-to-end guard for the
-      //    duplicate-card defect this feature was built to fix.
+      // 2. A plan is a full-replacement snapshot: the update lands on the SAME
+      //    card, not a second one.
       await emitPlan(page, conversationId, [
         { ...ENTRIES[0], status: 'completed' },
         { ...ENTRIES[1], status: 'in_progress' },
         ENTRIES[2],
       ]);
-      await expect(bar).toHaveCount(1);
-      await expect(bar).toContainText('1/3');
+      await expect(todoCard).toHaveCount(1);
+      await expect(todoCard).toContainText('1/3');
 
       // 3. The plan must never render as a message row.
       await expect(page.locator('[data-message-type="plan"]')).toHaveCount(0);
 
-      // 4. The bar is a live view: once the turn ends it disappears entirely.
+      // 4. The card is not live-only: after the turn ends it stays at the top of
+      //    the turn (3 items ≤ 4 → stays expanded), and the mirror stays hidden.
       await endPlanTurn(page, conversationId);
-      await expect(bar).toHaveCount(0, { timeout: 15_000 });
+      await expect(todoCard).toHaveCount(1, { timeout: 15_000 });
+      await expect(todoCard).toBeVisible();
+      await expect(todoCard).toContainText('1/3');
+      await expect(mirror).toHaveCount(0);
     } finally {
       if (conversationId) {
         await httpDelete(page, `/api/conversations/${encodeURIComponent(conversationId)}`).catch(() => {});
