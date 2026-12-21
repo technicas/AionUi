@@ -28,5 +28,19 @@
   "config": {
     "reasoning_effort": "推理深度",
     "default": "默认"
+  },
+  "toolCall": {
+    "status": {
+      "pending": "待处理",
+      "inProgress": "进行中"
+    },
+    "kind": {
+      "edit": "编辑文件",
+      "read": "读取文件",
+      "execute": "Shell 命令"
+    },
+    "unknownFile": "未知文件",
+    "toolCallId": "工具调用 ID：{{id}}",
+    "in": "在 {{target}} 中"
   }
 }

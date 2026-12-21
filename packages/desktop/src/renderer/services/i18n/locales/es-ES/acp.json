@@ -28,5 +28,19 @@
   "config": {
     "reasoning_effort": "Esfuerzo de razonamiento",
     "default": "Predeterminado"
+  },
+  "toolCall": {
+    "status": {
+      "pending": "Pendiente",
+      "inProgress": "En curso"
+    },
+    "kind": {
+      "edit": "Edición de archivo",
+      "read": "Lectura de archivo",
+      "execute": "Comando de shell"
+    },
+    "unknownFile": "Archivo desconocido",
+    "toolCallId": "ID de llamada de herramienta: {{id}}",
+    "in": "en {{target}}"
   }
 }

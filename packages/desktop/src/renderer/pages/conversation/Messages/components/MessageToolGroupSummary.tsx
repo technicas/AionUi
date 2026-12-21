@@ -77,7 +77,7 @@ const ToolItemDetail: React.FC<{ item: NormalizedToolCall }> = ({ item }) => {
         conversation_id: item.conversationId,
         message_id: item.messageId,
       });
-      const next = normalizeToolMessages([message as ToolMessage]).find((candidate) => candidate.key === item.key);
+      const next = normalizeToolMessages([message as ToolMessage], t).find((candidate) => candidate.key === item.key);
       if (next) setFullItem(next);
     } catch {
       setLoadError(true);
@@ -184,7 +184,7 @@ const MessageToolGroupSummary: React.FC<{ messages: ToolMessage[] }> = ({ messag
     if (hasRunning) setShowMore(true);
   }, [hasRunning]);
 
-  const tools = useMemo(() => normalizeToolMessages(messages), [messages]);
+  const tools = useMemo(() => normalizeToolMessages(messages, t), [messages, t]);
 
   return (
     <div className='tool-group-summary'>

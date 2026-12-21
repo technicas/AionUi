@@ -28,5 +28,19 @@
   "config": {
     "reasoning_effort": "Усилия на рассуждение",
     "default": "По умолчанию"
+  },
+  "toolCall": {
+    "status": {
+      "pending": "Ожидание",
+      "inProgress": "Выполняется"
+    },
+    "kind": {
+      "edit": "Редактирование файла",
+      "read": "Чтение файла",
+      "execute": "Команда оболочки"
+    },
+    "unknownFile": "Неизвестный файл",
+    "toolCallId": "ID вызова инструмента: {{id}}",
+    "in": "в {{target}}"
   }
 }

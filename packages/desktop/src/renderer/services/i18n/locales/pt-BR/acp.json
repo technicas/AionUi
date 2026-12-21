@@ -28,5 +28,19 @@
     "download_success": "Download concluído",
     "download_error": "Falha ao baixar",
     "generated_alt": "Imagem gerada"
+  },
+  "toolCall": {
+    "status": {
+      "pending": "Pendente",
+      "inProgress": "Em andamento"
+    },
+    "kind": {
+      "edit": "Edição de arquivo",
+      "read": "Leitura de arquivo",
+      "execute": "Comando do shell"
+    },
+    "unknownFile": "Arquivo desconhecido",
+    "toolCallId": "ID da chamada de ferramenta: {{id}}",
+    "in": "em {{target}}"
   }
 }

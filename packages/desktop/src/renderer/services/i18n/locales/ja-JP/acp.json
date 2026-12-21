@@ -28,5 +28,19 @@
   "config": {
     "reasoning_effort": "推論の深さ",
     "default": "デフォルト"
+  },
+  "toolCall": {
+    "status": {
+      "pending": "待機中",
+      "inProgress": "実行中"
+    },
+    "kind": {
+      "edit": "ファイル編集",
+      "read": "ファイル読み取り",
+      "execute": "シェルコマンド"
+    },
+    "unknownFile": "不明なファイル",
+    "toolCallId": "ツール呼び出し ID: {{id}}",
+    "in": "{{target}} 内"
   }
 }

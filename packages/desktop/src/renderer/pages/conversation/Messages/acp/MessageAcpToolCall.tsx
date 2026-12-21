@@ -14,17 +14,19 @@ import { downloadFileFromPath } from '@/renderer/utils/file/download';
 import { Button, Card, Message, Tag, Tooltip } from '@arco-design/web-react';
 import { Download } from '@icon-park/react';
 import { createTwoFilesPatch } from 'diff';
+import type { TFunction } from 'i18next';
 import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import MarkdownView from '@renderer/components/Markdown';
 
 const StatusTag: React.FC<{ status: string }> = ({ status }) => {
+  const { t } = useTranslation();
   const getTagProps = () => {
     switch (status) {
       case 'pending':
-        return { color: 'blue', text: 'Pending' };
+        return { color: 'blue', text: t('acp.toolCall.status.pending') };
       case 'in_progress':
-        return { color: 'orange', text: 'In Progress' };
+        return { color: 'orange', text: t('acp.toolCall.status.inProgress') };
       default:
         return { color: 'gray', text: status };
     }
@@ -40,7 +42,8 @@ const DiffContentView: React.FC<{ old_text: string; new_text: string; path: stri
   new_text,
   path,
 }) => {
-  const display_name = path.split(/[/\\]/).pop() || path || 'Unknown file';
+  const { t } = useTranslation();
+  const display_name = path.split(/[/\\]/).pop() || path || t('acp.toolCall.unknownFile');
   const formattedDiff = useMemo(
     () => createTwoFilesPatch(display_name, display_name, old_text, new_text, '', '', { context: 3 }),
     [display_name, old_text, new_text]
@@ -86,14 +89,14 @@ const ContentView: React.FC<{ content: IMessageAcpToolCall['content']['update'][
   return null;
 };
 
-const getKindDisplayName = (toolKind: string) => {
+const getKindDisplayName = (toolKind: string, t: TFunction) => {
   switch (toolKind) {
     case 'edit':
-      return 'File Edit';
+      return t('acp.toolCall.kind.edit');
     case 'read':
-      return 'File Read';
+      return t('acp.toolCall.kind.read');
     case 'execute':
-      return 'Shell Command';
+      return t('acp.toolCall.kind.execute');
     default:
       return toolKind;
   }
@@ -143,7 +146,7 @@ const MessageAcpToolCall: React.FC<{ message: IMessageAcpToolCall }> = ({ messag
       <div className='flex items-start gap-3'>
         <div className='flex-1 min-w-0'>
           <div className='flex items-center gap-2 mb-2'>
-            <span className='font-medium text-t-primary'>{title || getKindDisplayName(kind)}</span>
+            <span className='font-medium text-t-primary'>{title || getKindDisplayName(kind, t)}</span>
             <StatusTag status={status} />
           </div>
           {rawInput && (
@@ -182,7 +185,7 @@ const MessageAcpToolCall: React.FC<{ message: IMessageAcpToolCall }> = ({ messag
               ))}
             </div>
           )}
-          <div className='text-xs text-t-secondary mt-2'>Tool Call ID: {tool_call_id}</div>
+          <div className='text-xs text-t-secondary mt-2'>{t('acp.toolCall.toolCallId', { id: tool_call_id })}</div>
         </div>
       </div>
     </Card>

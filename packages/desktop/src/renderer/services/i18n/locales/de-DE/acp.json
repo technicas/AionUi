@@ -28,5 +28,19 @@
   "config": {
     "reasoning_effort": "Denkaufwand",
     "default": "Standard"
+  },
+  "toolCall": {
+    "status": {
+      "pending": "Ausstehend",
+      "inProgress": "In Bearbeitung"
+    },
+    "kind": {
+      "edit": "Datei bearbeiten",
+      "read": "Datei lesen",
+      "execute": "Shell-Befehl"
+    },
+    "unknownFile": "Unbekannte Datei",
+    "toolCallId": "Tool-Aufruf-ID: {{id}}",
+    "in": "in {{target}}"
   }
 }

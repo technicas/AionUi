@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import type { IMessageAcpToolCall, IMessageToolCall, IMessageToolGroup } from './chatLib';
 import { getAcpImagePath } from './acpToolCallOutput';
 import type { ClassicToolSubagent } from './subagent';
@@ -115,8 +116,12 @@ function normalizeAcpStatus(status: string): NormalizedToolStatus {
   }
 }
 
-const buildParamSummary = (kind: string, rawInput?: Record<string, unknown>): string | undefined => {
+const buildParamSummary = (kind: string, rawInput?: Record<string, unknown>, t?: TFunction): string | undefined => {
   if (!rawInput) return undefined;
+  const joinIn = (target: string): string => {
+    const defaultValue = `in ${target}`;
+    return t ? t('acp.toolCall.in', { target, defaultValue }) : defaultValue;
+  };
 
   if (kind === 'read' || kind === 'edit') {
     return (rawInput.file_path as string) || (rawInput.path as string) || (rawInput.file_name as string);
@@ -127,14 +132,14 @@ const buildParamSummary = (kind: string, rawInput?: Record<string, unknown>): st
   if (kind === 'search' || kind === 'grep') {
     const parts: string[] = [];
     if (rawInput.pattern) parts.push(`"${rawInput.pattern}"`);
-    if (rawInput.path) parts.push(`in ${rawInput.path}`);
-    else if (rawInput.glob) parts.push(`in ${rawInput.glob}`);
+    if (rawInput.path) parts.push(joinIn(String(rawInput.path)));
+    else if (rawInput.glob) parts.push(joinIn(String(rawInput.glob)));
     return parts.length > 0 ? parts.join(' ') : undefined;
   }
   if (kind === 'glob') {
     const parts: string[] = [];
     if (rawInput.pattern) parts.push(`${rawInput.pattern}`);
-    if (rawInput.path) parts.push(`in ${rawInput.path}`);
+    if (rawInput.path) parts.push(joinIn(String(rawInput.path)));
     return parts.length > 0 ? parts.join(' ') : undefined;
   }
   if (kind === 'write') {
@@ -161,7 +166,7 @@ type AcpToolCallContentCompat = IMessageAcpToolCall['content'] & {
   update?: AcpToolCallUpdateCompat;
 };
 
-export function normalizeAcpToolCall(message: IMessageAcpToolCall): NormalizedToolCall | undefined {
+export function normalizeAcpToolCall(message: IMessageAcpToolCall, t?: TFunction): NormalizedToolCall | undefined {
   const content = message.content as AcpToolCallContentCompat | undefined;
   const update = content?.update;
   if (!update) return undefined;
@@ -182,7 +187,7 @@ export function normalizeAcpToolCall(message: IMessageAcpToolCall): NormalizedTo
       .join('\n');
   }
 
-  const keyParam = buildParamSummary(update.kind, rawInput);
+  const keyParam = buildParamSummary(update.kind, rawInput, t);
 
   return {
     key: update.tool_call_id,
@@ -244,11 +249,11 @@ export function normalizeToolCall(message: IMessageToolCall): NormalizedToolCall
 
 export type ToolMessage = IMessageToolGroup | IMessageAcpToolCall | IMessageToolCall;
 
-export function normalizeToolMessages(messages: ToolMessage[]): NormalizedToolCall[] {
+export function normalizeToolMessages(messages: ToolMessage[], t?: TFunction): NormalizedToolCall[] {
   return messages
     .flatMap((m) => {
       if (m.type === 'tool_group') return normalizeToolGroup(m);
-      if (m.type === 'acp_tool_call') return normalizeAcpToolCall(m);
+      if (m.type === 'acp_tool_call') return normalizeAcpToolCall(m, t);
       if (m.type === 'tool_call') return normalizeToolCall(m);
       return undefined;
     })

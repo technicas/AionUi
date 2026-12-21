@@ -28,7 +28,7 @@ vi.mock('@/renderer/utils/file/download', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, options?: { id?: string }) => (options?.id ? `${key}:${options.id}` : key),
   }),
 }));
 
@@ -234,9 +234,9 @@ describe('MessageAcpToolCall image output', () => {
 
   it('renders kind fallback labels when title is missing', () => {
     const cases: Array<[IMessageAcpToolCall['content']['update']['kind'], string]> = [
-      ['edit', 'File Edit'],
-      ['read', 'File Read'],
-      ['execute', 'Shell Command'],
+      ['edit', 'acp.toolCall.kind.edit'],
+      ['read', 'acp.toolCall.kind.read'],
+      ['execute', 'acp.toolCall.kind.execute'],
       ['custom' as IMessageAcpToolCall['content']['update']['kind'], 'custom'],
     ];
 
@@ -252,6 +252,9 @@ describe('MessageAcpToolCall image output', () => {
       );
 
       expect(screen.getByText(label)).toBeInTheDocument();
+      if (kind !== 'custom') {
+        expect(screen.queryByText(/^(File Edit|File Read|Shell Command)$/)).not.toBeInTheDocument();
+      }
       unmount();
     }
   });
@@ -265,7 +268,8 @@ describe('MessageAcpToolCall image output', () => {
         })}
       />
     );
-    expect(screen.getByText('Pending')).toBeInTheDocument();
+    expect(screen.getByText('acp.toolCall.status.pending')).toBeInTheDocument();
+    expect(screen.queryByText('Pending')).not.toBeInTheDocument();
 
     rerender(
       <MessageAcpToolCall
@@ -275,7 +279,26 @@ describe('MessageAcpToolCall image output', () => {
         })}
       />
     );
-    expect(screen.getByText('In Progress')).toBeInTheDocument();
+    expect(screen.getByText('acp.toolCall.status.inProgress')).toBeInTheDocument();
+    expect(screen.queryByText('In Progress')).not.toBeInTheDocument();
+  });
+
+  it('renders the tool call id through i18n', () => {
+    render(<MessageAcpToolCall message={createMessage({ ...baseUpdate, title: 'Image generation' })} />);
+    expect(screen.getByText('acp.toolCall.toolCallId:ig_test_image')).toBeInTheDocument();
+    expect(screen.queryByText(/Tool Call ID/)).not.toBeInTheDocument();
+  });
+
+  it('renders the localized unknown-file fallback for empty diff paths', () => {
+    render(
+      <MessageAcpToolCall
+        message={createMessage({
+          ...baseUpdate,
+          content: [{ type: 'diff' }],
+        })}
+      />
+    );
+    expect(screen.getByTestId('file-changes-panel')).toHaveAttribute('data-title', 'acp.toolCall.unknownFile');
   });
 
   it('renders raw input and content variants', () => {
@@ -364,6 +387,7 @@ describe('MessageAcpToolCall image output', () => {
 
     expect(screen.getByTestId('file-changes-panel')).toBeInTheDocument();
     expect(screen.queryByText(/Tool Call ID/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/acp\.toolCall\.toolCallId/)).not.toBeInTheDocument();
     expect(screen.queryByText(/workspace\/file.ts/)).not.toBeInTheDocument();
   });
 

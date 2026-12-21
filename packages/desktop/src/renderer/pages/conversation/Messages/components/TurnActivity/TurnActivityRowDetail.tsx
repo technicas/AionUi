@@ -547,11 +547,11 @@ const ToolDetailView: React.FC<{ message: TurnActivityMessageLike; blockId: stri
   const handleLocalFileLink = useOptionalLocalFilePreview(conversationContext?.workspace);
   const tools = useMemo(() => {
     try {
-      return normalizeToolMessages([message as unknown as ToolMessage]);
+      return normalizeToolMessages([message as unknown as ToolMessage], t);
     } catch {
       return [];
     }
-  }, [message]);
+  }, [message, t]);
   const clipBase = blockId.replace(/[^\w-]/g, '-');
 
   if (tools.length === 0) return null;

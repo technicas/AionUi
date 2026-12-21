@@ -1,6 +1,23 @@
+import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import type { IMessageAcpToolCall } from '@/common/chat/chatLib';
 import { normalizeAcpToolCall } from '@/common/chat/normalizeToolCall';
+
+const acpMessage = (kind: string, rawInput: Record<string, unknown>): unknown => ({
+  id: 'message-loc',
+  conversation_id: 'conversation-1',
+  type: 'acp_tool_call',
+  content: {
+    update: {
+      sessionUpdate: 'tool_call_update',
+      tool_call_id: 'tool-loc',
+      status: 'completed',
+      title: 'rg',
+      kind,
+      raw_input: rawInput,
+    },
+  },
+});
 
 describe('normalizeToolCall', () => {
   it('normalizes compact snake_case acp tool calls from history responses', () => {
@@ -56,5 +73,26 @@ describe('normalizeToolCall', () => {
     } as unknown as IMessageAcpToolCall);
 
     expect(result?.output).toBe('[diff] /workspace/file.ts');
+  });
+});
+
+describe('normalizeAcpToolCall localized param summary (REQ-035 stage C)', () => {
+  const t = ((key: string, options?: { target?: string; defaultValue?: string }) => {
+    if (key === 'acp.toolCall.in' && options?.target) return `在 ${options.target} 中`;
+    return options?.defaultValue ?? key;
+  }) as unknown as TFunction;
+
+  it('localizes the in-target phrase for search and glob when t is supplied', () => {
+    const search = normalizeAcpToolCall(acpMessage('search', { pattern: 'needle', path: '.' }) as never, t);
+    expect(search?.description).toBe('"needle" 在 . 中');
+    const glob = normalizeAcpToolCall(acpMessage('glob', { pattern: '*.ts', path: 'src' }) as never, t);
+    expect(glob?.description).toBe('*.ts 在 src 中');
+    const grepGlob = normalizeAcpToolCall(acpMessage('grep', { pattern: 'x', glob: '*.md' }) as never, t);
+    expect(grepGlob?.description).toBe('"x" 在 *.md 中');
+  });
+
+  it('keeps the legacy English phrase when no translator is supplied', () => {
+    const legacy = normalizeAcpToolCall(acpMessage('search', { pattern: 'needle', path: '.' }) as never);
+    expect(legacy?.description).toBe('"needle" in .');
   });
 });

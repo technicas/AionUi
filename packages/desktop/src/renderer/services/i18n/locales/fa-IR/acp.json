@@ -28,5 +28,19 @@
   "config": {
     "reasoning_effort": "تلاش استدلال",
     "default": "پیش‌فرض"
+  },
+  "toolCall": {
+    "status": {
+      "pending": "در انتظار",
+      "inProgress": "در حال انجام"
+    },
+    "kind": {
+      "edit": "ویرایش فایل",
+      "read": "خواندن فایل",
+      "execute": "دستور شل"
+    },
+    "unknownFile": "فایل ناشناخته",
+    "toolCallId": "شناسه فراخوانی ابزار: {{id}}",
+    "in": "در {{target}}"
   }
 }

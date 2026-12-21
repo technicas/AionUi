@@ -28,5 +28,19 @@
   "config": {
     "reasoning_effort": "Akıl Yürütme Çabası",
     "default": "Varsayılan"
+  },
+  "toolCall": {
+    "status": {
+      "pending": "Bekliyor",
+      "inProgress": "Devam ediyor"
+    },
+    "kind": {
+      "edit": "Dosya Düzenleme",
+      "read": "Dosya Okuma",
+      "execute": "Kabuk Komutu"
+    },
+    "unknownFile": "Bilinmeyen dosya",
+    "toolCallId": "Araç Çağrısı Kimliği: {{id}}",
+    "in": "{{target}} içinde"
   }
 }

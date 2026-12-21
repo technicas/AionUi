@@ -28,5 +28,19 @@
   "config": {
     "reasoning_effort": "Reasoning Effort",
     "default": "Default"
+  },
+  "toolCall": {
+    "status": {
+      "pending": "Pending",
+      "inProgress": "In Progress"
+    },
+    "kind": {
+      "edit": "File Edit",
+      "read": "File Read",
+      "execute": "Shell Command"
+    },
+    "unknownFile": "Unknown file",
+    "toolCallId": "Tool Call ID: {{id}}",
+    "in": "in {{target}}"
   }
 }
