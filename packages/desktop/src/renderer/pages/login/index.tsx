@@ -12,7 +12,7 @@ import {
   deobfuscate,
   obfuscate,
 } from '@renderer/utils/webui/rememberedLogin';
-import { consumePostRenameLoginHint } from '@renderer/utils/webui/postRenameLoginHint';
+import { consumePostAuthLoginNotice, consumePostRenameLoginHint } from '@renderer/utils/webui/postRenameLoginHint';
 import './LoginPage.css';
 
 type MessageState = {
@@ -54,6 +54,7 @@ const LoginPage: React.FC = () => {
 
   useEffect(() => {
     const postRenameUsername = consumePostRenameLoginHint();
+    const postAuthNotice = consumePostAuthLoginNotice();
     if (postRenameUsername) {
       setUsername(postRenameUsername);
       setMessage({ type: 'success', text: tRef.current('login.reloginNotice') });
@@ -69,9 +70,16 @@ const LoginPage: React.FC = () => {
         if (storedPassword) setPassword(deobfuscate(storedPassword));
         setRememberMe(true);
       }
-      window.setTimeout(() => {
-        usernameRef.current?.focus();
-      }, 0);
+      if (postAuthNotice === 'password') {
+        setMessage({ type: 'success', text: tRef.current('login.passwordReloginNotice') });
+        window.setTimeout(() => {
+          passwordRef.current?.focus();
+        }, 0);
+      } else {
+        window.setTimeout(() => {
+          usernameRef.current?.focus();
+        }, 0);
+      }
     }
 
     return () => {

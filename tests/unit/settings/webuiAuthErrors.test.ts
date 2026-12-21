@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  mapChangePasswordError,
   mapChangeUsernameError,
   mapQrTokenError,
   isCurrentPasswordMessage,
@@ -143,5 +144,90 @@ describe('mapQrTokenError', () => {
     );
     expect(mapQrTokenError(new Error('timeout'), t).messageKey).toBe('settings.webui.qrGenerateFailed');
     expect(mapQrTokenError(backendError(400, '', ''), t).messageKey).toBe('settings.webui.qrGenerateFailed');
+  });
+});
+
+describe('mapChangePasswordError', () => {
+  it('maps wrong current password 401 to currentPassword', () => {
+    expect(mapChangePasswordError(backendError(401, 'Current password is incorrect'), t)).toEqual({
+      target: 'currentPassword',
+      messageKey: 'settings.webui.currentPasswordIncorrect',
+      message: 'settings.webui.currentPasswordIncorrect',
+    });
+    expect(mapChangePasswordError(backendError(401, 'CURRENT PASSWORD is wrong'), t).target).toBe('currentPassword');
+  });
+
+  it('maps other 401 to session invalidation', () => {
+    expect(mapChangePasswordError(backendError(401, 'Token expired'), t)).toEqual({
+      target: 'session',
+      messageKey: 'settings.webui.sessionExpired',
+      message: 'settings.webui.sessionExpired',
+    });
+  });
+
+  it('maps 403 and 429 banners', () => {
+    expect(mapChangePasswordError(backendError(403, 'CSRF token validation failed', 'CSRF_INVALID'), t)).toEqual({
+      target: 'banner',
+      messageKey: 'settings.webui.csrfError',
+      message: 'settings.webui.csrfError',
+    });
+    expect(mapChangePasswordError(backendError(403, 'external', 'FORBIDDEN'), t)).toEqual({
+      target: 'banner',
+      messageKey: 'settings.webui.externalAccountUnsupported',
+      message: 'settings.webui.externalAccountUnsupported',
+    });
+    expect(mapChangePasswordError(backendError(429, '', 'RATE_LIMITED'), t)).toEqual({
+      target: 'banner',
+      messageKey: 'settings.webui.tooManyAttempts',
+      message: 'settings.webui.tooManyAttempts',
+    });
+  });
+
+  it('maps weak-password 400 messages to newPassword', () => {
+    expect(
+      mapChangePasswordError(backendError(400, 'Password must be at least 8 characters', 'BAD_REQUEST'), t)
+    ).toEqual({
+      target: 'newPassword',
+      messageKey: 'settings.webui.passwordTooShort',
+      message: 'settings.webui.passwordTooShort',
+    });
+    expect(mapChangePasswordError(backendError(400, 'Password must not exceed 128 characters'), t)).toEqual({
+      target: 'newPassword',
+      messageKey: 'settings.webui.passwordTooLong',
+      message: 'settings.webui.passwordTooLong',
+    });
+    expect(mapChangePasswordError(backendError(400, 'Password is too common'), t)).toEqual({
+      target: 'newPassword',
+      messageKey: 'settings.webui.passwordTooCommon',
+      message: 'settings.webui.passwordTooCommon',
+    });
+  });
+
+  it('maps legacy password error codes to newPassword', () => {
+    expect(mapChangePasswordError(backendError(400, '', 'PASSWORD_TOO_SHORT'), t).messageKey).toBe(
+      'settings.webui.passwordTooShort'
+    );
+    expect(mapChangePasswordError(backendError(400, '', 'PASSWORD_TOO_LONG'), t).messageKey).toBe(
+      'settings.webui.passwordTooLong'
+    );
+    expect(mapChangePasswordError(backendError(400, '', 'PASSWORD_TOO_COMMON'), t).messageKey).toBe(
+      'settings.webui.passwordTooCommon'
+    );
+  });
+
+  it('falls back to passwordChangeFailed banner for other 400, 5xx, network and malformed errors', () => {
+    for (const err of [
+      backendError(400, 'Some other validation error', 'BAD_REQUEST'),
+      backendError(500, 'Internal error', 'INTERNAL_ERROR'),
+      new Error('network down'),
+      null,
+    ]) {
+      expect(mapChangePasswordError(err, t)).toEqual({
+        target: 'banner',
+        messageKey: 'settings.webui.passwordChangeFailed',
+        message: 'settings.webui.passwordChangeFailed',
+      });
+    }
+    expect(mapChangePasswordError(backendError(400, '', ''), t).messageKey).toBe('settings.webui.passwordChangeFailed');
   });
 });

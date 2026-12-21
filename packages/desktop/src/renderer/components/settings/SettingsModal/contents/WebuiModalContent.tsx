@@ -28,6 +28,7 @@ import { formatTime } from '@/renderer/services/i18n/format';
 import { useSettingsViewMode } from '../settingsViewContext';
 import ChangeUsernameModal, { type ChangeUsernameStep } from './webui/ChangeUsernameModal';
 import QrPasswordConfirmModal from './webui/QrPasswordConfirmModal';
+import AuthQrSection from './webui/AuthQrSection';
 import { useAuthQrState } from './webui/useAuthQrState';
 import { mapChangeUsernameError } from '@/renderer/utils/webui/webuiAuthErrors';
 import { setPostRenameLoginHint } from '@/renderer/utils/webui/postRenameLoginHint';
@@ -128,6 +129,9 @@ const WebuiModalContent: React.FC = () => {
 
   // 加载状态 / Load status
   const loadStatus = useCallback(async () => {
+    // Browser runtime has no `webui.getStatus` provider; invoking it would stay
+    // pending forever. The desktop WebUI panel is the only consumer of status.
+    if (!isDesktop) return;
     setLoading(true);
     try {
       // Desktop WebUI reuses the local (unauthenticated) backend, so remote
@@ -186,7 +190,7 @@ const WebuiModalContent: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isDesktop]);
 
   useEffect(() => {
     void loadStatus();
@@ -194,6 +198,7 @@ const WebuiModalContent: React.FC = () => {
 
   // 监听状态变更事件 / Listen to status change events
   useEffect(() => {
+    if (!isDesktop) return;
     const unsubscribe = webui.statusChanged.on((data) => {
       // Keep the Switch checkbox in lock-step with the actual server state so
       // a main-process auto-restore (or external stop) is reflected in the UI
@@ -219,7 +224,7 @@ const WebuiModalContent: React.FC = () => {
       }
     });
     return () => unsubscribe();
-  }, []);
+  }, [isDesktop]);
 
   // 注意：不再自动重置密码，用户已有密码存储在数据库中
   // Note: No longer auto-reset password, user already has password stored in database
@@ -338,10 +343,15 @@ const WebuiModalContent: React.FC = () => {
     navigate('/login', { replace: true });
   }, [auth, navigate, usernameForm]);
 
+  const authQrActive = authMode && !!status?.running;
+  const authQrBaseUrl = authQrActive
+    ? status?.allowRemote && status.networkUrl
+      ? status.networkUrl
+      : (status?.localUrl ?? `http://localhost:${status?.port ?? port}`)
+    : null;
   const authQr = useAuthQrState({
-    authMode,
-    status,
-    port,
+    active: authQrActive,
+    baseUrl: authQrBaseUrl,
     form: qrPasswordForm,
     t: (key) => t(key),
     onSessionInvalidated: handleSessionInvalidated,
@@ -888,106 +898,7 @@ const WebuiModalContent: React.FC = () => {
           )}
 
           {/* 认证态二维码登录（需先验证当前密码；不自动生成、不自动刷新）/ Auth-mode QR login */}
-          {authMode && status?.running && (
-            <>
-              <div className='border-t border-line my-12px' />
-              <div className='text-14px font-500 mb-4px text-t-primary'>{t('settings.webui.qrLogin')}</div>
-              <div className='text-12px text-t-tertiary mb-12px'>{t('settings.webui.qrAuthHint')}</div>
-
-              {authQr.phase === 'idle' && (
-                <div className='flex justify-center'>
-                  <Button type='primary' size='small' data-testid='webui-qr-generate' onClick={authQr.openConfirm}>
-                    {t('settings.webui.qrGenerate')}
-                  </Button>
-                </div>
-              )}
-
-              {authQr.phase === 'generated' && authQr.qrUrl && (
-                <div className='flex flex-col items-center gap-12px'>
-                  <div
-                    className='p-12px bg-fill-1 border border-line rd-10px'
-                    role='img'
-                    aria-label={t('settings.webui.qrLoginTitle')}
-                    aria-describedby='webui-qr-validity-hint'
-                  >
-                    <div className='p-8px bg-white rd-8px'>
-                      <Suspense
-                        fallback={
-                          <div className='w-140px h-140px flex items-center justify-center'>
-                            <span className='text-14px text-t-tertiary'>{t('common.loading')}</span>
-                          </div>
-                        }
-                      >
-                        <QRCodeSVGLazy value={authQr.qrUrl} size={140} level='M' />
-                      </Suspense>
-                    </div>
-                  </div>
-
-                  <div className='inline-flex items-center gap-6px max-w-full rd-100px border border-line bg-fill-1 px-10px py-4px'>
-                    <span
-                      className='font-mono text-12px text-t-secondary truncate max-w-260px'
-                      dir='ltr'
-                      title={authQr.qrUrl}
-                    >
-                      {authQr.qrUrl}
-                    </span>
-                    <Tooltip content={t('settings.webui.copyQrLink')}>
-                      <Button
-                        type='text'
-                        size='mini'
-                        className='rd-100px !px-6px inline-flex items-center !h-24px'
-                        aria-label={t('settings.webui.copyQrLink')}
-                        onClick={() => handleCopy(authQr.qrUrl ?? '')}
-                      >
-                        <Copy size={14} />
-                      </Button>
-                    </Tooltip>
-                  </div>
-
-                  <div className='flex items-center gap-8px'>
-                    <span
-                      className='text-12px text-t-tertiary font-mono'
-                      style={{ fontVariantNumeric: 'tabular-nums' }}
-                      aria-live='off'
-                      data-testid='webui-qr-countdown'
-                    >
-                      {t('settings.webui.qrExpiresIn', { time: authQr.remainingText })}
-                    </span>
-                    <Tooltip content={t('settings.webui.refreshQr')}>
-                      <Button
-                        type='text'
-                        size='mini'
-                        className='rd-100px !px-6px inline-flex items-center !h-24px'
-                        aria-label={t('settings.webui.refreshQr')}
-                        onClick={authQr.openConfirm}
-                      >
-                        <Refresh size={14} />
-                      </Button>
-                    </Tooltip>
-                  </div>
-
-                  <div id='webui-qr-validity-hint' className='text-12px text-t-tertiary'>
-                    {t('settings.webui.qrAuthValidityHint')}
-                  </div>
-                </div>
-              )}
-
-              {authQr.phase === 'expired' && (
-                <div className='flex justify-center'>
-                  <div
-                    role='status'
-                    className='p-12px bg-fill-1 border border-line rd-10px w-164px min-h-164px flex flex-col items-center justify-center gap-8px text-center'
-                  >
-                    <div className='text-14px text-t-secondary'>{t('settings.webui.qrExpired')}</div>
-                    <div className='text-12px text-t-tertiary'>{t('settings.webui.qrExpiredDesc')}</div>
-                    <Button type='primary' size='small' onClick={authQr.openConfirm}>
-                      {t('settings.webui.qrRegenerate')}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
+          {authMode && status?.running && <AuthQrSection qr={authQr} onCopy={handleCopy} divider />}
         </div>
       </div>
     </AionScrollArea>

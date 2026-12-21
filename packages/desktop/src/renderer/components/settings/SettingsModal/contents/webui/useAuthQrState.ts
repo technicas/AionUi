@@ -6,15 +6,16 @@
 
 import type { FormInstance } from '@arco-design/web-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { webui, type IWebUIStatus } from '@/common/adapter/ipcBridge';
+import { webui } from '@/common/adapter/ipcBridge';
 import { mapQrTokenError } from '@/renderer/utils/webui/webuiAuthErrors';
 
 export type AuthQrPhase = 'idle' | 'generated' | 'expired';
 
 type UseAuthQrStateOptions = {
-  authMode: boolean;
-  status: IWebUIStatus | null;
-  port: number;
+  /** Whether the QR section is active; becomes false → state/timer cleared. */
+  active: boolean;
+  /** Origin used to compose the QR login link (no trailing slash required). */
+  baseUrl: string | null;
   form: FormInstance;
   t: (key: string, options?: Record<string, unknown>) => string;
   onSessionInvalidated: () => void | Promise<void>;
@@ -26,6 +27,8 @@ export type AuthQrState = {
   expiresAtMs: number | null;
   remainingMs: number;
   remainingText: string;
+  /** Form instance used by the current-password confirmation modal. */
+  form: FormInstance;
   confirmOpen: boolean;
   confirmLoading: boolean;
   confirmBanner: string | null;
@@ -44,14 +47,7 @@ export function formatRemaining(remainingMs: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-export function useAuthQrState({
-  authMode,
-  status,
-  port,
-  form,
-  t,
-  onSessionInvalidated,
-}: UseAuthQrStateOptions): AuthQrState {
+export function useAuthQrState({ active, baseUrl, form, t, onSessionInvalidated }: UseAuthQrStateOptions): AuthQrState {
   const [phase, setPhase] = useState<AuthQrPhase>('idle');
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [expiresAtMs, setExpiresAtMs] = useState<number | null>(null);
@@ -146,11 +142,12 @@ export function useAuthQrState({
         typeof data.expires_at_ms === 'number' && Number.isFinite(data.expires_at_ms) && data.expires_at_ms > 0
           ? data.expires_at_ms
           : Date.now() + QR_TTL_FALLBACK_MS;
-      const baseUrl =
-        status?.allowRemote && status.networkUrl
-          ? status.networkUrl
-          : (status?.localUrl ?? `http://localhost:${status?.port ?? port}`);
-      const url = `${baseUrl}/qr-login?token=${encodeURIComponent(token)}`;
+      const base = (baseUrl ?? '').replace(/\/+$/, '');
+      if (!base) {
+        setConfirmBanner(t('settings.webui.qrGenerateFailed'));
+        return;
+      }
+      const url = `${base}/qr-login?token=${encodeURIComponent(token)}`;
       setQrUrl(url);
       setExpiresAtMs(expiry);
       setRemainingMs(Math.max(0, expiry - Date.now()));
@@ -186,13 +183,13 @@ export function useAuthQrState({
         setConfirmLoading(false);
       }
     }
-  }, [form, port, startTimer, status?.allowRemote, status?.localUrl, status?.networkUrl, status?.port, t]);
+  }, [baseUrl, form, startTimer, t]);
 
   useEffect(() => {
-    if (!authMode || !status?.running) {
+    if (!active) {
       clear();
     }
-  }, [authMode, status?.running, clear]);
+  }, [active, clear]);
 
   useEffect(() => {
     return () => {
@@ -207,6 +204,7 @@ export function useAuthQrState({
     expiresAtMs,
     remainingMs,
     remainingText: formatRemaining(remainingMs),
+    form,
     confirmOpen,
     confirmLoading,
     confirmBanner,

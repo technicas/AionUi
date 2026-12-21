@@ -16,6 +16,7 @@
   "footerPrimary": "Komut satırı AI'nızı dönüştürün",
   "footerSecondary": "Modern ve Verimli",
   "reloginNotice": "Kullanıcı adınız güncellendi. Lütfen yeni kullanıcı adınızla oturum açın.",
+  "passwordReloginNotice": "Parolanız güncellendi. Lütfen yeni parolanızla yeniden oturum açın.",
   "errors": {
     "empty": "Lütfen kullanıcı adı ve şifre girin",
     "invalidCredentials": "Geçersiz kullanıcı adı veya şifre",

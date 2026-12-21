@@ -100,4 +100,28 @@ describe('ipcBridge webui adapter', () => {
       body: { current_password: 'OldPass123', new_password: 'NewPass123' },
     });
   });
+
+  it('changeUsernameAuth posts snake_case credentials to the authenticated endpoint', async () => {
+    const { webui } = await import('@/common/adapter/ipcBridge');
+
+    await webui.changeUsernameAuth.invoke({ currentPassword: 'OldPass123', newUsername: 'admin2' });
+
+    expect(httpBridgeMocks.calls).toContainEqual({
+      method: 'POST',
+      path: '/api/auth/change-username',
+      body: { current_password: 'OldPass123', new_username: 'admin2' },
+    });
+  });
+
+  it('generateQRTokenAuth posts the current password to the authenticated endpoint', async () => {
+    const { webui } = await import('@/common/adapter/ipcBridge');
+
+    await webui.generateQRTokenAuth.invoke({ currentPassword: 'OldPass123' });
+
+    expect(httpBridgeMocks.calls).toContainEqual({
+      method: 'POST',
+      path: '/api/auth/generate-qr-token',
+      body: { current_password: 'OldPass123' },
+    });
+  });
 });

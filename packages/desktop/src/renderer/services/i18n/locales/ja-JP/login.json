@@ -16,6 +16,7 @@
   "footerPrimary": "コマンドラインAIをモダンに変革",
   "footerSecondary": "効率的でエレガント",
   "reloginNotice": "ユーザー名が更新されました。新しいユーザー名で再度ログインしてください。",
+  "passwordReloginNotice": "パスワードが更新されました。新しいパスワードで再度ログインしてください。",
   "errors": {
     "empty": "ユーザー名とパスワードを入力してください",
     "invalidCredentials": "ユーザー名またはパスワードが正しくありません",

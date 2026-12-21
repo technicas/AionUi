@@ -16,6 +16,7 @@
   "footerPrimary": "Transformez votre IA en ligne de commande",
   "footerSecondary": "Moderne et efficace",
   "reloginNotice": "Votre nom d’utilisateur a été mis à jour. Veuillez vous reconnecter avec le nouveau nom d’utilisateur.",
+  "passwordReloginNotice": "Votre mot de passe a été mis à jour. Veuillez vous reconnecter avec le nouveau mot de passe.",
   "errors": {
     "empty": "Veuillez entrer un nom d'utilisateur et un mot de passe",
     "invalidCredentials": "Nom d'utilisateur ou mot de passe invalide",

@@ -16,6 +16,7 @@
   "footerPrimary": "命令行 AI 的现代化体验",
   "footerSecondary": "高效且优雅",
   "reloginNotice": "用户名已更新，请使用新用户名重新登录。",
+  "passwordReloginNotice": "密码已更新，请使用新密码重新登录。",
   "errors": {
     "empty": "请输入用户名和密码",
     "invalidCredentials": "用户名或密码错误",

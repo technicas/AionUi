@@ -146,6 +146,9 @@ describe('AuthContext logout CSRF', () => {
       if (url === '/api/auth/user') {
         return jsonResponse(200, { success: true, user: { id: 'u1', username: 'admin' } });
       }
+      if (url === '/api/auth/status') {
+        return jsonResponse(200, { success: true, auth_mode: true });
+      }
       if (url === '/api/auth/refresh') {
         document.cookie = 'aionui-csrf-token=rotated-token; path=/';
         return jsonResponse(200, { success: true });
@@ -177,6 +180,7 @@ describe('AuthContext logout CSRF', () => {
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'));
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
       '/api/auth/user',
+      '/api/auth/status',
       '/logout',
       '/api/auth/refresh',
       '/logout',
@@ -193,6 +197,9 @@ describe('AuthContext logout CSRF', () => {
     const fetchMock = vi.fn(async (url: string) => {
       if (url === '/api/auth/user') {
         return jsonResponse(200, { success: true, user: { id: 'u1', username: 'admin' } });
+      }
+      if (url === '/api/auth/status') {
+        return jsonResponse(200, { success: true, auth_mode: true });
       }
       if (url === '/logout') {
         logoutCalls += 1;
@@ -219,7 +226,12 @@ describe('AuthContext logout CSRF', () => {
 
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'));
     expect(logoutCalls).toBe(1);
-    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/auth/user', '/logout', '/api/auth/refresh']);
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
+      '/api/auth/user',
+      '/api/auth/status',
+      '/logout',
+      '/api/auth/refresh',
+    ]);
     const output = consoleError.mock.calls.map((args) => args.map(String).join(' ')).join('\n');
     expect(output).toContain('401');
     expect(output).toMatch(/server session may still be active/i);

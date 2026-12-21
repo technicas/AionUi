@@ -16,6 +16,7 @@
   "footerPrimary": "Transforma tu IA de línea de comandos",
   "footerSecondary": "Moderno y eficiente",
   "reloginNotice": "Tu nombre de usuario se ha actualizado. Vuelve a iniciar sesión con el nuevo nombre de usuario.",
+  "passwordReloginNotice": "Tu contraseña se ha actualizado. Vuelve a iniciar sesión con la nueva contraseña.",
   "errors": {
     "empty": "Ingresa usuario y contraseña",
     "invalidCredentials": "Usuario o contraseña inválidos",

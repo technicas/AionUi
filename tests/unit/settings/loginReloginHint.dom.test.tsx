@@ -44,6 +44,7 @@ import LoginPage from '@/renderer/pages/login';
 import {
   consumePostRenameLoginHint,
   resetPostRenameLoginHintForTest,
+  setPostAuthLoginNotice,
   setPostRenameLoginHint,
 } from '@/renderer/utils/webui/postRenameLoginHint';
 import { REMEMBERED_PASSWORD_KEY, REMEMBERED_USERNAME_KEY, obfuscate } from '@/renderer/utils/webui/rememberedLogin';
@@ -75,6 +76,17 @@ describe('LoginPage post-rename hint', () => {
     render(<LoginPage />);
     expect((screen.getByLabelText('login.username') as HTMLInputElement).value).toBe('');
     expect(screen.queryByText('login.reloginNotice')).not.toBeInTheDocument();
+  });
+
+  it('shows the password relogin notice without prefilling a username', async () => {
+    setPostAuthLoginNotice('password');
+    render(<LoginPage />);
+
+    expect(screen.getByText('login.passwordReloginNotice')).toBeInTheDocument();
+    expect(screen.queryByText('login.reloginNotice')).not.toBeInTheDocument();
+    expect((screen.getByLabelText('login.username') as HTMLInputElement).value).toBe('');
+    const password = screen.getByLabelText('login.password') as HTMLInputElement;
+    await waitFor(() => expect(document.activeElement).toBe(password));
   });
 
   it('keeps the existing remember-me prefill and username focus when no hint exists', async () => {

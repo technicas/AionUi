@@ -6,7 +6,7 @@
 
 import { isBackendHttpError } from '@/common/adapter/httpBridge';
 
-export type WebUiAuthErrorTarget = 'newUsername' | 'currentPassword' | 'banner' | 'session';
+export type WebUiAuthErrorTarget = 'newUsername' | 'currentPassword' | 'newPassword' | 'banner' | 'session';
 
 export type WebUiAuthError = {
   target: WebUiAuthErrorTarget;
@@ -79,4 +79,24 @@ export function mapQrTokenError(err: unknown, t: Translate): WebUiAuthError {
     }
   }
   return error('banner', 'settings.webui.qrGenerateFailed', t);
+}
+
+/** Map `POST /api/auth/change-password` failures to UI error targets. */
+export function mapChangePasswordError(err: unknown, t: Translate): WebUiAuthError {
+  const common = mapCommonError(err, t);
+  if (common) return common;
+  if (isBackendHttpError(err)) {
+    const code = typeof err.code === 'string' ? err.code : '';
+    const backendMessage = typeof err.backendMessage === 'string' ? err.backendMessage : '';
+    if (code === 'PASSWORD_TOO_SHORT' || /at least 8/i.test(backendMessage)) {
+      return error('newPassword', 'settings.webui.passwordTooShort', t);
+    }
+    if (code === 'PASSWORD_TOO_LONG' || /exceed 128/i.test(backendMessage)) {
+      return error('newPassword', 'settings.webui.passwordTooLong', t);
+    }
+    if (code === 'PASSWORD_TOO_COMMON' || /too common/i.test(backendMessage)) {
+      return error('newPassword', 'settings.webui.passwordTooCommon', t);
+    }
+  }
+  return error('banner', 'settings.webui.passwordChangeFailed', t);
 }
