@@ -193,4 +193,4 @@
 - 状态列沿用 ISSUES.md（含 `fixed（待真机验证）` 等限定词）。
 - 无详述条目的「根因」列指向 ISSUES 对应锚点；如需展开，按维护规则补 `bugs/BUG-<n>.md`。
 - 上游新增、尚未修复的 BUG-054–BUG-082 不在本档案（见 ISSUES 的上游对照 G 节）。
-- 未修复但已评估：BUG-087（微信文件发送仅文本出站、入站媒体丢弃，上游 #4331；**出站先行已实施 partial**：P5-1093 AionCore `45273a87` 出站文件/图片上传+发送，单测已过（批次 A3）；入站媒体延后 P5-1042；未真机，见 ISSUES `#bug-087`）；BUG-094（自定义 Anthropic 头依赖 aionrs，`#bug-094`）。
+- 未修复但已评估：BUG-087（微信文件发送仅文本出站、入站媒体丢弃，上游 #4331；**出站先行已实施 partial**：P5-1093 AionCore `45273a87` 出站文件/图片上传+发送，单测已过（批次 A3）；入站媒体延后 P5-1042；未真机，见 ISSUES `#bug-087`）；BUG-094（自定义 Anthropic 头依赖 aionrs；**前后端代码均完成 partial**：aionrs `26ae388`/`d3a0527` 随 v0.2.24 `4a2c515` 发布 + AionCore P5-1097 `7f689730`（共享校验/加密、迁移 048、DTO 5 处、映射；单测已过批次 C1）+ AionUi P5-1096 `800ceb6b8`/P5-1103 `b4def2032`；前端 `EXTRA_HEADERS_UI_ENABLED` 仍 false 待翻 true；未真机，见 ISSUES `#bug-094`）。
