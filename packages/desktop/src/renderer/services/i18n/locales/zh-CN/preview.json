@@ -81,15 +81,64 @@
   "office": {
     "installLinkText": "打开 officecli 安装说明",
     "errors": {
-      "officecliNotFound": "未安装 officecli。",
-      "installFailed": "自动安装 officecli 失败，请检查后端日志后重试。",
+      "officecliNotFound": "未安装 officecli，无法预览 Office 文档。",
+      "installFailed": "安装 officecli 失败。",
       "portTimeout": "预览服务启动后未在预期时间内就绪，请重试。",
       "startFailed": "启动 Office 预览服务失败。",
-      "outsideSandbox": "该文件不在当前项目沙箱范围内。"
+      "outsideSandbox": "该文件不在当前项目沙箱范围内。",
+      "verificationFailed": "安装包校验失败，已中止安装。现有版本未被修改。",
+      "downloadFailed": "下载 officecli 安装包失败，请检查网络后重试。",
+      "writeFailed": "无法写入安装位置，请检查文件权限或磁盘空间。",
+      "unsupportedPlatform": "当前平台暂不支持自动安装 officecli，请手动安装。",
+      "consentRequired": "需要你的同意后才能安装 officecli。",
+      "updateConsentRequired": "需要你的同意后才能更新 officecli。"
     },
     "serverInstall": {
       "hint": "AionUi 运行在服务器上，预览组件需要安装在该服务器上。请在服务器执行以下命令后重试：",
       "icuNote": "若安装后仍无法启动，请在服务器安装 ICU 库（Debian/Ubuntu：apt-get install -y libicu-dev）。"
+    },
+    "needsInstall": {
+      "title": "需要安装 officecli",
+      "body": "预览 Office 文档需要 officecli 组件。AionUi 不会自动下载或执行远程安装。",
+      "updateTitle": "officecli 有新版本",
+      "updateBody": "当前版本 v{{current}}，最新版本 v{{target}}。更新后才能继续预览。",
+      "install": "安装 officecli…",
+      "update": "更新 officecli…",
+      "redetect": "重新检测"
+    },
+    "manualInstall": "手动安装说明",
+    "consent": {
+      "title": "安装 officecli？",
+      "titleUpdate": "更新 officecli？",
+      "bodyDownload": "AionUi 将下载固定版本的 officecli 发布包，校验 SHA-256 后安装到本机。不会执行远程安装脚本。",
+      "bodyScript": "AionUi 将下载并运行官方远程安装脚本。脚本内容由外部来源提供，不在本应用控制范围内。",
+      "detailsTitle": "安装详情",
+      "sourceLabel": "下载来源",
+      "fallbackSourceLabel": "备用来源",
+      "versionLabel": "版本",
+      "versionNew": "v{{target}}",
+      "versionUpdate": "v{{current}} → v{{target}}",
+      "checksumLabel": "SHA-256 校验",
+      "checksumHint": "下载后与内置清单比对；不一致将中止安装并保留现有版本。",
+      "checksumUnavailable": "由安装脚本自行校验（未提供内置哈希）。",
+      "pathLabel": "安装位置",
+      "sizeLabel": "下载大小",
+      "risksTitle": "请注意",
+      "riskWrites": "安装会写入上述本机目录，并可能把 officecli 加入 PATH。",
+      "riskScript": "将执行来自外部的安装脚本，存在供应链风险；请确认来源可信。",
+      "riskVerify": "校验失败、下载失败或写入失败时不会替换现有版本。",
+      "agree": "同意并安装",
+      "preparing": "正在获取安装信息…",
+      "noPlan": "未提供安装包详情；安装时仍会校验 SHA-256。",
+      "installing": "正在安装 officecli…",
+      "installingHint": "正在下载并校验，请勿关闭应用。",
+      "installedTitle": "officecli 已安装",
+      "installedBody": "v{{version}} 已安装到 {{path}}。",
+      "installedVersionOnly": "v{{version}} 已安装。",
+      "continue": "继续预览",
+      "failedTitle": "安装失败",
+      "retryInstall": "重试",
+      "copyLabel": "复制 {{label}}"
     }
   },
   "word": {
@@ -101,7 +150,7 @@
       "loading": "正在加载 Word 文档...",
       "installing": "正在安装 officecli...",
       "startFailed": "启动 Word 预览失败",
-      "installHint": "需要 officecli，将自动安装。"
+      "installHint": "需要 officecli。"
     }
   },
   "excel": {
@@ -118,7 +167,7 @@
       "loading": "正在加载 Excel 文件...",
       "installing": "正在安装 officecli...",
       "startFailed": "启动 Excel 预览失败",
-      "installHint": "需要 officecli，将自动安装。"
+      "installHint": "需要 officecli。"
     }
   },
   "pdf": {
@@ -147,7 +196,7 @@
     "loading": "正在启动 PPT 预览...",
     "installing": "正在安装预览组件...",
     "startFailed": "启动 PPT 预览失败",
-    "installHint": "请从官方 iOfficeAI/OfficeCLI releases 页面安装 OfficeCLI"
+    "installHint": "需要 officecli。"
   },
   "browser": {
     "newTab": "新建标签页",

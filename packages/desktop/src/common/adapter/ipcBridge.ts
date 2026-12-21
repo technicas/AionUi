@@ -1575,21 +1575,40 @@ const officeStartBody = (p: OfficeStartParams) => ({
 const officeStopBody = (p: OfficeStopParams) => ({ file_path: p.file_path ?? '', file: p.file });
 
 export const pptPreview = {
-  start: httpPost<{ url: string; error?: string }, OfficeStartParams>('/api/ppt-preview/start', officeStartBody),
+  start: httpPost<import('../types/office/preview').OfficePreviewStartResult, OfficeStartParams>(
+    '/api/ppt-preview/start',
+    officeStartBody
+  ),
   stop: httpPost<void, OfficeStopParams>('/api/ppt-preview/stop', officeStopBody),
   status: wsEmitter<{ state: 'starting' | 'installing' | 'ready' | 'error'; message?: string }>('ppt-preview.status'),
 };
 
 export const wordPreview = {
-  start: httpPost<{ url: string; error?: string }, OfficeStartParams>('/api/word-preview/start', officeStartBody),
+  start: httpPost<import('../types/office/preview').OfficePreviewStartResult, OfficeStartParams>(
+    '/api/word-preview/start',
+    officeStartBody
+  ),
   stop: httpPost<void, OfficeStopParams>('/api/word-preview/stop', officeStopBody),
   status: wsEmitter<{ state: 'starting' | 'installing' | 'ready' | 'error'; message?: string }>('word-preview.status'),
 };
 
 export const excelPreview = {
-  start: httpPost<{ url: string; error?: string }, OfficeStartParams>('/api/excel-preview/start', officeStartBody),
+  start: httpPost<import('../types/office/preview').OfficePreviewStartResult, OfficeStartParams>(
+    '/api/excel-preview/start',
+    officeStartBody
+  ),
   stop: httpPost<void, OfficeStopParams>('/api/excel-preview/stop', officeStopBody),
   status: wsEmitter<{ state: 'starting' | 'installing' | 'ready' | 'error'; message?: string }>('excel-preview.status'),
+};
+
+// BUG-125: install / update the pinned officecli release after explicit user
+// consent. The body is `{}` — version, URLs and checksum are backend-pinned so
+// the client cannot redirect the download.
+export const officeCli = {
+  install: httpPost<import('../types/office/preview').OfficecliInstallResult>(
+    '/api/office/officecli/install',
+    () => ({})
+  ),
 };
 
 // ---------------------------------------------------------------------------

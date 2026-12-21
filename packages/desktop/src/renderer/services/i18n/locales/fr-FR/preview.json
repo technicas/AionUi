@@ -79,15 +79,64 @@
   "office": {
     "installLinkText": "Guide d'installation d'OfficeCli ouvert",
     "errors": {
-      "officecliNotFound": "officecli n'est pas installé.",
-      "installFailed": "Échec de l'installation automatique d'officecli. Vérifiez les journaux backend et réessayez.",
-      "portTimeout": "Le service de prévisualisation a démarré mais n’est pas prêt à temps. Réessayez.",
-      "startFailed": "Échec du démarrage du service de prévisualisation d'Office.",
-      "outsideSandbox": "Ce fichier se trouve en dehors du bac à sable du projet actuel."
+      "officecliNotFound": "officecli n’est pas installé ; impossible de prévisualiser les documents Office.",
+      "installFailed": "Échec de l’installation d’officecli.",
+      "portTimeout": "Le service d’aperçu a démarré mais n’a pas été prêt à temps. Réessayez.",
+      "startFailed": "Échec du démarrage du service d’aperçu Office.",
+      "outsideSandbox": "Ce fichier se trouve hors du bac à sable du projet actuel.",
+      "verificationFailed": "Échec de la vérification du paquet ; installation annulée. La version existante n’a pas été modifiée.",
+      "downloadFailed": "Échec du téléchargement du paquet officecli. Vérifiez le réseau puis réessayez.",
+      "writeFailed": "Impossible d’écrire à l’emplacement d’installation. Vérifiez les permissions ou l’espace disque.",
+      "unsupportedPlatform": "L’installation automatique d’officecli n’est pas prise en charge sur cette plateforme. Installez-le manuellement.",
+      "consentRequired": "Votre accord est requis pour installer officecli.",
+      "updateConsentRequired": "Votre accord est requis pour mettre à jour officecli."
     },
     "serverInstall": {
       "hint": "AionUi fonctionne sur un serveur. Installez le composant d'aperçu sur ce serveur, puis réessayez :",
       "icuNote": "S'il ne démarre toujours pas, installez la bibliothèque ICU sur le serveur (Debian/Ubuntu : apt-get install -y libicu-dev)."
+    },
+    "needsInstall": {
+      "title": "officecli est requis",
+      "body": "La prévisualisation des documents Office nécessite le composant officecli. AionUi ne télécharge ni n’exécute automatiquement de scripts d’installation distants.",
+      "updateTitle": "Une nouvelle version d’officecli est disponible",
+      "updateBody": "Version actuelle v{{current}}, dernière version v{{target}}. Mettez à jour pour continuer la prévisualisation.",
+      "install": "Installer officecli…",
+      "update": "Mettre à jour officecli…",
+      "redetect": "Vérifier à nouveau"
+    },
+    "manualInstall": "Guide d’installation manuelle",
+    "consent": {
+      "title": "Installer officecli ?",
+      "titleUpdate": "Mettre à jour officecli ?",
+      "bodyDownload": "AionUi va télécharger la version épinglée d’officecli, vérifier son SHA-256 puis l’installer sur cet ordinateur. Aucun script d’installation distant ne sera exécuté.",
+      "bodyScript": "AionUi va télécharger et exécuter le script d’installation distant officiel. Le script provient d’une source externe et échappe au contrôle de cette application.",
+      "detailsTitle": "Détails de l’installation",
+      "sourceLabel": "Source du téléchargement",
+      "fallbackSourceLabel": "Source de secours",
+      "versionLabel": "Version",
+      "versionNew": "v{{target}}",
+      "versionUpdate": "v{{current}} → v{{target}}",
+      "checksumLabel": "Empreinte SHA-256",
+      "checksumHint": "Comparée au manifeste intégré après téléchargement ; en cas d’écart, l’installation est annulée et la version existante est conservée.",
+      "checksumUnavailable": "Vérifiée par le script d’installation (aucun hash intégré fourni).",
+      "pathLabel": "Emplacement d’installation",
+      "sizeLabel": "Taille du téléchargement",
+      "risksTitle": "À noter",
+      "riskWrites": "L’installation écrit dans le répertoire local ci-dessus et peut ajouter officecli au PATH.",
+      "riskScript": "Un script d’installation externe sera exécuté, ce qui présente un risque de chaîne d’approvisionnement ; assurez-vous que la source est fiable.",
+      "riskVerify": "En cas d’échec de vérification, de téléchargement ou d’écriture, la version existante n’est pas modifiée.",
+      "agree": "Accepter et installer",
+      "preparing": "Récupération des informations d’installation…",
+      "noPlan": "Aucun détail du paquet fourni ; le SHA-256 sera tout de même vérifié lors de l’installation.",
+      "installing": "Installation d’officecli…",
+      "installingHint": "Téléchargement et vérification en cours. Ne fermez pas l’application.",
+      "installedTitle": "officecli installé",
+      "installedBody": "v{{version}} a été installé dans {{path}}.",
+      "installedVersionOnly": "v{{version}} a été installé.",
+      "continue": "Continuer la prévisualisation",
+      "failedTitle": "Échec de l’installation",
+      "retryInstall": "Réessayer",
+      "copyLabel": "Copier {{label}}"
     }
   },
   "word": {
@@ -99,7 +148,7 @@
       "loading": "Chargement du document Word...",
       "installing": "Installation d'officecli...",
       "startFailed": "Échec du démarrage de l'aperçu Word",
-      "installHint": "Nécessite officecli. Il sera installé automatiquement."
+      "installHint": "officecli requis."
     }
   },
   "excel": {
@@ -116,7 +165,7 @@
       "loading": "Chargement du fichier Excel...",
       "installing": "Installation d'officecli...",
       "startFailed": "Échec du démarrage de l'aperçu Excel",
-      "installHint": "Nécessite officecli. Il sera installé automatiquement."
+      "installHint": "officecli requis."
     }
   },
   "pdf": {
@@ -145,7 +194,7 @@
     "loading": "Démarrage de l'aperçu PPT...",
     "installing": "Installation du composant d'aperçu...",
     "startFailed": "Échec du démarrage de l'aperçu PPT",
-    "installHint": "Assurez-vous qu'officecli est installé : npm run postinstall"
+    "installHint": "officecli requis."
   },
   "browser": {
     "newTab": "Nouvel onglet",

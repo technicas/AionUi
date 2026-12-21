@@ -79,15 +79,64 @@
   "office": {
     "installLinkText": "Abrir guía de instalación de officecli",
     "errors": {
-      "officecliNotFound": "officecli no está instalado.",
-      "installFailed": "Error al instalar officecli automáticamente. Revisa los registros del backend y reintenta.",
-      "portTimeout": "El servicio de vista previa inició pero no estuvo listo a tiempo. Reintenta.",
-      "startFailed": "Error al iniciar el servicio de vista previa de Office.",
-      "outsideSandbox": "Este archivo está fuera del sandbox del proyecto actual."
+      "officecliNotFound": "officecli no está instalado; no se pueden previsualizar documentos de Office.",
+      "installFailed": "No se pudo instalar officecli.",
+      "portTimeout": "El servicio de vista previa se inició pero no estuvo listo a tiempo. Reintenta.",
+      "startFailed": "No se pudo iniciar el servicio de vista previa de Office.",
+      "outsideSandbox": "Este archivo está fuera del sandbox del proyecto actual.",
+      "verificationFailed": "Falló la verificación del paquete; instalación cancelada. La versión existente no se ha modificado.",
+      "downloadFailed": "No se pudo descargar el paquete de officecli. Revisa la red e inténtalo de nuevo.",
+      "writeFailed": "No se puede escribir en la ubicación de instalación. Revisa los permisos o el espacio en disco.",
+      "unsupportedPlatform": "La instalación automática de officecli no es compatible con esta plataforma. Instálalo manualmente.",
+      "consentRequired": "Se necesita tu consentimiento para instalar officecli.",
+      "updateConsentRequired": "Se necesita tu consentimiento para actualizar officecli."
     },
     "serverInstall": {
       "hint": "AionUi se está ejecutando en un servidor. Instala el componente de vista previa en ese servidor y reintenta:",
       "icuNote": "Si sigue sin iniciar, instala la biblioteca ICU en el servidor (Debian/Ubuntu: apt-get install -y libicu-dev)."
+    },
+    "needsInstall": {
+      "title": "Se necesita officecli",
+      "body": "Para previsualizar documentos de Office se necesita el componente officecli. AionUi no descarga ni ejecuta scripts remotos de instalación automáticamente.",
+      "updateTitle": "Hay una nueva versión de officecli",
+      "updateBody": "Versión actual v{{current}}, última v{{target}}. Actualiza para seguir previsualizando.",
+      "install": "Instalar officecli…",
+      "update": "Actualizar officecli…",
+      "redetect": "Volver a comprobar"
+    },
+    "manualInstall": "Guía de instalación manual",
+    "consent": {
+      "title": "¿Instalar officecli?",
+      "titleUpdate": "¿Actualizar officecli?",
+      "bodyDownload": "AionUi descargará la versión fijada de officecli, verificará su SHA-256 y la instalará en este equipo. No se ejecutarán scripts remotos de instalación.",
+      "bodyScript": "AionUi descargará y ejecutará el script remoto oficial de instalación. El script procede de una fuente externa y queda fuera del control de esta aplicación.",
+      "detailsTitle": "Detalles de instalación",
+      "sourceLabel": "Origen de descarga",
+      "fallbackSourceLabel": "Origen alternativo",
+      "versionLabel": "Versión",
+      "versionNew": "v{{target}}",
+      "versionUpdate": "v{{current}} → v{{target}}",
+      "checksumLabel": "Suma de comprobación SHA-256",
+      "checksumHint": "Se compara con la lista integrada tras la descarga; si no coincide se cancela la instalación y se conserva la versión actual.",
+      "checksumUnavailable": "Lo verifica el script de instalación (no se proporcionó hash integrado).",
+      "pathLabel": "Ubicación de instalación",
+      "sizeLabel": "Tamaño de descarga",
+      "risksTitle": "Ten en cuenta",
+      "riskWrites": "La instalación escribe en el directorio local indicado y puede añadir officecli a PATH.",
+      "riskScript": "Se ejecutará un script externo de instalación, lo que supone un riesgo de cadena de suministro; asegúrate de que la fuente sea fiable.",
+      "riskVerify": "Si falla la verificación, la descarga o la escritura, la versión existente no se modifica.",
+      "agree": "Aceptar e instalar",
+      "preparing": "Obteniendo detalles de instalación…",
+      "noPlan": "No se proporcionaron detalles del paquete; el SHA-256 se seguirá verificando durante la instalación.",
+      "installing": "Instalando officecli…",
+      "installingHint": "Descargando y verificando. No cierres la aplicación.",
+      "installedTitle": "officecli instalado",
+      "installedBody": "v{{version}} se instaló en {{path}}.",
+      "installedVersionOnly": "v{{version}} se instaló.",
+      "continue": "Continuar previsualización",
+      "failedTitle": "Error de instalación",
+      "retryInstall": "Reintentar",
+      "copyLabel": "Copiar {{label}}"
     }
   },
   "word": {
@@ -99,7 +148,7 @@
       "loading": "Cargando documento Word...",
       "installing": "Instalando officecli...",
       "startFailed": "Error al iniciar la vista previa de Word",
-      "installHint": "Requiere officecli. Se instalará automáticamente."
+      "installHint": "Requiere officecli."
     }
   },
   "excel": {
@@ -116,7 +165,7 @@
       "loading": "Cargando archivo Excel...",
       "installing": "Instalando officecli...",
       "startFailed": "Error al iniciar la vista previa de Excel",
-      "installHint": "Requiere officecli. Se instalará automáticamente."
+      "installHint": "Requiere officecli."
     }
   },
   "pdf": {
@@ -145,7 +194,7 @@
     "loading": "Iniciando vista previa de PPT...",
     "installing": "Instalando componente de vista previa...",
     "startFailed": "Error al iniciar la vista previa de PPT",
-    "installHint": "Instala OfficeCLI desde la página oficial de versiones de iOfficeAI/OfficeCLI"
+    "installHint": "Requiere officecli."
   },
   "browser": {
     "newTab": "Nueva pestaña",

@@ -81,15 +81,64 @@
   "office": {
     "installLinkText": "Open officecli install guide",
     "errors": {
-      "officecliNotFound": "officecli is not installed.",
-      "installFailed": "Failed to install officecli automatically. Check backend logs and retry.",
+      "officecliNotFound": "officecli is not installed. Office documents cannot be previewed.",
+      "installFailed": "Failed to install officecli.",
       "portTimeout": "Preview service started but did not become ready in time. Retry.",
       "startFailed": "Failed to start the Office preview service.",
-      "outsideSandbox": "This file is outside the current project sandbox."
+      "outsideSandbox": "This file is outside the current project sandbox.",
+      "verificationFailed": "Package verification failed; installation was aborted. The existing version was not modified.",
+      "downloadFailed": "Failed to download the officecli package. Check your network and retry.",
+      "writeFailed": "Unable to write to the install location. Check file permissions or disk space.",
+      "unsupportedPlatform": "Automatic officecli installation is not supported on this platform. Please install it manually.",
+      "consentRequired": "Your consent is required to install officecli.",
+      "updateConsentRequired": "Your consent is required to update officecli."
     },
     "serverInstall": {
       "hint": "AionUi is running on a server. Install the preview component on that server, then retry:",
       "icuNote": "If it still fails to start, install the ICU library on the server (Debian/Ubuntu: apt-get install -y libicu-dev)."
+    },
+    "needsInstall": {
+      "title": "officecli is required",
+      "body": "Previewing Office documents requires the officecli component. AionUi does not download or run remote install scripts automatically.",
+      "updateTitle": "A new officecli version is available",
+      "updateBody": "Current version v{{current}}, latest version v{{target}}. Update to continue previewing.",
+      "install": "Install officecli…",
+      "update": "Update officecli…",
+      "redetect": "Re-check"
+    },
+    "manualInstall": "Manual install guide",
+    "consent": {
+      "title": "Install officecli?",
+      "titleUpdate": "Update officecli?",
+      "bodyDownload": "AionUi will download the pinned officecli release, verify its SHA-256, and install it on this machine. No remote install script will be executed.",
+      "bodyScript": "AionUi will download and run the official remote install script. The script comes from an external source and is outside this application's control.",
+      "detailsTitle": "Installation details",
+      "sourceLabel": "Download source",
+      "fallbackSourceLabel": "Fallback source",
+      "versionLabel": "Version",
+      "versionNew": "v{{target}}",
+      "versionUpdate": "v{{current}} → v{{target}}",
+      "checksumLabel": "SHA-256 checksum",
+      "checksumHint": "Verified against the built-in manifest after download; a mismatch aborts the install and keeps the existing version.",
+      "checksumUnavailable": "Verified by the install script (no built-in hash provided).",
+      "pathLabel": "Install location",
+      "sizeLabel": "Download size",
+      "risksTitle": "Please note",
+      "riskWrites": "Installation writes to the local directory above and may add officecli to PATH.",
+      "riskScript": "An external install script will be executed, which carries supply-chain risk; make sure you trust the source.",
+      "riskVerify": "On checksum, download or write failure the existing version is left unchanged.",
+      "agree": "Agree and install",
+      "preparing": "Fetching installation details…",
+      "noPlan": "No package details were provided; SHA-256 will still be verified during installation.",
+      "installing": "Installing officecli…",
+      "installingHint": "Downloading and verifying. Do not close the app.",
+      "installedTitle": "officecli installed",
+      "installedBody": "v{{version}} has been installed to {{path}}.",
+      "installedVersionOnly": "v{{version}} has been installed.",
+      "continue": "Continue previewing",
+      "failedTitle": "Installation failed",
+      "retryInstall": "Retry",
+      "copyLabel": "Copy {{label}}"
     }
   },
   "word": {
@@ -101,7 +150,7 @@
       "loading": "Loading Word document...",
       "installing": "Installing officecli...",
       "startFailed": "Failed to start Word preview",
-      "installHint": "Requires officecli. It will be installed automatically."
+      "installHint": "Requires officecli."
     }
   },
   "excel": {
@@ -118,7 +167,7 @@
       "loading": "Loading Excel file...",
       "installing": "Installing officecli...",
       "startFailed": "Failed to start Excel preview",
-      "installHint": "Requires officecli. It will be installed automatically."
+      "installHint": "Requires officecli."
     }
   },
   "pdf": {
@@ -147,7 +196,7 @@
     "loading": "Starting PPT preview...",
     "installing": "Installing preview component...",
     "startFailed": "Failed to start PPT preview",
-    "installHint": "Install OfficeCLI from the official iOfficeAI/OfficeCLI releases page"
+    "installHint": "Requires officecli."
   },
   "browser": {
     "newTab": "New tab",

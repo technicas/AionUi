@@ -6,21 +6,29 @@
 
 import { ipcBridge } from '@/common';
 import type { ChatFileRef } from '@/common/types/chatFile';
+import type { OfficecliInstallPlan, OfficecliInstallResult } from '@/common/types/office/preview';
 import { getBaseUrl, isBackendHttpError } from '@/common/adapter/httpBridge';
 import WebviewHost from '@/renderer/components/media/WebviewHost';
 import { openExternalUrl } from '@/renderer/utils/platform';
 import { isElectronDesktop } from '@/renderer/utils/platform';
-import { Button, Spin } from '@arco-design/web-react';
-import React, { useEffect, useRef, useState } from 'react';
+import { Spin } from '@arco-design/web-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import OfficeCliInstallDialog, { type OfficeCliInstallFailure } from './OfficeCliInstallDialog';
+import { OfficeCliErrorPage, OfficeCliNeedsInstallPanel } from './OfficeCliStatusPanel';
+import {
+  errorCodeToI18nKey,
+  isConsentCode,
+  normalizeOfficeInstallPlan,
+  normalizeOfficeWatchErrorCode,
+  resolveOfficeErrorActions,
+  type OfficeWatchErrorCode,
+} from './officecliInstall';
+
+export { OFFICECLI_SERVER_INSTALL_COMMAND, resolveOfficeErrorActions } from './officecliInstall';
+export type { OfficeWatchErrorCode } from './officecliInstall';
 
 type DocType = 'ppt' | 'word' | 'excel';
-type OfficeWatchErrorCode =
-  | 'OFFICECLI_NOT_FOUND'
-  | 'OFFICECLI_INSTALL_FAILED'
-  | 'OFFICECLI_PORT_TIMEOUT'
-  | 'OFFICECLI_START_FAILED'
-  | 'PATH_OUTSIDE_SANDBOX';
 
 const BRIDGE = {
   ppt: ipcBridge.pptPreview,
@@ -62,14 +70,6 @@ const I18N_KEYS = {
   },
 } as const;
 
-const OFFICE_ERROR_I18N_KEYS: Record<OfficeWatchErrorCode, string> = {
-  OFFICECLI_NOT_FOUND: 'preview.office.errors.officecliNotFound',
-  OFFICECLI_INSTALL_FAILED: 'preview.office.errors.installFailed',
-  OFFICECLI_PORT_TIMEOUT: 'preview.office.errors.portTimeout',
-  OFFICECLI_START_FAILED: 'preview.office.errors.startFailed',
-  PATH_OUTSIDE_SANDBOX: 'preview.office.errors.outsideSandbox',
-};
-
 export const OFFICECLI_INSTALL_URL = 'https://github.com/iOfficeAI/OfficeCLI/releases';
 
 interface OfficeWatchViewerProps {
@@ -85,6 +85,7 @@ interface OfficeWatchViewerProps {
 interface OfficeWatchErrorState {
   code?: OfficeWatchErrorCode;
   message: string;
+  details?: string;
 }
 
 export function resolveOfficeWatchUrl(url: string, docType: DocType): string {
@@ -117,37 +118,6 @@ export function resolveOfficeWatchUrl(url: string, docType: DocType): string {
   return url;
 }
 
-function normalizeOfficeWatchErrorCode(error?: string | null): OfficeWatchErrorCode | undefined {
-  switch (error) {
-    case 'OFFICECLI_NOT_FOUND':
-    case 'OFFICECLI_INSTALL_FAILED':
-    case 'OFFICECLI_PORT_TIMEOUT':
-    case 'OFFICECLI_START_FAILED':
-    case 'PATH_OUTSIDE_SANDBOX':
-      return error;
-    default:
-      return undefined;
-  }
-}
-
-// officecli runs next to the backend, so on web deployments it must be
-// installed on the server — same command the backend's auto-installer uses.
-export const OFFICECLI_SERVER_INSTALL_COMMAND = 'curl -fsSL https://d.officecli.ai/install.sh | bash';
-
-export function resolveOfficeErrorActions(
-  code: OfficeWatchErrorCode | undefined,
-  isElectron: boolean
-): { showServerInstallGuide: boolean; showInstallLink: boolean; showRetry: boolean } {
-  const officecliMissing = code === 'OFFICECLI_NOT_FOUND' || code === 'OFFICECLI_INSTALL_FAILED';
-  return {
-    // A desktop install link would point web users at the wrong machine —
-    // give them the server-side command instead.
-    showServerInstallGuide: !isElectron && officecliMissing,
-    showInstallLink: isElectron && code === 'OFFICECLI_NOT_FOUND',
-    showRetry: officecliMissing || code === 'OFFICECLI_PORT_TIMEOUT',
-  };
-}
-
 /**
  * Shared Office watch viewer.
  *
@@ -155,8 +125,10 @@ export function resolveOfficeErrorActions(
  * HTTP server to be ready, then renders it in a webview (Electron) or iframe
  * (web server mode). Cleans up the process on unmount.
  *
- * Used by PptViewer, OfficeDocViewer, and ExcelViewer — each passes its
- * docType to select the correct IPC bridge, proxy path, and i18n keys.
+ * BUG-125: when the backend requires consent (missing/update) the viewer shows
+ * an inline "needs install/update" panel and (desktop only) auto-opens the
+ * consent dialog ONCE per start attempt. Web deployments only get the
+ * server-side install guide and never call the local install endpoint.
  */
 const OfficeWatchViewer: React.FC<OfficeWatchViewerProps> = ({ docType, fileRef, file_path, workspace }) => {
   const { t } = useTranslation();
@@ -166,10 +138,24 @@ const OfficeWatchViewer: React.FC<OfficeWatchViewerProps> = ({ docType, fileRef,
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<'starting' | 'installing'>('starting');
   const [error, setError] = useState<OfficeWatchErrorState | null>(null);
+  const [installPlan, setInstallPlan] = useState<OfficecliInstallPlan | null>(null);
+  const [consentReason, setConsentReason] = useState<'install' | 'update'>('install');
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   // Mirror both identities for the unmount cleanup; stop prefers the ref.
   const file_pathRef = useRef(file_path);
   const fileRefRef = useRef(fileRef);
+  const autoOpenedAttemptRef = useRef<number | null>(null);
+  const installInFlightRef = useRef(false);
+
+  const openManualInstall = useCallback(() => {
+    void openExternalUrl(OFFICECLI_INSTALL_URL);
+  }, []);
+
+  const redetect = useCallback(() => {
+    setDialogOpen(false);
+    setRetryKey((value) => value + 1);
+  }, []);
 
   useEffect(() => {
     file_pathRef.current = file_path;
@@ -195,14 +181,26 @@ const OfficeWatchViewer: React.FC<OfficeWatchViewerProps> = ({ docType, fileRef,
       setLoading(true);
       setStatus('starting');
       setError(null);
+      setDialogOpen(false);
+      setInstallPlan(null);
       try {
         const result = await bridge.start.invoke({ file_path, workspace, file: fileRef });
         const errorCode = normalizeOfficeWatchErrorCode(result.error);
         if (errorCode) {
+          const plan = normalizeOfficeInstallPlan(result.install_plan) ?? null;
+          setInstallPlan(plan);
           setError({
             code: errorCode,
-            message: t(OFFICE_ERROR_I18N_KEYS[errorCode]),
+            message: t(errorCodeToI18nKey(errorCode)),
+            details: result.error_details,
           });
+          if (isElectronDesktop() && isConsentCode(errorCode) && autoOpenedAttemptRef.current !== retryKey) {
+            // Auto-open the consent dialog only once per preview start attempt;
+            // after the user cancels, the inline panel keeps a re-open button.
+            autoOpenedAttemptRef.current = retryKey;
+            setConsentReason(errorCode === 'OFFICECLI_UPDATE_CONSENT_REQUIRED' ? 'update' : 'install');
+            setDialogOpen(true);
+          }
           setLoading(false);
           return;
         }
@@ -224,7 +222,7 @@ const OfficeWatchViewer: React.FC<OfficeWatchViewerProps> = ({ docType, fileRef,
           if (backendCode) {
             setError({
               code: backendCode,
-              message: t(OFFICE_ERROR_I18N_KEYS[backendCode]),
+              message: t(errorCodeToI18nKey(backendCode)),
             });
             setLoading(false);
             return;
@@ -249,64 +247,146 @@ const OfficeWatchViewer: React.FC<OfficeWatchViewerProps> = ({ docType, fileRef,
     };
   }, [docType, fileRef, file_path, retryKey, t, workspace]);
 
+  const handleInstallFailed = useCallback(
+    (failure: OfficeCliInstallFailure) => {
+      const message = t(failure.code ? errorCodeToI18nKey(failure.code) : 'preview.office.errors.installFailed');
+      setError({ code: failure.code, message, details: failure.details });
+    },
+    [t]
+  );
+
+  const handleContinueAfterInstall = useCallback(() => {
+    setDialogOpen(false);
+    setError(null);
+    setInstallPlan(null);
+    setRetryKey((value) => value + 1);
+  }, []);
+
+  const handleOpenConsent = useCallback(() => {
+    setConsentReason(error?.code === 'OFFICECLI_UPDATE_CONSENT_REQUIRED' ? 'update' : 'install');
+    setDialogOpen(true);
+  }, [error?.code]);
+
+  // Inline "retry install": relaunch the install directly (no second consent).
+  const handleInlineRetryInstall = useCallback(async () => {
+    if (installInFlightRef.current) return;
+    installInFlightRef.current = true;
+    setLoading(true);
+    setStatus('installing');
+    try {
+      const result: OfficecliInstallResult | undefined = await ipcBridge.officeCli.install.invoke();
+      if (result?.ok) {
+        setError(null);
+        setInstallPlan(null);
+        setRetryKey((value) => value + 1);
+        return;
+      }
+      const code = normalizeOfficeWatchErrorCode(result?.error);
+      setError({
+        code,
+        message: t(code ? errorCodeToI18nKey(code) : 'preview.office.errors.installFailed'),
+        details: result?.error_details,
+      });
+    } catch (err) {
+      setError({
+        message: t('preview.office.errors.installFailed'),
+        details: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      installInFlightRef.current = false;
+      setLoading(false);
+    }
+  }, [t]);
+
+  const runDialogInstall = useCallback(async (): Promise<OfficecliInstallResult | undefined> => {
+    return ipcBridge.officeCli.install.invoke();
+  }, []);
+
+  const isElectron = isElectronDesktop();
+  const dialog = isElectron ? (
+    <OfficeCliInstallDialog
+      visible={dialogOpen}
+      plan={installPlan}
+      updateMode={consentReason === 'update'}
+      install={runDialogInstall}
+      onClose={() => setDialogOpen(false)}
+      onContinue={handleContinueAfterInstall}
+      onManualInstall={openManualInstall}
+      onFailed={handleInstallFailed}
+    />
+  ) : null;
+
   if (loading) {
     return (
-      <div className='h-full w-full flex items-center justify-center bg-1'>
-        <div className='flex flex-col items-center gap-12px'>
-          <Spin size={32} />
-          <span className='text-13px text-t-secondary'>
-            {status === 'installing' ? t(keys.installing) : t(keys.loading)}
-          </span>
+      <>
+        <div className='h-full w-full flex items-center justify-center bg-1'>
+          <div className='flex flex-col items-center gap-12px'>
+            <Spin size={32} />
+            <span className='text-13px text-t-secondary'>
+              {status === 'installing' ? t(keys.installing) : t(keys.loading)}
+            </span>
+          </div>
         </div>
-      </div>
+        {dialog}
+      </>
     );
   }
 
   if (error) {
-    const { showServerInstallGuide, showInstallLink, showRetry } = resolveOfficeErrorActions(
-      error.code,
-      isElectronDesktop()
-    );
+    const actions = resolveOfficeErrorActions(error.code, isElectron);
+    if (actions.variant === 'needs-install' || actions.variant === 'needs-update') {
+      return (
+        <>
+          <OfficeCliNeedsInstallPanel
+            variant={actions.variant === 'needs-update' ? 'update' : 'install'}
+            plan={installPlan}
+            onInstall={handleOpenConsent}
+            onManualInstall={openManualInstall}
+            onRedetect={redetect}
+          />
+          {dialog}
+        </>
+      );
+    }
 
     return (
-      <div className='h-full w-full flex items-center justify-center bg-1'>
-        <div className='text-center max-w-400px'>
-          <div className='text-16px text-danger mb-8px'>{error.message}</div>
-          {!error.code && <div className='text-12px text-t-secondary mb-12px'>{t(keys.installHint)}</div>}
-          {showServerInstallGuide && (
-            <div className='text-start mb-12px'>
-              <div className='text-12px text-t-secondary mb-8px'>{t('preview.office.serverInstall.hint')}</div>
-              <code className='block select-all rounded-8px bg-2 px-10px py-8px text-12px text-t-primary'>
-                {OFFICECLI_SERVER_INSTALL_COMMAND}
-              </code>
-              <div className='text-12px text-t-secondary mt-8px'>{t('preview.office.serverInstall.icuNote')}</div>
-            </div>
-          )}
-          {showInstallLink && (
-            <div className='flex justify-center'>
-              <Button type='text' size='small' onClick={() => void openExternalUrl(OFFICECLI_INSTALL_URL)}>
-                {t('preview.office.installLinkText')}
-              </Button>
-            </div>
-          )}
-          {showRetry && (
-            <div className='flex justify-center'>
-              <Button size='small' type='primary' onClick={() => setRetryKey((value) => value + 1)}>
-                {t('common.retry', { defaultValue: 'Retry' })}
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
+      <>
+        <OfficeCliErrorPage
+          variant={
+            actions.variant === 'server-guide'
+              ? 'server-guide'
+              : actions.variant === 'install-error'
+                ? 'install-error'
+                : 'error'
+          }
+          message={error.message}
+          code={error.code}
+          details={error.details}
+          hint={!error.code ? t(keys.installHint) : undefined}
+          showRetryInstall={actions.showRetryInstall}
+          showManualLink={actions.showManualLink}
+          showServerInstallGuide={actions.showServerInstallGuide}
+          showRetry={actions.showRetry}
+          onRetryInstall={() => void handleInlineRetryInstall()}
+          onManualInstall={openManualInstall}
+          onRetry={redetect}
+        />
+        {dialog}
+      </>
     );
   }
 
-  if (!watchUrl) return null;
+  if (!watchUrl) return dialog;
 
   // Electron: use <webview> via WebviewHost for full Electron integration.
   // Web server mode: use <iframe> since <webview> is Electron-only.
-  if (isElectronDesktop()) {
-    return <WebviewHost url={watchUrl} className='bg-1' />;
+  if (isElectron) {
+    return (
+      <>
+        <WebviewHost url={watchUrl} className='bg-1' />
+        {dialog}
+      </>
+    );
   }
   return <iframe src={watchUrl} className='w-full h-full border-0 bg-1' title={IFRAME_TITLE[docType]} />;
 };

@@ -79,15 +79,64 @@
   "office": {
     "installLinkText": "officecli-Installationsanleitung öffnen",
     "errors": {
-      "officecliNotFound": "officecli ist nicht installiert.",
-      "installFailed": "Automatische Installation von officecli fehlgeschlagen. Überprüfe Backend-Logs und versuche es erneut.",
-      "portTimeout": "Vorschau-Dienst gestartet, wurde aber nicht rechtzeitig bereit. Versuche es erneut.",
-      "startFailed": "Office-Vorschau-Dienst konnte nicht gestartet werden.",
-      "outsideSandbox": "Diese Datei befindet sich außerhalb der aktuellen Projekt-Sandbox."
+      "officecliNotFound": "officecli ist nicht installiert; Office-Dokumente können nicht angezeigt werden.",
+      "installFailed": "officecli konnte nicht installiert werden.",
+      "portTimeout": "Der Vorschaudienst wurde gestartet, war aber nicht rechtzeitig bereit. Bitte erneut versuchen.",
+      "startFailed": "Der Office-Vorschaudienst konnte nicht gestartet werden.",
+      "outsideSandbox": "Diese Datei liegt außerhalb der Sandbox des aktuellen Projekts.",
+      "verificationFailed": "Paketprüfung fehlgeschlagen; Installation abgebrochen. Die vorhandene Version wurde nicht verändert.",
+      "downloadFailed": "Das officecli-Paket konnte nicht heruntergeladen werden. Prüfen Sie die Netzwerkverbindung und versuchen Sie es erneut.",
+      "writeFailed": "Der Installationsort kann nicht beschrieben werden. Prüfen Sie Dateiberechtigungen oder Speicherplatz.",
+      "unsupportedPlatform": "Die automatische officecli-Installation wird auf dieser Plattform nicht unterstützt. Bitte manuell installieren.",
+      "consentRequired": "Für die Installation von officecli ist Ihre Zustimmung erforderlich.",
+      "updateConsentRequired": "Für die Aktualisierung von officecli ist Ihre Zustimmung erforderlich."
     },
     "serverInstall": {
       "hint": "AionUi läuft auf einem Server. Installiere die Vorschau-Komponente auf diesem Server und versuche es erneut:",
       "icuNote": "Falls es immer noch nicht startet, installiere die ICU-Bibliothek auf dem Server (Debian/Ubuntu: apt-get install -y libicu-dev)."
+    },
+    "needsInstall": {
+      "title": "officecli erforderlich",
+      "body": "Für die Vorschau von Office-Dokumenten wird die Komponente officecli benötigt. AionUi lädt keine Dateien automatisch herunter und führt keine Remote-Installationsskripte aus.",
+      "updateTitle": "Neue officecli-Version verfügbar",
+      "updateBody": "Aktuelle Version v{{current}}, neueste Version v{{target}}. Aktualisieren Sie, um weiter anzuzeigen.",
+      "install": "officecli installieren…",
+      "update": "officecli aktualisieren…",
+      "redetect": "Erneut prüfen"
+    },
+    "manualInstall": "Manuelle Installationsanleitung",
+    "consent": {
+      "title": "officecli installieren?",
+      "titleUpdate": "officecli aktualisieren?",
+      "bodyDownload": "AionUi lädt die fixierte officecli-Version herunter, prüft die SHA-256-Prüfsumme und installiert sie auf diesem Rechner. Es werden keine Remote-Installationsskripte ausgeführt.",
+      "bodyScript": "AionUi lädt das offizielle Remote-Installationsskript herunter und führt es aus. Das Skript stammt aus einer externen Quelle und liegt außerhalb der Kontrolle dieser Anwendung.",
+      "detailsTitle": "Installationsdetails",
+      "sourceLabel": "Downloadquelle",
+      "fallbackSourceLabel": "Ersatzquelle",
+      "versionLabel": "Version",
+      "versionNew": "v{{target}}",
+      "versionUpdate": "v{{current}} → v{{target}}",
+      "checksumLabel": "SHA-256-Prüfsumme",
+      "checksumHint": "Wird nach dem Download mit dem eingebauten Manifest abgeglichen; bei Abweichung wird die Installation abgebrochen und die vorhandene Version bleibt erhalten.",
+      "checksumUnavailable": "Wird vom Installationsskript geprüft (kein eingebauter Hash vorhanden).",
+      "pathLabel": "Installationsort",
+      "sizeLabel": "Downloadgröße",
+      "risksTitle": "Bitte beachten",
+      "riskWrites": "Die Installation schreibt in das oben genannte lokale Verzeichnis und kann officecli zur PATH-Variable hinzufügen.",
+      "riskScript": "Es wird ein externes Installationsskript ausgeführt; dies birgt ein Lieferkettenrisiko. Prüfen Sie, ob die Quelle vertrauenswürdig ist.",
+      "riskVerify": "Bei Prüfsummen-, Download- oder Schreibfehlern wird die vorhandene Version nicht verändert.",
+      "agree": "Zustimmen und installieren",
+      "preparing": "Installationsdetails werden abgerufen…",
+      "noPlan": "Es wurden keine Paketdetails bereitgestellt; die SHA-256-Prüfsumme wird bei der Installation dennoch geprüft.",
+      "installing": "officecli wird installiert…",
+      "installingHint": "Wird heruntergeladen und geprüft. Bitte die Anwendung nicht schließen.",
+      "installedTitle": "officecli installiert",
+      "installedBody": "v{{version}} wurde nach {{path}} installiert.",
+      "installedVersionOnly": "v{{version}} wurde installiert.",
+      "continue": "Vorschau fortsetzen",
+      "failedTitle": "Installation fehlgeschlagen",
+      "retryInstall": "Erneut versuchen",
+      "copyLabel": "{{label}} kopieren"
     }
   },
   "word": {
@@ -99,7 +148,7 @@
       "loading": "Word-Dokument wird geladen...",
       "installing": "officecli wird installiert...",
       "startFailed": "Word-Vorschau konnte nicht gestartet werden",
-      "installHint": "Erfordert officecli. Wird automatisch installiert."
+      "installHint": "officecli erforderlich."
     }
   },
   "excel": {
@@ -116,7 +165,7 @@
       "loading": "Excel-Datei wird geladen...",
       "installing": "officecli wird installiert...",
       "startFailed": "Excel-Vorschau konnte nicht gestartet werden",
-      "installHint": "Erfordert officecli. Wird automatisch installiert."
+      "installHint": "officecli erforderlich."
     }
   },
   "pdf": {
@@ -145,7 +194,7 @@
     "loading": "PPT-Vorschau wird gestartet...",
     "installing": "Vorschau-Komponente wird installiert...",
     "startFailed": "PPT-Vorschau konnte nicht gestartet werden",
-    "installHint": "Installiere OfficeCLI über die offizielle iOfficeAI/OfficeCLI releases-Seite"
+    "installHint": "officecli erforderlich."
   },
   "browser": {
     "newTab": "Neuer Tab",

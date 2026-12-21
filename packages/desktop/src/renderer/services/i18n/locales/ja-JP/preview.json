@@ -79,15 +79,64 @@
   "office": {
     "installLinkText": "officecli のインストール手順を開く",
     "errors": {
-      "officecliNotFound": "officecli がインストールされていません。",
-      "installFailed": "officecli の自動インストールに失敗しました。バックエンドログを確認して再試行してください。",
-      "portTimeout": "プレビューサービスは起動しましたが、時間内に準備完了になりませんでした。再試行してください。",
+      "officecliNotFound": "officecli がインストールされていないため、Office 文書をプレビューできません。",
+      "installFailed": "officecli のインストールに失敗しました。",
+      "portTimeout": "プレビューサービスが起動しましたが、時間内に準備できませんでした。再試行してください。",
       "startFailed": "Office プレビューサービスの起動に失敗しました。",
-      "outsideSandbox": "このファイルは現在のプロジェクトサンドボックスの外にあります。"
+      "outsideSandbox": "このファイルは現在のプロジェクトサンドボックスの外にあります。",
+      "verificationFailed": "パッケージの検証に失敗したため、インストールを中止しました。既存バージョンは変更されていません。",
+      "downloadFailed": "officecli パッケージのダウンロードに失敗しました。ネットワークを確認して再試行してください。",
+      "writeFailed": "インストール先に書き込めません。ファイル権限やディスク容量を確認してください。",
+      "unsupportedPlatform": "このプラットフォームでは officecli の自動インストールに対応していません。手動でインストールしてください。",
+      "consentRequired": "officecli をインストールするには同意が必要です。",
+      "updateConsentRequired": "officecli を更新するには同意が必要です。"
     },
     "serverInstall": {
       "hint": "AionUi はサーバー上で動作しています。プレビューコンポーネントはそのサーバーにインストールする必要があります。サーバーで次のコマンドを実行してから再試行してください：",
       "icuNote": "それでも起動しない場合は、サーバーに ICU ライブラリをインストールしてください（Debian/Ubuntu：apt-get install -y libicu-dev）。"
+    },
+    "needsInstall": {
+      "title": "officecli のインストールが必要です",
+      "body": "Office 文書をプレビューするには officecli コンポーネントが必要です。AionUi は自動的にダウンロードしたりリモートインストールスクリプトを実行したりしません。",
+      "updateTitle": "officecli の新しいバージョンがあります",
+      "updateBody": "現在 v{{current}}、最新 v{{target}}。プレビューを続けるには更新してください。",
+      "install": "officecli をインストール…",
+      "update": "officecli を更新…",
+      "redetect": "再検出"
+    },
+    "manualInstall": "手動インストールガイド",
+    "consent": {
+      "title": "officecli をインストールしますか？",
+      "titleUpdate": "officecli を更新しますか？",
+      "bodyDownload": "AionUi は固定バージョンの officecli リリースをダウンロードし、SHA-256 を検証してこのマシンにインストールします。リモートインストールスクリプトは実行しません。",
+      "bodyScript": "AionUi は公式のリモートインストールスクリプトをダウンロードして実行します。スクリプトは外部提供で、本アプリの管理外です。",
+      "detailsTitle": "インストールの詳細",
+      "sourceLabel": "ダウンロード元",
+      "fallbackSourceLabel": "予備のダウンロード元",
+      "versionLabel": "バージョン",
+      "versionNew": "v{{target}}",
+      "versionUpdate": "v{{current}} → v{{target}}",
+      "checksumLabel": "SHA-256 チェックサム",
+      "checksumHint": "ダウンロード後に内蔵マニフェストと照合し、一致しない場合はインストールを中止して既存バージョンを残します。",
+      "checksumUnavailable": "インストールスクリプト側で検証します（内蔵ハッシュは未提供）。",
+      "pathLabel": "インストール先",
+      "sizeLabel": "ダウンロードサイズ",
+      "risksTitle": "ご注意ください",
+      "riskWrites": "インストールは上記のローカルディレクトリに書き込み、officecli を PATH に追加する場合があります。",
+      "riskScript": "外部のインストールスクリプトを実行するためサプライチェーンリスクがあります。提供元を信頼できるか確認してください。",
+      "riskVerify": "チェックサム・ダウンロード・書き込みに失敗した場合、既存バージョンは変更されません。",
+      "agree": "同意してインストール",
+      "preparing": "インストール情報を取得中…",
+      "noPlan": "パッケージ情報が提供されていません。インストール時に SHA-256 は引き続き検証されます。",
+      "installing": "officecli をインストール中…",
+      "installingHint": "ダウンロードと検証中です。アプリを閉じないでください。",
+      "installedTitle": "officecli をインストールしました",
+      "installedBody": "v{{version}} を {{path}} にインストールしました。",
+      "installedVersionOnly": "v{{version}} をインストールしました。",
+      "continue": "プレビューを続ける",
+      "failedTitle": "インストールに失敗しました",
+      "retryInstall": "再試行",
+      "copyLabel": "{{label}} をコピー"
     }
   },
   "word": {
@@ -99,7 +148,7 @@
       "loading": "Word ドキュメントを読み込み中...",
       "installing": "officecli をインストール中...",
       "startFailed": "Word プレビューの起動に失敗しました",
-      "installHint": "officecli が必要です。自動的にインストールされます。"
+      "installHint": "officecli が必要です。"
     }
   },
   "excel": {
@@ -116,7 +165,7 @@
       "loading": "Excel ファイルを読み込み中...",
       "installing": "officecli をインストール中...",
       "startFailed": "Excel プレビューの起動に失敗しました",
-      "installHint": "officecli が必要です。自動的にインストールされます。"
+      "installHint": "officecli が必要です。"
     }
   },
   "pdf": {
@@ -145,7 +194,7 @@
     "loading": "PPTプレビューを起動中...",
     "installing": "プレビューコンポーネントをインストール中...",
     "startFailed": "PPTプレビューの起動に失敗しました",
-    "installHint": "公式 iOfficeAI/OfficeCLI releases ページから OfficeCLI をインストールしてください"
+    "installHint": "officecli が必要です。"
   },
   "browser": {
     "newTab": "新しいタブ",

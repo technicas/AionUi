@@ -104,53 +104,99 @@ describe('resolveOfficeWatchUrl (Electron mode)', () => {
  * officecli has to be installed on the machine running AionUi, so the error
  * panel shows a copyable server-side command instead (issue #3212 follow-up).
  */
-describe('resolveOfficeErrorActions', () => {
-  const load = async () => {
+describe('resolveOfficeErrorActions (BUG-125)', () => {
+  const loadActions = async () => {
     const mod = await import('@/renderer/pages/conversation/Preview/components/viewers/OfficeWatchViewer');
     return mod.resolveOfficeErrorActions;
   };
 
-  it('web mode shows the server install guide when officecli is missing', async () => {
-    const resolveOfficeErrorActions = await load();
-    expect(resolveOfficeErrorActions('OFFICECLI_NOT_FOUND', false)).toEqual({
-      showServerInstallGuide: true,
-      showInstallLink: false,
-      showRetry: true,
+  it('desktop missing / consent codes need an install (install button + manual + redetect)', async () => {
+    const resolve = await loadActions();
+    for (const code of ['OFFICECLI_NOT_FOUND', 'OFFICECLI_INSTALL_CONSENT_REQUIRED'] as const) {
+      expect(resolve(code, true)).toEqual({
+        variant: 'needs-install',
+        showInstallButton: true,
+        showRetryInstall: false,
+        showManualLink: true,
+        showRedetect: true,
+        showServerInstallGuide: false,
+        showRetry: false,
+      });
+    }
+  });
+
+  it('desktop update consent needs an update', async () => {
+    const resolve = await loadActions();
+    expect(resolve('OFFICECLI_UPDATE_CONSENT_REQUIRED', true)).toMatchObject({
+      variant: 'needs-update',
+      showInstallButton: true,
+      showManualLink: true,
+      showRedetect: true,
     });
   });
 
-  it('web mode shows the server install guide when auto-install failed', async () => {
-    const resolveOfficeErrorActions = await load();
-    expect(resolveOfficeErrorActions('OFFICECLI_INSTALL_FAILED', false)).toEqual({
-      showServerInstallGuide: true,
-      showInstallLink: false,
-      showRetry: true,
+  it('desktop install failures offer retry install + manual link', async () => {
+    const resolve = await loadActions();
+    for (const code of [
+      'OFFICECLI_INSTALL_FAILED',
+      'OFFICECLI_INSTALL_VERIFICATION_FAILED',
+      'OFFICECLI_DOWNLOAD_FAILED',
+      'OFFICECLI_WRITE_FAILED',
+    ] as const) {
+      expect(resolve(code, true)).toMatchObject({
+        variant: 'install-error',
+        showRetryInstall: true,
+        showManualLink: true,
+        showServerInstallGuide: false,
+      });
+    }
+    expect(resolve('OFFICECLI_UNSUPPORTED_PLATFORM', true)).toMatchObject({
+      variant: 'install-error',
+      showRetryInstall: false,
+      showManualLink: true,
     });
   });
 
-  it('electron mode keeps the local install link and never shows the server guide', async () => {
-    const resolveOfficeErrorActions = await load();
-    expect(resolveOfficeErrorActions('OFFICECLI_NOT_FOUND', true)).toEqual({
-      showServerInstallGuide: false,
-      showInstallLink: true,
-      showRetry: true,
-    });
+  it('web mode maps missing / consent / install-failure codes to the server guide only', async () => {
+    const resolve = await loadActions();
+    for (const code of [
+      'OFFICECLI_NOT_FOUND',
+      'OFFICECLI_INSTALL_CONSENT_REQUIRED',
+      'OFFICECLI_UPDATE_CONSENT_REQUIRED',
+      'OFFICECLI_INSTALL_FAILED',
+      'OFFICECLI_INSTALL_VERIFICATION_FAILED',
+      'OFFICECLI_DOWNLOAD_FAILED',
+      'OFFICECLI_WRITE_FAILED',
+      'OFFICECLI_UNSUPPORTED_PLATFORM',
+    ] as const) {
+      expect(resolve(code, false)).toEqual({
+        variant: 'server-guide',
+        showInstallButton: false,
+        showRetryInstall: false,
+        showManualLink: false,
+        showRedetect: false,
+        showServerInstallGuide: true,
+        showRetry: true,
+      });
+    }
   });
 
   it('timeout errors only offer retry', async () => {
-    const resolveOfficeErrorActions = await load();
-    expect(resolveOfficeErrorActions('OFFICECLI_PORT_TIMEOUT', false)).toEqual({
+    const resolve = await loadActions();
+    expect(resolve('OFFICECLI_PORT_TIMEOUT', false)).toMatchObject({
+      variant: 'error',
       showServerInstallGuide: false,
-      showInstallLink: false,
       showRetry: true,
     });
   });
 
   it('non-recoverable errors offer no actions', async () => {
-    const resolveOfficeErrorActions = await load();
-    expect(resolveOfficeErrorActions('PATH_OUTSIDE_SANDBOX', false)).toEqual({
+    const resolve = await loadActions();
+    expect(resolve('PATH_OUTSIDE_SANDBOX', false)).toMatchObject({
+      variant: 'error',
       showServerInstallGuide: false,
-      showInstallLink: false,
+      showRetryInstall: false,
+      showManualLink: false,
       showRetry: false,
     });
   });

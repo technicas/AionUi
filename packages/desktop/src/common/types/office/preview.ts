@@ -29,3 +29,40 @@ export type PreviewContentType =
 export interface RemoteImageFetchRequest {
   url: string;
 }
+
+/**
+ * BUG-125: built-in officecli install manifest entry exposed to the client for
+ * consent. Version / URLs / SHA-256 come from AionCore's pinned manifest; the
+ * client never supplies them.
+ */
+export type OfficecliInstallPlan = {
+  /** `missing` or `update`. */
+  reason: string;
+  /** Delivery mode; AionCore always uses `download_asset` now. */
+  mode?: string;
+  current_version?: string;
+  target_version: string;
+  source_url: string;
+  fallback_url?: string;
+  sha256: string;
+  size_bytes?: number;
+  install_path?: string;
+  release_notes_url?: string;
+};
+
+/** Response payload of `POST /api/office/officecli/install`. */
+export type OfficecliInstallResult = {
+  ok: boolean;
+  error?: string;
+  error_details?: string;
+  installed_version?: string;
+  install_path?: string;
+};
+
+/** `POST /api/{word|excel|ppt}-preview/start` response (BUG-125 additive fields). */
+export type OfficePreviewStartResult = {
+  url: string;
+  error?: string;
+  install_plan?: OfficecliInstallPlan;
+  error_details?: string;
+};

@@ -79,15 +79,64 @@
   "office": {
     "installLinkText": "officecli 설치 안내 열기",
     "errors": {
-      "officecliNotFound": "officecli가 설치되어 있지 않습니다.",
-      "installFailed": "officecli 자동 설치에 실패했습니다. 백엔드 로그를 확인한 뒤 다시 시도하세요.",
+      "officecliNotFound": "officecli가 설치되지 않아 Office 문서를 미리 볼 수 없습니다.",
+      "installFailed": "officecli 설치에 실패했습니다.",
       "portTimeout": "미리보기 서비스가 시작되었지만 제시간에 준비되지 않았습니다. 다시 시도하세요.",
       "startFailed": "Office 미리보기 서비스 시작에 실패했습니다.",
-      "outsideSandbox": "이 파일은 현재 프로젝트 샌드박스 범위 밖에 있습니다."
+      "outsideSandbox": "이 파일은 현재 프로젝트 샌드박스 밖에 있습니다.",
+      "verificationFailed": "패키지 검증에 실패하여 설치를 중단했습니다. 기존 버전은 수정되지 않았습니다.",
+      "downloadFailed": "officecli 패키지 다운로드에 실패했습니다. 네트워크를 확인하고 다시 시도하세요.",
+      "writeFailed": "설치 위치에 쓸 수 없습니다. 파일 권한 또는 디스크 공간을 확인하세요.",
+      "unsupportedPlatform": "이 플랫폼은 officecli 자동 설치를 지원하지 않습니다. 수동으로 설치하세요.",
+      "consentRequired": "officecli를 설치하려면 동의가 필요합니다.",
+      "updateConsentRequired": "officecli를 업데이트하려면 동의가 필요합니다."
     },
     "serverInstall": {
       "hint": "AionUi가 서버에서 실행 중입니다. 미리보기 구성 요소는 해당 서버에 설치해야 합니다. 서버에서 다음 명령을 실행한 후 다시 시도하세요:",
       "icuNote": "설치 후에도 시작되지 않으면 서버에 ICU 라이브러리를 설치하세요(Debian/Ubuntu: apt-get install -y libicu-dev)."
+    },
+    "needsInstall": {
+      "title": "officecli 설치 필요",
+      "body": "Office 문서를 미리 보려면 officecli 구성 요소가 필요합니다. AionUi는 자동으로 다운로드하거나 원격 설치 스크립트를 실행하지 않습니다.",
+      "updateTitle": "새 officecli 버전이 있습니다",
+      "updateBody": "현재 v{{current}}, 최신 v{{target}}. 계속 미리 보려면 업데이트하세요.",
+      "install": "officecli 설치…",
+      "update": "officecli 업데이트…",
+      "redetect": "다시 감지"
+    },
+    "manualInstall": "수동 설치 안내",
+    "consent": {
+      "title": "officecli를 설치할까요?",
+      "titleUpdate": "officecli를 업데이트할까요?",
+      "bodyDownload": "AionUi는 고정 버전의 officecli 패키지를 다운로드하고 SHA-256을 검증한 뒤 이 컴퓨터에 설치합니다. 원격 설치 스크립트는 실행하지 않습니다.",
+      "bodyScript": "AionUi는 공식 원격 설치 스크립트를 다운로드해 실행합니다. 스크립트는 외부에서 제공되며 이 애플리케이션의 통제를 벗어납니다.",
+      "detailsTitle": "설치 상세 정보",
+      "sourceLabel": "다운로드 출처",
+      "fallbackSourceLabel": "대체 출처",
+      "versionLabel": "버전",
+      "versionNew": "v{{target}}",
+      "versionUpdate": "v{{current}} → v{{target}}",
+      "checksumLabel": "SHA-256 체크섬",
+      "checksumHint": "다운로드 후 내장 매니페스트와 비교하며, 일치하지 않으면 설치를 중단하고 기존 버전을 유지합니다.",
+      "checksumUnavailable": "설치 스크립트가 자체 검증합니다(내장 해시 없음).",
+      "pathLabel": "설치 위치",
+      "sizeLabel": "다운로드 크기",
+      "risksTitle": "참고",
+      "riskWrites": "설치는 위 로컬 디렉터리에 쓰며 officecli를 PATH에 추가할 수 있습니다.",
+      "riskScript": "외부 설치 스크립트가 실행되어 공급망 위험이 있습니다. 출처를 신뢰할 수 있는지 확인하세요.",
+      "riskVerify": "체크섬, 다운로드 또는 쓰기 실패 시 기존 버전은 변경되지 않습니다.",
+      "agree": "동의하고 설치",
+      "preparing": "설치 정보를 가져오는 중…",
+      "noPlan": "패키지 정보가 제공되지 않았습니다. 설치 시 SHA-256은 계속 검증됩니다.",
+      "installing": "officecli 설치 중…",
+      "installingHint": "다운로드 및 검증 중입니다. 앱을 닫지 마세요.",
+      "installedTitle": "officecli 설치 완료",
+      "installedBody": "v{{version}}이(가) {{path}}에 설치되었습니다.",
+      "installedVersionOnly": "v{{version}}이(가) 설치되었습니다.",
+      "continue": "미리보기 계속",
+      "failedTitle": "설치 실패",
+      "retryInstall": "다시 시도",
+      "copyLabel": "{{label}} 복사"
     }
   },
   "word": {
@@ -99,7 +148,7 @@
       "loading": "Word 문서 로딩 중...",
       "installing": "officecli 설치 중...",
       "startFailed": "Word 미리보기 시작 실패",
-      "installHint": "officecli가 필요합니다. 자동으로 설치됩니다."
+      "installHint": "officecli가 필요합니다."
     }
   },
   "excel": {
@@ -116,7 +165,7 @@
       "loading": "Excel 파일 로딩 중...",
       "installing": "officecli 설치 중...",
       "startFailed": "Excel 미리보기 시작 실패",
-      "installHint": "officecli가 필요합니다. 자동으로 설치됩니다."
+      "installHint": "officecli가 필요합니다."
     }
   },
   "pdf": {
@@ -145,7 +194,7 @@
     "loading": "PPT 미리보기 시작 중...",
     "installing": "미리보기 구성 요소 설치 중...",
     "startFailed": "PPT 미리보기 시작 실패",
-    "installHint": "공식 iOfficeAI/OfficeCLI releases 페이지에서 OfficeCLI를 설치하세요"
+    "installHint": "officecli가 필요합니다."
   },
   "browser": {
     "newTab": "새 탭",

@@ -79,15 +79,64 @@
   "office": {
     "installLinkText": "باز کردن راهنمای نصب officecli",
     "errors": {
-      "officecliNotFound": "officecli نصب نشده است.",
-      "installFailed": "نصب خودکار officecli ناموفق بود. لاگ‌های بک‌اند را بررسی کنید و دوباره تلاش کنید.",
-      "portTimeout": "سرویس پیش‌نمایش شروع شد اما به‌موقع آماده نشد. دوباره تلاش کنید.",
-      "startFailed": "شروع سرویس پیش‌نمایش Office ناموفق بود.",
-      "outsideSandbox": "این فایل خارج از سندباکس پروژه فعلی است."
+      "officecliNotFound": "officecli نصب نشده است؛ پیش‌نمایش اسناد Office ممکن نیست.",
+      "installFailed": "نصب officecli ناموفق بود.",
+      "portTimeout": "سرویس پیش‌نمایش راه‌اندازی شد اما به‌موقع آماده نشد. دوباره تلاش کنید.",
+      "startFailed": "راه‌اندازی سرویس پیش‌نمایش Office ناموفق بود.",
+      "outsideSandbox": "این فایل خارج از سندباکس پروژه فعلی است.",
+      "verificationFailed": "بررسی بسته ناموفق بود؛ نصب قطع شد. نسخه موجود تغییر نکرد.",
+      "downloadFailed": "دانلود بسته officecli ناموفق بود. شبکه را بررسی کرده و دوباره تلاش کنید.",
+      "writeFailed": "نوشتن در محل نصب ممکن نیست. مجوزهای فایل یا فضای دیسک را بررسی کنید.",
+      "unsupportedPlatform": "نصب خودکار officecli در این پلتفرم پشتیبانی نمی‌شود. لطفاً دستی نصب کنید.",
+      "consentRequired": "برای نصب officecli به رضایت شما نیاز است.",
+      "updateConsentRequired": "برای به‌روزرسانی officecli به رضایت شما نیاز است."
     },
     "serverInstall": {
       "hint": "AionUi روی سرور اجرا می‌شود. مؤلفه پیش‌نمایش را روی همان سرور نصب کنید، سپس دوباره تلاش کنید:",
       "icuNote": "اگر همچنان شروع نشد، کتابخانه ICU را روی سرور نصب کنید (Debian/Ubuntu: apt-get install -y libicu-dev)."
+    },
+    "needsInstall": {
+      "title": "officecli لازم است",
+      "body": "برای پیش‌نمایش اسناد Office به مؤلفه officecli نیاز است. AionUi به‌طور خودکار دانلود نمی‌کند یا اسکریپت نصب راه دور اجرا نمی‌کند.",
+      "updateTitle": "نسخه جدید officecli موجود است",
+      "updateBody": "نسخه فعلی v{{current}}، آخرین نسخه v{{target}}. برای ادامه پیش‌نمایش به‌روزرسانی کنید.",
+      "install": "نصب officecli…",
+      "update": "به‌روزرسانی officecli…",
+      "redetect": "بررسی مجدد"
+    },
+    "manualInstall": "راهنمای نصب دستی",
+    "consent": {
+      "title": "officecli نصب شود؟",
+      "titleUpdate": "officecli به‌روزرسانی شود؟",
+      "bodyDownload": "AionUi نسخه ثابت officecli را دانلود می‌کند، SHA-256 آن را بررسی می‌کند و روی این دستگاه نصب می‌کند. هیچ اسکریپت نصب راه دوری اجرا نمی‌شود.",
+      "bodyScript": "AionUi اسکریپت رسمی نصب راه دور را دانلود و اجرا می‌کند. این اسکریپت از منبع خارجی است و خارج از کنترل این برنامه قرار دارد.",
+      "detailsTitle": "جزئیات نصب",
+      "sourceLabel": "منبع دانلود",
+      "fallbackSourceLabel": "منبع جایگزین",
+      "versionLabel": "نسخه",
+      "versionNew": "v{{target}}",
+      "versionUpdate": "v{{current}} → v{{target}}",
+      "checksumLabel": "چک‌سام SHA-256",
+      "checksumHint": "پس از دانلود با فهرست داخلی مقایسه می‌شود؛ در صورت عدم تطابق، نصب قطع می‌شود و نسخه موجود حفظ می‌گردد.",
+      "checksumUnavailable": "توسط اسکریپت نصب بررسی می‌شود (هش داخلی ارائه نشده است).",
+      "pathLabel": "محل نصب",
+      "sizeLabel": "حجم دانلود",
+      "risksTitle": "توجه کنید",
+      "riskWrites": "نصب در پوشه محلی فوق می‌نویسد و ممکن است officecli را به PATH اضافه کند.",
+      "riskScript": "یک اسکریپت نصب خارجی اجرا می‌شود که ریسک زنجیره تأمین دارد؛ از معتبر بودن منبع مطمئن شوید.",
+      "riskVerify": "در صورت خطای بررسی، دانلود یا نوشتن، نسخه موجود تغییر نمی‌کند.",
+      "agree": "پذیرفتن و نصب",
+      "preparing": "در حال دریافت جزئیات نصب…",
+      "noPlan": "جزئیات بسته ارائه نشده است؛ در حین نصب همچنان SHA-256 بررسی می‌شود.",
+      "installing": "در حال نصب officecli…",
+      "installingHint": "در حال دانلود و بررسی است. برنامه را نبندید.",
+      "installedTitle": "officecli نصب شد",
+      "installedBody": "v{{version}} در {{path}} نصب شد.",
+      "installedVersionOnly": "v{{version}} نصب شد.",
+      "continue": "ادامه پیش‌نمایش",
+      "failedTitle": "نصب ناموفق",
+      "retryInstall": "تلاش مجدد",
+      "copyLabel": "کپی {{label}}"
     }
   },
   "word": {
@@ -99,7 +148,7 @@
       "loading": "در حال بارگذاری سند Word...",
       "installing": "در حال نصب officecli...",
       "startFailed": "شروع پیش‌نمایش Word ناموفق بود",
-      "installHint": "نیاز به officecli دارد. به‌صورت خودکار نصب خواهد شد."
+      "installHint": "officecli لازم است."
     }
   },
   "excel": {
@@ -116,7 +165,7 @@
       "loading": "در حال بارگذاری فایل Excel...",
       "installing": "در حال نصب officecli...",
       "startFailed": "شروع پیش‌نمایش Excel ناموفق بود",
-      "installHint": "نیاز به officecli دارد. به‌صورت خودکار نصب خواهد شد."
+      "installHint": "officecli لازم است."
     }
   },
   "pdf": {
@@ -145,7 +194,7 @@
     "loading": "در حال شروع پیش‌نمایش PPT...",
     "installing": "در حال نصب مؤلفه پیش‌نمایش...",
     "startFailed": "شروع پیش‌نمایش PPT ناموفق بود",
-    "installHint": "OfficeCLI را از صفحه انتشارات رسمی iOfficeAI/OfficeCli نصب کنید"
+    "installHint": "officecli لازم است."
   },
   "browser": {
     "newTab": "زبانه جدید",

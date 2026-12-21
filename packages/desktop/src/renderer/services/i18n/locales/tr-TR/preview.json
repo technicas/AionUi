@@ -79,15 +79,64 @@
   "office": {
     "installLinkText": "officecli kurulum kılavuzunu aç",
     "errors": {
-      "officecliNotFound": "officecli yüklü değil.",
-      "installFailed": "officecli otomatik olarak yüklenemedi. Arka uç günlüklerini kontrol edip yeniden deneyin.",
-      "portTimeout": "Önizleme servisi başladı ancak zamanında hazır olmadı. Yeniden deneyin.",
-      "startFailed": "Office önizleme servisi başlatılamadı.",
-      "outsideSandbox": "Bu dosya geçerli çalışma alanı sandbox'ının dışında."
+      "officecliNotFound": "officecli yüklü değil; Office belgeleri önizlenemiyor.",
+      "installFailed": "officecli yüklenemedi.",
+      "portTimeout": "Önizleme hizmeti başladı ancak zamanında hazır olmadı. Yeniden deneyin.",
+      "startFailed": "Office önizleme hizmeti başlatılamadı.",
+      "outsideSandbox": "Bu dosya mevcut proje korumalı alanının dışında.",
+      "verificationFailed": "Paket doğrulaması başarısız; kurulum iptal edildi. Mevcut sürüm değiştirilmedi.",
+      "downloadFailed": "officecli paketi indirilemedi. Ağınızı kontrol edip yeniden deneyin.",
+      "writeFailed": "Kurulum konumuna yazılamıyor. Dosya izinlerini veya disk alanını kontrol edin.",
+      "unsupportedPlatform": "Bu platformda otomatik officecli kurulumu desteklenmiyor. Lütfen el ile kurun.",
+      "consentRequired": "officecli yüklemek için onayınız gerekli.",
+      "updateConsentRequired": "officecli güncellemek için onayınız gerekli."
     },
     "serverInstall": {
       "hint": "AionUi bir sunucuda çalışıyor. Önizleme bileşeni o sunucuya kurulmalıdır. Aşağıdaki komutu sunucuda çalıştırıp yeniden deneyin:",
       "icuNote": "Yine de başlamazsa sunucuya ICU kitaplığını kurun (Debian/Ubuntu: apt-get install -y libicu-dev)."
+    },
+    "needsInstall": {
+      "title": "officecli gerekli",
+      "body": "Office belgelerini önizlemek için officecli bileşeni gerekir. AionUi otomatik olarak indirmez veya uzak kurulum betiği çalıştırmaz.",
+      "updateTitle": "Yeni bir officecli sürümü var",
+      "updateBody": "Geçerli sürüm v{{current}}, en son v{{target}}. Önizlemeye devam etmek için güncelleyin.",
+      "install": "officecli yükle…",
+      "update": "officecli güncelle…",
+      "redetect": "Yeniden denetle"
+    },
+    "manualInstall": "El ile kurulum kılavuzu",
+    "consent": {
+      "title": "officecli yüklensin mi?",
+      "titleUpdate": "officecli güncellensin mi?",
+      "bodyDownload": "AionUi sabit sürümlü officecli paketini indirir, SHA-256 özetini doğrular ve bu makineye kurar. Uzak kurulum betiği çalıştırılmaz.",
+      "bodyScript": "AionUi resmi uzak kurulum betiğini indirip çalıştırır. Betik harici bir kaynaktan gelir ve bu uygulamanın denetimi dışındadır.",
+      "detailsTitle": "Kurulum ayrıntıları",
+      "sourceLabel": "İndirme kaynağı",
+      "fallbackSourceLabel": "Yedek kaynak",
+      "versionLabel": "Sürüm",
+      "versionNew": "v{{target}}",
+      "versionUpdate": "v{{current}} → v{{target}}",
+      "checksumLabel": "SHA-256 özeti",
+      "checksumHint": "İndirdikten sonra yerleşik listeyle karşılaştırılır; uyuşmazsa kurulum iptal edilir ve mevcut sürüm korunur.",
+      "checksumUnavailable": "Kurulum betiği tarafından doğrulanır (yerleşik özet yok).",
+      "pathLabel": "Kurulum konumu",
+      "sizeLabel": "İndirme boyutu",
+      "risksTitle": "Lütfen dikkat",
+      "riskWrites": "Kurulum yukarıdaki yerel dizine yazar ve officecli'yi PATH'e ekleyebilir.",
+      "riskScript": "Harici bir kurulum betiği çalıştırılacaktır; tedarik zinciri riski taşır, kaynağa güvendiğinizden emin olun.",
+      "riskVerify": "Özet, indirme veya yazma başarısız olursa mevcut sürüm değiştirilmez.",
+      "agree": "Kabul et ve yükle",
+      "preparing": "Kurulum bilgileri alınıyor…",
+      "noPlan": "Paket ayrıntıları sağlanmadı; kurulum sırasında SHA-256 yine doğrulanacaktır.",
+      "installing": "officecli yükleniyor…",
+      "installingHint": "İndiriliyor ve doğrulanıyor. Uygulamayı kapatmayın.",
+      "installedTitle": "officecli yüklendi",
+      "installedBody": "v{{version}} şu konuma yüklendi: {{path}}.",
+      "installedVersionOnly": "v{{version}} yüklendi.",
+      "continue": "Önizlemeye devam et",
+      "failedTitle": "Kurulum başarısız",
+      "retryInstall": "Yeniden dene",
+      "copyLabel": "{{label}} kopyala"
     }
   },
   "word": {
@@ -99,7 +148,7 @@
       "loading": "Word belgesi yükleniyor...",
       "installing": "officecli yükleniyor...",
       "startFailed": "Word önizlemesi başlatılamadı",
-      "installHint": "officecli gereklidir. Otomatik olarak yüklenecektir."
+      "installHint": "officecli gerekli."
     }
   },
   "excel": {
@@ -116,7 +165,7 @@
       "loading": "Excel dosyası yükleniyor...",
       "installing": "officecli yükleniyor...",
       "startFailed": "Excel önizlemesi başlatılamadı",
-      "installHint": "officecli gereklidir. Otomatik olarak yüklenecektir."
+      "installHint": "officecli gerekli."
     }
   },
   "pdf": {
@@ -145,7 +194,7 @@
     "loading": "PPT önizlemesi başlatılıyor...",
     "installing": "Önizleme bileşeni yükleniyor...",
     "startFailed": "PPT önizlemesi başlatılamadı",
-    "installHint": "OfficeCLI'yi resmi iOfficeAI/OfficeCLI releases sayfasından yükleyin"
+    "installHint": "officecli gerekli."
   },
   "browser": {
     "newTab": "Yeni sekme",
