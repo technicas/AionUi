@@ -71,7 +71,35 @@
 | 2.2.2-fork.61 | 2026-12-21 | dd983d9f1   | `1f41ae37`    | AionUi `52870c64c..dd983d9f1`（5 提交：代码/行为 1（`5fda21b5f` P5-965 REQ-045 阶段 C 前端）+ docs/台账 3（`0d0857382` REQ-046 阶段 A 计划与 MT-159、`d64d6e296` REQ-045 设计摘要、`8a9bccd17` REQ-045 阶段 A 回填）+ 版本号/占位提交 1）；AionCore `9c9cc320..1f41ae37`（2 提交：`ce08f0b6` 升级 aionrs v0.2.22 + `1f41ae37` REQ-045/REQ-046 阶段 B 接线，16 文件 +902/−45）；aionrs 升至 v0.2.22（`80f49c2`，含 `5d5cc11` AskUserQuestion 与 `e918e63` Memory 工具）                                                                                                                                                                                                                                                                                                                                                                                                                                | `2a51cf5e62dcb4a34b021b2eaf5a0e6e26660a226829f3401e8620c21fb45b00`（正式包，本地构建） |
 | 2.2.2-fork.62 | 2026-12-21 | 30901405c   | `e9a5d2b9`    | AionUi `8fed811f5..30901405c`（9 提交：代码/依赖 3（`7996f30c6` P5-973 REQ-042 批 4a SDK/协议 5 包 + zod4、`813748237` P5-973 REQ-042 批 4b electron 45.8.2/electron-builder 26.18.0/vite 8.4.4/typescript 7.1.2 等构建链 10 包 + TS7 适配、`40060d145` P5-980 REQ-048 阶段 C Plan 审批卡）+ docs/台账 5（`2b1518704` 恢复 REQ-049/050 状态行、`e0a7077eb` REQ-047/048 设计摘要、`52b035463` REQ-049/050/051 设计摘要、`facc16362` REQ-042 批 4a/4b 回写、`a91151e6b` REQ-047~051 阶段 A/B/C 落地与 REQ-042 口径 + MT-161~165）+ 版本号/占位提交 1）；AionCore `1f41ae37..e9a5d2b9`（6 提交：`fcb608c3` 升级 aionrs v0.2.23 + `bbaa1916` REQ-048 阶段 B + `4bd21138` REQ-049 阶段 B + `a843ae08` REQ-050 阶段 B + `d2d818d9` REQ-047 阶段 B 复核 + `e9a5d2b9` REQ-051 阶段 B 复核；31 文件 +1915/−53）；aionrs 升至 v0.2.23（`6b28450`，含 `86ccc51`/`4256dba`/`17e6f5e`/`08de2ec`/`b973c78` 阶段 A） | `28748b770af1ac1bb9e44e847f7222c3d5a982856016cc21f3e8909ada841e58`（正式包，本地构建） |
 
+| 2.2.2-fork.63 | 2026-12-21 | <待 p1010 回填版本提交> | `1d1f5138` | AionUi `3f142ffdf..<待 p1010 回填版本提交>`（21 提交：代码/行为 1（`e30e48091` P5-1007 REQ-052 阶段 A 内置 CUA MCP wrapper/种子/设置开关/默认挂载/13 locale）+ docs/台账 19（P5-985~1009：MT-158~165 真机局部回写、BUG-174 登记与回写 + `bugs/BUG-174.md`、BUG-175/176 登记与回写、REQ-052 登记/设计/回写 + MT-166）+ 版本号/占位提交 1）；AionCore `e9a5d2b9..1d1f5138`（3 提交：`6ca5ff58` BUG-174 广播 confirmation.remove + `0da01b94` BUG-176 out-of-turn card refresh + `1d1f5138` REQ-052 阶段 A 渠道拒绝/去 always；10 文件 +679/−51）；aionrs 保持 v0.2.23（`6b28450`，Cargo.toml/Cargo.lock 未改；本地 `a821a4d` BUG-175 未打 tag、不进本包） | <待 p1010 回填>（正式包，本地构建） |
+
 ## 2026-12-21
+
+### 待构建（占位待 p1010 回填）正式包 2.2.2-fork.63（REQ-052 内置 CUA 阶段 A + BUG-174/176 修复；aionrs 仍 v0.2.23，不含 BUG-175）
+
+- 基线：AionUi 占位 `<待 p1010 回填>`（版本提交与构建时 HEAD `<待 p1010 回填>`；代码基线 `7a2a2a32b`，基线 `3f142ffdf` 为 fork.62 回填提交；本地提交未 push）+ AionCore `1d1f5138`（本地 HEAD `1d1f5138ff752f0af1ad87cdc0b66a09fbe710eb`，未 push；构建时工作区干净，冻结只读；本版重编 AionCore bundle）+ aionrs 保持 `v0.2.23`（`6b28450`，含 `86ccc51`/`4256dba`/`17e6f5e`/`08de2ec`/`b973c78`；`Cargo.toml`/`Cargo.lock` 未改）
+- 内容（AionUi `3f142ffdf..<待 p1010 回填>`，20 提交 = 代码/行为 1（`e30e48091` P5-1007 REQ-052 阶段 A）+ docs/台账 19（P5-985~1009）+ 版本号/占位提交 1）：
+  - `e30e48091`（36 文件 +1756/−24）：`feat(cua): add built-in CUA MCP wrapper, seeding, settings switch and default mount`（`cuaEntry.ts`/`cua/launch.ts`/`cua/detect.ts`、`scripts/build-mcp-servers.js` 增 `out/main/builtin-mcp-cua.js`、`aionui-cua` DB 行种子 `tools.cuaSeeded`/`tools.cuaEnabled`、`ToolsModalContent` CUA 卡片、`common/config/cuaDefaultMount.ts` + `GuidPage.tsx`、13 locale 10 键 + 单测）
+  - docs/台账 19：`9ef3808e8`…`7a2a2a32b`（P5-985~1009：MT-158~165 真机局部回写、BUG-174 登记/回写与 `bugs/BUG-174.md`、BUG-175/176 登记与回写、REQ-048 状态清理、REQ-052 登记/设计摘要/回写 + MT-166）
+  - `<待 p1010 回填>` 版本号/占位提交：根 `package.json` → `2.2.2-fork.63`、CHANGELOG 版本映射占位行与待构建条目、VERSIONING fork.63 占位行、ISSUES REQ-052 与 BUG-174/176 包含口径、BUG-175 不进本包备注、MT-166 验证版本口径、FEATURES 新增 REQ-052 行 + `features/builtin-cua.md`、BUGFIXES 新增 BUG-174/175/176 行、旧版发布口径措辞清理至残留 0
+- 内容（AionCore `e9a5d2b9..1d1f5138`，3 提交，10 文件 +679/−51）：
+  - `6ca5ff58` P5-999 BUG-174：`fix(conversation): 广播 confirmation.remove 清除停止后的问答/计划审批卡（BUG-174）`（`aionui-conversation/src/stream_relay.rs`，1 文件 +103）
+  - `0da01b94` P5-1003 BUG-176：`fix(conversation): consume out-of-turn card refreshes for aionrs sub-agents（BUG-176）`（4 文件 +241/−5）
+  - `1d1f5138` P5-1008 REQ-052 阶段 A：`feat(cua): gate built-in CUA MCP for channels and drop always-allow on its confirmations (REQ-052 phase A)`（6 文件 +335/−46；`aionui-common/src/constants.rs` CUA 工具名/渠道判定、`manager/aionrs/embedded_tool_policy.rs` 渠道 deny 三工具、`aionui-conversation/src/{service.rs,session_context.rs,runtime_state.rs,turn_orchestrator.rs,background_stream.rs}` 渠道快照剔除 `aionui-cua`、`capability/backend_protocol_sink.rs` CUA 确认去 `proceed_always`）
+- **REQ-052 随本包包含（保持 partial）**：AionUi `e30e48091`（阶段 A 前端 wrapper/种子/开关/默认挂载/13 locale）+ AionCore `1d1f5138`（阶段 A 渠道拒绝 + CUA 确认去 always）；aionrs 仍 `v0.2.23`（无改动）；`2.2.2-fork.63` 起包含，`2.2.2-fork.62` 及更早不含；已知限制：不随包 dsh（依赖本机 dsh ≥ `0.3.0-rc.2`）、开关默认关、阶段 A `DSH_CUA_CONSENT=allow` + 逐次确认无 always、YOLO 无确认卡、硬杀 wrapper 孙进程清理依赖阶段 B containment、多会话共享桌面无互斥、团队会话不默认挂载、老会话快照不变、macOS 14+ 未验证；待真机 MT-166；阶段 B 待做（elicitation 桥/YOLO 强制审批/进程硬杀 containment 等）
+- **BUG-174 随本包包含（fixed，待真机验证）**：AionCore `6ca5ff58`（`stream_relay.rs` 在 `AskResolved`/`PlanApprovalResolved` 广播 `confirmation.remove`）；AionUi 前端已有 `confirmation.remove` 监听无需改动；`2.2.2-fork.63` 起包含，`2.2.2-fork.62` 及更早仍含 BUG-174；待真机复验（MT-160 步骤 7 / MT-162 步骤 6）
+- **BUG-176 随本包包含（fixed，待真机验证）**：AionCore `0da01b94`（`consume out-of-turn card refreshes for aionrs sub-agents`）；`2.2.2-fork.63` 起包含，`2.2.2-fork.62` 及更早仍含 BUG-176；待真机复验（MT-163 步骤 1）
+- **BUG-175 不在本包内**：aionrs 本地 `a821a4d`（`fix(subagent): interrupt in-flight tool runs when closing or cancelling sub-agents`）未打 tag；AionCore 仍锁 aionrs `v0.2.23`（`Cargo.toml`/`Cargo.lock` 未改）；`2.2.2-fork.63` 及更早仍含 BUG-175；待后续里程碑发 aionrs 新 tag 并升级 AionCore 依赖后进包
+- aionrs 随包口径：保持 `v0.2.23`（`6b28450`，未改）
+- 版本：根 `package.json` → `2.2.2-fork.63`（提交 `<待 p1010 回填>`）
+- 变更文件：`<待 p1010 回填核对>`（AionUi `3f142ffdf..<待 p1010 回填版本提交>`；AionCore `e9a5d2b9..1d1f5138` 10 文件 +679/−51）
+- AionCore bundle：本版基于本地 HEAD `1d1f5138`（未 push）重编到 `D:\AionUi\.build\aioncore-bundle-p1010\`（保留 `aioncore-bundle-p983`/`p969` 等回滚点；变更集 10 文件仅 Rust source，无 assets/Cargo 变更）：`<待 p1010 回填>`
+- 安装包：`<待 p1010 回填>`（路径/版本/大小）
+- sha256：`<待 p1010 回填>`
+- 迁移：<待 p1010 回填核对>
+- 包内验证：`<待 p1010 回填>`
+- 构建说明：`<待 p1010 回填>`（预注：本地源码构建 AionUi `7a2a2a32b` / AionCore `1d1f5138` 未 push；不推送；`pack-out-p1010-fork63`，旧 `pack-out-p1010` 为 fork.17 历史产物保留不动；`AIONUI_HUB_SKIP=1` 沿用既有 hub）
+- 未推送计数（占版本时实测）：`<待 p1010 回填>`
 
 ### 10:07 正式包 2.2.2-fork.62（REQ-047~051 + REQ-042 批 4a/4b + aionrs v0.2.23）
 
