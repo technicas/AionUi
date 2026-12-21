@@ -12,6 +12,7 @@ vi.mock('../src/static-server.js', () => ({
   checkBackendAuthCapability: vi.fn(),
   AIONCORE_PHASE1_REQUIRED_MESSAGE:
     'AionCore is missing Phase 1 auth security capabilities; use the AionCore bundled with this AionUi release',
+  AUTH_PROBE_TIMEOUT_MS: 5000,
 }));
 
 import { startBackend } from '../src/backend-launcher.js';
@@ -32,6 +33,7 @@ describe('startWebHost ownBackend auth options', () => {
     vi.mocked(checkBackendAuthCapability).mockResolvedValue('ok');
     vi.mocked(startStaticServer).mockResolvedValue({
       port: 33000,
+      host: '127.0.0.1',
       url: 'http://127.0.0.1:33000',
       localUrl: 'http://127.0.0.1:33000',
       stop: vi.fn().mockResolvedValue(undefined),

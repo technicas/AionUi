@@ -55,6 +55,8 @@ export type WebHostOptions = {
  */
 export type WebHostHandle = {
   port: number;
+  /** Actual bound listen address of the static server (`127.0.0.1` or `0.0.0.0`). */
+  host: string;
   backendPort: number;
   url: string;
   localUrl: string;

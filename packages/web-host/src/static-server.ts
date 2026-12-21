@@ -25,6 +25,8 @@ export type StaticServerOptions = {
 
 export type StaticServerHandle = {
   port: number;
+  /** Actual bound listen address (`127.0.0.1` for loopback, `0.0.0.0` for remote). */
+  host: string;
   url: string;
   localUrl: string;
   networkUrl?: string;
@@ -34,6 +36,9 @@ export type StaticServerHandle = {
 
 const DEFAULT_PORT = 25808;
 const CONNECTION_DRAIN_TIMEOUT_MS = 1000;
+
+/** Default timeout for the loopback auth capability probe (ms). */
+export const AUTH_PROBE_TIMEOUT_MS = 5000;
 
 export const REMOTE_WEBUI_REQUIRES_AUTH_MESSAGE =
   'Remote WebUI requires an authenticated backend; Local mode can only be served on loopback';
@@ -52,7 +57,10 @@ export type BackendAuthCapability = 'ok' | 'not-authenticated' | 'missing-auth-p
  * same 401 JSON in non-local mode but lack the header; they must be rejected
  * instead of exposing a remote WebUI without the Phase 1 hardening.
  */
-export async function checkBackendAuthCapability(backendPort: number): Promise<BackendAuthCapability> {
+export async function checkBackendAuthCapability(
+  backendPort: number,
+  options?: { timeoutMs?: number }
+): Promise<BackendAuthCapability> {
   if (!backendPort) return 'unreachable';
   let response: Response;
   try {
@@ -60,7 +68,7 @@ export async function checkBackendAuthCapability(backendPort: number): Promise<B
     response = await fetch(`http://127.0.0.1:${backendPort}/api/settings/client`, {
       credentials: 'omit',
       redirect: 'error',
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(options?.timeoutMs ?? AUTH_PROBE_TIMEOUT_MS),
     });
   } catch {
     return 'unreachable';
@@ -659,6 +667,7 @@ export async function startStaticServer(opts: StaticServerOptions): Promise<Stat
     throw error;
   }
 
+  const boundHost = (tcp_server.address() as { address?: string; port: number } | null)?.address ?? host;
   const lanIP = allowRemote ? (getLanIP() ?? undefined) : undefined;
   const localUrl = `http://127.0.0.1:${actualPort}`;
   const networkUrl = lanIP ? `http://${lanIP}:${actualPort}` : undefined;
@@ -666,6 +675,7 @@ export async function startStaticServer(opts: StaticServerOptions): Promise<Stat
 
   return {
     port: actualPort,
+    host: boundHost,
     url: networkUrl ?? localUrl,
     localUrl,
     networkUrl,

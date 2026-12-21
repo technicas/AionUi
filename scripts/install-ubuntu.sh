@@ -190,11 +190,12 @@ create_service_script() {
 # AionUi WebUI Headless 服務管理腳本
 # 用法: ./start-aionui.sh [start|stop|restart|status|logs]
 #
-# 注意：WebUI 目前僅監聽 127.0.0.1（本機迴環）。BUG-145 P0 止血後，未認證的
-# local 後端會被拒絕綁定 0.0.0.0，因此切勿加 --remote（否則立即 exit(1)）。
+# 注意：桌面 AionUi --webui 僅監聽 127.0.0.1（本機迴環）——它複用無鑑權的
+# local 後端，因此切勿加 --remote（會被鑑權能力探測拒絕並以 exit 1 結束）。
 # 遠端存取請使用 SSH 隧道或反向代理：
 #   ssh -L 25808:127.0.0.1:25808 <user>@<server>
-# TODO(BUG-145 P1): 認證後端 + bootstrap secret 完成後，再評估是否恢復遠端綁定。
+# 如需直接遠端綁定（0.0.0.0），請改用獨立 CLI：aionui-web start --remote
+# （認證後端 + 每次啟動 bootstrap secret），並在外層加 HTTPS。
 # ============================================================================
 
 PIDFILE="/var/run/aionui.pid"
@@ -210,7 +211,8 @@ start() {
     echo "🚀 正在啟動 AionUi WebUI（僅監聽 127.0.0.1）..."
     cd "$WORKDIR" || exit 1
 
-    # Keep loopback: --remote is refused by web-host until an authenticated backend exists (BUG-145 P0).
+    # Keep loopback: desktop --webui reuses the local (unauthenticated) backend,
+    # so --remote is refused by the auth guard (exit 1).
     nohup xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
         /usr/bin/AionUi --webui --no-sandbox \
         > "$LOGFILE" 2>&1 &
@@ -222,7 +224,7 @@ start() {
         echo "✅ AionUi 啟動成功 (PID: $(cat "$PIDFILE"))"
         echo "🌐 WebUI（本機）: http://127.0.0.1:25808"
         echo "🔒 遠端存取請使用 SSH 隧道，例如: ssh -L 25808:127.0.0.1:25808 $(whoami)@<server>"
-        echo "   （遠端綁定 0.0.0.0 待 BUG-145 P1 認證後端完成後恢復）"
+        echo "   （桌面 --webui 僅本機迴環；如需 0.0.0.0 請改用獨立 CLI: aionui-web start --remote）"
     else
         echo "❌ AionUi 啟動失敗，請查看日誌: $LOGFILE"
         rm -f "$PIDFILE"
@@ -316,8 +318,9 @@ Wants=network-online.target
 Type=simple
 User=root
 WorkingDirectory=/root
-# TODO(BUG-145 P1): 認證後端完成後可評估恢復 --remote；目前必須保持 loopback，
-# 否則 web-host 會拒絕啟動（exit 1）並觸發 Restart=on-failure 每 10s 重啟循環。
+# 桌面 --webui 複用無鑑權 local 後端，必須保持 loopback；加 --remote 會被
+# web-host 鑑權能力探測拒絕（exit 1）並觸發 Restart=on-failure 每 10s 重啟循環。
+# 需要遠端綁定時請另行使用獨立 CLI：aionui-web start --remote。
 ExecStart=/usr/bin/xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" /usr/bin/AionUi --webui --no-sandbox
 Restart=on-failure
 RestartSec=10
@@ -411,7 +414,7 @@ print_summary() {
         echo "     • 設定工作目錄: export AIONUI_WORKDIR=/path/to/workspace"
         echo "     • 遠端存取: 使用 SSH 隧道或反向代理（WebUI 僅監聽 127.0.0.1:25808）"
         echo "       範例: ssh -L 25808:127.0.0.1:25808 <user>@<server>"
-        echo "       （遠端綁定 0.0.0.0 待認證後端 BUG-145 P1 完成後恢復）"
+        echo "       （桌面 --webui 僅本機回環；如需 0.0.0.0 請改用獨立 CLI: aionui-web start --remote）"
         echo "     • 詳細指南: docs/guides/deploy-server.md"
         echo ""
     fi

@@ -5,7 +5,12 @@ import net, { type AddressInfo, type Socket } from 'node:net';
 import { once } from 'node:events';
 import os from 'node:os';
 import path from 'node:path';
-import { startStaticServer, type StaticServerHandle } from './static-server.js';
+import {
+  AUTH_PROBE_TIMEOUT_MS,
+  checkBackendAuthCapability,
+  startStaticServer,
+  type StaticServerHandle,
+} from './static-server.js';
 
 // candidates let this run even if another local service owns one of the ports.
 async function availableBlockedPort(): Promise<number> {
@@ -1033,6 +1038,7 @@ describe('static-server', () => {
       allowRemote: false,
     });
     expect(h1.networkUrl).toBeUndefined();
+    expect(h1.host).toBe('127.0.0.1');
     await h1.stop();
 
     const authBackend = await startMockBackend((_req, res) => {
@@ -1047,6 +1053,7 @@ describe('static-server', () => {
     });
     // may still be undefined on CI machines without a LAN interface
     expect(typeof h2.networkUrl === 'string' || h2.networkUrl === undefined).toBe(true);
+    expect(h2.host).toBe('0.0.0.0');
     await h2.stop();
     await authBackend.close();
   });
@@ -1239,5 +1246,29 @@ describe('static-server remote auth probe', () => {
     const response = await fetch(`${handle.localUrl}/api/settings/client`);
     expect(response.status).toBe(200);
     expect(requests).toEqual(['GET /api/settings/client']);
+  });
+});
+
+describe('checkBackendAuthCapability timeout', () => {
+  it('keeps the 5s default probe timeout', () => {
+    expect(AUTH_PROBE_TIMEOUT_MS).toBe(5000);
+  });
+
+  it('treats a hanging backend as unreachable once the probe timeout elapses', async () => {
+    const sockets: Socket[] = [];
+    const backend = net.createServer((socket) => {
+      sockets.push(socket);
+      // Accept the connection but never write a response.
+    });
+    await new Promise<void>((resolve) => backend.listen(0, '127.0.0.1', () => resolve()));
+    const backendPort = (backend.address() as AddressInfo).port;
+    try {
+      const started = Date.now();
+      await expect(checkBackendAuthCapability(backendPort, { timeoutMs: 50 })).resolves.toBe('unreachable');
+      expect(Date.now() - started).toBeLessThan(2000);
+    } finally {
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((resolve) => backend.close(() => resolve()));
+    }
   });
 });

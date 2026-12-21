@@ -7,6 +7,7 @@ export {
   REMOTE_WEBUI_REQUIRES_AUTH_MESSAGE,
   AIONCORE_AUTH_PHASE_HEADER,
   AIONCORE_PHASE1_REQUIRED_MESSAGE,
+  AUTH_PROBE_TIMEOUT_MS,
   checkBackendAuthCapability,
 } from './static-server.js';
 export type { StaticServerOptions, StaticServerHandle, BackendAuthCapability } from './static-server.js';
@@ -92,6 +93,7 @@ export async function startWebHost(opts: WebHostOptions): Promise<WebHostHandle>
   // 3. Return combined handle
   return {
     port: staticHandle.port,
+    host: staticHandle.host,
     backendPort: backendHandle.port,
     url: staticHandle.url,
     localUrl: staticHandle.localUrl,
