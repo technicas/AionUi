@@ -6,7 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { transpileModule, ScriptTarget } from 'typescript';
+import { transformSync } from 'esbuild';
 import { describe, expect, it, vi } from 'vitest';
 import { installQuitCleanup } from '@/process/startup/quitCleanup';
 
@@ -57,7 +57,9 @@ describe('restart entrypoints use quit cleanup', () => {
   it('the actual tray restart menu click waits for pending writes', async () => {
     const fixture = quitFixture();
     const section = sourceSection('process/utils/tray.ts', 'const buildTrayContextMenu = async', '\n/**');
-    const compiled = transpileModule(section, { compilerOptions: { target: ScriptTarget.ES2022 } }).outputText;
+    // TypeScript 7 ships a native compiler without the legacy JS transpileModule
+    // API; esbuild strips the TS types for this runtime slice.
+    const compiled = transformSync(section, { loader: 'ts', target: 'es2022' }).code;
     const menu = (await runInNewContext(`${compiled}\nbuildTrayContextMenu()`, {
       app: fixture.app,
       isQuitting: false,

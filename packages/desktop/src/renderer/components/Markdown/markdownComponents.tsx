@@ -132,12 +132,15 @@ export const SANITIZED_HTML_REHYPE_PLUGINS: ReactMarkdownOptions['rehypePlugins'
 export const DEFAULT_REHYPE_PLUGINS = SANITIZED_HTML_REHYPE_PLUGINS;
 
 /** Table override shared by the chat and preview renderers: horizontal scroll + collapsed borders. */
-export const MarkdownTable = ({ node: _node, ...rest }: Record<string, unknown>) => (
+export const MarkdownTable = ({
+  node: _node,
+  ...rest
+}: React.TableHTMLAttributes<HTMLTableElement> & { node?: unknown }) => (
   <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
     <table
-      {...(rest as React.TableHTMLAttributes<HTMLTableElement>)}
+      {...rest}
       style={{
-        ...(rest as { style?: React.CSSProperties }).style,
+        ...rest.style,
         borderCollapse: 'collapse',
         border: '1px solid var(--bg-3)',
         minWidth: '100%',
@@ -149,11 +152,14 @@ export const MarkdownTable = ({ node: _node, ...rest }: Record<string, unknown>)
 /** Table-cell override shared by the chat and preview renderers: consistent padding + borders.
  *  No minimum width — narrow columns (ID, type) size to their content and the
  *  remaining space goes to long columns, which wrap instead of being squeezed. */
-export const MarkdownTd = ({ node: _node, ...rest }: Record<string, unknown>) => (
+export const MarkdownTd = ({
+  node: _node,
+  ...rest
+}: React.TdHTMLAttributes<HTMLTableCellElement> & { node?: unknown }) => (
   <td
-    {...(rest as React.TdHTMLAttributes<HTMLTableCellElement>)}
+    {...rest}
     style={{
-      ...(rest as { style?: React.CSSProperties }).style,
+      ...rest.style,
       padding: '8px',
       border: '1px solid var(--bg-3)',
       wordBreak: 'break-word',

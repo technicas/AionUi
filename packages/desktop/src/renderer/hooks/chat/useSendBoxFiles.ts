@@ -7,20 +7,24 @@ import type { FileOrFolderItem } from '@/renderer/utils/file/fileTypes';
  * 创建通用的setUploadFile函数
  * 支持函数式更新，避免闭包陷阱
  */
-export const createSetUploadFile = (
-  mutate: (fn: (prev: Record<string, unknown> | undefined) => Record<string, unknown>) => void,
+export const createSetUploadFile = <T extends { uploadFile: string[] }>(
+  mutate: (fn: (prev: T) => T | undefined) => void,
   data: unknown
 ) => {
+  const mutateDraft = mutate;
   return useCallback(
     (uploadFile: string[] | ((prev: string[]) => string[])) => {
-      mutate((prev) => {
+      void mutateDraft((prev) => {
         // 取出最新的上传文件列表，保证函数式更新正确 / Derive latest upload list to keep functional updates accurate
         const previousUploadFile = Array.isArray(prev?.uploadFile) ? (prev?.uploadFile as string[]) : [];
         const newUploadFile = typeof uploadFile === 'function' ? uploadFile(previousUploadFile) : uploadFile;
-        return { ...prev, uploadFile: newUploadFile };
+        // Spread keeps every other draft field; T is the caller's draft shape
+        // that carries `uploadFile` (Acp/Aionrs draft), so the merged object
+        // is the same draft type.
+        return { ...prev, uploadFile: newUploadFile } as T;
       });
     },
-    [data, mutate]
+    [data, mutateDraft]
   );
 };
 

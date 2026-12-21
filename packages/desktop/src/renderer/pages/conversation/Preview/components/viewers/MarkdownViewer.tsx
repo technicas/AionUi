@@ -28,7 +28,7 @@ import { useTranslation } from 'react-i18next';
 import { useTextSelection } from '@/renderer/hooks/ui/useTextSelection';
 import 'katex/dist/katex.min.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import MarkdownEditor from '../editors/MarkdownEditor';
 import SelectionToolbar from '../renderers/SelectionToolbar';
 import { useContainerScroll, useContainerScrollTarget } from '../../hooks/useScrollSyncHelpers';
@@ -399,11 +399,11 @@ const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
   // Memoize component overrides so React keeps a stable identity across re-renders.
   // Code fences and Mermaid diagrams reuse the shared CodeBlock (chat/preview parity);
   // tables reuse the shared table/cell overrides.
-  const components = useMemo(
+  const components = useMemo<Components>(
     () => ({
       ...HEADING_COMPONENTS,
       // Enable diagram drag-to-pan + zoom in the preview panel (matches chat diagrams).
-      code: (props: Record<string, unknown>) => (
+      code: (props: React.HTMLAttributes<HTMLElement> & { node?: unknown }) => (
         <CodeBlock {...(props as Parameters<typeof CodeBlock>[0])} diagramPanZoom />
       ),
       a({ href, children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) {

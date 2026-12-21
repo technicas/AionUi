@@ -330,7 +330,9 @@ const AionModal: React.FC<AionModalProps> = ({
             </Button>
             <Button
               type='primary'
-              onClick={props.onOk}
+              onClick={() => {
+                void props.onOk?.();
+              }}
               loading={props.confirmLoading}
               className='px-20px min-w-80px'
               style={{ borderRadius: 8 }}

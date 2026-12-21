@@ -14,7 +14,13 @@ export type AssistantRulesStatus =
   | { status: 'failed'; error: string; revision: number };
 
 type AppliedPayload = { conversation_id: string; assistant_id: string; revision: number; applied_at: number };
-type FailedPayload = AppliedPayload & { error: string; kept: 'previous_rules' };
+type FailedPayload = {
+  conversation_id: string;
+  assistant_id: string;
+  revision: number;
+  error: string;
+  kept: 'previous_rules';
+};
 type UpdatedPayload = {
   team_id: string;
   assistant_id: string;

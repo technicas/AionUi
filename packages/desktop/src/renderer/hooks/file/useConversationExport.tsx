@@ -3,6 +3,7 @@ import { ipcBridge } from '@/common';
 import type { TMessage } from '@/common/chat/chatLib';
 import type { TChatConversation } from '@/common/config/storage';
 import { Button } from '@arco-design/web-react';
+import type { MessageHookReturnType } from '@arco-design/web-react';
 import type { SlashCommandMenuItem } from '@/renderer/components/chat/SlashCommandMenu';
 import { getConversationOrNull } from '@/renderer/pages/conversation/utils/conversationCache';
 import { loadAllConversationMessagesPaged } from '@/renderer/utils/chat/messagePagination';
@@ -27,10 +28,7 @@ import React, {
 
 type ExportFlowStep = 'closed' | 'menu' | 'filename';
 
-type MessageApi = {
-  success?: (content: ReactNode | { content: ReactNode; duration?: number }) => void;
-  error?: (content: ReactNode | { content: ReactNode; duration?: number }) => void;
-};
+type MessageApi = Pick<MessageHookReturnType, 'success' | 'error'>;
 
 type UseConversationExportOptions = {
   conversation_id?: string;

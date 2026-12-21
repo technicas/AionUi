@@ -8,6 +8,10 @@ declare module '*.module.css' {
   export default classes;
 }
 
+// TypeScript 7 checks side-effect imports by default; plain CSS imports
+// (global stylesheets, vendor CSS) are resolved by Vite/electron-vite.
+declare module '*.css';
+
 declare module '*.png' {
   const content: string;
   export default content;

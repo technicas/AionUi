@@ -196,7 +196,7 @@ export function initApplicationBridge(): void {
       // If port is set, CDP is considered enabled (verification is optional)
       return { success: true, data: status };
     } catch (e) {
-      return { success: false, msg: e.message || e.toString() };
+      return { success: false, msg: e instanceof Error ? e.message : String(e) };
     }
   });
 
@@ -205,7 +205,7 @@ export function initApplicationBridge(): void {
       const updatedConfig = updateCdpConfig(config);
       return { success: true, data: updatedConfig };
     } catch (e) {
-      return { success: false, msg: e.message || e.toString() };
+      return { success: false, msg: e instanceof Error ? e.message : String(e) };
     }
   });
 
@@ -267,7 +267,7 @@ export function initApplicationBridge(): void {
     try {
       return { success: true, data: getStartOnBootStatus() };
     } catch (e) {
-      return { success: false, msg: e.message || e.toString() };
+      return { success: false, msg: e instanceof Error ? e.message : String(e) };
     }
   });
 
@@ -279,7 +279,7 @@ export function initApplicationBridge(): void {
       }
       return { success: true, data: status };
     } catch (e) {
-      return { success: false, msg: e.message || e.toString() };
+      return { success: false, msg: e instanceof Error ? e.message : String(e) };
     }
   });
 
@@ -287,7 +287,7 @@ export function initApplicationBridge(): void {
     try {
       return { success: true, data: getGpuStatus() };
     } catch (e) {
-      return { success: false, msg: e.message || e.toString() };
+      return { success: false, msg: e instanceof Error ? e.message : String(e) };
     }
   });
 
@@ -295,7 +295,7 @@ export function initApplicationBridge(): void {
     try {
       return { success: true, data: setGpuUserOverride(override) };
     } catch (e) {
-      return { success: false, msg: e.message || e.toString() };
+      return { success: false, msg: e instanceof Error ? e.message : String(e) };
     }
   });
 }

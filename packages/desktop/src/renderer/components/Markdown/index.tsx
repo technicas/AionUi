@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
+import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
 
 import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
@@ -141,14 +141,19 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
     // Memoize components so React preserves component identity across re-renders.
     // Without this, every streaming update creates new function references → React
     // unmounts/remounts all custom components → hooks & DOM state are lost.
-    const components = useMemo(
+    const components = useMemo<Components>(
       () => ({
-        span: ({ node: _node, className: cn, children: ch, ...rest }: Record<string, unknown>) => (
-          <span {...(rest as React.HTMLAttributes<HTMLSpanElement>)} className={cn as string}>
-            {ch as React.ReactNode}
+        span: ({
+          node: _node,
+          className: cn,
+          children: ch,
+          ...rest
+        }: React.HTMLAttributes<HTMLSpanElement> & { node?: unknown }) => (
+          <span {...rest} className={cn}>
+            {ch}
           </span>
         ),
-        code: (props: Record<string, unknown>) => {
+        code: (props: React.HTMLAttributes<HTMLElement> & { node?: unknown }) => {
           // Inline code that is unambiguously a path becomes actionable: left
           // click opens it in the preview panel, right click reveals it in the
           // OS file manager. Everything else (fenced blocks, math spans,
@@ -190,8 +195,8 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
             />
           );
         },
-        a: ({ node: _node, ...rest }: Record<string, unknown>) => {
-          const anchorProps = rest as React.AnchorHTMLAttributes<HTMLAnchorElement>;
+        a: ({ node: _node, ...rest }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { node?: unknown }) => {
+          const anchorProps = rest;
           const rawHref = typeof anchorProps.href === 'string' ? anchorProps.href : '';
           // BUG-084 follow-up: a bare document filename from prose becomes
           // clickable only when it exists under the workspace (or a sibling repo
@@ -267,8 +272,8 @@ const MarkdownView: React.FC<MarkdownViewProps> = React.memo(
         },
         table: MarkdownTable,
         td: MarkdownTd,
-        img: ({ node: _node, ...rest }: Record<string, unknown>) => {
-          const imgProps = rest as React.ImgHTMLAttributes<HTMLImageElement>;
+        img: ({ node: _node, ...rest }: React.ImgHTMLAttributes<HTMLImageElement> & { node?: unknown }) => {
+          const imgProps = rest;
           if (isLocalFilePath(imgProps.src || '')) {
             const src = decodeURIComponent(imgProps.src || '');
             return <LocalImageView src={src} alt={imgProps.alt || ''} className={imgProps.className} />;
