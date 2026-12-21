@@ -8,11 +8,13 @@ import { ipcBridge } from '@/common';
 import { getAcpImageFileName } from '@/common/chat/acpToolCallOutput';
 import type { NormalizedToolCall, NormalizedToolStatus, ToolMessage } from '@/common/chat/normalizeToolCall';
 import { normalizeToolMessages, hasRunningToolMessages } from '@/common/chat/normalizeToolCall';
+import { isClassicSubagentItem } from '@/common/chat/subagent';
 import { formatToolGroupEntryProgress, formatToolLabel, formatToolProgress } from '@/common/chat/toolStepText';
 import LocalImageView from '@/renderer/components/media/LocalImageView';
 import { downloadFileFromPath } from '@/renderer/utils/file/download';
 import { useConversationContextSafe } from '@/renderer/hooks/context/ConversationContext';
 import { useOptionalLocalFilePreview } from '@/renderer/pages/conversation/Preview/hooks/useLocalFilePreview';
+import SubagentStatusCard from './Subagent/SubagentStatusCard';
 import ToolOutputText from './ToolOutputText';
 import './MessageToolGroupSummary.css';
 
@@ -89,6 +91,10 @@ const ToolItemDetail: React.FC<{ item: NormalizedToolCall }> = ({ item }) => {
     setExpanded(nextExpanded);
     if (nextExpanded) void loadFullItem();
   };
+
+  if (isClassicSubagentItem(displayItem)) {
+    return <SubagentStatusCard item={displayItem} />;
+  }
 
   return (
     <div className='flex flex-col'>

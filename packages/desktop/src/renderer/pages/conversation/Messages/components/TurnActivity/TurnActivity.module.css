@@ -1061,3 +1061,256 @@
   align-items: center;
   justify-content: center;
 }
+
+/* ===== P5-1077 subagent status card ===== */
+.rowIcon[data-kind='subagent'] {
+  position: relative;
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+
+.row[data-subagent-status='failed'] > .rowHeader .rowIcon[data-kind='subagent'] {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+}
+
+.row[data-subagent-status='interrupted'] > .rowHeader .rowIcon[data-kind='subagent'],
+.row[data-subagent-status='closed'] > .rowHeader .rowIcon[data-kind='subagent'] {
+  color: var(--color-text-3);
+  background: var(--color-fill-1);
+}
+
+.row[data-subagent-status='running'] > .rowHeader .rowIcon[data-kind='subagent']::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  animation: turn-activity-pulse 1.8s ease-in-out infinite;
+}
+
+.rowHeaderSubagent {
+  height: auto;
+  min-height: 36px;
+  padding-block: 4px;
+  overflow: visible;
+}
+
+.rowTitleCellStack {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  overflow: visible;
+}
+
+.rowTitleCellStack .rowTitle {
+  max-width: 100%;
+}
+
+.rowSubagentMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 6px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--ta-meta);
+  font-size: 11.5px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rowSubagentMeta > bdi {
+  flex: none;
+  white-space: nowrap;
+}
+
+.rowSubagentSep {
+  flex: none;
+  color: var(--ta-meta);
+}
+
+.rowSubagentDesc {
+  min-width: 0;
+  flex: 0 1 auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: plaintext;
+}
+
+.rowStatusBadge[data-tone='success'] {
+  --st: var(--color-success);
+}
+
+.rowStatusBadge[data-kind='subagent'] {
+  gap: 4px;
+  max-width: 84px;
+}
+
+.rowStatusBadge[data-kind='subagent'] .badgeText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowStatusBadge[data-kind='subagent'] .badgeGlyph {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.badgePulse {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: turn-activity-pulse 1.8s ease-in-out infinite;
+}
+
+.row[data-just-finished='true'] > .rowHeader {
+  animation: turn-activity-settle 1.6s ease-out 1;
+}
+
+@keyframes turn-activity-settle {
+  0% {
+    background: color-mix(in srgb, var(--color-success) 12%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+.row[data-just-finished='true'][data-subagent-status='failed'] > .rowHeader,
+.row[data-just-finished='true'][data-block-status='failed'] > .rowHeader {
+  animation-name: turn-activity-settle-danger;
+}
+
+@keyframes turn-activity-settle-danger {
+  0% {
+    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+.unseenBadge {
+  --ub: var(--color-success);
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: 16px;
+  margin-inline-start: auto;
+  padding-inline: 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ub) 26%, transparent);
+  background: color-mix(in srgb, var(--ub) 12%, transparent);
+  color: color-mix(in srgb, var(--ub) 70%, var(--color-text-1));
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.unseenBadge[data-tone='failed'] {
+  --ub: var(--color-danger);
+}
+
+.subagentExcerpt {
+  --guide: color-mix(in srgb, var(--color-primary) 35%, transparent);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-block: 8px 10px;
+  padding-inline: 42px 12px;
+  border-block-start: 1px solid var(--ta-rule);
+  background: var(--color-fill-1);
+}
+
+.subagentExcerpt::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 22px;
+  inset-block: 0;
+  width: 2px;
+  background: var(--guide);
+}
+
+.subagentExcerpt[data-kind='error'] {
+  --guide: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 6%, transparent);
+}
+
+.subagentExcerptHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.subagentExcerptLabel {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ta-meta);
+  letter-spacing: 0.02em;
+}
+
+.subagentExcerpt[data-kind='error'] .subagentExcerptLabel {
+  color: var(--color-danger);
+}
+
+.subagentExcerptText {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--ta-code-bg);
+  color: var(--color-text-2);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  unicode-bidi: plaintext;
+}
+
+@container (max-width: 430px) {
+  .rowSubagentDesc {
+    display: none;
+  }
+
+  .rowStatusBadge[data-kind='subagent'] {
+    max-width: 72px;
+  }
+
+  .subagentExcerpt {
+    padding-inline: 36px 10px;
+  }
+
+  .subagentExcerpt::before {
+    inset-inline-start: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row[data-just-finished='true'] > .rowHeader,
+  .rowIcon[data-kind='subagent']::after,
+  .badgePulse,
+  .subagentExcerpt,
+  .unseenBadge {
+    animation: none;
+    transition: none;
+  }
+}

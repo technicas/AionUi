@@ -79,7 +79,9 @@ describe('turnActivity i18n keys', () => {
       const data = readJson(locale, 'conversation') as { turnActivity?: Record<string, string> };
       expect(data.turnActivity, locale).toBeDefined();
       const keys = Object.keys(data.turnActivity ?? {}).toSorted();
-      expect(keys, locale).toEqual(referenceKeys);
+      const baseKeys = keys.filter((key) => !/_(one|few|many|other)$/.test(key));
+      const referenceBaseKeys = referenceKeys.filter((key) => !/_(one|few|many|other)$/.test(key));
+      expect(baseKeys, locale).toEqual(referenceBaseKeys);
       for (const [key, value] of collectStrings(data.turnActivity)) {
         expect(value.trim().length, `${locale}:${key}`).toBeGreaterThan(0);
       }
@@ -143,6 +145,112 @@ describe('turnActivity translation coverage (stage 2)', () => {
           .map((match) => match[1])
           .toSorted();
         expect(actual, `${locale}:${key}`).toEqual(expected);
+      }
+    }
+  });
+});
+
+const readTurnActivity = (locale: string): Record<string, string> =>
+  (readJson(locale, 'conversation') as { turnActivity: Record<string, string> }).turnActivity;
+
+describe('subagent i18n keys (P5-1077)', () => {
+  const BASE_KEYS = [
+    'subagentStatusRunning',
+    'subagentStatusCompleted',
+    'subagentStatusFailed',
+    'subagentStatusInterrupted',
+    'subagentStatusClosed',
+    'subagentTurns',
+    'subagentTokens',
+    'subagentTokensFull',
+    'subagentSteps',
+    'subagentStepsAria',
+    'subagentStepsMore',
+    'subagentStepsShowLess',
+    'subagentStepsOmitted',
+    'subagentStepAria',
+    'subagentResult',
+    'subagentError',
+    'subagentCopyResult',
+    'subagentCopyError',
+    'subagentUnseenDone',
+    'subagentUnseenFailed',
+    'subagentUnseenAria',
+    'subagentAnnounceCompleted',
+    'subagentAnnounceFailed',
+    'subagentAnnounceInterrupted',
+    'subagentAnnounceClosed',
+  ];
+  const PLURAL_KEYS = ['subagentTurns', 'subagentStepsMore', 'subagentStepsOmitted'];
+  const PLACEHOLDERS: Record<string, string[]> = {
+    subagentTurns: ['count'],
+    subagentTokens: ['input', 'output'],
+    subagentTokensFull: ['input', 'output'],
+    subagentStepsAria: ['name'],
+    subagentStepsMore: ['count'],
+    subagentStepsOmitted: ['count'],
+    subagentStepAria: ['tool', 'status'],
+    subagentAnnounceCompleted: ['name'],
+    subagentAnnounceFailed: ['name'],
+    subagentAnnounceInterrupted: ['name'],
+    subagentAnnounceClosed: ['name'],
+  };
+
+  it('includes all 25 base keys in every locale with non-empty values', () => {
+    for (const locale of LOCALES) {
+      const ta = readTurnActivity(locale);
+      for (const key of BASE_KEYS) {
+        expect(typeof ta[key], `${locale}:${key}`).toBe('string');
+        expect(ta[key].trim().length, `${locale}:${key}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('includes plural forms: _one/_other everywhere, _few/_many for ru-RU and uk-UA', () => {
+    for (const locale of LOCALES) {
+      const ta = readTurnActivity(locale);
+      const hasFewMany = locale === 'ru-RU' || locale === 'uk-UA';
+      for (const key of PLURAL_KEYS) {
+        for (const suffix of ['_one', '_other']) {
+          expect(typeof ta[`${key}${suffix}`], `${locale}:${key}${suffix}`).toBe('string');
+          expect(ta[`${key}${suffix}`].trim().length, `${locale}:${key}${suffix}`).toBeGreaterThan(0);
+        }
+        if (hasFewMany) {
+          for (const suffix of ['_few', '_many']) {
+            expect(typeof ta[`${key}${suffix}`], `${locale}:${key}${suffix}`).toBe('string');
+            expect(ta[`${key}${suffix}`].trim().length, `${locale}:${key}${suffix}`).toBeGreaterThan(0);
+          }
+        } else {
+          expect(ta[`${key}_few`], `${locale}:${key}_few`).toBeUndefined();
+          expect(ta[`${key}_many`], `${locale}:${key}_many`).toBeUndefined();
+        }
+      }
+    }
+  });
+
+  it('keeps placeholder sets identical to en-US across all locales and plural forms', () => {
+    const reference = readTurnActivity('en-US');
+    for (const locale of LOCALES) {
+      const ta = readTurnActivity(locale);
+      for (const [key, expectedNames] of Object.entries(PLACEHOLDERS)) {
+        const keys = [`${key}`, ...(PLURAL_KEYS.includes(key) ? ['_one', '_other', '_few', '_many'] : [])];
+        for (const candidate of keys) {
+          const referenceValue = reference[candidate] ?? reference[key];
+          if (referenceValue === undefined) continue;
+          const value = ta[candidate] ?? ta[key] ?? '';
+          if (candidate.endsWith('_few') || candidate.endsWith('_many')) {
+            if (ta[candidate] === undefined) continue;
+          }
+          const actual = [...value.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]).toSorted();
+          expect(actual, `${locale}:${candidate}`).toEqual(expectedNames.toSorted());
+        }
+      }
+      for (const [key, value] of Object.entries(ta)) {
+        if (!key.startsWith('subagent')) continue;
+        const baseKey = key.replace(/_(one|few|many|other)$/, '');
+        if (!(baseKey in PLACEHOLDERS)) {
+          expect(value, `${locale}:${key}`).not.toMatch(/\{\{\w+\}\}/);
+        }
       }
     }
   });

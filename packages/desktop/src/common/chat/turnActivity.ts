@@ -5,6 +5,8 @@
  */
 
 import type { TFunction } from 'i18next';
+import type { ActivitySubagentMeta } from './subagent';
+import { normalizeSubagentMeta } from './subagent';
 import type { ToolStepLabelDto, ToolStepProgressDto } from './toolStepText';
 import { formatToolLabel } from './toolStepText';
 
@@ -116,6 +118,8 @@ export type TurnActivityBlock = {
   detail_ref?: ActivityDetailRef;
   progress?: ActivityProgress;
   group_kind?: string;
+  /** P5-1077 additive subagent metadata; absent on old/roster subagent blocks. */
+  subagent?: ActivitySubagentMeta;
   children?: TurnActivityBlock[];
 };
 
@@ -329,6 +333,8 @@ export const normalizeTurnActivityBlock = (raw: unknown, index = 0): TurnActivit
   if (progress && Object.keys(progress).length > 0) block.progress = progress;
   const groupKind = asString(raw.group_kind);
   if (groupKind) block.group_kind = groupKind;
+  const subagent = normalizeSubagentMeta(raw.subagent);
+  if (subagent) block.subagent = subagent;
   if (Array.isArray(raw.children)) {
     block.children = raw.children
       .map((child, childIndex) => normalizeTurnActivityBlock(child, childIndex))

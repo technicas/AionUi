@@ -4,6 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { SubagentRawStatus } from '@/common/chat/subagent';
+import {
+  isSubagentV2,
+  resolveSubagentStatus,
+  subagentIdOf,
+  subagentMetaParts,
+  subagentStatusKey,
+} from '@/common/chat/subagent';
 import type { TurnActivityBlock } from '@/common/chat/turnActivity';
 import { formatElapsedDuration } from '@/common/chat/turnActivity';
 import { formatToolLabel } from '@/common/chat/toolStepText';
@@ -32,10 +40,18 @@ import {
   Time,
   Tool,
 } from '@icon-park/react';
-import React, { useContext, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import SubagentExcerpt from './SubagentExcerpt';
+import SubagentStatusPill from './SubagentStatusPill';
 import TurnActivityRowDetail, { type TurnActivityMessageLike } from './TurnActivityRowDetail';
 import { TurnActivityScrollAnchorContext } from './TurnActivityScrollAnchorContext';
+import {
+  clearSubagentUnseen,
+  notifySubagentTerminal,
+  setSubagentRowVisible,
+  useSubagentUnseen,
+} from './subagentUnseenStore';
 import styles from './TurnActivity.module.css';
 
 type TurnActivityRowProps = {
@@ -119,6 +135,7 @@ const TOOL_LABEL_ICON_MAP: Record<string, IconComponent> = {
 };
 
 const resolveBlockIcon = (block: TurnActivityBlock): IconComponent | undefined => {
+  if (isSubagentV2(block)) return Robot;
   if (block.kind === 'tool_call' && block.label?.kind) {
     const mapped = TOOL_LABEL_ICON_MAP[block.label.kind];
     if (mapped) return mapped;
@@ -220,6 +237,20 @@ export const blockTitle = (block: TurnActivityBlock, t: TFunction): { text: stri
   }
 };
 
+const RUNNING_ELAPSED_MIN_MS = 5000;
+const SETTLE_HIGHLIGHT_MS = 1600;
+
+const useRunningClock = (active: boolean): number => {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [active]);
+  return now;
+};
+
 const blockHasDetail = (block: TurnActivityBlock): boolean => {
   if (block.detail_ref && (block.detail_ref.message_id || block.detail_ref.call_id)) return true;
   if (block.description || block.progress) return true;
@@ -236,7 +267,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
   expanded: controlledExpanded,
   onExpandedChange,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const captureScrollAnchor = useContext(TurnActivityScrollAnchorContext);
   const [internalExpanded, setInternalExpanded] = useState(false);
   const expanded = controlledExpanded ?? internalExpanded;
@@ -248,10 +279,31 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
     }
   };
   const title = useMemo(() => blockTitle(block, t), [block, t]);
-  const hasDetail = useMemo(() => blockHasDetail(block), [block]);
+  const isV2 = useMemo(() => isSubagentV2(block), [block]);
+  const children = block.children ?? [];
+  const subagentMeta = block.subagent;
+  const rawStatus: SubagentRawStatus | undefined = isV2 ? resolveSubagentStatus(subagentMeta, block.status) : undefined;
+  const subagentId = isV2 ? subagentIdOf(block.id) : '';
+  const v2Name = isV2
+    ? (block.title_text ?? block.raw_name ?? t('conversation.turnActivity.subagent', { defaultValue: 'Subagent' }))
+    : title.text;
+  const v2Description = isV2 && block.description && block.description !== v2Name ? block.description : undefined;
+  const locale = i18n?.language;
+  const v2MetaParts = useMemo(
+    () => (isV2 ? subagentMetaParts(subagentMeta, t, v2Description, locale) : {}),
+    [isV2, subagentMeta, t, v2Description, locale]
+  );
+  const hasV2Excerpt =
+    isV2 &&
+    rawStatus !== undefined &&
+    rawStatus !== 'running' &&
+    Boolean(subagentMeta?.error_excerpt || subagentMeta?.result_excerpt);
+  const hasDetail = useMemo(
+    () => (isV2 ? children.length > 0 || hasV2Excerpt : blockHasDetail(block)),
+    [isV2, children.length, hasV2Excerpt, block]
+  );
   const detailId = `turn-activity-detail-${block.id.replace(/[^\w-]/g, '-')}`;
   const status = block.status ? (STATUS_MAP[block.status] ?? block.status) : undefined;
-  const children = block.children ?? [];
   const waitingApproval =
     block.kind === 'permission' &&
     (block.status === undefined ||
@@ -264,7 +316,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
   const statusLabel = statusLabelKey
     ? t(`conversation.turnActivity.${statusLabelKey}`, { defaultValue: status ?? '' })
     : status;
-  const durationText =
+  const oldDurationText =
     typeof block.started_at_ms === 'number' &&
     typeof block.ended_at_ms === 'number' &&
     Number.isFinite(block.started_at_ms) &&
@@ -272,6 +324,27 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
     block.ended_at_ms >= block.started_at_ms
       ? formatElapsedDuration(block.ended_at_ms - block.started_at_ms, t)
       : undefined;
+  const runningClock = useRunningClock(isV2 && rawStatus === 'running' && subagentMeta?.elapsed_ms === undefined);
+  const v2ElapsedMs = useMemo(() => {
+    if (!isV2) return undefined;
+    const metaElapsed = subagentMeta?.elapsed_ms;
+    if (typeof metaElapsed === 'number' && Number.isFinite(metaElapsed)) return metaElapsed;
+    const started = block.started_at_ms;
+    if (typeof started !== 'number' || !Number.isFinite(started)) return undefined;
+    if (rawStatus === 'running') return Math.max(0, runningClock - started);
+    const ended = block.ended_at_ms;
+    if (typeof ended === 'number' && Number.isFinite(ended) && ended >= started) return ended - started;
+    return undefined;
+  }, [isV2, subagentMeta, block.started_at_ms, block.ended_at_ms, rawStatus, runningClock]);
+  const showV2Elapsed =
+    rawStatus === 'running'
+      ? v2ElapsedMs !== undefined && v2ElapsedMs >= RUNNING_ELAPSED_MIN_MS
+      : v2ElapsedMs !== undefined;
+  const durationText = isV2
+    ? showV2Elapsed && v2ElapsedMs !== undefined
+      ? formatElapsedDuration(v2ElapsedMs, t)
+      : undefined
+    : oldDurationText;
   const progressDescription = block.progress?.description;
   const descriptionText =
     block.description && block.description !== title.text
@@ -293,9 +366,119 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
   const accessibleStatus = waitingApproval
     ? t('conversation.turnActivity.waitingApproval', { defaultValue: 'Waiting for approval' })
     : statusLabel;
-  const rowAriaLabel = accessibleStatus
-    ? `${title.text} · ${accessibleStatus} · ${detailAction}`
-    : `${title.text} · ${detailAction}`;
+  const v2StatusLabel = rawStatus
+    ? t(`conversation.turnActivity.${subagentStatusKey(rawStatus)}`, { defaultValue: rawStatus })
+    : '';
+  let rowAriaLabel: string;
+  if (isV2 && rawStatus) {
+    const parts = [v2Name, t('conversation.turnActivity.subagent', { defaultValue: 'Subagent' }), v2StatusLabel];
+    if (v2MetaParts.turns) parts.push(v2MetaParts.turns);
+    if (v2MetaParts.tokensFull) parts.push(v2MetaParts.tokensFull);
+    if (hasDetail) parts.push(detailAction);
+    rowAriaLabel = parts.join(' · ');
+  } else {
+    rowAriaLabel = accessibleStatus
+      ? `${title.text} · ${accessibleStatus} · ${detailAction}`
+      : `${title.text} · ${detailAction}`;
+  }
+
+  const unseenTone = useSubagentUnseen(isV2 ? subagentId : '');
+  const [justFinished, setJustFinished] = useState(false);
+  const prevStatusRef = useRef<SubagentRawStatus | undefined>(rawStatus);
+  const nameRef = useRef(v2Name);
+  nameRef.current = v2Name;
+  const tRef = useRef(t);
+  tRef.current = t;
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isV2 || !rawStatus) return;
+    const previous = prevStatusRef.current;
+    prevStatusRef.current = rawStatus;
+    if (previous === undefined || previous === rawStatus) return;
+    if (rawStatus === 'running') return;
+    notifySubagentTerminal(subagentId, nameRef.current, rawStatus, tRef.current);
+    if (rawStatus === 'completed' || rawStatus === 'failed') {
+      setJustFinished(true);
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = setTimeout(() => {
+        settleTimerRef.current = null;
+        setJustFinished(false);
+      }, SETTLE_HIGHLIGHT_MS);
+    }
+  }, [isV2, rawStatus, subagentId]);
+
+  useEffect(
+    () => () => {
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!isV2 || !subagentId) return;
+    const element = rowRef.current;
+    if (!element) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setSubagentRowVisible(subagentId, false);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setSubagentRowVisible(subagentId, entry.isIntersecting && entry.intersectionRatio >= 0.5);
+      },
+      { threshold: [0, 0.5, 1] }
+    );
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [isV2, subagentId]);
+
+  useEffect(() => {
+    if (isV2 && expanded && subagentId) clearSubagentUnseen(subagentId);
+  }, [isV2, expanded, subagentId]);
+
+  const metaNodes: React.ReactNode[] = [];
+  if (isV2) {
+    if (v2MetaParts.turns) {
+      metaNodes.push(
+        <bdi dir='ltr' key='turns' data-testid='subagent-meta-turns'>
+          {v2MetaParts.turns}
+        </bdi>
+      );
+    }
+    if (v2MetaParts.tokens) {
+      metaNodes.push(
+        <bdi dir='ltr' key='tokens' title={v2MetaParts.tokensFull} data-testid='subagent-meta-tokens'>
+          {v2MetaParts.tokens}
+        </bdi>
+      );
+    }
+    if (v2Description) {
+      metaNodes.push(
+        <span
+          key='description'
+          className={styles.rowSubagentDesc}
+          title={v2Description}
+          data-testid='turn-activity-row-description'
+        >
+          {v2Description}
+        </span>
+      );
+    }
+  }
+  const hasMetaRow = isV2 && (metaNodes.length > 0 || Boolean(unseenTone));
+  const unseenLabel = t('conversation.turnActivity.subagentUnseenAria', {
+    defaultValue: 'Finished, not yet viewed',
+  });
+  const unseenText =
+    unseenTone === 'failed'
+      ? t('conversation.turnActivity.subagentUnseenFailed', { defaultValue: 'New error' })
+      : t('conversation.turnActivity.subagentUnseenDone', { defaultValue: 'New result' });
 
   const toggleExpanded = () => setExpanded(!expanded);
   const handleRowClick = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -331,6 +514,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
 
   return (
     <div
+      ref={rowRef}
       className={`${styles.row} ${virtualized ? styles.virtualizedRow : ''}`}
       role='listitem'
       data-testid='turn-activity-row'
@@ -341,10 +525,20 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
       data-virtualized={virtualized ? 'true' : 'false'}
       data-expanded={expanded ? 'true' : 'false'}
       data-waiting={waitingApproval ? 'true' : undefined}
+      data-subagent-status={isV2 ? rawStatus : undefined}
+      data-subagent-id={isV2 ? subagentId : undefined}
+      data-unseen={isV2 && unseenTone ? unseenTone : undefined}
+      data-just-finished={isV2 && justFinished ? 'true' : undefined}
     >
-      <div className={`${styles.rowHeader} ${hasDetail ? styles.rowHeaderInteractive : ''}`} {...interactiveProps}>
+      <div
+        className={`${styles.rowHeader} ${isV2 ? styles.rowHeaderSubagent : ''} ${
+          hasDetail ? styles.rowHeaderInteractive : ''
+        }`}
+        {...interactiveProps}
+      >
         <span
           className={styles.rowIcon}
+          data-kind={isV2 ? 'subagent' : undefined}
           data-status={status}
           data-tone={tone}
           data-pulse={status === 'running' ? 'true' : undefined}
@@ -357,22 +551,53 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
             <span className={styles.iconFallbackDot} />
           )}
         </span>
-        <span className={styles.rowTitleCell}>
+        <span className={`${styles.rowTitleCell} ${isV2 ? styles.rowTitleCellStack : ''}`}>
           <span
             className={styles.rowTitle}
             data-testid='turn-activity-row-title'
-            data-verbatim={title.verbatim ? 'true' : 'false'}
+            data-verbatim={
+              isV2 ? (block.title_text || block.raw_name ? 'true' : 'false') : title.verbatim ? 'true' : 'false'
+            }
+            title={isV2 ? v2Name : undefined}
           >
-            {title.text}
+            {isV2 ? v2Name : title.text}
           </span>
-          {rowDescription && (
+          {!isV2 && rowDescription && (
             <span className={styles.rowDescription} data-testid='turn-activity-row-description'>
               {rowDescription}
             </span>
           )}
+          {hasMetaRow && (
+            <span className={styles.rowSubagentMeta} data-testid='subagent-meta-row'>
+              {metaNodes.map((node, index) => (
+                <React.Fragment key={`meta-seg-${index}`}>
+                  {index > 0 && (
+                    <span className={styles.rowSubagentSep} aria-hidden='true'>
+                      ·
+                    </span>
+                  )}
+                  {node}
+                </React.Fragment>
+              ))}
+              {unseenTone && (
+                <span
+                  className={styles.unseenBadge}
+                  data-tone={unseenTone}
+                  data-subagent-id={subagentId}
+                  data-testid='subagent-unseen-badge'
+                  title={unseenLabel}
+                  aria-label={unseenLabel}
+                >
+                  {unseenText}
+                </span>
+              )}
+            </span>
+          )}
         </span>
         <span className={styles.rowMetaCell}>
-          {waitingApproval ? (
+          {isV2 && rawStatus ? (
+            <SubagentStatusPill status={rawStatus} />
+          ) : waitingApproval ? (
             <span className={styles.rowStatusBadge} data-tone='warning' data-testid='turn-activity-row-waiting'>
               {t('conversation.turnActivity.waitingApproval', { defaultValue: 'Waiting for approval' })}
             </span>
@@ -395,7 +620,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
           )}
           {durationText && (
             <span className={styles.rowMeta} data-testid='turn-activity-row-duration'>
-              {durationText}
+              {isV2 ? <bdi dir='ltr'>{durationText}</bdi> : durationText}
             </span>
           )}
         </span>
@@ -409,21 +634,50 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
           </span>
         )}
       </div>
-      {expanded && hasDetail && (
-        <TurnActivityRowDetail id={detailId} block={block} messages={messages} conversationId={conversationId} />
-      )}
-      {expanded && children.length > 0 && (
-        <div className={styles.children} data-testid='turn-activity-children'>
-          {children.map((child) => (
-            <TurnActivityRow
-              key={child.id}
-              block={child}
-              messages={messages}
-              conversationId={conversationId}
-              depth={depth + 1}
-            />
-          ))}
-        </div>
+      {isV2 ? (
+        expanded &&
+        hasDetail && (
+          <div id={detailId} data-testid='subagent-detail-body'>
+            {children.length > 0 && (
+              <div className={styles.children} data-testid='turn-activity-children'>
+                {children.map((child) => (
+                  <TurnActivityRow
+                    key={child.id}
+                    block={child}
+                    messages={messages}
+                    conversationId={conversationId}
+                    depth={depth + 1}
+                  />
+                ))}
+              </div>
+            )}
+            {hasV2Excerpt && subagentMeta?.error_excerpt && (
+              <SubagentExcerpt kind='error' text={subagentMeta.error_excerpt} name={v2Name} />
+            )}
+            {hasV2Excerpt && subagentMeta?.result_excerpt && (
+              <SubagentExcerpt kind='result' text={subagentMeta.result_excerpt} name={v2Name} />
+            )}
+          </div>
+        )
+      ) : (
+        <>
+          {expanded && hasDetail && (
+            <TurnActivityRowDetail id={detailId} block={block} messages={messages} conversationId={conversationId} />
+          )}
+          {expanded && children.length > 0 && (
+            <div className={styles.children} data-testid='turn-activity-children'>
+              {children.map((child) => (
+                <TurnActivityRow
+                  key={child.id}
+                  block={child}
+                  messages={messages}
+                  conversationId={conversationId}
+                  depth={depth + 1}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

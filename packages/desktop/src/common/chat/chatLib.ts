@@ -9,6 +9,7 @@ import type { AcpAvailableCommand } from '@/common/chat/slash/types';
 import type { IResponseMessage } from '../adapter/ipcBridge';
 import { uuid } from '../utils';
 import { sanitizeAcpToolCallContent, sanitizeAcpToolUpdate } from './acpToolCallOutput';
+import type { ClassicToolSubagent } from './subagent';
 import type { ToolStepLabelDto, ToolStepGroupEntryProgressDto, ToolStepProgressDto } from './toolStepText';
 
 export { sanitizeAcpToolCallContent } from './acpToolCallOutput';
@@ -271,6 +272,8 @@ export type IMessageToolCall = IMessage<
     label?: ToolStepLabelDto;
     /** REQ-035 Part 2 stage B reserved structured progress. */
     progress?: ToolStepProgressDto;
+    /** P5-1077 additive classic subagent payload; absent on old messages. */
+    subagent?: ClassicToolSubagent;
   }
 >;
 
@@ -287,6 +290,8 @@ export type IMessageToolGroup = IMessage<
     name: string;
     /** REQ-035 Part 2 stage B structured progress on workflow entries. */
     progress?: ToolStepGroupEntryProgressDto;
+    /** P5-1077 additive classic subagent payload; absent on old messages. */
+    subagent?: ClassicToolSubagent;
     /** REQ-047 Phase 2 additive structured file changes (absent on old messages). */
     file_changes?: IFileChangeSummary;
     render_output_as_markdown: boolean;

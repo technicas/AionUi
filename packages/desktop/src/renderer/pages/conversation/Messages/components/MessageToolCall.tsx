@@ -6,6 +6,7 @@
 
 import type { IMessageToolCall } from '@/common/chat/chatLib';
 import { normalizeToolCall } from '@/common/chat/normalizeToolCall';
+import { isClassicSubagentItem } from '@/common/chat/subagent';
 import { formatToolLabel, formatToolProgress } from '@/common/chat/toolStepText';
 import type { NormalizedToolStatus } from '@/common/chat/normalizeToolCall';
 import FileChangesPanel from '@/renderer/components/base/FileChangesPanel';
@@ -13,6 +14,7 @@ import FilePreview from '@/renderer/components/media/FilePreview';
 import { useConversationContextSafe } from '@/renderer/hooks/context/ConversationContext';
 import { useDiffPreviewHandlers } from '@/renderer/hooks/file/useDiffPreviewHandlers';
 import { isPathInsideWorkspace, resolveMessageFilePath } from './fileMarker';
+import SubagentStatusCard from './Subagent/SubagentStatusCard';
 import ToolOutputText from './ToolOutputText';
 import { useOptionalLocalFilePreview } from '@/renderer/pages/conversation/Preview/hooks/useLocalFilePreview';
 import { parseDiff } from '@/renderer/utils/file/diffUtils';
@@ -75,6 +77,9 @@ const MessageToolCall: React.FC<{ message: IMessageToolCall }> = ({ message }) =
   const normalized = normalizeToolCall(message);
   if (!normalized) {
     return <div className='text-t-primary'>{name}</div>;
+  }
+  if (isClassicSubagentItem(normalized)) {
+    return <SubagentStatusCard item={normalized} />;
   }
 
   /**

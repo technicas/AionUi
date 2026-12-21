@@ -605,7 +605,13 @@ const PlanDetailView: React.FC<{ entries: PlanEntryView[] }> = ({ entries }) => 
 
 const TurnActivityRowDetail: React.FC<TurnActivityRowDetailProps> = ({ id, block, messages, conversationId }) => {
   const { t } = useTranslation();
-  const localMessage = useMemo(() => findDetailMessage(block, messages), [block, messages]);
+  // Subagent blocks never resolve raw messages or tool args (P5-1077); excerpts
+  // are rendered by SubagentExcerpt in the row itself.
+  const isSubagent = block.kind === 'subagent';
+  const localMessage = useMemo(
+    () => (isSubagent ? undefined : findDetailMessage(block, messages)),
+    [isSubagent, block, messages]
+  );
   const [fetchedMessage, setFetchedMessage] = useState<TurnActivityMessageLike | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -613,7 +619,7 @@ const TurnActivityRowDetail: React.FC<TurnActivityRowDetailProps> = ({ id, block
 
   const refMessageId = block.detail_ref?.message_id;
   const isRunningThinking = block.kind === 'thinking' && block.status === 'running';
-  const hasTarget = Boolean(refMessageId) && Boolean(conversationId);
+  const hasTarget = !isSubagent && Boolean(refMessageId) && Boolean(conversationId);
   // A running thinking segment is only persisted once it ends; do not fetch (404) while it runs.
   const awaitingPersistence = isRunningThinking && !localMessage && !fetchedMessage && hasTarget;
   const canFetch = !localMessage && !fetchedMessage && hasTarget && !isRunningThinking;
@@ -680,6 +686,8 @@ const TurnActivityRowDetail: React.FC<TurnActivityRowDetailProps> = ({ id, block
     : undefined;
   const progressLines = describeProgress(block.progress, t);
   const progressText = richTool && progressLines.length > 0 ? progressLines.join('\n') : undefined;
+
+  if (isSubagent) return null;
 
   return (
     <div

@@ -54,6 +54,7 @@ import {
 } from './hooks';
 import { useTurnActivities } from './hooks/useTurnActivities';
 import TurnActivityView from './components/TurnActivity/TurnActivityView';
+import SubagentLiveAnnouncer from './components/TurnActivity/SubagentLiveAnnouncer';
 import { TurnActivityScrollAnchorContext } from './components/TurnActivity/TurnActivityScrollAnchorContext';
 import TurnTodoView from './components/TurnTodo/TurnTodoView';
 import MessageAgentStatus from './components/MessageAgentStatus';
@@ -1209,6 +1210,8 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
       )}
 
       <SelectionReplyButton messages={list} />
+
+      <SubagentLiveAnnouncer />
 
       <MessageAnchorRail />
     </div>

@@ -1,0 +1,190 @@
+/**
+ * @license
+ * Copyright 2025 AionUi (aionui.com)
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 8px;
+}
+
+.card[data-just-finished='true'] {
+  animation: subagent-card-settle 1.6s ease-out 1;
+}
+
+.card[data-just-finished='true'][data-subagent-status='failed'] {
+  animation-name: subagent-card-settle-danger;
+}
+
+@keyframes subagent-card-settle {
+  0% {
+    background: color-mix(in srgb, var(--color-success) 12%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+@keyframes subagent-card-settle-danger {
+  0% {
+    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-2);
+  text-align: start;
+  line-height: 1.4;
+}
+
+.header:hover {
+  background: var(--color-fill-1);
+}
+
+.header:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.icon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+
+.card[data-subagent-status='failed'] .icon {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+}
+
+.card[data-subagent-status='interrupted'] .icon,
+.card[data-subagent-status='closed'] .icon {
+  color: var(--color-text-3);
+  background: var(--color-fill-1);
+}
+
+.titleBlock {
+  flex: 1 1 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-1);
+  font-size: 13px;
+  font-weight: 500;
+  unicode-bidi: plaintext;
+}
+
+.kindLabel {
+  flex: none;
+  color: var(--color-text-3);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 6px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--color-text-3);
+  font-size: 11.5px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta > bdi {
+  flex: none;
+  white-space: nowrap;
+}
+
+.metaSep {
+  flex: none;
+  color: var(--color-text-3);
+}
+
+.description {
+  min-width: 0;
+  flex: 0 1 auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: plaintext;
+}
+
+.metaRight {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.elapsed {
+  color: var(--color-text-3);
+  font-size: 11px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.arrow {
+  flex: none;
+  color: var(--color-text-3);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  margin-inline-start: 20px;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--color-border-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .header {
+    animation: none;
+    transition: none;
+  }
+}

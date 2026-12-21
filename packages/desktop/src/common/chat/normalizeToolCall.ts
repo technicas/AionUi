@@ -1,5 +1,7 @@
 import type { IMessageAcpToolCall, IMessageToolCall, IMessageToolGroup } from './chatLib';
 import { getAcpImagePath } from './acpToolCallOutput';
+import type { ClassicToolSubagent } from './subagent';
+import { normalizeClassicSubagent } from './subagent';
 import type { ToolStepLabelDto, ToolStepGroupEntryProgressDto, ToolStepProgressDto } from './toolStepText';
 
 export type NormalizedToolStatus = 'pending' | 'running' | 'completed' | 'error' | 'canceled';
@@ -21,6 +23,8 @@ export interface NormalizedToolCall {
   progress?: ToolStepProgressDto;
   /** REQ-035 Part 2 stage B structured progress (tool_group entry). */
   groupEntryProgress?: ToolStepGroupEntryProgressDto;
+  /** P5-1077 additive classic subagent payload (`content.subagent` / tool_group item.subagent). */
+  subagent?: ClassicToolSubagent;
 }
 
 const formatValue = (value: unknown): string => {
@@ -63,34 +67,36 @@ const getResultDisplayText = (
 
 export function normalizeToolGroup(message: IMessageToolGroup): NormalizedToolCall[] {
   if (!Array.isArray(message.content)) return [];
-  return message.content.map(
-    ({ name, call_id, description, confirmationDetails, status, result_display, progress }) => {
-      let desc = typeof description === 'string' ? description.slice(0, 100) : '';
-      const type = confirmationDetails?.type;
-      if (type === 'edit') desc = confirmationDetails.file_name;
-      if (type === 'exec') desc = confirmationDetails.command;
-      if (type === 'info') desc = confirmationDetails.urls?.join(';') || confirmationDetails.title;
-      if (type === 'mcp') desc = confirmationDetails.server_name + ':' + confirmationDetails.tool_name;
+  return message.content.map((item) => {
+    const { name, call_id, description, confirmationDetails, status, result_display, progress } = item;
+    const rawSubagent = (item as { subagent?: unknown }).subagent;
+    let desc = typeof description === 'string' ? description.slice(0, 100) : '';
+    const type = confirmationDetails?.type;
+    if (type === 'edit') desc = confirmationDetails.file_name;
+    if (type === 'exec') desc = confirmationDetails.command;
+    if (type === 'info') desc = confirmationDetails.urls?.join(';') || confirmationDetails.title;
+    if (type === 'mcp') desc = confirmationDetails.server_name + ':' + confirmationDetails.tool_name;
 
-      let input: string | undefined;
-      if (confirmationDetails) {
-        const { title: _title, type: _type, ...rest } = confirmationDetails;
-        if (Object.keys(rest).length) input = formatValue(rest);
-      } else if (description) {
-        input = description;
-      }
-
-      return {
-        key: call_id,
-        name,
-        status: normalizeToolGroupStatus(status),
-        description: desc,
-        input,
-        output: getResultDisplayText(result_display),
-        ...(progress ? { groupEntryProgress: progress } : {}),
-      };
+    let input: string | undefined;
+    if (confirmationDetails) {
+      const { title: _title, type: _type, ...rest } = confirmationDetails;
+      if (Object.keys(rest).length) input = formatValue(rest);
+    } else if (description) {
+      input = description;
     }
-  );
+
+    const subagent = normalizeClassicSubagent(rawSubagent);
+    return {
+      key: call_id,
+      name,
+      status: normalizeToolGroupStatus(status),
+      description: desc,
+      input,
+      output: getResultDisplayText(result_display),
+      ...(progress ? { groupEntryProgress: progress } : {}),
+      ...(subagent ? { subagent } : {}),
+    };
+  });
 }
 
 // ===== acp_tool_call → NormalizedToolCall =====
@@ -212,6 +218,7 @@ function normalizeToolCallStatus(status?: string): NormalizedToolStatus {
 export function normalizeToolCall(message: IMessageToolCall): NormalizedToolCall | undefined {
   const { call_id, name, status, input, output, args, description, image, label, progress } = message.content;
   if (!call_id) return undefined;
+  const subagent = normalizeClassicSubagent((message.content as { subagent?: unknown }).subagent);
 
   const displayInput = input
     ? formatValue(input)
@@ -229,6 +236,7 @@ export function normalizeToolCall(message: IMessageToolCall): NormalizedToolCall
     imagePath: image?.path,
     ...(label ? { label } : {}),
     ...(progress ? { progress } : {}),
+    ...(subagent ? { subagent } : {}),
   };
 }
 

@@ -7,6 +7,7 @@
 import type { TurnActivity } from '@/common/chat/turnActivity';
 import React, { useCallback, useContext, useId, useState } from 'react';
 import TurnActivityHeader from './TurnActivityHeader';
+import SubagentLiveAnnouncer from './SubagentLiveAnnouncer';
 import TurnActivityPanel from './TurnActivityPanel';
 import { TurnActivityScrollAnchorContext } from './TurnActivityScrollAnchorContext';
 import type { TurnActivityMessageLike } from './TurnActivityRowDetail';
@@ -63,6 +64,7 @@ const TurnActivityView: React.FC<TurnActivityViewProps> = ({ activity, messages,
           conversationId={conversationId}
         />
       )}
+      <SubagentLiveAnnouncer />
     </div>
   );
 };
