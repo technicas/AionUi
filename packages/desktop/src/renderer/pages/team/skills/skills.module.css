@@ -1,0 +1,706 @@
+/* REQ-036 team skills UI (P5-1063). Semantic tokens / color-mix only. */
+
+/* ── shared chips ───────────────────────────────────────────────────────── */
+.skillsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.groupLabel {
+  flex: none;
+  color: var(--color-text-3);
+  font-size: 11px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  max-width: 140px;
+  padding-inline: 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.chipTeam {
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 38%, transparent);
+}
+
+.chipAssistant {
+  color: var(--color-text-2);
+  background: transparent;
+  border: 1px dashed var(--border-base);
+}
+
+.chipIcon {
+  flex: none;
+  display: inline-flex;
+  color: currentColor;
+}
+
+.chipAssistant .chipIcon {
+  color: var(--color-text-3);
+}
+
+.chipName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.removeChip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: -2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: currentColor;
+  cursor: pointer;
+}
+
+.removeChip:hover {
+  background: color-mix(in srgb, var(--brand) 18%, transparent);
+}
+
+.removeChip:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.removeChip[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.moreChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  min-width: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--border-base);
+  border-radius: 999px;
+  background: var(--bg-2);
+  color: var(--color-text-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.moreChip:hover {
+  color: var(--color-text-1);
+  background: var(--bg-3);
+}
+
+.rowError {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: rgb(var(--danger-6));
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.retryLink {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.retryLink:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.spinDot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  border-top-color: transparent;
+  animation: skills-spin 0.8s linear infinite;
+}
+
+@keyframes skills-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes skills-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── member skills header chip + popover ───────────────────────────────── */
+.chipTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding-inline: 8px;
+  border: 1px solid var(--border-base);
+  border-radius: 999px;
+  background: var(--bg-2);
+  color: var(--color-text-2);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.chipTrigger:hover {
+  color: var(--color-text-1);
+  background: var(--bg-3);
+}
+
+.chipTrigger[aria-expanded='true'] {
+  color: var(--brand);
+  border-color: color-mix(in srgb, var(--brand) 40%, var(--border-base));
+}
+
+.chipIconTeam {
+  color: var(--brand);
+}
+
+.chipIconAssistant {
+  color: var(--color-text-3);
+}
+
+.chipCount {
+  font-variant-numeric: tabular-nums;
+}
+
+.popover {
+  position: fixed;
+  z-index: 1001;
+  width: min(320px, calc(100vw - 32px));
+  max-height: min(60vh, 420px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-base);
+  border-radius: 10px;
+  background: var(--bg-1);
+  box-shadow: 0 10px 28px -12px color-mix(in srgb, var(--text-primary) 22%, transparent);
+  color: var(--text-primary);
+  overflow-y: auto;
+  outline: none;
+  text-align: start;
+  box-sizing: border-box;
+}
+
+.popHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.popTitle {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popClose {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-3);
+  cursor: pointer;
+}
+
+.popClose:hover {
+  color: var(--color-text-1);
+  background: var(--bg-2);
+}
+
+.popSection {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.popNote {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--color-text-3);
+  overflow-wrap: anywhere;
+}
+
+.popDivider {
+  height: 1px;
+  background: var(--border-base);
+  margin: 2px 0;
+}
+
+.popEmpty {
+  padding: 8px 0;
+  font-size: 12px;
+  color: var(--color-text-3);
+}
+
+/* ── member panel row badge + panel header request icon ───────────────── */
+.rowSkills {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent);
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+  color: var(--brand);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.headerRequestButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-2);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.headerRequestButton:hover {
+  color: var(--color-text-1);
+  background: var(--bg-2);
+}
+
+.headerRequestDot {
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 2px;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: rgb(var(--warning-6));
+  color: #fff;
+  font-size: 8px;
+  line-height: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* ── skill requests entry button (header) ──────────────────────────────── */
+.entryButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding-inline: 8px;
+  border: 1px solid var(--color-warning-light-3);
+  border-radius: 999px;
+  background: var(--color-warning-light-1);
+  color: rgb(var(--warning-6));
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.entryButton:hover {
+  background: var(--color-warning-light-3);
+}
+
+.entryCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgb(var(--warning-6));
+  color: #fff;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── skill requests panel ──────────────────────────────────────────────── */
+.panel {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - 16px));
+  max-height: min(70vh, 520px);
+  border: 1px solid var(--border-base);
+  border-radius: 12px;
+  background: var(--bg-1);
+  box-shadow: 0 10px 28px -12px color-mix(in srgb, var(--text-primary) 22%, transparent);
+  color: var(--text-primary);
+  outline: none;
+  box-sizing: border-box;
+  text-align: start;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 10px 8px;
+  border-block-end: 1px solid var(--border-base);
+}
+
+.panelTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-1);
+}
+
+.countBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg-2);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.countBadgeWarn {
+  background: var(--color-warning-light-1);
+  color: rgb(var(--warning-6));
+  border: 1px solid var(--color-warning-light-3);
+}
+
+.panelClose {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-3);
+  cursor: pointer;
+  flex: none;
+}
+
+.panelClose:hover {
+  color: var(--color-text-1);
+  background: var(--bg-2);
+}
+
+.tabsRow {
+  padding: 6px 10px;
+  border-block-end: 1px solid var(--border-base);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border-base);
+  border-radius: 8px;
+  background: var(--bg-2, var(--bg-1));
+  min-width: 0;
+  animation: skills-fade-in 0.16s ease;
+}
+
+.card[aria-busy='true'] {
+  opacity: 0.85;
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--color-text-2);
+}
+
+.requesterDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.requester {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: plaintext;
+  color: var(--color-text-1);
+  font-weight: 500;
+}
+
+.time {
+  flex: none;
+  color: var(--color-text-3);
+  font-size: 11px;
+}
+
+.skillRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.reason {
+  margin: 0;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--border-base);
+  color: var(--color-text-2);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.reasonToggle {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--brand);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.rejectForm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rejectHint {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--color-text-3);
+}
+
+.errorBar {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-danger-light-3);
+  border-radius: 8px;
+  background: var(--color-danger-light-1);
+  color: rgb(var(--danger-6));
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.errorBar:focus {
+  outline: 2px solid rgb(var(--primary-5));
+  outline-offset: 1px;
+}
+
+.infoBar {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 8px 0;
+  padding: 6px 8px;
+  border: 1px solid var(--color-warning-light-3);
+  border-radius: 8px;
+  background: var(--color-warning-light-1);
+  color: rgb(var(--warning-6));
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--color-text-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.emptyIcon {
+  color: var(--color-text-3);
+}
+
+.emptyTitle {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-1);
+}
+
+.loadingState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px 16px;
+  color: var(--color-text-2);
+  font-size: 12px;
+}
+
+.panelFootNote {
+  margin: 0;
+  padding: 8px 10px;
+  border-block-start: 1px solid var(--border-base);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--color-text-3);
+}
+
+.decidedMeta {
+  font-size: 12px;
+  color: var(--color-text-3);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .chipTriggerLabel {
+    display: none;
+  }
+
+  .chipTrigger {
+    min-width: 28px;
+    height: 28px;
+    padding-inline: 7px;
+    justify-content: center;
+  }
+
+  .entryButtonLabel {
+    display: none;
+  }
+
+  .entryButton {
+    min-width: 28px;
+    height: 28px;
+    padding-inline: 7px;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinDot,
+  .card {
+    animation: none;
+  }
+
+  .chipTrigger,
+  .removeChip,
+  .moreChip {
+    transition: none;
+  }
+}

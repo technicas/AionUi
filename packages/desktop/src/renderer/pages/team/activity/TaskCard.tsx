@@ -8,16 +8,22 @@ import React, { useRef, useState } from 'react';
 import { Popover, Tag, Tooltip } from '@arco-design/web-react';
 import { Down, ListView, Lock, Up } from '@icon-park/react';
 import { useTranslation } from 'react-i18next';
-import type { ITeamTaskItem } from '@/common/types/team/teamTypes';
+import type { ITeamTaskItem, TeamSkillCatalogEntry, TeamTaskSkill } from '@/common/types/team/teamTypes';
 import { ACTIVITY_USER_IDENTITY } from './activityTypes';
 import type { ActivityIdentityResolver } from './MessageCard';
 import { clampStyle, useIsClamped } from './useIsClamped';
 import { useActivityTaskIndex } from './ActivityTaskIndexContext';
 import { formatActivityTime } from './activityTime';
+import { TaskSkillsRow } from '../skills/TeamSkillChips';
 
 type Props = {
   task: ITeamTaskItem;
   identity: ActivityIdentityResolver;
+  /** Whether the viewer may remove team-assigned task skills (REQ-036). */
+  canManageSkills?: boolean;
+  onRemoveTaskSkill?: (taskId: string, skill: string) => Promise<void>;
+  onTaskUpdated?: () => void;
+  skillCatalog?: TeamSkillCatalogEntry[];
 };
 
 const STATUS_COLOR: Record<string, string> = {
@@ -84,7 +90,14 @@ const BlockedByTag: React.FC<{ dep: string }> = ({ dep }) => {
   );
 };
 
-const TaskCard: React.FC<Props> = ({ task, identity }) => {
+const TaskCard: React.FC<Props> = ({
+  task,
+  identity,
+  canManageSkills = false,
+  onRemoveTaskSkill,
+  onTaskUpdated,
+  skillCatalog,
+}) => {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const descRef = useRef<HTMLDivElement>(null);
@@ -116,6 +129,15 @@ const TaskCard: React.FC<Props> = ({ task, identity }) => {
         <span className='inline-block w-8px h-8px rounded-full shrink-0' style={{ backgroundColor: ownerColor }} />
         <span className='truncate'>{ownerName}</span>
       </div>
+
+      <TaskSkillsRow
+        taskId={task.id}
+        skills={task.skills as Array<string | TeamTaskSkill> | undefined}
+        canManageSkills={canManageSkills}
+        onRemoveTaskSkill={onRemoveTaskSkill}
+        onTaskUpdated={onTaskUpdated}
+        catalog={skillCatalog}
+      />
 
       {task.blocked_by.length > 0 && (
         <div className='flex flex-wrap items-center gap-4px'>

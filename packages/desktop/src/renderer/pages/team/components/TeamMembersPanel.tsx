@@ -7,16 +7,18 @@
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { CheckOne, CloseSmall, Drag, Edit } from '@icon-park/react';
+import { CheckOne, CloseSmall, Drag, Edit, Lightning } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import type { TeamAssistant, TeammateStatus } from '@/common/types/team/teamTypes';
+import type { TeamAssistant, TeamMemberSkill, TeammateStatus } from '@/common/types/team/teamTypes';
 import { restrictToVerticalAxis } from '@/renderer/utils/ui/dndModifiers';
 import AgentStatusBadge from './AgentStatusBadge';
 import TeamAgentIdentity from './TeamAgentIdentity';
 import styles from './TeamMembersPanel.module.css';
 import type { AssistantRulesStatus } from '../hooks/useTeamAssistantRulesStatus';
+import { assistantSkillCount, teamSkillCount as countTeamSkills } from '../skills/skillModel';
+import skillsStyles from '../skills/skills.module.css';
 
 type StatusLookup = {
   get(key: string): { status: TeammateStatus } | undefined;
@@ -31,6 +33,8 @@ type PanelRowProps = {
   color: string;
   pendingCount: number;
   rulesStatus?: AssistantRulesStatus;
+  teamSkillCount: number;
+  baseSkillCount: number;
   managing: boolean;
   renameDisabled: boolean;
   renameDisabledReason?: string;
@@ -63,6 +67,8 @@ const PanelRow: React.FC<PanelRowProps> = ({
   color,
   pendingCount,
   rulesStatus,
+  teamSkillCount,
+  baseSkillCount,
   managing,
   renameDisabled,
   renameDisabledReason,
@@ -171,6 +177,17 @@ const PanelRow: React.FC<PanelRowProps> = ({
         />
       )}
       {rowMain}
+      {teamSkillCount > 0 && (
+        <span
+          className={skillsStyles.rowSkills}
+          data-testid={`team-panel-skills-${assistant.slot_id}`}
+          aria-hidden='true'
+          title={t('team.skills.memberBadgeTitle', { team: teamSkillCount, base: baseSkillCount })}
+        >
+          <Lightning theme='outline' size='10' fill='currentColor' aria-hidden='true' />
+          {teamSkillCount}
+        </span>
+      )}
       {pendingCount > 0 && (
         <span className={styles.rowPending} title={`${pendingCount}`} aria-label={`${pendingCount}`}>
           ‼️
@@ -323,6 +340,10 @@ type TeamMembersPanelProps = {
   pendingCounts?: Map<string, number>;
   rulesStatusBySlot?: Map<string, AssistantRulesStatus>;
   failedSlotIds?: Set<string>;
+  skillsBySlot?: Map<string, TeamMemberSkill[]>;
+  pendingSkillRequests?: number;
+  skillRequestsSupported?: boolean;
+  onOpenSkillRequests?: (anchor: HTMLButtonElement | null) => void;
   warmingUp: boolean;
   setLeaderDisabled: boolean;
   setLeaderDisabledReason?: string;
@@ -344,6 +365,10 @@ const TeamMembersPanel: React.FC<TeamMembersPanelProps> = ({
   pendingCounts,
   rulesStatusBySlot,
   failedSlotIds,
+  skillsBySlot,
+  pendingSkillRequests = 0,
+  skillRequestsSupported,
+  onOpenSkillRequests,
   warmingUp,
   setLeaderDisabled,
   setLeaderDisabledReason,
@@ -532,6 +557,35 @@ const TeamMembersPanel: React.FC<TeamMembersPanelProps> = ({
           <span className={styles.title}>{title}</span>
           <span className={styles.countBadge}>{assistants.length}</span>
         </div>
+        {onOpenSkillRequests && skillRequestsSupported !== false && (
+          <button
+            type='button'
+            data-testid='team-panel-skill-requests'
+            className={skillsStyles.headerRequestButton}
+            aria-label={
+              pendingSkillRequests > 0
+                ? t('team.skillRequests.entryAria', { count: pendingSkillRequests })
+                : t('team.skillRequests.entryAriaNone')
+            }
+            title={
+              pendingSkillRequests > 0
+                ? t('team.skillRequests.entryAria', { count: pendingSkillRequests })
+                : t('team.skillRequests.entryAriaNone')
+            }
+            onClick={(event) => {
+              const anchor = event.currentTarget;
+              onClose(false);
+              onOpenSkillRequests(anchor);
+            }}
+          >
+            <Lightning theme='outline' size='14' fill='currentColor' aria-hidden='true' />
+            {pendingSkillRequests > 0 && (
+              <span className={skillsStyles.headerRequestDot} aria-hidden='true'>
+                {pendingSkillRequests > 9 ? '9+' : pendingSkillRequests}
+              </span>
+            )}
+          </button>
+        )}
         <button
           ref={manageBtnRef}
           type='button'
@@ -586,6 +640,8 @@ const TeamMembersPanel: React.FC<TeamMembersPanelProps> = ({
                   color={colorOf(assistant.slot_id)}
                   pendingCount={pendingCounts?.get(assistant.slot_id) ?? 0}
                   rulesStatus={rulesStatusBySlot?.get(assistant.slot_id)}
+                  teamSkillCount={countTeamSkills(skillsBySlot?.get(assistant.slot_id))}
+                  baseSkillCount={assistantSkillCount(skillsBySlot?.get(assistant.slot_id))}
                   managing={managing}
                   renameDisabled={renameDisabled}
                   renameDisabledReason={renameDisabledReason}

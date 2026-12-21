@@ -2,7 +2,7 @@ import { Plus } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AssistantRulesStatus } from '../hooks/useTeamAssistantRulesStatus';
-import type { TeammateStatus } from '@/common/types/team/teamTypes';
+import type { TeamMemberSkill, TeammateStatus } from '@/common/types/team/teamTypes';
 import AgentStatusBadge from './AgentStatusBadge';
 import TeamAgentIdentity from './TeamAgentIdentity';
 import TeamMembersLauncher from './TeamMembersLauncher';
@@ -12,6 +12,7 @@ import styles from './TeamTabs.module.css';
 import { nextHorizontalScroll } from './teamTabScroll';
 import { useTeamTabs } from '../hooks/TeamTabsContext';
 import TeamAddMemberPopover from './memberPicker/TeamAddMemberPopover';
+import { teamSkillCount as countTeamSkills } from '../skills/skillModel';
 
 const TAB_OVERFLOW_THRESHOLD = 10;
 const LONG_PRESS_MS = 520;
@@ -35,6 +36,8 @@ type TeamTabViewProps = {
   pendingCount?: number;
   /** REQ-025: state of the last assistant-rules update for this member. */
   rulesStatus?: AssistantRulesStatus;
+  /** REQ-036: number of team-assigned skills (shows the 6px brand dot). */
+  teamSkillCount?: number;
   editing: boolean;
   editValue: string;
   editWidth?: number;
@@ -61,6 +64,7 @@ const TeamTabView: React.FC<TeamTabViewProps> = ({
   color,
   pendingCount = 0,
   rulesStatus,
+  teamSkillCount = 0,
   editing,
   editValue,
   editWidth,
@@ -229,6 +233,18 @@ const TeamTabView: React.FC<TeamTabViewProps> = ({
               }
             />
           )}
+          {teamSkillCount > 0 && (
+            <>
+              <span
+                data-testid={`team-tab-skills-${slot_id}`}
+                aria-hidden='true'
+                className='shrink-0 w-6px h-6px rounded-full'
+                style={{ background: 'var(--brand)' }}
+                title={t('team.skills.memberBadgeAria', { count: teamSkillCount })}
+              />
+              <span className='sr-only'>{t('team.skills.tabSkillsAria', { count: teamSkillCount })}</span>
+            </>
+          )}
           {pendingCount > 0 && (
             <span
               role='button'
@@ -298,6 +314,14 @@ type TeamTabsProps = {
   failedSlotIds?: Set<string>;
   /** REQ-025: assistant-rules update state per slot (pending/applied/failed). */
   rulesStatusBySlot?: Map<string, AssistantRulesStatus>;
+  /** REQ-036: member skills per slot (absent slot → no indicators). */
+  skillsBySlot?: Map<string, TeamMemberSkill[]>;
+  /** REQ-036: pending skill request count for the panel header badge. */
+  pendingSkillRequests?: number;
+  /** REQ-036: false when the backend lacks skill-request endpoints (hide the panel entry). */
+  skillRequestsSupported?: boolean;
+  /** REQ-036: open the skill requests panel anchored to the panel-header button. */
+  onOpenSkillRequests?: (anchor: HTMLButtonElement | null) => void;
 };
 
 type MenuState = { slot_id: string; x: number; y: number };
@@ -315,6 +339,10 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
   warmingUp = false,
   failedSlotIds,
   rulesStatusBySlot,
+  skillsBySlot,
+  pendingSkillRequests = 0,
+  skillRequestsSupported,
+  onOpenSkillRequests,
 }) => {
   const { t } = useTranslation();
   const {
@@ -633,6 +661,7 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
                 color={colorOf(assistant.slot_id)}
                 pendingCount={pendingCounts?.get(assistant.slot_id) ?? 0}
                 rulesStatus={rulesStatusBySlot?.get(assistant.slot_id)}
+                teamSkillCount={countTeamSkills(skillsBySlot?.get(assistant.slot_id))}
                 editing={editingSlot === assistant.slot_id}
                 editValue={editValue}
                 editWidth={editWidth}
@@ -740,6 +769,17 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
           pendingCounts={pendingCounts}
           rulesStatusBySlot={rulesStatusBySlot}
           failedSlotIds={failedSlotIds}
+          skillsBySlot={skillsBySlot}
+          pendingSkillRequests={pendingSkillRequests}
+          skillRequestsSupported={skillRequestsSupported}
+          onOpenSkillRequests={
+            onOpenSkillRequests
+              ? (anchor) => {
+                  setPanelOpen(false);
+                  onOpenSkillRequests(anchor);
+                }
+              : undefined
+          }
           warmingUp={warmingUp}
           setLeaderDisabled={setLeaderDisabled}
           setLeaderDisabledReason={setLeaderDisabledReason}

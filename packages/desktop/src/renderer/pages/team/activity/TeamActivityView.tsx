@@ -7,7 +7,7 @@
 import React, { useCallback, useMemo } from 'react';
 import { Spin } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
-import type { TTeam } from '@/common/types/team/teamTypes';
+import type { TTeam, TeamSkillCatalogEntry } from '@/common/types/team/teamTypes';
 import { useTeamTabs } from '../hooks/TeamTabsContext';
 import { ActivityTaskIndexProvider } from './ActivityTaskIndexContext';
 import { useBlockerTaskResolver } from './useBlockerTaskResolver';
@@ -28,13 +28,24 @@ import { useTeamActivityControls } from '../hooks/useTeamActivityControls';
 
 type Props = {
   team: TTeam;
+  /** REQ-036 task skill chips (P5-1063 §1): removal + catalog descriptions. */
+  canManageSkills?: boolean;
+  onRemoveTaskSkill?: (taskId: string, skill: string) => Promise<void>;
+  onTaskUpdated?: () => void;
+  skillCatalog?: TeamSkillCatalogEntry[];
 };
 
 /**
  * Read-only "message & task" board view for a team. Composes the lazy activity
  * feed, the control bar, and the board layout (one column per member lane).
  */
-const TeamActivityView: React.FC<Props> = ({ team }) => {
+const TeamActivityView: React.FC<Props> = ({
+  team,
+  canManageSkills,
+  onRemoveTaskSkill,
+  onTaskUpdated,
+  skillCatalog,
+}) => {
   const { t } = useTranslation();
   const { assistants, colorOf } = useTeamTabs();
   const validLaneIds = useMemo(() => assistants.map((a) => a.slot_id), [assistants]);
@@ -158,6 +169,10 @@ const TeamActivityView: React.FC<Props> = ({ team }) => {
               hasMore={hasMore}
               isLoadingMore={isLoadingMore}
               onLoadMore={loadMore}
+              canManageSkills={canManageSkills}
+              onRemoveTaskSkill={onRemoveTaskSkill}
+              onTaskUpdated={onTaskUpdated}
+              skillCatalog={skillCatalog}
             />
           )}
         </div>

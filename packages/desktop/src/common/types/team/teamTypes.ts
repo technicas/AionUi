@@ -38,6 +38,44 @@ export type TeamContextResetResponse = {
   preserved_unread_count: number;
 };
 
+/**
+ * Skill provenance for team skills (REQ-036, P5-1064 §⑨).
+ *  - `team`: assigned by the Lead / approved skill request (`extra.team_assigned_skills`);
+ *  - `assistant_default`: the member assistant's own default skills;
+ *  - `auto_inject`: auto-injected skills.
+ * The UI folds the last two into the read-only "assistant" group.
+ */
+export type TeamMemberSkillSource = 'team' | 'assistant_default' | 'auto_inject';
+
+/** One skill currently loaded by a team member (UI view of extra.skills + team_assigned_skills). */
+export type TeamMemberSkill = {
+  name: string;
+  source: TeamMemberSkillSource;
+  assigned_by_slot_id?: string;
+  assigned_at?: number;
+};
+
+/** Task skill source (P5-1063 §1.2). `assistant_default` only appears when the backend annotates it. */
+export type TeamTaskSkillSource = 'team' | 'assistant_default';
+
+/** One skill required by a team task. Wire form may be a bare string (treated as `team`). */
+export type TeamTaskSkill = {
+  name: string;
+  source: TeamTaskSkillSource;
+};
+
+/**
+ * Team skill catalog entry (`GET /api/teams/{id}/skills`, P5-1064 §9.5, optional).
+ * Used only to enrich chip tooltips/descriptions; a skill missing from the
+ * catalog is still shown by name (unresolvable skills degrade to name + source).
+ */
+export type TeamSkillCatalogEntry = {
+  name: string;
+  description?: string;
+  source?: string;
+  auto_inject?: boolean;
+};
+
 /** Persisted assistant configuration within a team */
 export type TeamAssistant = {
   slot_id: string;
@@ -59,6 +97,12 @@ export type TeamAssistant = {
   model?: string;
   pending_confirmations?: number;
   context_reset: TeamContextResetCapability;
+  /**
+   * Optional member skills snapshot (REQ-036, P5-1064 §9.5). Absent when the
+   * backend does not send it (or the member conversation is not loaded) — the UI
+   * then degrades by hiding member skill indicators.
+   */
+  skills?: TeamMemberSkill[];
 };
 
 /** Persisted team record (stored in SQLite `teams` table) */
@@ -334,6 +378,71 @@ export type ITeamTaskItem = {
   blocks: string[];
   created_at: number;
   updated_at: number;
+  /**
+   * REQ-036 additive: skills required by this task (P5-1064 §9.3.2 (7)):
+   * `TeamTaskResponse.skills: string[]`, derived from `metadata.skills`.
+   * Missing/empty → the task card renders no skills row. The UI also tolerates
+   * `{ name, source }` objects (P5-1063 §1.2) for forward compatibility.
+   */
+  skills?: Array<string | TeamTaskSkill>;
+};
+
+/** Skill-request lifecycle status (P5-1064 §9.5). `expired` is tolerated additively (410 / legacy). */
+export type TeamSkillRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled' | 'expired';
+
+/** One member skill request (`TeamSkillRequestResponse`, P5-1064 §9.5). */
+export type TeamSkillRequest = {
+  id: string;
+  team_id: string;
+  requester_slot_id: string;
+  requester_name?: string;
+  /** Normalized bare skill names (sorted/deduped by the backend). Always an array on this side. */
+  skills: string[];
+  reason?: string;
+  status: TeamSkillRequestStatus;
+  created_at: number;
+  updated_at?: number;
+  decided_at?: number;
+  decided_by_kind?: 'user' | 'lead';
+  decided_by_slot_id?: string;
+  decided_by_name?: string;
+  decision_reason?: string;
+  applied_skills?: string[];
+  already_present_skills?: string[];
+};
+
+/** `GET /api/teams/{id}/skill-requests` response (P5-1064 §9.5). */
+export type ITeamSkillRequestListResponse = {
+  requests: TeamSkillRequest[];
+  pending_count: number;
+};
+
+/** `POST /api/teams/{id}/skill-requests/{request_id}/decision` response (P5-1064 §9.5). */
+export type ITeamSkillRequestDecisionResponse = {
+  request: TeamSkillRequest;
+  applied?: string[];
+  already_present?: string[];
+  member_skills?: string[];
+  assigned_skills?: string[];
+};
+
+/** WS `team.skillRequestChanged` payload (P5-1064 §9.5). */
+export type ITeamSkillRequestChangedEvent = {
+  team_id: string;
+  request: TeamSkillRequest;
+  change: 'created' | 'decided' | 'cancelled';
+};
+
+/** WS `team.agentSkillsChanged` payload (P5-1064 §9.5). */
+export type ITeamAgentSkillsChangedEvent = {
+  team_id: string;
+  slot_id: string;
+  conversation_id: string;
+  skills: string[];
+  assigned_skills: string[];
+  actor_kind: 'lead' | 'user' | 'member_request';
+  actor_slot_id?: string;
+  request_id?: string;
 };
 
 /** One entry of the unified team activity feed (matches backend TeamActivityItemResponse). */

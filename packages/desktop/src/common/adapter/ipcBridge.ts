@@ -74,6 +74,10 @@ import type {
   ITeamSlotWorkChangedEvent,
   ITeamTaskChangedEvent,
   ITeamTaskItem,
+  ITeamSkillRequestListResponse,
+  ITeamSkillRequestDecisionResponse,
+  ITeamSkillRequestChangedEvent,
+  ITeamAgentSkillsChangedEvent,
   ICancelTeamChildTurnParams,
   ICancelTeamRunParams,
   IInterruptTeamAgentParams,
@@ -124,6 +128,11 @@ import {
 import { fromApiSearchResult, type ApiMessageSearchItem } from './searchMapper';
 import { fromApiSidebar, fromApiSidebarItems } from './sidebarMapper';
 import type { IAddTeamAssistantParams, ICreateTeamParams } from './teamMapper';
+import {
+  fromBackendAgentSkillsResponse,
+  fromBackendSkillRequestDecision,
+  fromBackendSkillRequestList,
+} from './teamMapper';
 import {
   fromBackendAssistant,
   fromBackendTeam,
@@ -2614,6 +2623,86 @@ export const team = {
       reason: p.reason,
     })
   ),
+  /** REQ-036 (P5-1064 §9.5): list skill requests for a team (`status` defaults to `pending` on the backend). */
+  listSkillRequests: withResponseMap(
+    httpGet<
+      ITeamSkillRequestListResponse,
+      { team_id: string; status?: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'all'; limit?: number }
+    >((p) => {
+      const q = new URLSearchParams();
+      if (p.status) q.set('status', p.status);
+      if (p.limit != null) q.set('limit', String(p.limit));
+      const qs = q.toString();
+      return `/api/teams/${encodeURIComponent(p.team_id)}/skill-requests${qs ? `?${qs}` : ''}`;
+    }),
+    fromBackendSkillRequestList
+  ),
+  /** REQ-036 (P5-1064 §9.5): approve/reject a skill request (`POST .../decision`). */
+  decideSkillRequest: withResponseMap(
+    httpPost<
+      ITeamSkillRequestDecisionResponse,
+      { team_id: string; request_id: string; decision: 'approve' | 'reject'; reason?: string }
+    >(
+      (p) => `/api/teams/${encodeURIComponent(p.team_id)}/skill-requests/${encodeURIComponent(p.request_id)}/decision`,
+      (p) => ({
+        decision: p.decision,
+        ...(p.reason !== undefined && p.reason.trim().length > 0 ? { reason: p.reason } : {}),
+      })
+    ),
+    fromBackendSkillRequestDecision
+  ),
+  /** Convenience wrapper around `decideSkillRequest` with `decision: 'approve'`. */
+  approveSkillRequest: withResponseMap(
+    httpPost<ITeamSkillRequestDecisionResponse, { team_id: string; request_id: string; note?: string }>(
+      (p) => `/api/teams/${encodeURIComponent(p.team_id)}/skill-requests/${encodeURIComponent(p.request_id)}/decision`,
+      (p) => ({
+        decision: 'approve',
+        ...(p.note !== undefined && p.note.trim().length > 0 ? { reason: p.note } : {}),
+      })
+    ),
+    fromBackendSkillRequestDecision
+  ),
+  /** Convenience wrapper around `decideSkillRequest` with `decision: 'reject'`. */
+  rejectSkillRequest: withResponseMap(
+    httpPost<ITeamSkillRequestDecisionResponse, { team_id: string; request_id: string; reason?: string }>(
+      (p) => `/api/teams/${encodeURIComponent(p.team_id)}/skill-requests/${encodeURIComponent(p.request_id)}/decision`,
+      (p) => ({
+        decision: 'reject',
+        ...(p.reason !== undefined && p.reason.trim().length > 0 ? { reason: p.reason } : {}),
+      })
+    ),
+    fromBackendSkillRequestDecision
+  ),
+  /** Optional skill catalog (P5-1064 §9.5): descriptions for chip tooltips; absent → degrade to names only. */
+  listSkills: httpGet<{ skills: import('../types/team/teamTypes').TeamSkillCatalogEntry[] }, { team_id: string }>(
+    (p) => `/api/teams/${encodeURIComponent(p.team_id)}/skills`
+  ),
+  /**
+   * Member team-skill removal (P5-1063 §2.2/§6.1 #3 suggested endpoint; not in
+   * P5-1064 §9.5 — the UI gates removal on the response being available and
+   * surfaces a 404/405 as an error without assuming success).
+   */
+  setAgentSkills: withResponseMap(
+    httpPost<unknown, { team_id: string; slot_id: string; add?: string[]; remove?: string[] }>(
+      (p) => `/api/teams/${encodeURIComponent(p.team_id)}/agent-skills`,
+      (p) => ({
+        slot_id: p.slot_id,
+        ...(p.add && p.add.length > 0 ? { add: p.add } : {}),
+        ...(p.remove && p.remove.length > 0 ? { remove: p.remove } : {}),
+      })
+    ),
+    (raw) => fromBackendAgentSkillsResponse(raw) ?? []
+  ),
+  /**
+   * Task-skill removal (P5-1063 §1.2/§6.1 #1 suggested endpoint; P5-1064 §9.5
+   * does not define one — the card calls it only when wired by the page).
+   */
+  removeTaskSkill: httpPost<ITeamTaskItem, { team_id: string; task_id: string; skill: string }>(
+    (p) => `/api/teams/${encodeURIComponent(p.team_id)}/tasks/${encodeURIComponent(p.task_id)}/skills/remove`,
+    (p) => ({ skill: p.skill })
+  ),
+  skillRequestChanged: wsEmitter<ITeamSkillRequestChangedEvent>('team.skillRequestChanged'),
+  agentSkillsChanged: wsEmitter<ITeamAgentSkillsChangedEvent>('team.agentSkillsChanged'),
   agentStatusChanged: wsEmitter<ITeamAgentStatusEvent>('team.agentStatusChanged'),
   agentSpawned: wsEmitter<ITeamAgentSpawnedEvent>('team.agentSpawned'),
   agentRemoved: wsEmitter<ITeamAgentRemovedEvent>('team.agentRemoved'),

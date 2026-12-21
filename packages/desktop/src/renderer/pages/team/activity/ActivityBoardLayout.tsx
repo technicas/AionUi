@@ -7,6 +7,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Spin } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
+import type { TeamSkillCatalogEntry } from '@/common/types/team/teamTypes';
 import type { ActivityItem, ActivityLane } from './activityTypes';
 import type { ActivityIdentityResolver } from './MessageCard';
 import MessageCard from './MessageCard';
@@ -20,6 +21,11 @@ type Props = {
   hasMore?: boolean;
   isLoadingMore?: boolean;
   onLoadMore?: () => void;
+  /** REQ-036 task skill chips wiring. */
+  canManageSkills?: boolean;
+  onRemoveTaskSkill?: (taskId: string, skill: string) => Promise<void>;
+  onTaskUpdated?: () => void;
+  skillCatalog?: TeamSkillCatalogEntry[];
 };
 
 /** Bottom-of-column sentinel: fires `onLoadMore` when scrolled into view. */
@@ -51,7 +57,23 @@ const BoardColumn: React.FC<{
   isLoadingMore: boolean;
   onLoadMore?: () => void;
   emptyLabel: string;
-}> = ({ lane, laneItems, identity, hasMore, isLoadingMore, onLoadMore, emptyLabel }) => {
+  canManageSkills?: boolean;
+  onRemoveTaskSkill?: (taskId: string, skill: string) => Promise<void>;
+  onTaskUpdated?: () => void;
+  skillCatalog?: TeamSkillCatalogEntry[];
+}> = ({
+  lane,
+  laneItems,
+  identity,
+  hasMore,
+  isLoadingMore,
+  onLoadMore,
+  emptyLabel,
+  canManageSkills,
+  onRemoveTaskSkill,
+  onTaskUpdated,
+  skillCatalog,
+}) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const showSentinel = hasMore && laneItems.length > 0 && !!onLoadMore;
 
@@ -93,7 +115,15 @@ const BoardColumn: React.FC<{
               item.kind === 'message' ? (
                 <MessageCard key={item.id} message={item.message} identity={identity} />
               ) : (
-                <TaskCard key={item.id} task={item.task} identity={identity} />
+                <TaskCard
+                  key={item.id}
+                  task={item.task}
+                  identity={identity}
+                  canManageSkills={canManageSkills}
+                  onRemoveTaskSkill={onRemoveTaskSkill}
+                  onTaskUpdated={onTaskUpdated}
+                  skillCatalog={skillCatalog}
+                />
               )
             )}
             {showSentinel && <LoadMoreSentinel rootRef={scrollRef} onLoadMore={onLoadMore!} />}
@@ -123,6 +153,10 @@ const ActivityBoardLayout: React.FC<Props> = ({
   hasMore = false,
   isLoadingMore = false,
   onLoadMore,
+  canManageSkills,
+  onRemoveTaskSkill,
+  onTaskUpdated,
+  skillCatalog,
 }) => {
   const { t } = useTranslation();
 
@@ -152,6 +186,10 @@ const ActivityBoardLayout: React.FC<Props> = ({
           isLoadingMore={isLoadingMore}
           onLoadMore={onLoadMore}
           emptyLabel={emptyLabel}
+          canManageSkills={canManageSkills}
+          onRemoveTaskSkill={onRemoveTaskSkill}
+          onTaskUpdated={onTaskUpdated}
+          skillCatalog={skillCatalog}
         />
       ))}
     </div>

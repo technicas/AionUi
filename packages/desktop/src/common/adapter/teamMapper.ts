@@ -6,9 +6,15 @@
 
 import type {
   BackendTeammateStatus,
+  ITeamSkillRequestDecisionResponse,
+  ITeamSkillRequestListResponse,
   TeamAssistant,
   TeamContextResetAvailability,
   TeamContextResetCapability,
+  TeamMemberSkill,
+  TeamMemberSkillSource,
+  TeamSkillRequest,
+  TeamSkillRequestStatus,
   TeammateRole,
   TeammateStatus,
   TTeam,
@@ -95,6 +101,39 @@ function toContextResetCapability(raw: unknown): TeamContextResetCapability {
   };
 }
 
+const MEMBER_SKILL_SOURCES = new Set<TeamMemberSkillSource>(['team', 'assistant_default', 'auto_inject']);
+
+/**
+ * Normalize an optional member-skills snapshot (REQ-036). Accepts
+ * `{name, source}` objects (P5-1063 §2.2) and bare strings. A bare string has
+ * unknown provenance and is treated as read-only `assistant_default` — the UI
+ * must never offer removal for a skill it cannot prove was team-assigned.
+ */
+export function fromBackendMemberSkills(raw: unknown): TeamMemberSkill[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: TeamMemberSkill[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    let name = '';
+    let source: TeamMemberSkillSource = 'assistant_default';
+    if (typeof item === 'string') {
+      name = item.trim();
+    } else if (item && typeof item === 'object') {
+      const r = item as Record<string, unknown>;
+      if (typeof r.name === 'string') name = r.name.trim();
+      if (MEMBER_SKILL_SOURCES.has(r.source as TeamMemberSkillSource)) {
+        source = r.source as TeamMemberSkillSource;
+      }
+    }
+    if (!name) continue;
+    const key = `${source}\0${name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ name, source });
+  }
+  return out;
+}
+
 export function fromBackendAssistant(raw: unknown): TeamAssistant {
   const r = (raw ?? {}) as Record<string, unknown>;
   const agentType = (r.agent_type as string | undefined) ?? (r.backend as string | undefined) ?? '';
@@ -117,6 +156,7 @@ export function fromBackendAssistant(raw: unknown): TeamAssistant {
     model: r.model as string | undefined,
     pending_confirmations: (r.pending_confirmations ?? r.pendingConfirmations ?? 0) as number,
     context_reset: toContextResetCapability(r.context_reset),
+    ...(Array.isArray(r.skills) ? { skills: fromBackendMemberSkills(r.skills) } : {}),
   };
 }
 
@@ -152,6 +192,149 @@ export function fromBackendTeamList(raw: unknown): TTeam[] {
 
 export function fromBackendTeamOptional(raw: unknown): TTeam | null {
   return raw == null ? null : fromBackendTeam(raw);
+}
+
+// ── Skill requests (REQ-036, P5-1064 §9.5) ─────────────────────────────
+
+const SKILL_REQUEST_STATUSES = new Set<TeamSkillRequestStatus>([
+  'pending',
+  'approved',
+  'rejected',
+  'cancelled',
+  'expired',
+]);
+
+const stringArray = (raw: unknown): string[] | undefined =>
+  Array.isArray(raw) ? raw.filter((item): item is string => typeof item === 'string') : undefined;
+
+const uniqueStrings = (values: string[]): string[] => {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const value of values) {
+    const trimmed = value.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+  }
+  return out;
+};
+
+/**
+ * Normalize a `TeamSkillRequestResponse`.
+ *
+ * P5-1064 §9.5 is authoritative (`skills: string[]`, `decided_by_kind`); the
+ * earlier P5-1063 §3.3 draft (`skill_name`, `decided_by`) is tolerated so a
+ * backend that follows the draft still renders instead of dropping the row.
+ */
+export function fromBackendSkillRequest(raw: unknown): TeamSkillRequest {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const skills = stringArray(r.skills) ?? (typeof r.skill_name === 'string' ? [r.skill_name] : []);
+  const status = SKILL_REQUEST_STATUSES.has(r.status as TeamSkillRequestStatus)
+    ? (r.status as TeamSkillRequestStatus)
+    : 'pending';
+  let decidedByKind: 'user' | 'lead' | undefined;
+  let decidedBySlotId: string | undefined;
+  if (r.decided_by_kind === 'user' || r.decided_by_kind === 'lead') {
+    decidedByKind = r.decided_by_kind;
+  } else if (typeof r.decided_by === 'string' && r.decided_by.length > 0) {
+    if (r.decided_by === 'user' || r.decided_by === 'lead') decidedByKind = r.decided_by;
+    else {
+      decidedByKind = 'lead';
+      decidedBySlotId = r.decided_by;
+    }
+  }
+  if (typeof r.decided_by_slot_id === 'string') decidedBySlotId = r.decided_by_slot_id;
+  const request: TeamSkillRequest = {
+    id: typeof r.id === 'string' ? r.id : '',
+    team_id: typeof r.team_id === 'string' ? r.team_id : '',
+    requester_slot_id: typeof r.requester_slot_id === 'string' ? r.requester_slot_id : '',
+    skills: uniqueStrings(skills),
+    status,
+    created_at: typeof r.created_at === 'number' ? r.created_at : 0,
+  };
+  if (typeof r.requester_name === 'string' && r.requester_name.length > 0) request.requester_name = r.requester_name;
+  if (typeof r.reason === 'string' && r.reason.length > 0) request.reason = r.reason;
+  if (typeof r.updated_at === 'number') request.updated_at = r.updated_at;
+  if (typeof r.decided_at === 'number') request.decided_at = r.decided_at;
+  if (decidedByKind) {
+    request.decided_by_kind = decidedByKind;
+    if (decidedBySlotId) request.decided_by_slot_id = decidedBySlotId;
+  }
+  if (typeof r.decided_by_name === 'string' && r.decided_by_name.length > 0) {
+    request.decided_by_name = r.decided_by_name;
+  }
+  if (typeof r.decision_reason === 'string' && r.decision_reason.length > 0) {
+    request.decision_reason = r.decision_reason;
+  }
+  const applied = stringArray(r.applied_skills);
+  if (applied) request.applied_skills = applied;
+  const already = stringArray(r.already_present_skills);
+  if (already) request.already_present_skills = already;
+  return request;
+}
+
+/** Normalize the list response. Accepts §9.5 `{requests, pending_count}` and the draft `{items}` shape. */
+export function fromBackendSkillRequestList(raw: unknown): ITeamSkillRequestListResponse {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const source = Array.isArray(r.requests) ? r.requests : Array.isArray(r.items) ? r.items : [];
+  const requests = source.map(fromBackendSkillRequest);
+  const pendingCount =
+    typeof r.pending_count === 'number'
+      ? r.pending_count
+      : requests.filter((request) => request.status === 'pending').length;
+  return { requests, pending_count: pendingCount };
+}
+
+/** Normalize the decision response (`{request, applied, already_present, member_skills, assigned_skills}`). */
+export function fromBackendSkillRequestDecision(raw: unknown): ITeamSkillRequestDecisionResponse {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const out: ITeamSkillRequestDecisionResponse = {
+    request: fromBackendSkillRequest(r.request),
+  };
+  const applied = stringArray(r.applied);
+  if (applied) out.applied = applied;
+  const already = stringArray(r.already_present);
+  if (already) out.already_present = already;
+  const memberSkills = stringArray(r.member_skills);
+  if (memberSkills) out.member_skills = memberSkills;
+  const assignedSkills = stringArray(r.assigned_skills);
+  if (assignedSkills) out.assigned_skills = assignedSkills;
+  return out;
+}
+
+/**
+ * Normalize the optional `POST /api/teams/{id}/agent-skills` response
+ * (P5-1063 §2.2 suggestion) into the member-skill view: `skills` may be
+ * `{name, source}[]` or bare strings, and `assigned_skills` marks which of the
+ * bare names are team-assigned (everything else is read-only assistant-default).
+ */
+export function fromBackendAgentSkillsResponse(raw: unknown): TeamMemberSkill[] | undefined {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const rawSkills = Array.isArray(r.skills) ? r.skills : undefined;
+  if (!rawSkills) return undefined;
+  const assigned = new Set(stringArray(r.assigned_skills) ?? []);
+  const out: TeamMemberSkill[] = [];
+  const seen = new Set<string>();
+  for (const item of rawSkills) {
+    let name = '';
+    let source: TeamMemberSkillSource = 'assistant_default';
+    if (typeof item === 'string') {
+      name = item.trim();
+      if (assigned.has(name)) source = 'team';
+    } else if (item && typeof item === 'object') {
+      const rec = item as Record<string, unknown>;
+      if (typeof rec.name === 'string') name = rec.name.trim();
+      if (MEMBER_SKILL_SOURCES.has(rec.source as TeamMemberSkillSource)) {
+        source = rec.source as TeamMemberSkillSource;
+      }
+    }
+    if (!name) continue;
+    const key = `${name}\0${source}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ name, source });
+  }
+  return out;
 }
 
 // ── Frontend → Backend ─────────────────────────────────────────────────

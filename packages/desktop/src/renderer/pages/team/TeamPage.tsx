@@ -29,6 +29,11 @@ import TeamChatView from './components/TeamChatView';
 import TeamAgentIdentity from './components/TeamAgentIdentity';
 import TeamViewToggle from './components/TeamViewToggle';
 import TeamActivityView from './activity/TeamActivityView';
+import type { ActivityIdentityResolver } from './activity/MessageCard';
+import MemberSkillsChip from './skills/MemberSkillsChip';
+import SkillRequestsButton from './skills/SkillRequestsButton';
+import SkillRequestsPanel from './skills/SkillRequestsPanel';
+import { useTeamMemberSkills, useTeamSkillCatalog, useTeamSkillRequests } from './skills/useTeamSkills';
 import TeamWarmupOverlay from './components/TeamWarmupOverlay';
 import { useTeamViewMode } from './hooks/useTeamViewMode';
 import { teamColumnStyle, useTeamParallelColumns } from './hooks/useTeamParallelColumns';
@@ -68,6 +73,8 @@ type TeamPageContentProps = {
   warmupPhase: TeamWarmupPhase;
   warmupRuntimeStatus: Map<string, TeamWarmupMemberState>;
   onRetryWarmup: () => void;
+  /** Re-fetch the team (member skills refresh after approve/remove). */
+  mutateTeam: () => Promise<unknown>;
 };
 
 const configErrorMessageKey = (error: unknown) => {
@@ -541,6 +548,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   warmupPhase,
   warmupRuntimeStatus,
   onRetryWarmup,
+  mutateTeam,
 }) => {
   const { t } = useTranslation();
   useActiveLease({ type: 'team', id: team.id });
@@ -573,6 +581,19 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   const activeAssistant = assistants.find((assistant) => assistant.slot_id === activeSlotId);
   const leadAssistant = assistants.find((assistant) => assistant.role === 'leader');
   const teamRun = useTeamRunView(team.id);
+
+  // REQ-036: skill requests (approval), optional catalog, and member skills snapshot.
+  const skillRequests = useTeamSkillRequests(team.id, () => {
+    void mutateTeam();
+  });
+  const skillCatalog = useTeamSkillCatalog(team.id);
+  const { skillsBySlot, setSlotSkills } = useTeamMemberSkills(team.id, assistants);
+  const [skillPanelOpen, setSkillPanelOpen] = useState(false);
+  const skillPanelAnchorRef = useRef<HTMLElement | null>(null);
+  const skillRequestsBtnRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    setSkillPanelOpen(false);
+  }, [team.id]);
 
   // 进团队 warmup：以团队会话整体就绪为闸门（ensureSession resolve = 全员成功）。遮罩覆盖对话区。
   // runtimeStatus 是各成员逐个的真实唤醒信号，用于遮罩头像的「唤醒中→点亮」及失败态定位。
@@ -751,6 +772,59 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     [switchTab, setViewMode]
   );
 
+  const closeSkillPanel = useCallback((restoreFocus: boolean) => {
+    setSkillPanelOpen(false);
+    if (restoreFocus) {
+      requestAnimationFrame(() => {
+        const el = skillRequestsBtnRef.current ?? skillPanelAnchorRef.current;
+        el?.focus?.();
+      });
+    }
+  }, []);
+
+  const toggleSkillRequestsPanel = useCallback(() => {
+    if (skillPanelOpen) {
+      closeSkillPanel(true);
+      return;
+    }
+    skillPanelAnchorRef.current = skillRequestsBtnRef.current;
+    setSkillPanelOpen(true);
+  }, [closeSkillPanel, skillPanelOpen]);
+
+  const openSkillRequestsFromPanel = useCallback((anchor: HTMLButtonElement | null) => {
+    skillPanelAnchorRef.current = anchor;
+    setSkillPanelOpen(true);
+  }, []);
+
+  const handleRemoveMemberSkill = useCallback(
+    async (assistant: TeamAssistant, skill: string) => {
+      const api = ipcBridge.team?.setAgentSkills;
+      if (!api || typeof api.invoke !== 'function') throw new Error('skill management unavailable');
+      const updated = await api.invoke({ team_id: team.id, slot_id: assistant.slot_id, remove: [skill] });
+      if (Array.isArray(updated)) setSlotSkills(assistant.slot_id, updated);
+      void mutateTeam();
+    },
+    [mutateTeam, setSlotSkills, team.id]
+  );
+
+  const handleRemoveTaskSkill = useCallback(
+    async (taskId: string, skill: string) => {
+      const api = ipcBridge.team?.removeTaskSkill;
+      if (!api || typeof api.invoke !== 'function') throw new Error('task skill removal unavailable');
+      await api.invoke({ team_id: team.id, task_id: taskId, skill });
+    },
+    [team.id]
+  );
+
+  const skillIdentity = useMemo<ActivityIdentityResolver>(
+    () => ({
+      nameOf: (slotId) =>
+        slotId ? (assistants.find((assistant) => assistant.slot_id === slotId)?.assistant_name ?? slotId) : '',
+      colorOf: (slotId) => colorOf(slotId),
+    }),
+    [assistants, colorOf]
+  );
+
   // Arrow buttons pan the strip; they do not switch the active member. The old
   // "advance active by one column" semantics produced a dead first click when
   // that column was already visible (delta 0). A viewport-sized pan always moves.
@@ -814,11 +888,26 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
         onPendingClick={handlePendingClick}
         pendingCounts={slotPendingCounts}
         rulesStatusBySlot={rulesStatusBySlot}
+        skillsBySlot={skillsBySlot}
+        pendingSkillRequests={skillRequests.pendingCount}
+        skillRequestsSupported={skillRequests.supported}
+        onOpenSkillRequests={openSkillRequestsFromPanel}
         warmingUp={isWarmingUp}
         failedSlotIds={warmupFailedSlotIds}
       />
     ),
-    [handleTabClick, handlePendingClick, slotPendingCounts, isWarmingUp, warmupFailedSlotIds, rulesStatusBySlot]
+    [
+      handleTabClick,
+      handlePendingClick,
+      slotPendingCounts,
+      rulesStatusBySlot,
+      skillsBySlot,
+      skillRequests.pendingCount,
+      skillRequests.supported,
+      openSkillRequestsFromPanel,
+      isWarmingUp,
+      warmupFailedSlotIds,
+    ]
   );
 
   return (
@@ -844,7 +933,31 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
           isTemporaryWorkspace={isTeamWorkspaceTemporary}
           workspacePreferenceKey={team.id}
           onRenameTitle={onRenameTeam}
-          headerExtra={assistants.length > 1 ? <TeamViewToggle value={viewMode} onChange={setViewMode} /> : undefined}
+          headerExtra={
+            assistants.length > 1 ||
+            skillRequests.pendingCount > 0 ||
+            (activeAssistant ? skillsBySlot.get(activeAssistant.slot_id) !== undefined : false) ? (
+              <div className='flex items-center gap-8px'>
+                {activeAssistant && skillsBySlot.get(activeAssistant.slot_id) !== undefined && (
+                  <MemberSkillsChip
+                    memberName={activeAssistant.assistant_name}
+                    skills={skillsBySlot.get(activeAssistant.slot_id)}
+                    canManage
+                    onRemoveSkill={(skill) => handleRemoveMemberSkill(activeAssistant, skill)}
+                    onListUpdated={() => void mutateTeam()}
+                    catalog={skillCatalog}
+                  />
+                )}
+                <SkillRequestsButton
+                  pendingCount={skillRequests.pendingCount}
+                  open={skillPanelOpen}
+                  buttonRef={skillRequestsBtnRef}
+                  onClick={toggleSkillRequestsPanel}
+                />
+                {assistants.length > 1 && <TeamViewToggle value={viewMode} onChange={setViewMode} />}
+              </div>
+            ) : undefined
+          }
           headerLeading={
             <span className='inline-flex w-16px h-16px items-center justify-center shrink-0 leading-none text-t-primary'>
               <Peoples theme='outline' size='16' fill='currentColor' style={{ lineHeight: 0 }} />
@@ -862,7 +975,12 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
             {viewMode === 'board' ? (
               // 看板视图：只读展现全队 mailbox 与 task-board。
               <div className='flex-1 h-full min-w-0'>
-                <TeamActivityView team={team} />
+                <TeamActivityView
+                  team={team}
+                  canManageSkills
+                  onRemoveTaskSkill={handleRemoveTaskSkill}
+                  skillCatalog={skillCatalog}
+                />
               </div>
             ) : isSingleView ? (
               // 单聊视图：全屏显示当前选中成员（activeSlotId），找不到时回退到 Leader。
@@ -980,6 +1098,15 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
             )}
           </div>
         </ChatLayout>
+        {skillPanelOpen && skillRequests.supported && (
+          <SkillRequestsPanel
+            anchorRef={skillPanelAnchorRef}
+            requests={skillRequests}
+            identity={skillIdentity}
+            catalog={skillCatalog}
+            onClose={closeSkillPanel}
+          />
+        )}
       </TeamIdentityProvider>
     </TeamPermissionProvider>
   );
@@ -1082,6 +1209,7 @@ const TeamPage: React.FC<Props> = ({ team }) => {
         warmupPhase={warmupPhase}
         warmupRuntimeStatus={warmupRuntimeStatus}
         onRetryWarmup={retryWarmup}
+        mutateTeam={mutateTeam}
       />
     </TeamTabsProvider>
   );
