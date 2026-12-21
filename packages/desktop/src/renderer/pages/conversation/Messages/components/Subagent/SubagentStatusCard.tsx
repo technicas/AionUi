@@ -21,6 +21,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import SubagentExcerpt from '../TurnActivity/SubagentExcerpt';
 import SubagentStatusPill from '../TurnActivity/SubagentStatusPill';
+import SubagentStepList from './SubagentStepList';
 import {
   clearSubagentUnseen,
   notifySubagentTerminal,
@@ -80,8 +81,10 @@ const SubagentStatusCard: React.FC<SubagentStatusCardProps> = ({ item }) => {
     (isFull && status === 'running' ? elapsedMs >= RUNNING_ELAPSED_MIN_MS : true);
   const durationText = showElapsed && elapsedMs !== undefined ? formatElapsedDuration(elapsedMs, t) : undefined;
 
+  const steps = subagent?.steps ?? [];
+  const hasSteps = isFull && steps.length > 0;
   const hasExcerpt = isFull && status !== 'running' && Boolean(subagent?.error_excerpt || subagent?.result_excerpt);
-  const expandable = hasExcerpt;
+  const expandable = hasExcerpt || hasSteps;
 
   const unseenTone = useSubagentUnseen(isFull ? subagentId : '');
   const prevStatusRef = useRef<SubagentRawStatus>(status);
@@ -268,10 +271,15 @@ const SubagentStatusCard: React.FC<SubagentStatusCardProps> = ({ item }) => {
           {headerContent}
         </div>
       )}
-      {expanded && hasExcerpt && (
+      {expanded && expandable && (
         <div id={detailId} className={styles.body} data-testid='subagent-card-body'>
-          {subagent?.error_excerpt && <SubagentExcerpt kind='error' text={subagent.error_excerpt} name={name} />}
-          {subagent?.result_excerpt && <SubagentExcerpt kind='result' text={subagent.result_excerpt} name={name} />}
+          {hasSteps && <SubagentStepList steps={steps} stepsTotal={subagent?.steps_total} name={name} />}
+          {hasExcerpt && subagent?.error_excerpt && (
+            <SubagentExcerpt kind='error' text={subagent.error_excerpt} name={name} />
+          )}
+          {hasExcerpt && subagent?.result_excerpt && (
+            <SubagentExcerpt kind='result' text={subagent.result_excerpt} name={name} />
+          )}
         </div>
       )}
     </div>

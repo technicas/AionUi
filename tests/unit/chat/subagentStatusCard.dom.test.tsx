@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IMessageToolCall, IMessageToolGroup } from '@/common/chat/chatLib';
 import type { NormalizedToolCall } from '@/common/chat/normalizeToolCall';
@@ -62,6 +62,26 @@ const TEMPLATES: Record<string, string> = {
   'conversation.toolSteps.output': 'Output',
   'common.copy': '复制',
   'common.collapse': '收起',
+  'conversation.turnActivity.toolCall': '工具调用',
+  'conversation.turnActivity.blocked': '已阻塞',
+  'conversation.turnActivity.running': '运行中',
+  'conversation.turnActivity.done': '完成',
+  'conversation.turnActivity.failed': '失败',
+  'conversation.turnActivity.stopped': '已停止',
+  'conversation.turnActivity.subagentSteps': '步骤',
+  'conversation.turnActivity.subagentStepsAria': '{{name}} 的步骤',
+  'conversation.turnActivity.subagentStepsMore_one': '显示其余 {{count}} 步',
+  'conversation.turnActivity.subagentStepsMore_other': '显示其余 {{count}} 步',
+  'conversation.turnActivity.subagentStepsShowLess': '收起步骤',
+  'conversation.turnActivity.subagentStepsOmitted_one': '另有 {{count}} 步未包含',
+  'conversation.turnActivity.subagentStepsOmitted_other': '另有 {{count}} 步未包含',
+  'conversation.turnActivity.subagentStepAria': '{{tool}} · {{status}}',
+  'conversation.toolSteps.label.readEmpty': '读取',
+  'conversation.toolSteps.label.writeEmpty': '写入',
+  'conversation.toolSteps.label.editEmpty': '编辑',
+  'conversation.toolSteps.label.runEmpty': '执行命令',
+  'conversation.toolSteps.label.searchEmpty': '搜索',
+  'conversation.toolSteps.label.globEmpty': '匹配文件',
 };
 
 vi.mock('react-i18next', () => ({
@@ -134,6 +154,18 @@ const makeItem = (overrides: Partial<NormalizedToolCall> = {}): NormalizedToolCa
   subagent: { subagent_id: 'sa_1', name: '研究员', status: 'running' },
   ...overrides,
 });
+
+const makeClassicItem = (steps: unknown[], meta: Record<string, unknown> = {}) =>
+  makeItem({
+    status: 'running',
+    subagent: {
+      subagent_id: 'sa_1',
+      name: '研究员',
+      status: 'running',
+      ...meta,
+      steps,
+    } as unknown as NormalizedToolCall['subagent'],
+  });
 
 beforeEach(() => {
   resetSubagentUnseenForTest();
@@ -387,5 +419,114 @@ describe('classic subagent card', () => {
     fireEvent.click(screen.getByTestId('subagent-status-card-toggle'));
     expect(getConversationMessageInvoke).not.toHaveBeenCalled();
     expect(container.querySelector('[data-testid="turn-activity-tool-detail"]')).toBeNull();
+  });
+});
+
+describe('classic subagent step list (P5-1077c)', () => {
+  it('renders steps before excerpts without args or input/output', () => {
+    const item = makeClassicItem(
+      [
+        { step_index: 0, tool_name: 'Read', status: 'running', elapsed_ms: 1100, label: { kind: 'read' } },
+        {
+          step_index: 1,
+          tool_name: 'ExecCommand',
+          status: 'done',
+          elapsed_ms: 2200,
+          label: { kind: 'run', detail: 'secret-cmd', detail_source: 'description' },
+        },
+        { step_index: 2, tool_name: 'Edit', status: 'error', elapsed_ms: 300 },
+      ],
+      { status: 'failed', error_excerpt: '出错了', result_excerpt: '部分结果' }
+    );
+    const { container } = render(<SubagentStatusCard item={item} />);
+    const toggle = screen.getByTestId('subagent-status-card-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    const body = screen.getByTestId('subagent-card-body');
+    const list = screen.getByTestId('subagent-step-list');
+    expect(list.getAttribute('role')).toBe('list');
+    expect(list.getAttribute('aria-label')).toBe('研究员 的步骤');
+    const stepRows = within(list).getAllByTestId('subagent-step-row');
+    expect(stepRows).toHaveLength(3);
+    expect(within(stepRows[0]).getByText('读取')).toBeInTheDocument();
+    expect(within(stepRows[0]).getByText('运行中')).toBeInTheDocument();
+    expect(stepRows[0].getAttribute('data-step-status')).toBe('running');
+    expect(within(stepRows[0]).getByText('1s')).toBeInTheDocument();
+
+    expect(within(stepRows[1]).getByText('执行命令')).toBeInTheDocument();
+    expect(stepRows[1].getAttribute('aria-label')).toBe('执行命令 · 完成');
+    expect(stepRows[1].getAttribute('data-step-status')).toBe('done');
+
+    expect(stepRows[2].getAttribute('data-step-status')).toBe('failed');
+    expect(within(stepRows[2]).getByText('失败')).toBeInTheDocument();
+    expect(within(stepRows[2]).getByText('编辑')).toBeInTheDocument();
+
+    const excerpts = within(body).getAllByTestId('subagent-excerpt');
+    expect(excerpts.map((el) => el.getAttribute('data-kind'))).toEqual(['error', 'result']);
+    // Steps come before the excerpts in DOM order.
+    expect(list.compareDocumentPosition(excerpts[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const text = container.textContent ?? '';
+    expect(text).not.toContain('secret-cmd');
+    expect(text).not.toContain('Input');
+    expect(text).not.toContain('Output');
+    expect(container.querySelector('pre')).toBeNull();
+    expect(container.querySelector('[data-testid="turn-activity-tool-detail"]')).toBeNull();
+    expect(getConversationMessageInvoke).not.toHaveBeenCalled();
+  });
+
+  it('uses tool_name fallback mapped to localized names and keeps unknown tools verbatim', () => {
+    const item = makeClassicItem([
+      { step_index: 0, tool_name: 'Grep', status: 'done' },
+      { step_index: 1, tool_name: 'McpFoo', status: 'pending' },
+      { step_index: 2, status: 'done' },
+    ]);
+    render(<SubagentStatusCard item={item} />);
+    fireEvent.click(screen.getByTestId('subagent-status-card-toggle'));
+    const rows = screen.getAllByTestId('subagent-step-row');
+    expect(within(rows[0]).getByText('搜索')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('McpFoo')).toBeInTheDocument();
+    expect(rows[1].getAttribute('data-step-status')).toBe('pending');
+    expect(within(rows[2]).getByText('工具调用')).toBeInTheDocument();
+  });
+
+  it('folds >30 steps, shows the omitted note and toggles show fewer', () => {
+    const steps = Array.from({ length: 31 }, (_, index) => ({
+      step_index: index,
+      tool_name: 'Read',
+      status: 'done',
+      label: { kind: 'read' },
+    }));
+    const item = makeClassicItem(steps, { steps_total: 45 });
+    render(<SubagentStatusCard item={item} />);
+    fireEvent.click(screen.getByTestId('subagent-status-card-toggle'));
+    const list = screen.getByTestId('subagent-step-list');
+    expect(within(list).getAllByTestId('subagent-step-row')).toHaveLength(30);
+    const note = screen.getByTestId('subagent-steps-omitted');
+    expect(note.getAttribute('role')).toBe('note');
+    expect(note.textContent).toContain('另有 14 步未包含');
+    const more = screen.getByTestId('subagent-steps-more');
+    expect(within(list).queryByTestId('subagent-steps-more')).not.toBeInTheDocument();
+    expect(more.textContent).toBe('显示其余 1 步');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(more.getAttribute('aria-controls')).toBe(list.id);
+
+    more.focus();
+    fireEvent.click(more);
+    expect(within(list).getAllByTestId('subagent-step-row')).toHaveLength(31);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(more.textContent).toBe('收起步骤');
+    expect(document.activeElement).toBe(more);
+
+    fireEvent.click(more);
+    expect(within(list).getAllByTestId('subagent-step-row')).toHaveLength(30);
+  });
+
+  it('stays non-expandable when steps and excerpts are both empty', () => {
+    render(<SubagentStatusCard item={makeClassicItem([], { status: 'completed' })} />);
+    expect(screen.queryByTestId('subagent-status-card-toggle')).not.toBeInTheDocument();
+    expect(screen.getByTestId('subagent-status-card-header').getAttribute('role')).toBeNull();
   });
 });

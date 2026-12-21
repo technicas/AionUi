@@ -188,3 +188,171 @@
     transition: none;
   }
 }
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ===== P5-1077c classic step list ===== */
+.steps {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stepsOmitted {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-block: 4px 6px;
+  color: var(--color-text-3);
+  font-size: 11px;
+  line-height: 16px;
+  unicode-bidi: plaintext;
+}
+
+.stepList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 12.5px;
+  color: var(--color-text-2);
+}
+
+.stepIcon {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-3);
+}
+
+.stepIcon[data-tone='info'] {
+  color: var(--color-primary);
+}
+
+.stepName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: plaintext;
+}
+
+.stepMeta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: end;
+}
+
+.stepGlyph {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.stepGlyph[data-state='done'] {
+  color: var(--color-success);
+}
+
+.stepGlyph[data-state='failed'] {
+  color: var(--color-danger);
+}
+
+.stepFailed {
+  flex: none;
+  color: var(--color-danger);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.stepPulse {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  animation: subagent-step-pulse 1.8s ease-in-out infinite;
+}
+
+.stepDot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-text-3);
+}
+
+.stepElapsed {
+  flex: none;
+  color: var(--color-text-3);
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stepsMore {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  height: 22px;
+  padding: 0 8px;
+  margin-top: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-2);
+  background: transparent;
+  color: var(--color-text-3);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.stepsMore:hover {
+  color: var(--color-text-1);
+  background: var(--color-fill-2);
+}
+
+.stepsMore:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@keyframes subagent-step-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stepPulse {
+    animation: none;
+  }
+}

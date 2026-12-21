@@ -6,6 +6,7 @@
 
 import type { TFunction } from 'i18next';
 import type { ToolStepLabelDto } from './toolStepText';
+import { formatToolLabel } from './toolStepText';
 import type { TurnActivityBlock } from './turnActivity';
 
 /** Raw subagent lifecycle status carried on `ActivitySubagentMeta.status`. */
@@ -120,7 +121,12 @@ const normalizeClassicStep = (raw: unknown): ClassicSubagentStep | undefined => 
   const toolName = nonEmptyString(raw.tool_name);
   if (toolName) step.tool_name = toolName;
   const label = asClassicLabel(raw.label);
-  if (label) step.label = label;
+  if (label) {
+    // Subagent steps never carry argument details; strip defensively.
+    delete label.detail;
+    delete label.detail_source;
+    step.label = label;
+  }
   const elapsed = nonNegativeNumber(raw.elapsed_ms);
   if (elapsed !== undefined) step.elapsed_ms = elapsed;
   return step;
@@ -369,6 +375,40 @@ export const isSubagentV2 = (block: TurnActivityBlock): boolean => {
 
 /** Step child rows get their dedicated compact appearance only under P5-1077c. */
 export const isSubagentStepBlock = (block: TurnActivityBlock): boolean => block.id.startsWith('substep:');
+
+/** Strip argument-like label details; subagent steps only ever show the localized tool name. */
+export const sanitizeStepLabel = (label: ToolStepLabelDto | undefined): ToolStepLabelDto | undefined => {
+  if (!label) return undefined;
+  if (label.detail === undefined && label.detail_source === undefined) return label;
+  const copy: ToolStepLabelDto = { ...label };
+  delete copy.detail;
+  delete copy.detail_source;
+  return copy;
+};
+
+export type SubagentStepName = { text: string; verbatim: boolean };
+
+/** Resolve a step title from its structured label, falling back to the raw tool name. */
+export const formatSubagentStepName = (
+  label: ToolStepLabelDto | undefined,
+  rawName: string | undefined,
+  t: TFunction
+): SubagentStepName => {
+  const formatted = formatToolLabel(sanitizeStepLabel(label), t);
+  if (formatted?.name) return { text: formatted.name, verbatim: false };
+  if (rawName) return { text: rawName, verbatim: true };
+  return { text: t('conversation.turnActivity.toolCall', { defaultValue: 'Tool call' }), verbatim: false };
+};
+
+/** Classic step title: label first, then raw tool name mapped to its localized label kind. */
+export const formatClassicStepName = (step: ClassicSubagentStep, t: TFunction): SubagentStepName => {
+  let label = step.label;
+  if (!label && step.tool_name) {
+    const kind = toolNameToLabelKind(step.tool_name);
+    if (kind) label = { kind };
+  }
+  return formatSubagentStepName(label, step.tool_name, t);
+};
 
 export type BackgroundSubagentProgress = {
   task_id?: string;

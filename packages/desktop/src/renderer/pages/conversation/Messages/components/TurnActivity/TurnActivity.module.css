@@ -1314,3 +1314,94 @@
     transition: none;
   }
 }
+
+/* ===== P5-1077c subagent step rows ===== */
+.row[data-subagent-step='true'] > .rowHeader {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  grid-template-areas: 'icon main meta';
+  column-gap: 8px;
+  height: 32px;
+  padding-block: 0;
+  padding-inline: 8px 10px;
+  overflow: hidden;
+}
+
+.row[data-subagent-step='true'] .rowMetaCell {
+  gap: 4px;
+}
+
+.subagentStepGlyph {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.subagentStepGlyph[data-state='done'] {
+  color: var(--color-success);
+}
+
+.subagentStepGlyph[data-state='failed'] {
+  color: var(--color-danger);
+}
+
+.subagentStepFailed {
+  flex: none;
+  color: var(--color-danger);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.subagentStepPulse {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  animation: turn-activity-pulse 1.8s ease-in-out infinite;
+}
+
+.subagentStepDot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-text-3);
+}
+
+.subagentSteps {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.subagentStepsOmitted {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: 22px;
+  padding-inline: 34px 10px;
+  padding-block: 6px;
+  border-block-start: 1px solid var(--ta-rule);
+  color: var(--ta-meta);
+  font-size: 11px;
+  line-height: 16px;
+  unicode-bidi: plaintext;
+}
+
+.subagentStepsOmitted + .children {
+  border-block-start: 0;
+}
+
+.subagentStepsMore {
+  align-self: flex-start;
+  margin-inline-start: 34px;
+  margin-block: 6px 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .subagentStepPulse {
+    animation: none;
+  }
+}

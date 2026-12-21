@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TurnActivityBlock } from '@/common/chat/turnActivity';
 import { normalizeTurnActivityBlock } from '@/common/chat/turnActivity';
@@ -55,6 +55,20 @@ const TEMPLATES: Record<string, string> = {
   'common.copy': '复制',
   'common.collapse': '收起',
   'conversation.turnActivity.backgroundTask': '后台任务',
+  'conversation.turnActivity.toolCall': '工具调用',
+  'conversation.turnActivity.blocked': '已阻塞',
+  'conversation.turnActivity.subagentStepsMore_one': '显示其余 {{count}} 步',
+  'conversation.turnActivity.subagentStepsMore_other': '显示其余 {{count}} 步',
+  'conversation.turnActivity.subagentStepsShowLess': '收起步骤',
+  'conversation.turnActivity.subagentStepsOmitted_one': '另有 {{count}} 步未包含',
+  'conversation.turnActivity.subagentStepsOmitted_other': '另有 {{count}} 步未包含',
+  'conversation.turnActivity.subagentStepAria': '{{tool}} · {{status}}',
+  'conversation.toolSteps.label.readEmpty': '读取',
+  'conversation.toolSteps.label.writeEmpty': '写入',
+  'conversation.toolSteps.label.editEmpty': '编辑',
+  'conversation.toolSteps.label.runEmpty': '执行命令',
+  'conversation.toolSteps.label.searchEmpty': '搜索',
+  'conversation.toolSteps.label.globEmpty': '匹配文件',
 };
 
 vi.mock('react-i18next', () => ({
@@ -132,6 +146,30 @@ const renderRow = (block: TurnActivityBlock) =>
       <SubagentLiveAnnouncer />
     </>
   );
+
+const makeStep = (index: number, overrides: Record<string, unknown> = {}) => ({
+  id: `substep:sa_1:${index}`,
+  seq: index + 1,
+  kind: 'tool_call',
+  status: 'done',
+  started_at_ms: 1000,
+  ended_at_ms: 2200,
+  raw_name: 'Read',
+  label: { kind: 'read' },
+  ...overrides,
+});
+
+const makeSubagentWithSteps = (
+  steps: Array<Record<string, unknown>>,
+  meta: Record<string, unknown> = {},
+  overrides: Partial<TurnActivityBlock> = {}
+) =>
+  makeBlock({
+    status: 'running',
+    subagent: { status: 'running', ...meta },
+    children: steps as unknown as TurnActivityBlock[],
+    ...overrides,
+  });
 
 beforeEach(() => {
   resetSubagentUnseenForTest();
@@ -578,5 +616,179 @@ describe('activity subagent legacy fallbacks', () => {
     expect(screen.queryByTestId('subagent-meta-row')).not.toBeInTheDocument();
     expect(screen.queryByTestId('subagent-status-pill')).not.toBeInTheDocument();
     expect(screen.getByTestId('turn-activity-row').getAttribute('data-subagent-status')).toBeNull();
+  });
+});
+
+describe('activity subagent step rows (P5-1077c)', () => {
+  it('renders children as non-interactive step rows with localized names, status glyphs and durations', () => {
+    const block = makeSubagentWithSteps(
+      [
+        makeStep(0, { status: 'running', started_at_ms: 1000, ended_at_ms: undefined }),
+        makeStep(1, { label: { kind: 'run' }, raw_name: 'ExecCommand', started_at_ms: 1000, ended_at_ms: 2200 }),
+        makeStep(2, {
+          label: undefined,
+          raw_name: 'CustomTool',
+          status: 'error',
+          started_at_ms: 1000,
+          ended_at_ms: 1200,
+        }),
+      ],
+      { status: 'running' }
+    );
+    renderRow(block);
+    fireEvent.click(screen.getByTestId('turn-activity-row-toggle'));
+
+    const list = screen.getByTestId('subagent-steps-list');
+    expect(list.getAttribute('role')).toBe('list');
+    expect(list.getAttribute('aria-label')).toBe('研究员 的步骤');
+    const rows = within(list).getAllByTestId('turn-activity-row');
+    expect(rows).toHaveLength(3);
+    rows.forEach((row) => {
+      expect(row.getAttribute('data-subagent-step')).toBe('true');
+      expect(row.getAttribute('role')).toBe('listitem');
+      expect(row.getAttribute('tabindex')).toBeNull();
+      expect(row.getAttribute('aria-expanded')).toBeNull();
+      expect(within(row).queryByTestId('turn-activity-row-toggle')).not.toBeInTheDocument();
+      expect(within(row).queryByTestId('turn-activity-row-arrow')).not.toBeInTheDocument();
+    });
+
+    expect(within(rows[0]).getByTestId('turn-activity-row-title').textContent).toBe('读取');
+    expect(within(rows[0]).getByTestId('subagent-step-pulse')).toBeInTheDocument();
+    expect(within(rows[0]).getByTestId('subagent-step-status').textContent).toBe('运行中');
+    expect(within(rows[0]).getByTestId('turn-activity-row-icon').getAttribute('data-tone')).toBe('info');
+
+    expect(within(rows[1]).getByTestId('turn-activity-row-title').textContent).toBe('执行命令');
+    expect(within(rows[1]).getByTestId('subagent-step-status').textContent).toBe('完成');
+    expect(within(rows[1]).getByTestId('turn-activity-row-duration').textContent).toBe('1s');
+    expect(rows[1].getAttribute('aria-label')).toBe('执行命令 · 完成');
+
+    expect(within(rows[2]).getByTestId('turn-activity-row-title').textContent).toBe('CustomTool');
+    expect(within(rows[2]).getByTestId('turn-activity-row-title').getAttribute('data-verbatim')).toBe('true');
+    expect(within(rows[2]).getByTestId('subagent-step-failed').textContent).toBe('失败');
+    expect(within(rows[2]).queryByTestId('subagent-step-status')).not.toBeInTheDocument();
+    expect(rows[2].getAttribute('data-step-status')).toBe('failed');
+  });
+
+  it('strips argument-like fields from step rows and never renders Input/Output/args or fetches details', () => {
+    const block = makeSubagentWithSteps([
+      makeStep(0, {
+        label: { kind: 'run', detail: 'rm -rf secret-cmd', detail_source: 'description' },
+        description: 'secret-description',
+        detail_ref: { call_id: 'secret-call', message_id: 'secret-msg' },
+        progress: { kind: 'background_task', task_id: 'secret-task' },
+        output: 'secret-output',
+      }),
+    ]);
+    const messages = [
+      {
+        id: 'secret-msg',
+        type: 'tool_call',
+        content: {
+          call_id: 'secret-call',
+          name: 'ExecCommand',
+          input: { command: 'secret-cmd' },
+          output: 'secret-output',
+        },
+      },
+    ];
+    const { container } = render(
+      <>
+        <TurnActivityRow block={block} messages={messages} conversationId='conv-1' />
+        <SubagentLiveAnnouncer />
+      </>
+    );
+    fireEvent.click(screen.getByTestId('turn-activity-row-toggle'));
+    const stepRow = within(screen.getByTestId('subagent-steps-list')).getByTestId('turn-activity-row');
+    expect(within(stepRow).getByTestId('turn-activity-row-title').textContent).toBe('执行命令');
+    const text = container.textContent ?? '';
+    expect(text).not.toContain('secret');
+    expect(text).not.toContain('Input');
+    expect(text).not.toContain('Output');
+    expect(container.querySelector('pre')).toBeNull();
+    expect(container.querySelector('[data-testid="turn-activity-tool-detail"]')).toBeNull();
+    expect(container.querySelector('[data-testid="turn-activity-kv"]')).toBeNull();
+    expect(getConversationMessageInvoke).not.toHaveBeenCalled();
+
+    // Clicking a step row does nothing and cannot expand details.
+    fireEvent.click(stepRow);
+    expect(within(stepRow).queryByTestId('turn-activity-row-detail')).not.toBeInTheDocument();
+  });
+
+  it('folds steps beyond 30 with a button outside the list and keeps focus', () => {
+    const steps = Array.from({ length: 31 }, (_, index) => makeStep(index));
+    renderRow(makeSubagentWithSteps(steps));
+    fireEvent.click(screen.getByTestId('turn-activity-row-toggle'));
+    const list = screen.getByTestId('subagent-steps-list');
+    expect(within(list).getAllByTestId('turn-activity-row')).toHaveLength(30);
+    const more = screen.getByTestId('subagent-steps-more');
+    expect(within(list).queryByTestId('subagent-steps-more')).not.toBeInTheDocument();
+    expect(more.textContent).toBe('显示其余 1 步');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(more.getAttribute('aria-controls')).toBe(list.id);
+
+    more.focus();
+    fireEvent.click(more);
+    expect(within(list).getAllByTestId('turn-activity-row')).toHaveLength(31);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(more.textContent).toBe('收起步骤');
+    expect(document.activeElement).toBe(more);
+
+    fireEvent.click(more);
+    expect(within(list).getAllByTestId('turn-activity-row')).toHaveLength(30);
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('shows the steps_total omitted note only when steps_total exceeds children', () => {
+    const threeSteps = [makeStep(0), makeStep(1), makeStep(2)];
+    const { rerender } = renderRow(makeSubagentWithSteps(threeSteps, { steps_total: 10 }));
+    fireEvent.click(screen.getByTestId('turn-activity-row-toggle'));
+    const note = screen.getByTestId('subagent-steps-omitted');
+    expect(note.getAttribute('role')).toBe('note');
+    expect(note.textContent).toContain('另有 7 步未包含');
+
+    rerender(
+      <>
+        <TurnActivityRow block={makeSubagentWithSteps(threeSteps, { steps_total: 3 })} />
+        <SubagentLiveAnnouncer />
+      </>
+    );
+    expect(screen.queryByTestId('subagent-steps-omitted')).not.toBeInTheDocument();
+
+    rerender(
+      <>
+        <TurnActivityRow block={makeSubagentWithSteps(threeSteps)} />
+        <SubagentLiveAnnouncer />
+      </>
+    );
+    expect(screen.queryByTestId('subagent-steps-omitted')).not.toBeInTheDocument();
+  });
+
+  it('does not render an empty step list or note when there are no children', () => {
+    const block = makeBlock({
+      status: 'done',
+      subagent: { status: 'completed', steps_total: 5, result_excerpt: '结果摘要' },
+    });
+    renderRow(block);
+    fireEvent.click(screen.getByTestId('turn-activity-row-toggle'));
+    expect(screen.queryByTestId('subagent-steps')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('subagent-steps-list')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('subagent-steps-omitted')).not.toBeInTheDocument();
+  });
+
+  it('grows steps while running without stealing focus', () => {
+    const first = renderRow(makeSubagentWithSteps([makeStep(0)], { status: 'running' }));
+    const parentToggle = screen.getByTestId('turn-activity-row-toggle');
+    parentToggle.focus();
+    fireEvent.click(parentToggle);
+    const list = screen.getByTestId('subagent-steps-list');
+    expect(within(list).getAllByTestId('turn-activity-row')).toHaveLength(1);
+    first.rerender(
+      <>
+        <TurnActivityRow block={makeSubagentWithSteps([makeStep(0), makeStep(1)], { status: 'running' })} />
+        <SubagentLiveAnnouncer />
+      </>
+    );
+    expect(within(screen.getByTestId('subagent-steps-list')).getAllByTestId('turn-activity-row')).toHaveLength(2);
+    expect(document.activeElement).toBe(parentToggle);
   });
 });

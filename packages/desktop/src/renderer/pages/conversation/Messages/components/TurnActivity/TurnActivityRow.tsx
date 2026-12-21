@@ -6,6 +6,8 @@
 
 import type { SubagentRawStatus } from '@/common/chat/subagent';
 import {
+  formatSubagentStepName,
+  isSubagentStepBlock,
   isSubagentV2,
   resolveSubagentStatus,
   subagentIdOf,
@@ -22,7 +24,9 @@ import {
   Book,
   Brain,
   Caution,
+  CheckOne,
   Checklist,
+  Close,
   Comment,
   Connection,
   Edit,
@@ -44,6 +48,7 @@ import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import SubagentExcerpt from './SubagentExcerpt';
 import SubagentStatusPill from './SubagentStatusPill';
+import SubagentStepsView from './SubagentStepsView';
 import TurnActivityRowDetail, { type TurnActivityMessageLike } from './TurnActivityRowDetail';
 import { TurnActivityScrollAnchorContext } from './TurnActivityScrollAnchorContext';
 import {
@@ -63,6 +68,8 @@ type TurnActivityRowProps = {
   /** Controlled expansion for windowed lists so state survives unmount. */
   expanded?: boolean;
   onExpandedChange?: (blockId: string, open: boolean) => void;
+  /** Step child rows render the compact non-interactive step appearance. */
+  asSubagentStep?: boolean;
 };
 
 const STATUS_MAP: Record<string, string> = {
@@ -114,7 +121,7 @@ const KIND_ICON_MAP: Record<string, IconComponent> = {
   error: Caution,
 };
 
-const TOOL_LABEL_ICON_MAP: Record<string, IconComponent> = {
+export const TOOL_LABEL_ICON_MAP: Record<string, IconComponent> = {
   run: Terminal,
   monitor: AlarmClock,
   read: FileText,
@@ -266,6 +273,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
   virtualized = false,
   expanded: controlledExpanded,
   onExpandedChange,
+  asSubagentStep = false,
 }) => {
   const { t, i18n } = useTranslation();
   const captureScrollAnchor = useContext(TurnActivityScrollAnchorContext);
@@ -279,6 +287,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
     }
   };
   const title = useMemo(() => blockTitle(block, t), [block, t]);
+  const stepMode = asSubagentStep || isSubagentStepBlock(block);
   const isV2 = useMemo(() => isSubagentV2(block), [block]);
   const children = block.children ?? [];
   const subagentMeta = block.subagent;
@@ -299,8 +308,8 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
     rawStatus !== 'running' &&
     Boolean(subagentMeta?.error_excerpt || subagentMeta?.result_excerpt);
   const hasDetail = useMemo(
-    () => (isV2 ? children.length > 0 || hasV2Excerpt : blockHasDetail(block)),
-    [isV2, children.length, hasV2Excerpt, block]
+    () => (stepMode ? false : isV2 ? children.length > 0 || hasV2Excerpt : blockHasDetail(block)),
+    [stepMode, isV2, children.length, hasV2Excerpt, block]
   );
   const detailId = `turn-activity-detail-${block.id.replace(/[^\w-]/g, '-')}`;
   const status = block.status ? (STATUS_MAP[block.status] ?? block.status) : undefined;
@@ -441,6 +450,121 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
   useEffect(() => {
     if (isV2 && expanded && subagentId) clearSubagentUnseen(subagentId);
   }, [isV2, expanded, subagentId]);
+
+  const normalizedStepStatus = STATUS_MAP[block.status ?? ''] ?? 'pending';
+  const stepState: 'running' | 'done' | 'failed' | 'other' =
+    normalizedStepStatus === 'running'
+      ? 'running'
+      : normalizedStepStatus === 'done'
+        ? 'done'
+        : normalizedStepStatus === 'failed'
+          ? 'failed'
+          : 'other';
+  const stepName = formatSubagentStepName(block.label, block.raw_name, t);
+  const stepLabelKey =
+    stepState === 'running'
+      ? 'running'
+      : stepState === 'done'
+        ? 'done'
+        : stepState === 'failed'
+          ? 'failed'
+          : (STATUS_LABEL_KEY[normalizedStepStatus] ?? 'blocked');
+  const stepStatusDefaults: Record<string, string> = {
+    running: 'Running',
+    done: 'Done',
+    failed: 'Failed',
+    stopped: 'Stopped',
+    denied: 'Denied',
+    blocked: 'Blocked',
+  };
+  const stepStatusText = t(`conversation.turnActivity.${stepLabelKey}`, {
+    defaultValue: stepStatusDefaults[stepLabelKey] ?? stepLabelKey,
+  });
+  const stepAriaLabel = t('conversation.turnActivity.subagentStepAria', {
+    tool: stepName.text,
+    status: stepStatusText,
+    defaultValue: `${stepName.text} · ${stepStatusText}`,
+  });
+
+  if (stepMode) {
+    const StepIcon = (block.label?.kind ? TOOL_LABEL_ICON_MAP[block.label.kind] : undefined) ?? Tool;
+    return (
+      <div
+        className={`${styles.row} ${styles.subagentStep} ${virtualized ? styles.virtualizedRow : ''}`}
+        role='listitem'
+        data-testid='turn-activity-row'
+        data-block-id={block.id}
+        data-block-kind={block.kind}
+        data-block-status={block.status ?? ''}
+        data-depth={depth}
+        data-subagent-step='true'
+        data-step-status={stepState}
+        aria-label={stepAriaLabel}
+      >
+        <div className={styles.rowHeader}>
+          <span
+            className={styles.rowIcon}
+            data-tone={stepState === 'running' ? 'info' : undefined}
+            data-status={normalizedStepStatus}
+            aria-hidden='true'
+            data-testid='turn-activity-row-icon'
+          >
+            <StepIcon size={13} theme='outline' strokeWidth={4} />
+          </span>
+          <span className={styles.rowTitleCell}>
+            <span
+              className={styles.rowTitle}
+              data-testid='turn-activity-row-title'
+              data-verbatim={stepName.verbatim ? 'true' : 'false'}
+              title={stepName.text}
+            >
+              {stepName.text}
+            </span>
+          </span>
+          <span className={styles.rowMetaCell}>
+            {stepState === 'failed' ? (
+              <>
+                <span className={styles.subagentStepGlyph} data-state='failed' aria-hidden='true'>
+                  <Close size={12} theme='outline' strokeWidth={4} />
+                </span>
+                <span className={styles.subagentStepFailed} data-testid='subagent-step-failed'>
+                  {stepStatusText}
+                </span>
+              </>
+            ) : stepState === 'done' ? (
+              <>
+                <span className={styles.subagentStepGlyph} data-state='done' aria-hidden='true'>
+                  <CheckOne size={12} theme='outline' strokeWidth={4} />
+                </span>
+                <span className={styles.srOnly} data-testid='subagent-step-status'>
+                  {stepStatusText}
+                </span>
+              </>
+            ) : stepState === 'running' ? (
+              <>
+                <span className={styles.subagentStepPulse} aria-hidden='true' data-testid='subagent-step-pulse' />
+                <span className={styles.srOnly} data-testid='subagent-step-status'>
+                  {stepStatusText}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className={styles.subagentStepDot} aria-hidden='true' />
+                <span className={styles.srOnly} data-testid='subagent-step-status'>
+                  {stepStatusText}
+                </span>
+              </>
+            )}
+            {oldDurationText && (
+              <span className={styles.rowMeta} data-testid='turn-activity-row-duration'>
+                <bdi dir='ltr'>{oldDurationText}</bdi>
+              </span>
+            )}
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   const metaNodes: React.ReactNode[] = [];
   if (isV2) {
@@ -639,17 +763,20 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
         hasDetail && (
           <div id={detailId} data-testid='subagent-detail-body'>
             {children.length > 0 && (
-              <div className={styles.children} data-testid='turn-activity-children'>
-                {children.map((child) => (
+              <SubagentStepsView
+                steps={children}
+                stepsTotal={subagentMeta?.steps_total}
+                name={v2Name}
+                renderStep={(child) => (
                   <TurnActivityRow
-                    key={child.id}
                     block={child}
                     messages={messages}
                     conversationId={conversationId}
                     depth={depth + 1}
+                    asSubagentStep
                   />
-                ))}
-              </div>
+                )}
+              />
             )}
             {hasV2Excerpt && subagentMeta?.error_excerpt && (
               <SubagentExcerpt kind='error' text={subagentMeta.error_excerpt} name={v2Name} />

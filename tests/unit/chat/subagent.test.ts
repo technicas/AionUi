@@ -4,15 +4,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import {
   EXCERPT_MAX_CHARS,
   EXCERPT_MAX_LINES,
   backgroundSubagentProgress,
+  formatClassicStepName,
   formatCompactTokens,
   formatFullTokens,
   formatSubagentMeta,
+  formatSubagentStepName,
   isClassicSubagentItem,
   isSubagentStepBlock,
   isSubagentV2,
@@ -37,6 +41,15 @@ const TEMPLATES: Record<string, string> = {
   'conversation.turnActivity.subagentTurns_other': '{{count}} 轮',
   'conversation.turnActivity.subagentTokens': '{{input}} / {{output}} tok',
   'conversation.turnActivity.subagentTokensFull': '输入 {{input}}，输出 {{output}} tokens',
+  'conversation.turnActivity.toolCall': '工具调用',
+  'conversation.toolSteps.label.readEmpty': '读取',
+  'conversation.toolSteps.label.writeEmpty': '写入',
+  'conversation.toolSteps.label.editEmpty': '编辑',
+  'conversation.toolSteps.label.runEmpty': '执行命令',
+  'conversation.toolSteps.label.searchEmpty': '搜索',
+  'conversation.toolSteps.label.globEmpty': '匹配文件',
+  'conversation.toolSteps.label.read': '读取 {{detail}}',
+  'conversation.toolSteps.label.run': '执行 {{detail}}',
 };
 
 const t = ((key: string, options?: Record<string, unknown>) => {
@@ -315,5 +328,124 @@ describe('misc helpers', () => {
     });
     const old = normalizeTurnActivityBlock({ id: 'subagent:old', seq: 2, kind: 'subagent', status: 'done' });
     expect(old?.subagent).toBeUndefined();
+  });
+});
+
+describe('subagent step helpers and normalization (P5-1077c)', () => {
+  it('strips defensive detail fields from substep blocks during normalization', () => {
+    const block = normalizeTurnActivityBlock({
+      id: 'substep:sa_1:0',
+      seq: 1,
+      kind: 'tool_call',
+      status: 'error',
+      raw_name: 'ExecCommand',
+      description: 'secret-description',
+      detail_ref: { call_id: 'secret-call' },
+      progress: { kind: 'background_task', task_id: 'secret-task' },
+      label: { kind: 'run', detail: 'rm -rf secret', detail_source: 'description' },
+      children: [],
+    });
+    expect(block).not.toBeNull();
+    expect(block?.id).toBe('substep:sa_1:0');
+    expect(block?.raw_name).toBe('ExecCommand');
+    expect(block?.description).toBeUndefined();
+    expect(block?.detail_ref).toBeUndefined();
+    expect(block?.progress).toBeUndefined();
+    expect(block?.label?.kind).toBe('run');
+    expect(block?.label?.detail).toBeUndefined();
+    expect(block?.label?.detail_source).toBeUndefined();
+    expect(block?.status).toBe('error');
+  });
+
+  it('keeps detail on non-substep blocks', () => {
+    const block = normalizeTurnActivityBlock({
+      id: 'call-1',
+      seq: 1,
+      kind: 'tool_call',
+      description: 'kept',
+      detail_ref: { call_id: 'call-1' },
+      label: { kind: 'run', detail: 'ls' },
+    });
+    expect(block?.description).toBe('kept');
+    expect(block?.detail_ref?.call_id).toBe('call-1');
+    expect(block?.label?.detail).toBe('ls');
+  });
+
+  it('formats step names from labels, ignoring details and falling back to raw_name', () => {
+    expect(formatSubagentStepName({ kind: 'read' }, 'Read', t)).toEqual({ text: '读取', verbatim: false });
+    expect(formatSubagentStepName({ kind: 'run', detail: 'secret-cmd' }, 'ExecCommand', t)).toEqual({
+      text: '执行命令',
+      verbatim: false,
+    });
+    expect(formatSubagentStepName(undefined, 'CustomTool', t)).toEqual({ text: 'CustomTool', verbatim: true });
+    expect(formatSubagentStepName({ kind: 'raw' }, 'Weird', t)).toEqual({ text: 'Weird', verbatim: true });
+    expect(formatSubagentStepName(undefined, undefined, t)).toEqual({ text: '工具调用', verbatim: false });
+  });
+
+  it('formats classic step names via label or mapped tool_name', () => {
+    expect(formatClassicStepName({ step_index: 0, tool_name: 'Read', status: 'done' }, t)).toEqual({
+      text: '读取',
+      verbatim: false,
+    });
+    expect(
+      formatClassicStepName(
+        { step_index: 1, tool_name: 'ExecCommand', status: 'error', label: { kind: 'run', detail: 'secret' } },
+        t
+      )
+    ).toEqual({ text: '执行命令', verbatim: false });
+    expect(formatClassicStepName({ step_index: 2, tool_name: 'McpFoo', status: 'pending' }, t)).toEqual({
+      text: 'McpFoo',
+      verbatim: true,
+    });
+    expect(formatClassicStepName({ step_index: 3, status: 'running' }, t)).toEqual({
+      text: '工具调用',
+      verbatim: false,
+    });
+  });
+
+  it('normalizes classic step labels without details', () => {
+    const subagent = normalizeClassicSubagent({
+      subagent_id: 'sa_1',
+      status: 'running',
+      steps: [
+        {
+          step_index: 0,
+          tool_name: 'ExecCommand',
+          status: 'running',
+          elapsed_ms: 1100,
+          label: { kind: 'run', detail: 'secret-cmd', detail_source: 'description' },
+        },
+      ],
+    });
+    expect(subagent?.steps?.[0].label?.detail).toBeUndefined();
+    expect(subagent?.steps?.[0].label?.detail_source).toBeUndefined();
+    expect(subagent?.steps?.[0].elapsed_ms).toBe(1100);
+  });
+
+  it('step CSS uses logical properties and no hardcoded colors', () => {
+    const turnCss = fs.readFileSync(
+      path.resolve(
+        process.cwd(),
+        'packages/desktop/src/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivity.module.css'
+      ),
+      'utf-8'
+    );
+    const stepCss = turnCss.slice(turnCss.indexOf('/* ===== P5-1077c'));
+    expect(stepCss).toContain('grid-template-columns: 20px minmax(0, 1fr) auto');
+    expect(stepCss).toContain('margin-inline-start');
+    expect(stepCss).toContain('prefers-reduced-motion');
+    expect(stepCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+
+    const classicCss = fs.readFileSync(
+      path.resolve(
+        process.cwd(),
+        'packages/desktop/src/renderer/pages/conversation/Messages/components/Subagent/SubagentStatusCard.module.css'
+      ),
+      'utf-8'
+    );
+    const classicStepCss = classicCss.slice(classicCss.indexOf('/* ===== P5-1077c'));
+    expect(classicStepCss).toContain('grid-template-columns: 16px minmax(0, 1fr) auto');
+    expect(classicStepCss).toContain('prefers-reduced-motion');
+    expect(classicStepCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 });

@@ -340,6 +340,17 @@ export const normalizeTurnActivityBlock = (raw: unknown, index = 0): TurnActivit
       .map((child, childIndex) => normalizeTurnActivityBlock(child, childIndex))
       .filter((child): child is TurnActivityBlock => child !== null);
   }
+  // Subagent steps never render arguments/details; strip defensive extras even if
+  // an upstream frame attaches them accidentally.
+  if (id.startsWith('substep:')) {
+    delete block.detail_ref;
+    delete block.progress;
+    delete block.description;
+    if (block.label) {
+      delete block.label.detail;
+      delete block.label.detail_source;
+    }
+  }
   return block;
 };
 
