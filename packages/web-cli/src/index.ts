@@ -18,9 +18,11 @@ import {
 } from './cliArgs.js';
 import {
   buildOfflineBackendOptions,
-  buildOwnBackendOptions,
-  generateBootstrapSecret,
+  isLegacyLocalAuthBackend,
+  LEGACY_LOCAL_MODE_WARNING,
+  legacyLocalModeHint,
   parseResetPasswordPayload,
+  resolveWebUiBackendLaunch,
   type ResetPasswordPayload,
 } from './bootstrapSecret.js';
 import { ensureAdminPassword } from './ensureAdminPassword.js';
@@ -118,6 +120,13 @@ async function runStart(flags: Map<string, string | true>): Promise<void> {
   console.log(`[aionui-web] backend bin: ${backendBin}`);
   console.log(`[aionui-web] launching  : port=${port} allowRemote=${allowRemote}`);
 
+  // BUG-145 legacy escape hatch: AIONUI_WEBUI_AUTH_BACKEND=0 returns to the
+  // unauthenticated loopback-only local backend. Warn loudly; remote binding
+  // is still refused by the WebUI host's auth probe.
+  if (isLegacyLocalAuthBackend(process.env)) {
+    console.warn(LEGACY_LOCAL_MODE_WARNING);
+  }
+
   const backendAvailable = fs.existsSync(backendBin);
 
   if (!backendAvailable) {
@@ -154,9 +163,10 @@ async function runStart(flags: Map<string, string | true>): Promise<void> {
     console.log('');
     console.log('Press Ctrl+C to stop.');
   } else {
-    // Per-launch bootstrap secret for the authenticated backend; it only
-    // travels to the child via env and to reset-password via header.
-    const bootstrapSecret = generateBootstrapSecret();
+    // Default: authenticated backend (`local:false` + per-launch bootstrap
+    // secret). `AIONUI_WEBUI_AUTH_BACKEND=0` falls back to legacy local mode
+    // (`local:true`, no secret) without the secret-gated reset flow.
+    const backendLaunch = resolveWebUiBackendLaunch(() => backendBin, process.env);
     const handle = await startWebHost({
       app: {
         version,
@@ -174,7 +184,7 @@ async function runStart(flags: Map<string, string | true>): Promise<void> {
         workDir: dataDir,
         logDir,
       },
-      backend: buildOwnBackendOptions(() => backendBin, bootstrapSecret),
+      backend: backendLaunch.backendOptions,
     });
 
     currentHandle = handle;
@@ -184,19 +194,29 @@ async function runStart(flags: Map<string, string | true>): Promise<void> {
     console.log(`  Local  : ${handle.localUrl}`);
     if (handle.networkUrl) console.log(`  Network: ${handle.networkUrl}`);
 
-    // First-launch bootstrap: if SQLite has no admin password yet, seed one via
-    // backend and print plaintext credentials. Failure must not abort startup —
-    // the user can always fall back to running resetpass manually.
-    await ensureAdminPassword(
-      { backendPort: handle.backendPort, resetCommand: RESET_COMMAND, bootstrapSecret },
-      {
-        fetch: (...args) => fetch(...args),
-        log: (msg) => console.log(msg),
-        warn: (msg) => console.warn(msg),
-        sleep: (ms) => delay(ms),
-        now: () => Date.now(),
-      }
-    );
+    // First-launch bootstrap (auth mode only): if SQLite has no admin password
+    // yet, seed one via backend and print plaintext credentials. Failure must
+    // not abort startup — the user can always fall back to running resetpass
+    // manually. Legacy local mode has no auth and skips this flow.
+    if (backendLaunch.bootstrapSecret) {
+      await ensureAdminPassword(
+        {
+          backendPort: handle.backendPort,
+          resetCommand: RESET_COMMAND,
+          bootstrapSecret: backendLaunch.bootstrapSecret,
+        },
+        {
+          fetch: (...args) => fetch(...args),
+          log: (msg) => console.log(msg),
+          warn: (msg) => console.warn(msg),
+          sleep: (ms) => delay(ms),
+          now: () => Date.now(),
+        }
+      );
+    } else {
+      console.log('');
+      console.log(legacyLocalModeHint(RESET_COMMAND));
+    }
 
     if (autoOpenBrowser) {
       const openResult = openBrowserUrl(handle.localUrl);
@@ -363,6 +383,8 @@ Options for resetpass:
 Environment variables:
   AIONUI_PORT, AIONUI_ALLOW_REMOTE, AIONUI_DATA_DIR, AIONUI_LOG_DIR,
   AIONUI_BACKEND_BIN, AIONUI_OPEN_BROWSER
+  AIONUI_WEBUI_AUTH_BACKEND=0  Fall back to legacy local backend (loopback only,
+                              unauthenticated; remote access is still rejected)
 `);
     return;
   }

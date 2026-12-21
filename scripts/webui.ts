@@ -17,6 +17,8 @@
  *   AIONUI_BACKEND_BIN    : absolute path to aioncore binary (else PATH lookup)
  *   AIONUI_BACKEND_BUNDLED_DIR : dir containing bundled-aioncore/<plat-arch>/binary
  *   AIONUI_OPEN_BROWSER   : "1"/"true" to force open, "0"/"false" to disable
+ *   AIONUI_WEBUI_AUTH_BACKEND : "0" falls back to legacy local backend
+ *                        (loopback only, unauthenticated; remote still rejected)
  */
 
 import { execSync } from 'child_process';
@@ -28,9 +30,9 @@ import { startWebHost } from '@aionui/web-host';
 import { openBrowserUrl, shouldAutoOpenBrowser } from '../packages/web-cli/src/browser.js';
 import {
   bootstrapSecretHeaders,
-  buildOwnBackendOptions,
-  generateBootstrapSecret,
+  legacyLocalModeHint,
   parseResetPasswordPayload,
+  resolveWebUiBackendLaunch,
   type ResetPasswordPayload,
 } from '../packages/web-cli/src/bootstrapSecret.js';
 
@@ -214,7 +216,13 @@ async function main(): Promise<void> {
   console.log('[webui] backend bin:', backendBin);
   console.log(`[webui] launching  : port=${port} allowRemote=${allowRemote}`);
 
-  const bootstrapSecret = generateBootstrapSecret();
+  // BUG-145 legacy escape hatch: AIONUI_WEBUI_AUTH_BACKEND=0 returns to the
+  // unauthenticated loopback-only local backend. Remote stays rejected by
+  // web-host's auth probe.
+  const backendLaunch = resolveWebUiBackendLaunch(() => backendBin, process.env);
+  if (backendLaunch.warning) console.warn(backendLaunch.warning);
+  const bootstrapSecret = backendLaunch.bootstrapSecret;
+
   const handle = await startWebHost({
     app: {
       version: '0.0.0',
@@ -235,7 +243,7 @@ async function main(): Promise<void> {
       workDir: workDir,
       logDir,
     },
-    backend: buildOwnBackendOptions(() => backendBin, bootstrapSecret),
+    backend: backendLaunch.backendOptions,
   });
 
   console.log('');
@@ -243,49 +251,54 @@ async function main(): Promise<void> {
   console.log(`  Local  : ${handle.localUrl}`);
   if (handle.networkUrl) console.log(`  Network: ${handle.networkUrl}`);
 
-  // If SQLite has no admin yet (fresh install), seed one via backend and print
-  // the plaintext credentials. The authenticated backend gates reset-password
-  // with the per-launch bootstrap secret; its response carries the username
-  // (older cores without that field fall back to `admin`).
-  try {
-    const statusRes = await fetch(`http://127.0.0.1:${handle.backendPort}/api/auth/status`);
-    if (statusRes.ok) {
-      const status = (await statusRes.json()) as { needs_setup?: boolean };
-      if (status.needs_setup === true) {
-        const resetRes = await fetch(`http://127.0.0.1:${handle.backendPort}/api/webui/reset-password`, {
-          method: 'POST',
-          headers: bootstrapSecretHeaders(bootstrapSecret),
-        });
-        if (!resetRes.ok) {
-          if (resetRes.status === 401 || resetRes.status === 403) {
-            console.warn(
-              `[webui] /api/webui/reset-password returned ${resetRes.status} — the backend may be older and not accept the bootstrap secret; upgrade aioncore with this release, or run \`bun run resetpass\` offline.`
-            );
+  if (backendLaunch.legacyLocalMode) {
+    console.log('');
+    console.log(legacyLocalModeHint('bun run resetpass'));
+  } else {
+    // If SQLite has no admin yet (fresh install), seed one via backend and print
+    // the plaintext credentials. The authenticated backend gates reset-password
+    // with the per-launch bootstrap secret; its response carries the username
+    // (older cores without that field fall back to `admin`).
+    try {
+      const statusRes = await fetch(`http://127.0.0.1:${handle.backendPort}/api/auth/status`);
+      if (statusRes.ok) {
+        const status = (await statusRes.json()) as { needs_setup?: boolean };
+        if (status.needs_setup === true) {
+          const resetRes = await fetch(`http://127.0.0.1:${handle.backendPort}/api/webui/reset-password`, {
+            method: 'POST',
+            headers: bootstrapSecretHeaders(bootstrapSecret),
+          });
+          if (!resetRes.ok) {
+            if (resetRes.status === 401 || resetRes.status === 403) {
+              console.warn(
+                `[webui] /api/webui/reset-password returned ${resetRes.status} — the backend may be older and not accept the bootstrap secret; upgrade aioncore with this release, or run \`bun run resetpass\` offline.`
+              );
+            } else {
+              console.warn(`[webui] /api/webui/reset-password returned ${resetRes.status}`);
+            }
           } else {
-            console.warn(`[webui] /api/webui/reset-password returned ${resetRes.status}`);
+            const payload = parseResetPasswordPayload((await resetRes.json()) as ResetPasswordPayload);
+            const initialPassword = payload.newPassword;
+            if (initialPassword) {
+              const adminUsername = payload.username ?? 'admin';
+              console.log('');
+              console.log(`Initial admin username: ${adminUsername}`);
+              console.log(`Initial admin password: ${initialPassword}`);
+              console.log('(change them after first login)');
+            }
           }
         } else {
-          const payload = parseResetPasswordPayload((await resetRes.json()) as ResetPasswordPayload);
-          const initialPassword = payload.newPassword;
-          if (initialPassword) {
-            const adminUsername = payload.username ?? 'admin';
-            console.log('');
-            console.log(`Initial admin username: ${adminUsername}`);
-            console.log(`Initial admin password: ${initialPassword}`);
-            console.log('(change them after first login)');
-          }
+          // Credentials already exist. AionCore status does not expose the
+          // username and the internal user endpoint is local-only in auth mode,
+          // so print the seeded default and note a renamed account.
+          console.log('');
+          console.log('Login username: admin (default; if you renamed the account, use the new username)');
+          console.log('(forgot the password? run `bun run resetpass` to generate a new one)');
         }
-      } else {
-        // Credentials already exist. AionCore status does not expose the
-        // username and the internal user endpoint is local-only in auth mode,
-        // so print the seeded default and note a renamed account.
-        console.log('');
-        console.log('Login username: admin (default; if you renamed the account, use the new username)');
-        console.log('(forgot the password? run `bun run resetpass` to generate a new one)');
       }
+    } catch (err) {
+      console.warn('[webui] could not query admin credentials:', err);
     }
-  } catch (err) {
-    console.warn('[webui] could not query admin credentials:', err);
   }
 
   if (autoOpenBrowser) {

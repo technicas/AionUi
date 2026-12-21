@@ -57,4 +57,47 @@ describe('aionui-web --remote process entry', () => {
     },
     40000
   );
+
+  itWithBun(
+    'still rejects --remote when AIONUI_WEBUI_AUTH_BACKEND=0 falls back to local mode',
+    () => {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aionui-web-remote-legacy-'));
+      const staticDir = path.join(tmp, 'static');
+      const dataDir = path.join(tmp, 'data');
+      fs.mkdirSync(staticDir, { recursive: true });
+      fs.writeFileSync(path.join(staticDir, 'index.html'), '<!doctype html><title>test</title>');
+      try {
+        const result = spawnSync(
+          'bun',
+          [
+            path.join(repoRoot, 'packages/web-cli/src/index.ts'),
+            'start',
+            '--remote',
+            '--port',
+            '0',
+            '--no-open',
+            '--static-dir',
+            staticDir,
+            '--backend-bin',
+            path.join(tmp, 'missing-aioncore'),
+            '--data-dir',
+            dataDir,
+          ],
+          {
+            encoding: 'utf8',
+            timeout: 30000,
+            cwd: repoRoot,
+            env: { ...process.env, AIONUI_WEBUI_AUTH_BACKEND: '0' },
+          }
+        );
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('AIONUI_WEBUI_AUTH_BACKEND=0');
+        expect(result.stderr).toContain('Remote WebUI requires an authenticated backend');
+        expect(result.stdout).not.toContain('AionUi WebUI is ready');
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    },
+    40000
+  );
 });
