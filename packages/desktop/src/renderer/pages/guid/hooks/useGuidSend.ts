@@ -6,7 +6,7 @@
 
 import { ipcBridge } from '@/common';
 import { type ChatFileRef, chatFileRefPath } from '@/common/types/chatFile';
-import type { IMcpServer, TProviderWithModel } from '@/common/config/storage';
+import type { IMcpServer, TConversationWorktreeMeta, TProviderWithModel } from '@/common/config/storage';
 import { toSessionMcpServer } from '@/renderer/hooks/mcp/catalog';
 import { emitter } from '@/renderer/utils/emitter';
 import { updateWorkspaceTime } from '@/renderer/utils/workspace/workspaceHistory';
@@ -55,6 +55,11 @@ export type GuidSendDeps = {
   navigate: NavigateFunction;
   t: TFunction;
   localeKey: string;
+
+  /** Worktree context from the SCM panel (REQ-053); forwarded only while the
+   *  selected workspace still equals `worktreeWorkspace`. */
+  worktree?: TConversationWorktreeMeta;
+  worktreeWorkspace?: string;
 };
 
 export type GuidSendResult = {
@@ -96,6 +101,8 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
     navigate,
     t,
     localeKey,
+    worktree,
+    worktreeWorkspace,
   } = deps;
   const sendingRef = useRef(false);
 
@@ -115,6 +122,13 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
 
     const isCustomWorkspace = !!dir;
     const finalWorkspace = dir || '';
+    // A worktree context is only valid while the workspace is still the one the
+    // SCM panel navigated with — switching/clearing the workspace drops it.
+    const activeWorktree =
+      worktree && worktreeWorkspace && finalWorkspace.length > 0 && finalWorkspace === worktreeWorkspace
+        ? worktree
+        : undefined;
+    const projectIdForCreate = activeWorktree?.project_id;
 
     const assistantConversationId = selectedAssistantId;
     const assistantBackend = selectedAssistantBackend;
@@ -187,6 +201,7 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
       try {
         const conversation = await ipcBridge.conversation.create.invoke({
           name: input,
+          ...(projectIdForCreate ? { project_id: projectIdForCreate } : {}),
           model: current_model,
           assistant: {
             id: assistantConversationId,
@@ -197,6 +212,7 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
             default_files: files.map(chatFileRefPath),
             workspace: finalWorkspace,
             custom_workspace: isCustomWorkspace,
+            ...(activeWorktree ? { worktree: activeWorktree } : {}),
             selected_mcp_server_ids: selectedUserMcpServerIdsToSend,
             selected_session_mcp_servers: selectedSessionMcpServersToSend,
           },
@@ -242,6 +258,7 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
     try {
       const conversation = await ipcBridge.conversation.create.invoke({
         name: input,
+        ...(projectIdForCreate ? { project_id: projectIdForCreate } : {}),
         assistant: {
           id: assistantConversationId,
           locale: localeKey,
@@ -250,6 +267,7 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
         extra: {
           workspace: finalWorkspace,
           custom_workspace: isCustomWorkspace,
+          ...(activeWorktree ? { worktree: activeWorktree } : {}),
           default_files: files.map(chatFileRefPath),
           selected_mcp_server_ids: selectedUserMcpServerIdsToSend,
           selected_session_mcp_servers:
@@ -310,6 +328,8 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
     navigate,
     t,
     localeKey,
+    worktree,
+    worktreeWorkspace,
   ]);
 
   const sendMessageHandler = useCallback(() => {

@@ -13,5 +13,18 @@
     "specifyWorkspace": "プロジェクトフォルダを選択",
     "searchPlaceholder": "プロジェクトを検索…",
     "noProject": "プロジェクトなし"
+  },
+  "worktreeContext": {
+    "title": "ワークツリーで新しいセッションを作成",
+    "body": "新しいセッションはワークツリー {{name}}（ブランチ {{branch}}、リポジトリ {{repo}}）で実行されます。",
+    "bodyNoRepo": "新しいセッションはワークツリー {{name}}（ブランチ {{branch}}）で実行されます。",
+    "bodyNoBranch": "新しいセッションはワークツリー {{name}}（リポジトリ {{repo}}）で実行されます。",
+    "bodyMinimal": "新しいセッションはワークツリー {{name}} で実行されます。",
+    "currentSessionUntouched": "現在のセッションとその作業ディレクトリは変更されません。",
+    "useRepo": "元のリポジトリを使う",
+    "dismiss": "通知を閉じる",
+    "copyPath": "パスをコピー",
+    "workspaceBadge": "ワークツリー",
+    "workspaceBadgeTooltip": "ワークツリー {{name}} · ブランチ {{branch}}"
   }
 }

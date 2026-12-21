@@ -185,3 +185,27 @@ describe('ChatConversation legacy runtime rendering', () => {
     );
   });
 });
+
+describe('ChatConversation worktree chip (REQ-053)', () => {
+  beforeEach(() => {
+    usePresetAssistantInfoMock.mockReset();
+    usePresetAssistantInfoMock.mockReturnValue({ info: undefined, isLoading: false });
+  });
+
+  it('renders the worktree chip in headerExtra when extra.worktree is present', () => {
+    const conv = {
+      ...legacyConversation('codex'),
+      extra: {
+        workspace: '/repo/.worktrees/fix-login',
+        worktree: { name: 'fix-login', branch: 'fix-login', repo_name: 'main-repo' },
+      },
+    } as TChatConversation;
+    render(<ChatConversation conversation={conv} />);
+    expect(screen.getByTestId('worktree-conversation-chip')).toBeInTheDocument();
+  });
+
+  it('omits the worktree chip when extra.worktree is absent', () => {
+    render(<ChatConversation conversation={legacyConversation('codex')} />);
+    expect(screen.queryByTestId('worktree-conversation-chip')).toBeNull();
+  });
+});

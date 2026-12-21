@@ -33,12 +33,17 @@ import type {
   ContentRef,
   ScmActionFailure,
   ScmActionKind,
+  ScmCreateWorktreeParams,
+  ScmCreateWorktreeResult,
   ScmFileRef,
   ScmHead,
+  ScmRemoveWorktreeParams,
+  ScmRemoveWorktreeResult,
   ScmRepositoriesChanged,
   ScmRepository,
   ScmResource,
   ScmStatus,
+  ScmWorktreeStatusResult,
 } from './scmModel';
 import { failedRowKeys } from './scmModel';
 
@@ -74,6 +79,14 @@ export type ScmPort = {
   diff: (params: { repository: string; file: ScmFileRef; from: ContentRef; to: ContentRef }) => Promise<ScmDiffResult>;
   /** One of `scm/stage` | `scm/unstage` | `scm/discard`, chosen by `action`. */
   act: (action: ScmActionKind, params: { repository: string; files: ScmFileRef[] }) => Promise<ScmActionResult>;
+  /**
+   * Worktree management (P5-1084 contract). Optional so existing test ports and
+   * older wirings keep compiling; when absent the UI hides the entry points and
+   * direct calls classify as `worktree_unsupported`.
+   */
+  createWorktree?: (params: ScmCreateWorktreeParams) => Promise<ScmCreateWorktreeResult>;
+  removeWorktree?: (params: ScmRemoveWorktreeParams) => Promise<ScmRemoveWorktreeResult>;
+  worktreeStatus?: (repoId: string) => Promise<ScmWorktreeStatusResult>;
 };
 
 export type ScmLoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -608,6 +621,90 @@ export const runScmAction = async (
     const code = e instanceof RpcError ? e.code : undefined;
     return { kind: 'rejected', action, total, code, retryable: isRetryable(code) };
   }
+};
+
+/**
+ * Outcome of a worktree create/remove request (P5-1084 §3).
+ *
+ *  - `ok`       — the backend performed the operation.
+ *  - `rejected` — the server refused (protocol error). `reason` is the stable
+ *                 `data.reason` string when present, `code` the JSON-RPC code,
+ *                 `detail` the raw backend message (display only, never parsed).
+ *                 `retryable` is true only for an operation that actually ran and
+ *                 broke (`worktree_operation_failed` / `-32051`).
+ *  - `unknown`  — transport failed before an answer arrived; same two sub-cases
+ *                 as {@link ScmUnknownReason}. `no-answer` must never offer retry.
+ */
+export type ScmWorktreeOutcome<T> =
+  | { kind: 'ok'; result: T }
+  | { kind: 'rejected'; reason?: string; code?: number; retryable: boolean; detail?: string; data?: unknown }
+  | { kind: 'unknown'; reason: ScmUnknownReason };
+
+/** Extract the stable `data.reason` from an error's data payload, if any. */
+const errorReasonOf = (data: unknown): string | undefined => {
+  if (!data || typeof data !== 'object') return undefined;
+  const reason = (data as { reason?: unknown }).reason;
+  return typeof reason === 'string' && reason.length > 0 ? reason : undefined;
+};
+
+const worktreePortMissing = <T>(): ScmWorktreeOutcome<T> => ({
+  kind: 'rejected',
+  reason: 'worktree_unsupported',
+  code: SCM_ERR_CAPABILITY_UNSUPPORTED,
+  retryable: false,
+});
+
+/**
+ * Classify a thrown worktree request failure into the outcome union above. The
+ * rules mirror `runScmAction`: branch on `transport` first (never fold a lost
+ * reply into "nothing happened"), then read `code` + `data.reason`.
+ */
+const classifyWorktreeError = <T>(e: unknown): ScmWorktreeOutcome<T> => {
+  if (e instanceof RpcError && e.transport) {
+    return { kind: 'unknown', reason: unknownReasonOf(e.code) };
+  }
+  const code = e instanceof RpcError ? e.code : undefined;
+  const data = e instanceof RpcError ? e.data : undefined;
+  const reason = errorReasonOf(data);
+  const detail = e instanceof Error ? e.message : e === undefined ? undefined : String(e);
+  return {
+    kind: 'rejected',
+    reason,
+    code,
+    retryable: reason === 'worktree_operation_failed' || code === SCM_ERR_OPERATION_FAILED,
+    detail,
+    data,
+  };
+};
+
+/** `scm/createWorktree` (P5-1084 §2.1). */
+export const runCreateWorktree = async (
+  params: ScmCreateWorktreeParams
+): Promise<ScmWorktreeOutcome<ScmCreateWorktreeResult>> => {
+  if (!port?.createWorktree) return worktreePortMissing();
+  try {
+    return { kind: 'ok', result: await port.createWorktree(params) };
+  } catch (e) {
+    return classifyWorktreeError<ScmCreateWorktreeResult>(e);
+  }
+};
+
+/** `scm/removeWorktree` (P5-1084 §2.2). */
+export const runRemoveWorktree = async (
+  params: ScmRemoveWorktreeParams
+): Promise<ScmWorktreeOutcome<ScmRemoveWorktreeResult>> => {
+  if (!port?.removeWorktree) return worktreePortMissing();
+  try {
+    return { kind: 'ok', result: await port.removeWorktree(params) };
+  } catch (e) {
+    return classifyWorktreeError<ScmRemoveWorktreeResult>(e);
+  }
+};
+
+/** Optional `scm/worktreeStatus` (P5-1084 §2.3). */
+export const fetchWorktreeStatus = async (repoId: string): Promise<ScmWorktreeStatusResult> => {
+  if (!port?.worktreeStatus) throw new Error('scm worktreeStatus unavailable');
+  return port.worktreeStatus(repoId);
 };
 
 /**

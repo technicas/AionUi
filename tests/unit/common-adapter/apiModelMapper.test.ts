@@ -390,3 +390,29 @@ describe('apiModelMapper', () => {
     });
   });
 });
+
+describe('buildCreateConversationBody project_id (REQ-053)', () => {
+  it('forwards an explicit project_id at the top level', () => {
+    const body = buildCreateConversationBody({
+      name: 'hello',
+      project_id: 'proj-1',
+      assistant: { id: 'bare:claude' },
+      extra: { workspace: '/repo/.worktrees/wt', custom_workspace: true, worktree: { name: 'wt' } },
+    });
+    expect(body.project_id).toBe('proj-1');
+    expect(body.extra).toEqual({
+      workspace: '/repo/.worktrees/wt',
+      custom_workspace: true,
+      worktree: { name: 'wt' },
+    });
+  });
+
+  it('omits project_id when absent so older create paths keep their shape', () => {
+    const body = buildCreateConversationBody({
+      name: 'hello',
+      assistant: { id: 'bare:claude' },
+      extra: {},
+    });
+    expect('project_id' in body).toBe(false);
+  });
+});

@@ -31,5 +31,18 @@
     "understand": "Familiarízate con este proyecto y explícame con palabras sencillas qué hace y por dónde empezar",
     "cleanup": "Encuentra archivos duplicados e inútiles en esta carpeta y lístalos para que los confirme",
     "create": "Créame una página personal bonita y ábrela cuando esté lista"
+  },
+  "worktreeContext": {
+    "title": "Nueva sesión en un árbol de trabajo",
+    "body": "La nueva sesión se ejecutará en el árbol de trabajo {{name}} (rama {{branch}}, repositorio {{repo}}).",
+    "bodyNoRepo": "La nueva sesión se ejecutará en el árbol de trabajo {{name}} (rama {{branch}}).",
+    "bodyNoBranch": "La nueva sesión se ejecutará en el árbol de trabajo {{name}} (repositorio {{repo}}).",
+    "bodyMinimal": "La nueva sesión se ejecutará en el árbol de trabajo {{name}}.",
+    "currentSessionUntouched": "La sesión actual y su directorio de trabajo no cambian.",
+    "useRepo": "Usar el repositorio original",
+    "dismiss": "Cerrar aviso",
+    "copyPath": "Copiar ruta",
+    "workspaceBadge": "Árbol de trabajo",
+    "workspaceBadgeTooltip": "Árbol de trabajo {{name}} · rama {{branch}}"
   }
 }

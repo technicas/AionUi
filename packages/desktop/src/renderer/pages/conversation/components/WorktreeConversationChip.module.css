@@ -1,0 +1,30 @@
+/* Conversation-header worktree chip (REQ-053, P5-1060 §3.3). Semantic tokens only. */
+.chip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px solid var(--color-primary-light-3);
+  border-radius: 999px;
+  color: rgb(var(--primary-6));
+  background: var(--color-primary-light-1);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+.label {
+  line-height: 1;
+}
+
+@media (max-width: 480px) {
+  .label {
+    display: none;
+  }
+}

@@ -1,0 +1,274 @@
+/* Shared styles for the worktree UI (REQ-053, P5-1060). Semantic tokens only. */
+
+/* ── badges ─────────────────────────────────────────────────────────────── */
+.badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border: 1px solid var(--color-border-2);
+  border-radius: 999px;
+  color: var(--color-text-2);
+  background: var(--color-fill-1);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.badgeCurrent {
+  border-color: var(--color-primary-light-3);
+  color: rgb(var(--primary-6));
+  background: var(--color-primary-light-1);
+}
+
+.badgeInUse {
+  border-color: var(--color-warning-light-3);
+  color: rgb(var(--warning-6));
+  background: var(--color-warning-light-1);
+}
+
+/* ── row affordances ────────────────────────────────────────────────────── */
+.rowRemove {
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.group:hover .rowRemove,
+.group:focus-within .rowRemove {
+  opacity: 1;
+}
+
+.rowRemove[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+.group:hover .rowRemove[aria-disabled='true'],
+.group:focus-within .rowRemove[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+@media (hover: none) {
+  .rowRemove {
+    opacity: 1;
+  }
+}
+
+.addRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding-block: 3px;
+  padding-inline-end: 8px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-3);
+  font-size: 12px;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.addRow:hover,
+.addRow:focus-visible {
+  color: var(--color-text-1);
+  background: var(--bg-2);
+}
+
+/* ── modal body shared ──────────────────────────────────────────────────── */
+.modalBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 4px 4px;
+  color: var(--color-text-2);
+  font-size: 13px;
+  line-height: 1.6;
+  max-height: min(70vh, 560px);
+  overflow: auto;
+  text-align: start;
+}
+
+.contextLine {
+  font-size: 12px;
+  color: var(--color-text-2);
+  overflow-wrap: anywhere;
+}
+
+.monoLtr {
+  font-family: var(--font-mono);
+  font-weight: var(--font-mono-weight);
+  font-size: 11px;
+  direction: ltr;
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.detailBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-2);
+  border-radius: 8px;
+  background: var(--color-fill-1);
+}
+
+.detailLabel {
+  font-size: 11px;
+  color: var(--color-text-2);
+}
+
+.detailValue {
+  font-family: var(--font-mono);
+  font-weight: var(--font-mono-weight);
+  font-size: 11px;
+  color: var(--color-text-1);
+  direction: ltr;
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.detailPlaceholder {
+  font-size: 11px;
+  color: var(--color-text-3);
+}
+
+.detailGrid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  align-items: start;
+  font-size: 12px;
+}
+
+.detailGridLabel {
+  color: var(--color-text-3);
+  white-space: nowrap;
+}
+
+.copyButton {
+  align-self: start;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-1);
+}
+
+.requiredMark {
+  color: rgb(var(--danger-6));
+  margin-inline-start: 2px;
+}
+
+.helpText {
+  font-size: 12px;
+  color: var(--color-text-3);
+}
+
+.fieldError {
+  font-size: 12px;
+  color: rgb(var(--danger-6));
+}
+
+.feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-2);
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.feedback:focus {
+  outline: 2px solid rgb(var(--primary-5));
+  outline-offset: 1px;
+}
+
+.error {
+  border-color: var(--color-danger-light-3);
+  color: rgb(var(--danger-6));
+  background: var(--color-danger-light-1);
+}
+
+.success {
+  border-color: var(--color-success-light-3);
+  color: rgb(var(--success-6));
+  background: var(--color-success-light-1);
+}
+
+.warning {
+  border-color: var(--color-warning-light-3);
+  color: rgb(var(--warning-6));
+  background: var(--color-warning-light-1);
+}
+
+.feedbackBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.feedbackDetail {
+  color: var(--color-text-2);
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.footerNote {
+  margin-inline-end: auto;
+  font-size: 12px;
+  color: var(--color-text-3);
+}
+
+.hintLine {
+  font-size: 12px;
+  color: var(--color-text-3);
+}
+
+.branchKept {
+  font-size: 12px;
+  color: var(--color-text-2);
+}
+
+@media (max-width: 480px) {
+  .modalBody {
+    gap: 10px;
+    padding: 8px 0 2px;
+  }
+
+  .detailGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .footerNote {
+    flex-basis: 100%;
+    margin-inline-end: 0;
+  }
+}

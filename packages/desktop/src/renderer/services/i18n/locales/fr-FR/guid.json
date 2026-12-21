@@ -13,5 +13,18 @@
     "specifyWorkspace": "Sélectionnez le dossier du projet",
     "searchPlaceholder": "Rechercher des projets…",
     "noProject": "Aucun projet"
+  },
+  "worktreeContext": {
+    "title": "Nouvelle session dans un arbre de travail",
+    "body": "La nouvelle session s’exécutera dans l’arbre de travail {{name}} (branche {{branch}}, dépôt {{repo}}).",
+    "bodyNoRepo": "La nouvelle session s’exécutera dans l’arbre de travail {{name}} (branche {{branch}}).",
+    "bodyNoBranch": "La nouvelle session s’exécutera dans l’arbre de travail {{name}} (dépôt {{repo}}).",
+    "bodyMinimal": "La nouvelle session s’exécutera dans l’arbre de travail {{name}}.",
+    "currentSessionUntouched": "La session actuelle et son dossier de travail ne sont pas modifiés.",
+    "useRepo": "Utiliser le dépôt d’origine",
+    "dismiss": "Fermer la notice",
+    "copyPath": "Copier le chemin",
+    "workspaceBadge": "Arbre de travail",
+    "workspaceBadgeTooltip": "Arbre de travail {{name}} · branche {{branch}}"
   }
 }

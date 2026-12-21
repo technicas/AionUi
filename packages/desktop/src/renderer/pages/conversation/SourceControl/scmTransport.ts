@@ -20,7 +20,16 @@ import { wsEmitter, wsSend } from '@/common/adapter/httpBridge';
 
 import type { MonitorTransport } from '../explorer/monitorClient';
 import { MonitorClient } from '../explorer/monitorClient';
-import type { ScmActionKind, ScmRepository, ScmStatus } from './scmModel';
+import type {
+  ScmActionKind,
+  ScmCreateWorktreeParams,
+  ScmCreateWorktreeResult,
+  ScmRemoveWorktreeParams,
+  ScmRemoveWorktreeResult,
+  ScmRepository,
+  ScmStatus,
+  ScmWorktreeStatusResult,
+} from './scmModel';
 import {
   applyScmNotification,
   configureScmStore,
@@ -38,6 +47,13 @@ const ACTION_METHOD: Record<ScmActionKind, string> = {
   unstage: 'scm/unstage',
   discard: 'scm/discard',
 };
+
+/** Worktree management → wire method names (P5-1084 §2). */
+export const WORKTREE_METHOD = {
+  create: 'scm/createWorktree',
+  remove: 'scm/removeWorktree',
+  status: 'scm/worktreeStatus',
+} as const;
 
 /** Transport over the WS singleton: `scm` event族 in, `wsSend('scm', …)` out. */
 export function createWsScmTransport(): MonitorTransport {
@@ -78,6 +94,12 @@ export function initScmRuntime(): MonitorClient {
     // One method per action — the wire has no "action" parameter, and that is what
     // makes a failure attributable to a side without a per-failure flag.
     act: async (action, params) => (await scm.request(ACTION_METHOD[action], params)) as ScmActionResult,
+    createWorktree: async (params: ScmCreateWorktreeParams) =>
+      (await scm.request(WORKTREE_METHOD.create, params)) as ScmCreateWorktreeResult,
+    removeWorktree: async (params: ScmRemoveWorktreeParams) =>
+      (await scm.request(WORKTREE_METHOD.remove, params)) as ScmRemoveWorktreeResult,
+    worktreeStatus: async (repoId: string) =>
+      (await scm.request(WORKTREE_METHOD.status, { repository: repoId })) as ScmWorktreeStatusResult,
   });
 
   return scm;

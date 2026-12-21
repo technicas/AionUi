@@ -7,7 +7,7 @@
 import { ipcBridge } from '@/common';
 import { buildGuidSlashCommands } from '@/common/chat/slash/guidSlashCommands';
 import type { SlashCommandItem } from '@/common/chat/slash/types';
-import type { IMcpServer, TProviderWithModel } from '@/common/config/storage';
+import type { IMcpServer, TConversationWorktreeMeta, TProviderWithModel } from '@/common/config/storage';
 import { resolveLocaleKey } from '@/common/utils';
 import type { AssistantDetail } from '@/common/types/agent/assistantTypes';
 
@@ -19,6 +19,7 @@ import SlashCommandMenu, { type SlashCommandMenuItem } from '@/renderer/componen
 import AssistantSelectionArea from './components/AssistantSelectionArea';
 import GuidActionRow from './components/GuidActionRow';
 import GuidInputCard from './components/GuidInputCard';
+import GuidWorktreeContextBanner from './components/GuidWorktreeContextBanner';
 import GuidModelSelector from './components/GuidModelSelector';
 import QuickActionButtons from './components/QuickActionButtons';
 import FeedbackReportModal from '@/renderer/components/settings/SettingsModal/contents/FeedbackReportModal';
@@ -53,6 +54,7 @@ type GuidNavigationState = {
   preservePrefillDraft?: boolean;
   focusPrefill?: boolean;
   workspace?: string;
+  worktree?: TConversationWorktreeMeta;
   [key: string]: unknown;
 };
 
@@ -152,6 +154,14 @@ const GuidPage: React.FC = () => {
   const guidInput = useGuidInput({
     locationState: location.state as { workspace?: string } | null,
   });
+
+  // Worktree context from the SCM panel (REQ-053): valid only while the
+  // selected workspace is still the worktree path that was navigated with.
+  const worktreeNav = navState?.worktree;
+  const worktreeWorkspace = navState?.workspace;
+  const worktreeContextActive = Boolean(worktreeNav && worktreeWorkspace && guidInput.dir === worktreeWorkspace);
+  const [dismissedWorktreeKey, setDismissedWorktreeKey] = useState<string | null>(null);
+  const showWorktreeBanner = worktreeContextActive && dismissedWorktreeKey !== location.key;
   // The `/open` builtin + attach picker browse the backend machine's filesystem
   // (native dialog / server-fs) → `local` refs, not uploads.
   const { onSlashBuiltinCommand } = useOpenFileSelector({
@@ -289,6 +299,10 @@ const GuidPage: React.FC = () => {
     navigate,
     t,
     localeKey,
+
+    // Worktree context (REQ-053)
+    worktree: worktreeNav,
+    worktreeWorkspace,
   });
 
   // --- Coordinated handlers (depend on multiple hooks) ---
@@ -736,6 +750,17 @@ const GuidPage: React.FC = () => {
             onSelectAssistant={handleSelectAssistant}
           />
 
+          {showWorktreeBanner && worktreeNav && worktreeWorkspace && (
+            <GuidWorktreeContextBanner
+              worktree={worktreeNav}
+              workspace={worktreeWorkspace}
+              onDismiss={() => setDismissedWorktreeKey(location.key)}
+              onUseRepo={
+                worktreeNav.primary_path ? () => guidInput.setDir(worktreeNav.primary_path as string) : undefined
+              }
+            />
+          )}
+
           <GuidInputCard
             focusRequestKey={navState?.focusPrefill && navState.prefillPrompt ? location.key : undefined}
             input={guidInput.input}
@@ -763,6 +788,9 @@ const GuidPage: React.FC = () => {
             workspaceDir={guidInput.dir}
             onSelectWorkspace={(dir) => guidInput.setDir(dir)}
             onClearWorkspace={() => guidInput.setDir('')}
+            worktreeBadge={
+              worktreeContextActive && worktreeNav ? { name: worktreeNav.name, branch: worktreeNav.branch } : undefined
+            }
           />
 
           {selectedAssistantPrompts.length > 0 ? (

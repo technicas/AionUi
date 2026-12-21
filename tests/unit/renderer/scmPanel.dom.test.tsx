@@ -446,7 +446,7 @@ describe('ScmPanel multi-repo (top list + click to switch, D2丙)', () => {
     expect(screen.queryByText('a.ts')).not.toBeInTheDocument();
     expect(document.querySelector('[data-scm-repo="scm:pe2"]')).not.toBeNull();
     // The selected item is marked current.
-    expect(document.querySelector('[data-scm-repo-item="scm:pe2"]')?.getAttribute('aria-current')).toBe('true');
+    expect(document.querySelector('[data-scm-repo-item="scm:pe2"] button[aria-current]')).not.toBeNull();
   });
 
   it('falls back to the first repo when the SELECTED repo is removed (repositoriesChanged)', async () => {
@@ -775,12 +775,12 @@ describe('ScmPanel worktree aggregation in the Repositories section', () => {
     render(<ScmPanel projectId='p1' />);
 
     await screen.findByText('a.ts');
-    fireEvent.click(document.querySelector('[data-scm-repo-item="scm:pe1/feature"]') as HTMLElement);
+    fireEvent.click(document.querySelector('[data-scm-repo-item="scm:pe1/feature"] button') as HTMLElement);
 
     await screen.findByText('wt.ts');
     expect(screen.queryByText('a.ts')).not.toBeInTheDocument();
     expect(document.querySelector('[data-scm-repo="scm:pe1/feature"]')).not.toBeNull();
-    expect(document.querySelector('[data-scm-repo-item="scm:pe1/feature"]')?.getAttribute('aria-current')).toBe('true');
+    expect(document.querySelector('[data-scm-repo-item="scm:pe1/feature"] button[aria-current]')).not.toBeNull();
   });
 
   it('renders an orphan worktree (primary out of view) flat at the outer level', async () => {

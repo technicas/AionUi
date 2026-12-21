@@ -31,5 +31,18 @@
     "statusTesting": "Latenz wird gemessen...",
     "statusUnreachable": "Nicht erreichbar",
     "statusAvailable": "Verfügbar"
+  },
+  "worktreeContext": {
+    "title": "Neue Sitzung in einem Arbeitsbaum",
+    "body": "Die neue Sitzung läuft im Arbeitsbaum {{name}} (Branch {{branch}}, Repository {{repo}}).",
+    "bodyNoRepo": "Die neue Sitzung läuft im Arbeitsbaum {{name}} (Branch {{branch}}).",
+    "bodyNoBranch": "Die neue Sitzung läuft im Arbeitsbaum {{name}} (Repository {{repo}}).",
+    "bodyMinimal": "Die neue Sitzung läuft im Arbeitsbaum {{name}}.",
+    "currentSessionUntouched": "Die aktuelle Sitzung und ihr Arbeitsverzeichnis werden nicht geändert.",
+    "useRepo": "Ursprüngliches Repository verwenden",
+    "dismiss": "Hinweis schließen",
+    "copyPath": "Pfad kopieren",
+    "workspaceBadge": "Arbeitsbaum",
+    "workspaceBadgeTooltip": "Arbeitsbaum {{name}} · Branch {{branch}}"
   }
 }

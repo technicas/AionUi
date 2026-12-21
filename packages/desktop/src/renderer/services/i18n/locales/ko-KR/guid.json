@@ -13,5 +13,18 @@
     "specifyWorkspace": "프로젝트 폴더 선택",
     "searchPlaceholder": "프로젝트 검색…",
     "noProject": "프로젝트 없음"
+  },
+  "worktreeContext": {
+    "title": "워크트리에서 새 세션 만들기",
+    "body": "새 세션은 워크트리 {{name}}(브랜치 {{branch}}, 저장소 {{repo}})에서 실행됩니다.",
+    "bodyNoRepo": "새 세션은 워크트리 {{name}}(브랜치 {{branch}})에서 실행됩니다.",
+    "bodyNoBranch": "새 세션은 워크트리 {{name}}(저장소 {{repo}})에서 실행됩니다.",
+    "bodyMinimal": "새 세션은 워크트리 {{name}}에서 실행됩니다.",
+    "currentSessionUntouched": "현재 세션과 작업 디렉터리는 변경되지 않습니다.",
+    "useRepo": "원본 저장소 사용",
+    "dismiss": "알림 닫기",
+    "copyPath": "경로 복사",
+    "workspaceBadge": "워크트리",
+    "workspaceBadgeTooltip": "워크트리 {{name}} · 브랜치 {{branch}}"
   }
 }

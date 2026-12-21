@@ -18,6 +18,8 @@ type GuidWorkspaceFootnoteProps = {
   workspaceDir: string;
   onSelectWorkspace: (dir: string) => void;
   onClearWorkspace: () => void;
+  /** Worktree context badge shown next to the workspace pill (REQ-053). */
+  worktreeBadge?: { name: string; branch?: string };
 };
 
 const FolderIcon = ({ size = 12 }: { size?: number }) => (
@@ -52,6 +54,7 @@ const GuidWorkspaceFootnote: React.FC<GuidWorkspaceFootnoteProps> = ({
   workspaceDir,
   onSelectWorkspace,
   onClearWorkspace,
+  worktreeBadge,
 }) => {
   const { t } = useTranslation();
   const recentWorkspaces = getRecentWorkspaces();
@@ -231,6 +234,23 @@ const GuidWorkspaceFootnote: React.FC<GuidWorkspaceFootnoteProps> = ({
               >
                 <FolderIcon size={14} />
                 <span className={styles.workspacePillName}>{workspaceName}</span>
+                {worktreeBadge && (
+                  <Tooltip
+                    content={
+                      worktreeBadge.branch
+                        ? t('guid.worktreeContext.workspaceBadgeTooltip', {
+                            name: worktreeBadge.name,
+                            branch: worktreeBadge.branch,
+                          })
+                        : worktreeBadge.name
+                    }
+                    position='top'
+                  >
+                    <span className={styles.worktreeBadge} data-testid='guid-workspace-worktree-badge'>
+                      {t('guid.worktreeContext.workspaceBadge')}
+                    </span>
+                  </Tooltip>
+                )}
                 <Down
                   theme='outline'
                   size='12'

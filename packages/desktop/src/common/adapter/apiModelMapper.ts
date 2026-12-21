@@ -42,6 +42,7 @@ export type CreateConversationBodyInput = {
   type?: 'acp' | 'aionrs';
   id?: string;
   name?: string;
+  project_id?: string;
   model?: TProviderWithModel;
   assistant?: unknown;
   extra?: unknown;
@@ -62,6 +63,9 @@ export function buildCreateConversationBody(p: CreateConversationBodyInput): Rec
     assistant: p.assistant,
     extra: p.extra,
   };
+  // Only forward project_id when set — the backend treats its presence as an
+  // explicit bind-and-validate request (P5-1084 §5); absent keeps old behavior.
+  if (p.project_id) body.project_id = p.project_id;
   const model = p.type === 'acp' ? undefined : toApiModelOptional(p.model);
   if (model) body.model = model;
   return body;

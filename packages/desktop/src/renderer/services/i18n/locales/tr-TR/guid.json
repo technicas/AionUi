@@ -13,5 +13,18 @@
     "specifyWorkspace": "Proje klasörü seç",
     "searchPlaceholder": "Proje ara…",
     "noProject": "Proje Yok"
+  },
+  "worktreeContext": {
+    "title": "Çalışma ağacında yeni oturum",
+    "body": "Yeni oturum {{name}} çalışma ağacında çalışacak (dal {{branch}}, depo {{repo}}).",
+    "bodyNoRepo": "Yeni oturum {{name}} çalışma ağacında çalışacak (dal {{branch}}).",
+    "bodyNoBranch": "Yeni oturum {{name}} çalışma ağacında çalışacak (depo {{repo}}).",
+    "bodyMinimal": "Yeni oturum {{name}} çalışma ağacında çalışacak.",
+    "currentSessionUntouched": "Geçerli oturum ve çalışma dizini değişmez.",
+    "useRepo": "Özgün depoyu kullan",
+    "dismiss": "Bildirimi kapat",
+    "copyPath": "Yolu kopyala",
+    "workspaceBadge": "Çalışma ağacı",
+    "workspaceBadgeTooltip": "Çalışma ağacı {{name}} · dal {{branch}}"
   }
 }

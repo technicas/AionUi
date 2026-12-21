@@ -13,5 +13,18 @@
     "specifyWorkspace": "選擇專案資料夾",
     "searchPlaceholder": "搜尋專案…",
     "noProject": "不使用專案"
+  },
+  "worktreeContext": {
+    "title": "在新工作樹中新增工作階段",
+    "body": "新工作階段將在工作樹 {{name}} 中執行（分支 {{branch}}，關聯儲存庫 {{repo}}）。",
+    "bodyNoRepo": "新工作階段將在工作樹 {{name}} 中執行（分支 {{branch}}）。",
+    "bodyNoBranch": "新工作階段將在工作樹 {{name}} 中執行（關聯儲存庫 {{repo}}）。",
+    "bodyMinimal": "新工作階段將在工作樹 {{name}} 中執行。",
+    "currentSessionUntouched": "目前工作階段及其工作目錄不會改變。",
+    "useRepo": "改用原儲存庫",
+    "dismiss": "關閉提示",
+    "copyPath": "複製路徑",
+    "workspaceBadge": "工作樹",
+    "workspaceBadgeTooltip": "工作樹 {{name}} · 分支 {{branch}}"
   }
 }

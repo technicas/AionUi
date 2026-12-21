@@ -431,3 +431,88 @@ describe('useGuidSend', () => {
     });
   });
 });
+
+describe('useGuidSend worktree context (REQ-053)', () => {
+  const wtMeta = {
+    name: 'fix-login',
+    branch: 'fix-login',
+    repo_name: 'main-repo',
+    primary_path: 'D:\\repo',
+    project_id: 'p1',
+    repository: 'scm:pe1',
+    from_ref: 'main',
+    path: '/repo/.worktrees/fix-login',
+  };
+
+  it('forwards project_id + extra.worktree when the selected workspace equals the navigated worktree', async () => {
+    const deps = createDeps();
+    deps.dir = '/repo/.worktrees/fix-login';
+    deps.worktree = wtMeta;
+    deps.worktreeWorkspace = '/repo/.worktrees/fix-login';
+
+    const { result } = renderHook(() => useGuidSend(deps));
+    await act(async () => {
+      await result.current.handleSend();
+    });
+
+    const payload = createConversationInvokeMock.mock.calls[0][0];
+    expect(payload.project_id).toBe('p1');
+    expect(payload.extra.workspace).toBe('/repo/.worktrees/fix-login');
+    expect(payload.extra.custom_workspace).toBe(true);
+    expect(payload.extra.worktree).toEqual(wtMeta);
+  });
+
+  it('drops project_id and extra.worktree when the user switched the workspace', async () => {
+    const deps = createDeps();
+    deps.dir = '/some/other/dir';
+    deps.worktree = wtMeta;
+    deps.worktreeWorkspace = '/repo/.worktrees/fix-login';
+
+    const { result } = renderHook(() => useGuidSend(deps));
+    await act(async () => {
+      await result.current.handleSend();
+    });
+
+    const payload = createConversationInvokeMock.mock.calls[0][0];
+    expect('project_id' in payload).toBe(false);
+    expect(payload.extra.worktree).toBeUndefined();
+    expect(payload.extra.workspace).toBe('/some/other/dir');
+  });
+
+  it('drops the context when the workspace is cleared', async () => {
+    const deps = createDeps();
+    deps.dir = '';
+    deps.worktree = wtMeta;
+    deps.worktreeWorkspace = '/repo/.worktrees/fix-login';
+
+    const { result } = renderHook(() => useGuidSend(deps));
+    await act(async () => {
+      await result.current.handleSend();
+    });
+
+    const payload = createConversationInvokeMock.mock.calls[0][0];
+    expect('project_id' in payload).toBe(false);
+    expect(payload.extra.worktree).toBeUndefined();
+    expect(payload.extra.custom_workspace).toBe(false);
+  });
+
+  it('forwards the worktree context on the aionrs create path too', async () => {
+    const deps = createDeps();
+    deps.selectedAssistantId = 'bare:aionrs';
+    deps.selectedAssistantBackend = 'aionrs';
+    deps.current_model = { provider_id: 'openai', model: 'gemini-2.5-pro', use_model: 'gemini-2.5-pro' } as never;
+    deps.dir = '/repo/.worktrees/fix-login';
+    deps.worktree = wtMeta;
+    deps.worktreeWorkspace = '/repo/.worktrees/fix-login';
+
+    const { result } = renderHook(() => useGuidSend(deps));
+    await act(async () => {
+      await result.current.handleSend();
+    });
+
+    const payload = createConversationInvokeMock.mock.calls[0][0];
+    expect(payload.project_id).toBe('p1');
+    expect(payload.extra.worktree).toEqual(wtMeta);
+    expect(payload.extra.workspace).toBe('/repo/.worktrees/fix-login');
+  });
+});

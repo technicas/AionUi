@@ -648,7 +648,7 @@ export const ExplorerContainer: React.FC<ExplorerContainerProps> = ({ projectId 
       </div>
       {activeTab === 'changes' && (
         <div className='flex-1 min-h-0'>
-          <ScmPanel projectId={projectId} />
+          <ScmPanel projectId={projectId} projectDetail={detail} />
         </div>
       )}
       <Modal

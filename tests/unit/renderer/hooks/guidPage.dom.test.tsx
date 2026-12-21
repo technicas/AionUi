@@ -778,3 +778,54 @@ describe('GuidInputCard prefill focus', () => {
     outsideTarget.remove();
   });
 });
+
+describe('GuidPage worktree context (REQ-053)', () => {
+  const wtMeta = {
+    name: 'fix-login',
+    branch: 'fix-login',
+    repo_name: 'main-repo',
+    primary_path: 'D:\\work\\main-repo',
+    project_id: 'p1',
+    repository: 'scm:pe1',
+    path: 'D:/repo/.worktrees/fix-login',
+  };
+
+  beforeEach(() => {
+    locationMock.state = null;
+    locationMock.key = 'guid-wt-1';
+    navigateMock.mockReset();
+    swrMock.useSWRMock.mockReturnValue({ data: null });
+    capturedGuidInputCardProps.length = 0;
+    capturedGuidSendDeps.length = 0;
+    guidInputMock.dir = '';
+    guidInputMock.setDir = vi.fn();
+    agentSelectionMock.selectedAssistantBackend = 'aionrs';
+  });
+
+  it('shows the banner and workspace badge only when the selected workspace is the navigated worktree', () => {
+    locationMock.state = { workspace: 'D:/repo/.worktrees/fix-login', worktree: wtMeta };
+    guidInputMock.dir = 'D:/repo/.worktrees/fix-login';
+    render(<GuidPage />);
+    expect(screen.getByTestId('guid-worktree-context')).toBeInTheDocument();
+    expect(capturedGuidInputCardProps.at(-1)?.worktreeBadge).toEqual({ name: 'fix-login', branch: 'fix-login' });
+    expect(capturedGuidSendDeps.at(-1)?.worktree).toMatchObject({ name: 'fix-login', project_id: 'p1' });
+    expect(capturedGuidSendDeps.at(-1)?.worktreeWorkspace).toBe('D:/repo/.worktrees/fix-login');
+  });
+
+  it('hides the banner and badge when the workspace differs from the navigated worktree', () => {
+    locationMock.state = { workspace: 'D:/repo/.worktrees/fix-login', worktree: wtMeta };
+    guidInputMock.dir = 'D:/other';
+    render(<GuidPage />);
+    expect(screen.queryByTestId('guid-worktree-context')).toBeNull();
+    expect(capturedGuidInputCardProps.at(-1)?.worktreeBadge).toBeUndefined();
+  });
+
+  it('hides the banner and badge when there is no worktree metadata', () => {
+    locationMock.state = { workspace: 'D:/repo/.worktrees/fix-login' };
+    guidInputMock.dir = 'D:/repo/.worktrees/fix-login';
+    render(<GuidPage />);
+    expect(screen.queryByTestId('guid-worktree-context')).toBeNull();
+    expect(capturedGuidInputCardProps.at(-1)?.worktreeBadge).toBeUndefined();
+    expect(capturedGuidSendDeps.at(-1)?.worktree).toBeUndefined();
+  });
+});

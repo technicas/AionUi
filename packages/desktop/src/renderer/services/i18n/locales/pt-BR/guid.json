@@ -13,5 +13,18 @@
     "specifyWorkspace": "Selecionar pasta do projeto",
     "searchPlaceholder": "Procurar projetos…",
     "noProject": "Nenhum Projeto"
+  },
+  "worktreeContext": {
+    "title": "Nova sessão em uma árvore de trabalho",
+    "body": "A nova sessão será executada na árvore de trabalho {{name}} (branch {{branch}}, repositório {{repo}}).",
+    "bodyNoRepo": "A nova sessão será executada na árvore de trabalho {{name}} (branch {{branch}}).",
+    "bodyNoBranch": "A nova sessão será executada na árvore de trabalho {{name}} (repositório {{repo}}).",
+    "bodyMinimal": "A nova sessão será executada na árvore de trabalho {{name}}.",
+    "currentSessionUntouched": "A sessão atual e seu diretório de trabalho não são alterados.",
+    "useRepo": "Usar o repositório original",
+    "dismiss": "Fechar aviso",
+    "copyPath": "Copiar caminho",
+    "workspaceBadge": "Árvore de trabalho",
+    "workspaceBadgeTooltip": "Árvore de trabalho {{name}} · branch {{branch}}"
   }
 }

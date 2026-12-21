@@ -1985,6 +1985,12 @@ export interface ICreateConversationParams {
   type?: 'acp' | 'aionrs';
   id?: string;
   name?: string;
+  /**
+   * Optional owning project (REQ-053, P5-1084 contract). When provided the
+   * backend verifies `extra.workspace` lies inside one of the project's
+   * explorer roots (rejecting otherwise) and binds the new conversation to it.
+   */
+  project_id?: string;
   model?: TProviderWithModel;
   assistant?: {
     id: string;
@@ -2039,6 +2045,8 @@ export interface ICreateConversationParams {
     remote_agent_id?: string;
     extra_skill_paths?: string[];
     team_id?: string;
+    /** Worktree metadata for conversations started in a linked worktree (REQ-053). */
+    worktree?: import('../config/storage').TConversationWorktreeMeta;
   };
 }
 

@@ -28,10 +28,25 @@
  */
 
 import { Button, Tooltip } from '@arco-design/web-react';
-import { BranchTwo, FolderCode, FolderCodeOne, Plus, RightBranchOne, TreeList, Undo, ViewList } from '@icon-park/react';
-import React, { useEffect, useMemo } from 'react';
+import {
+  BranchTwo,
+  Delete,
+  FolderCode,
+  FolderCodeOne,
+  Plus,
+  RightBranchOne,
+  TreeList,
+  Undo,
+  ViewList,
+} from '@icon-park/react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { useInRouterContext, useNavigate } from 'react-router-dom';
 
+import type { TConversationWorktreeMeta } from '@/common/config/storage';
+import type { ProjectDetailDto } from '@/common/types/project';
+import { useCurrentConversation } from '../explorer/currentConversationStore';
 import { usePreviewContext } from '../Preview';
 import { discardAllTargets, ScmChangesView, stageAllTargets } from './ScmChangesView';
 import { ScmSection, ScmSectionDivider } from './ScmSection';
@@ -40,11 +55,12 @@ import {
   resourceKey,
   resourceName,
   type ScmActionKind,
+  type ScmCreateWorktreeResult,
   type ScmRepository,
   type ScmResource,
 } from './scmModel';
 import { groupRepositories, type ScmRepoGroup } from './scmRepoTree';
-import { fetchScmDiff, openScmProject, refreshAllRepos, setSelectedRepo, useScm } from './scmStore';
+import { fetchScmDiff, openScmProject, rediscoverRepos, refreshAllRepos, setSelectedRepo, useScm } from './scmStore';
 import { initScmRuntime } from './scmTransport';
 import {
   clearSectionHeight,
@@ -57,6 +73,17 @@ import {
   type ScmViewMode,
 } from './scmUiStore';
 import { type ScmActionReport, useScmActions } from './useScmActions';
+import { CreateWorktreeModal, type CreateWorktreeIntent } from './worktreeUi/CreateWorktreeModal';
+import { RemoveWorktreeModal } from './worktreeUi/RemoveWorktreeModal';
+import { useScmWorktrees } from './worktreeUi/useScmWorktrees';
+import { WorktreeBadge, WorktreeUsageBadge } from './worktreeUi/WorktreeBadges';
+import {
+  canManageWorktrees,
+  classifyWorktreeUsage,
+  resolveRepositoryPath,
+  worktreeDisplayName,
+} from './worktreeUi/worktreeModel';
+import worktreeStyle from './worktreeUi/worktree.module.css';
 
 /** Section ids — the persistence keys and the extensible section registry. */
 const SECTION_REPOSITORIES = 'repositories';
@@ -74,13 +101,56 @@ const SECTION_DEFAULT_FRACTION = 0.6;
 export type ScmPanelProps = {
   /** Owning project id — scopes the store's repositories + statuses. */
   projectId: string;
+  /** Already-fetched project detail (ExplorerContainer's SWR data); used only to
+   *  derive display paths for worktree tooltips/modals. */
+  projectDetail?: ProjectDetailDto;
 };
 
-export const ScmPanel: React.FC<ScmPanelProps> = ({ projectId }) => {
+export type ScmNavigateToGuidState = {
+  workspace: string;
+  worktree: TConversationWorktreeMeta;
+};
+
+type ScmPanelBodyProps = ScmPanelProps & {
+  /** Provided only when mounted inside a Router; the real app always has one. */
+  onNavigateGuid?: (state: ScmNavigateToGuidState) => void;
+};
+
+/**
+ * Entry component. The panel lives inside the Router in the real app, but many
+ * unit tests render it bare — the router context is checked before calling
+ * `useNavigate`, so a bare render stays functional (create/remove still work;
+ * only "create and open session" navigation is unavailable).
+ */
+export const ScmPanel: React.FC<ScmPanelProps> = (props) => {
+  const inRouter = useInRouterContext();
+  return inRouter ? <RoutedScmPanel {...props} /> : <ScmPanelBody {...props} />;
+};
+
+const RoutedScmPanel: React.FC<ScmPanelProps> = (props) => {
+  const navigate = useNavigate();
+  const onNavigateGuid = useCallback(
+    (state: ScmNavigateToGuidState) => {
+      void navigate('/guid', { state });
+    },
+    [navigate]
+  );
+  return <ScmPanelBody {...props} onNavigateGuid={onNavigateGuid} />;
+};
+
+type WorktreeDialogState =
+  | { kind: 'create'; primary: ScmRepository }
+  | { kind: 'remove'; worktree: ScmRepository }
+  | null;
+
+const ScmPanelBody: React.FC<ScmPanelBodyProps> = ({ projectId, projectDetail, onNavigateGuid }) => {
   const { t } = useTranslation();
   const view = useScm();
   const ui = useScmUi();
   const actions = useScmActions();
+  const worktreeApi = useScmWorktrees();
+  const currentConversationId = useCurrentConversation();
+  const [worktreeDialog, setWorktreeDialog] = useState<WorktreeDialogState>(null);
 
   // Wire the WS runtime (idempotent) and declare the project. Deliberately no
   // cleanup: unmount here means "tab switched", not "project closed". The UI store
@@ -124,6 +194,44 @@ export const ScmPanel: React.FC<ScmPanelProps> = ({ projectId }) => {
     return resource ? { repo: selectedRepo, resource } : null;
   }, [selectedRepo, view.statuses, view.selectedResource]);
 
+  const openCreateWorktree = useCallback((primary: ScmRepository) => {
+    setWorktreeDialog({ kind: 'create', primary });
+  }, []);
+  const openRemoveWorktree = useCallback((worktree: ScmRepository) => {
+    setWorktreeDialog({ kind: 'remove', worktree });
+  }, []);
+  const closeWorktreeDialog = useCallback(() => setWorktreeDialog(null), []);
+  const refreshReposForWorktree = useCallback(() => {
+    void rediscoverRepos();
+  }, []);
+
+  const handleWorktreeCreated = useCallback(
+    (result: ScmCreateWorktreeResult, intent: CreateWorktreeIntent) => {
+      void rediscoverRepos();
+      if (intent !== 'create-and-open') return;
+      const dialog = worktreeDialog;
+      setWorktreeDialog(null);
+      if (!dialog || dialog.kind !== 'create' || !onNavigateGuid) return;
+      const primary = dialog.primary;
+      const meta: TConversationWorktreeMeta = {
+        name: result.name,
+        branch: result.branch,
+        repo_name: worktreeDisplayName(primary),
+        primary_path: resolveRepositoryPath(primary, projectDetail),
+        project_id: result.project_id ?? projectId,
+        repository: primary.repo_id,
+        from_ref: result.from_ref,
+        path: result.path,
+      };
+      onNavigateGuid({ workspace: result.path, worktree: meta });
+    },
+    [onNavigateGuid, projectDetail, projectId, worktreeDialog]
+  );
+
+  const handleWorktreeRemoved = useCallback(() => {
+    void rediscoverRepos();
+  }, []);
+
   if (view.loadState === 'loading' && view.repositories.length === 0) {
     return <PanelNotice text={t('conversation.explorer.scm.loading')} />;
   }
@@ -136,6 +244,39 @@ export const ScmPanel: React.FC<ScmPanelProps> = ({ projectId }) => {
   }
 
   const multiRepo = view.repositories.length > 1;
+
+  const createDialog =
+    worktreeDialog?.kind === 'create' ? (
+      <CreateWorktreeModal
+        visible
+        projectId={projectId}
+        primary={worktreeDialog.primary}
+        existingWorktrees={view.repositories}
+        primaryDisplayPath={resolveRepositoryPath(worktreeDialog.primary, projectDetail)}
+        onCancel={closeWorktreeDialog}
+        onCreated={handleWorktreeCreated}
+        createWorktree={worktreeApi.createWorktree}
+        onRefreshList={refreshReposForWorktree}
+      />
+    ) : null;
+
+  const removeDialogTarget = worktreeDialog?.kind === 'remove' ? worktreeDialog.worktree : null;
+  const removeDialogPrimary =
+    removeDialogTarget && removeDialogTarget.worktree_of
+      ? view.repositories.find((r) => r.repo_id === removeDialogTarget.worktree_of)
+      : undefined;
+  const removeDialog = removeDialogTarget ? (
+    <RemoveWorktreeModal
+      visible
+      worktree={removeDialogTarget}
+      primaryName={removeDialogPrimary ? worktreeDisplayName(removeDialogPrimary) : undefined}
+      path={resolveRepositoryPath(removeDialogTarget, projectDetail)}
+      removeWorktree={worktreeApi.removeWorktree}
+      onRemoved={handleWorktreeRemoved}
+      onCancel={closeWorktreeDialog}
+      onRefreshList={refreshReposForWorktree}
+    />
+  ) : null;
 
   return (
     <div data-scm-panel className='h-full flex flex-col min-h-0'>
@@ -163,7 +304,13 @@ export const ScmPanel: React.FC<ScmPanelProps> = ({ projectId }) => {
         onAction={actions.run}
         busy={actions.busy}
         failedRowKeys={actions.report?.failedRowKeys ?? []}
+        projectDetail={projectDetail}
+        currentConversationId={currentConversationId}
+        onCreateWorktree={openCreateWorktree}
+        onRemoveWorktree={openRemoveWorktree}
       />
+      {createDialog}
+      {removeDialog}
       {/* Selecting a change opens its diff in the shared preview panel (a `'diff'`
           tab, reusing the same `openPreview` mechanism the file tree uses) rather
           than a fixed pane docked below this panel. Rendered as a hookless bridge
@@ -200,7 +347,24 @@ const ScmSectionStack: React.FC<{
   onAction: (action: ScmActionKind, repoId: string, resources: ScmResource[]) => void;
   busy: boolean;
   failedRowKeys: string[];
-}> = ({ view, ui, selectedRepo, multiRepo, onRepoSelect, onAction, busy, failedRowKeys }) => {
+  projectDetail?: ProjectDetailDto;
+  currentConversationId: string | null;
+  onCreateWorktree: (primary: ScmRepository) => void;
+  onRemoveWorktree: (worktree: ScmRepository) => void;
+}> = ({
+  view,
+  ui,
+  selectedRepo,
+  multiRepo,
+  onRepoSelect,
+  onAction,
+  busy,
+  failedRowKeys,
+  projectDetail,
+  currentConversationId,
+  onCreateWorktree,
+  onRemoveWorktree,
+}) => {
   const { t } = useTranslation();
   const reposCollapsed = ui.collapsed[SECTION_REPOSITORIES] === true;
   const changesCollapsed = ui.collapsed[SECTION_CHANGES] === true;
@@ -272,6 +436,8 @@ const ScmSectionStack: React.FC<{
       busy={busy}
       onStageAll={() => onAction('stage', selectedRepo.repo_id, stageTargets)}
       onDiscardAll={() => onAction('discard', selectedRepo.repo_id, discardTargets)}
+      canCreateWorktree={!multiRepo && canManageWorktrees(selectedRepo.capabilities)}
+      onCreateWorktree={() => onCreateWorktree(selectedRepo)}
     />
   );
 
@@ -313,6 +479,10 @@ const ScmSectionStack: React.FC<{
                 onSelect={onRepoSelect}
                 collapsedParents={ui.repoCollapsed}
                 onToggleParent={setRepoWorktreesCollapsed}
+                projectDetail={projectDetail}
+                currentConversationId={currentConversationId}
+                onCreateWorktree={onCreateWorktree}
+                onRemoveWorktree={onRemoveWorktree}
               />
             </div>
           </ScmSection>
@@ -371,10 +541,35 @@ const ChangesHeaderActions: React.FC<{
   busy: boolean;
   onStageAll: () => void;
   onDiscardAll: () => void;
-}> = ({ mode, onChangeMode, stageTargets, discardTargets, busy, onStageAll, onDiscardAll }) => {
+  canCreateWorktree: boolean;
+  onCreateWorktree: () => void;
+}> = ({
+  mode,
+  onChangeMode,
+  stageTargets,
+  discardTargets,
+  busy,
+  onStageAll,
+  onDiscardAll,
+  canCreateWorktree,
+  onCreateWorktree,
+}) => {
   const { t } = useTranslation();
   return (
     <>
+      {canCreateWorktree && (
+        <Tooltip content={t('conversation.explorer.scm.worktrees.headerAction')} mini position='br'>
+          <Button
+            type='text'
+            size='mini'
+            data-scm-worktree-new
+            className='flex-shrink-0'
+            icon={<RightBranchOne theme='outline' size='14' />}
+            aria-label={t('conversation.explorer.scm.worktrees.headerAction')}
+            onClick={onCreateWorktree}
+          />
+        </Tooltip>
+      )}
       {discardTargets.length > 0 && (
         <Tooltip content={t('conversation.explorer.scm.actions.discard')} mini position='br'>
           <Button
@@ -492,77 +687,136 @@ const ScmDiffPreviewBridge: React.FC<{
  *  primary, matching the tree view's step. */
 const REPO_WORKTREE_INDENT = 16;
 
-/**
- * One repository row. Shared by primaries, nested worktree children, and orphan
- * worktrees so selection/branch rendering stays identical across all three — the
- * task's invariant that grouping only changes layering, never per-repo semantics.
- *
- * `leading` is the row's left affordance: a primary with worktrees passes its
- * expand/collapse chevron, a worktree passes its glyph, an ordinary repo passes
- * nothing. Clicking the row always selects `repo.repo_id`; the chevron handles its
- * own toggle and stops propagation so expanding never also re-selects.
- */
+type RepoRowUsage = ReturnType<typeof classifyWorktreeUsage>;
+
 const RepoRow: React.FC<{
   repo: ScmRepository;
   isSelected: boolean;
   onSelect: (repoId: string) => void;
   indent?: number;
   leading?: React.ReactNode;
-}> = ({ repo, isSelected, onSelect, indent = 0, leading }) => (
-  <div
-    role='button'
-    tabIndex={0}
-    data-scm-repo-item={repo.repo_id}
-    aria-current={isSelected ? 'true' : undefined}
-    onClick={() => onSelect(repo.repo_id)}
-    onKeyDown={(e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        onSelect(repo.repo_id);
-      }
-    }}
-    className={`flex items-center gap-6px px-8px py-3px rd-4px cursor-pointer hover:bg-2 min-w-0 ${
-      isSelected ? 'bg-2' : ''
-    }`}
-    style={indent ? { paddingInlineStart: 8 + indent } : undefined}
-  >
-    {leading}
-    <span className='flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-13px text-t-primary'>
-      {repo.pe_name || repo.label}
-    </span>
-    {/* Branch info is pinned to the right of the row (`ms-auto`), the branch
-        name preceded by a branch glyph. `flex-1` on the repo name above
-        claims the slack so the two never touch; both truncate under pressure.
-        Rendered only when a head name is known — a detached/unknown head
-        shows nothing rather than a lone icon. */}
-    {repo.head?.name && (
-      <span className='ms-auto flex items-center gap-2px min-w-0 flex-shrink text-t-tertiary text-12px'>
-        <BranchTwo theme='outline' size='12' className='flex-shrink-0' />
-        <span className='overflow-hidden text-ellipsis whitespace-nowrap'>{repo.head.name}</span>
-      </span>
-    )}
-  </div>
-);
+  /** Text badges rendered before the name (worktree / usage). */
+  badges?: React.ReactNode;
+  /** Trailing actions rendered after the branch (worktree remove). */
+  actions?: React.ReactNode;
+  /** Row main button accessible label / title (full display path when known). */
+  selectLabel: string;
+  title?: string;
+}> = ({ repo, isSelected, onSelect, indent = 0, leading, badges, actions, selectLabel, title }) => {
+  // Outer container carries the stable item id; the selectable main area is a
+  // native button so trailing action buttons are siblings, never nested buttons.
+  return (
+    <div
+      data-scm-repo-item={repo.repo_id}
+      title={title}
+      className={`group flex items-center gap-4px px-8px py-3px rd-4px hover:bg-2 min-w-0 ${isSelected ? 'bg-2' : ''}`}
+      style={indent ? { paddingInlineStart: 8 + indent } : undefined}
+    >
+      {leading}
+      <button
+        type='button'
+        aria-current={isSelected ? 'true' : undefined}
+        aria-label={selectLabel}
+        onClick={() => onSelect(repo.repo_id)}
+        className='flex-1 min-w-0 flex items-center gap-4px bg-transparent border-none p-0 cursor-pointer text-start'
+      >
+        {badges}
+        <span className='flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-13px text-t-primary'>
+          {repo.pe_name || repo.label}
+        </span>
+      </button>
+      {/* Branch info is pinned to the right of the row, the branch name preceded
+          by a branch glyph. Rendered only when a head name is known — a
+          detached/unknown head shows nothing rather than a lone icon. */}
+      {repo.head?.name && (
+        <span className='ms-auto flex items-center gap-2px min-w-0 max-w-[45%] flex-shrink text-t-tertiary text-12px'>
+          <BranchTwo theme='outline' size='12' className='flex-shrink-0' />
+          <span className='overflow-hidden text-ellipsis whitespace-nowrap'>{repo.head.name}</span>
+        </span>
+      )}
+      {actions}
+    </div>
+  );
+};
 
-/** The worktree glyph shown at the left of a worktree row (nested child or orphan). */
-const WorktreeGlyph: React.FC<{ label: string }> = ({ label }) => (
-  <Tooltip content={label} mini>
-    <span className='flex-shrink-0 flex items-center' aria-label={label}>
-      <RightBranchOne theme='outline' size='12' className='text-t-tertiary' />
-    </span>
-  </Tooltip>
-);
+/** The worktree remove icon button. Disabled (aria-disabled, not native disabled)
+ *  while a conversation is using the worktree; the tooltip and aria-label explain
+ *  why and the click does not open the modal. */
+const WorktreeRemoveButton: React.FC<{
+  repo: ScmRepository;
+  usage: RepoRowUsage;
+  onRemove: (worktree: ScmRepository) => void;
+}> = ({ repo, usage, onRemove }) => {
+  const { t } = useTranslation();
+  const name = worktreeDisplayName(repo);
+  const disabled = usage.usage !== 'none';
+  const reason =
+    usage.usage === 'current'
+      ? t('conversation.explorer.scm.worktrees.currentTooltip')
+      : usage.usage === 'in-use'
+        ? t('conversation.explorer.scm.worktrees.inUseTooltip', { count: usage.count })
+        : t('conversation.explorer.scm.worktrees.removeTooltip');
+  return (
+    <Tooltip content={reason} mini position='bl'>
+      <Button
+        type='text'
+        size='mini'
+        data-scm-worktree-remove={repo.repo_id}
+        className={`${worktreeStyle.rowRemove}`}
+        aria-label={
+          disabled
+            ? usage.usage === 'current'
+              ? t('conversation.explorer.scm.worktrees.removeDisabledCurrent')
+              : t('conversation.explorer.scm.worktrees.removeDisabledInUse', { count: usage.count })
+            : t('conversation.explorer.scm.worktrees.removeAria', { name })
+        }
+        aria-disabled={disabled ? 'true' : undefined}
+        icon={<Delete theme='outline' size='12' aria-hidden='true' />}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (disabled) return;
+          onRemove(repo);
+        }}
+      />
+    </Tooltip>
+  );
+};
+
+/** Badges + aria label shared by nested and orphan worktree rows. */
+const worktreeRowBits = (
+  repo: ScmRepository,
+  usage: RepoRowUsage,
+  t: TFunction
+): { badges: React.ReactNode; selectLabel: string } => {
+  const name = worktreeDisplayName(repo);
+  const usageLabel =
+    usage.usage === 'current'
+      ? t('conversation.explorer.scm.worktrees.currentBadge')
+      : usage.usage === 'in-use'
+        ? t('conversation.explorer.scm.worktrees.inUseBadge')
+        : undefined;
+  const badges = (
+    <>
+      <WorktreeBadge />
+      {usage.usage !== 'none' && <WorktreeUsageBadge usage={usage.usage} />}
+    </>
+  );
+  const selectLabel = [
+    t('conversation.explorer.scm.worktrees.selectAria', { name }),
+    t('conversation.explorer.scm.worktrees.badge'),
+    usageLabel,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return { badges, selectLabel };
+};
 
 /**
  * Repository switcher, shown only for a multi-repo project. Rows come from
  * `groupRepositories`, which folds linked worktrees under the primary they name
  * (VS Code REPOSITORIES parity); a worktree whose primary is out of view is shown
- * flat with a worktree glyph. A primary that has worktrees gets an expand/collapse
- * chevron whose state persists per project. The name uses `||`, not `??`: the
- * backend promises never to emit `Some("")`, but an empty string must still fall
- * back to `label` rather than smear into a blank repo name. Clicking any row changes
- * which repo fills the body — pure front-end, no `scm/*` request (every repo is
- * already subscribed; see `setSelectedRepo`).
+ * flat with a worktree badge. A primary that has worktrees gets an expand/collapse
+ * chevron whose state persists per project.
  */
 const RepoList: React.FC<{
   repositories: ScmRepository[];
@@ -571,7 +825,21 @@ const RepoList: React.FC<{
   /** Primary repo ids whose worktree children are currently collapsed. */
   collapsedParents: string[];
   onToggleParent: (repoId: string, collapsed: boolean) => void;
-}> = ({ repositories, selectedRepoId, onSelect, collapsedParents, onToggleParent }) => {
+  projectDetail?: ProjectDetailDto;
+  currentConversationId: string | null;
+  onCreateWorktree: (primary: ScmRepository) => void;
+  onRemoveWorktree: (worktree: ScmRepository) => void;
+}> = ({
+  repositories,
+  selectedRepoId,
+  onSelect,
+  collapsedParents,
+  onToggleParent,
+  projectDetail,
+  currentConversationId,
+  onCreateWorktree,
+  onRemoveWorktree,
+}) => {
   const { t } = useTranslation();
   const groups = useMemo(() => groupRepositories(repositories), [repositories]);
   const collapsed = useMemo(() => new Set(collapsedParents), [collapsedParents]);
@@ -582,13 +850,7 @@ const RepoList: React.FC<{
   };
 
   return (
-    <div
-      data-scm-repo-list
-      // No own scroll/max-height: the enclosing section body owns scrolling and the
-      // height cap, and measures this list's natural height. A second scroll box here
-      // would clip that measurement and reintroduce blank space.
-      className='flex flex-col gap-1px px-4px py-4px border-b border-[var(--bg-3)]'
-    >
+    <div data-scm-repo-list className='flex flex-col gap-1px px-4px py-4px border-b border-[var(--bg-3)]'>
       {groups.map((group) => (
         <RepoGroupRows
           key={group.repo.repo_id}
@@ -598,14 +860,16 @@ const RepoList: React.FC<{
           isCollapsed={collapsed.has(group.repo.repo_id)}
           onToggleParent={onToggleParent}
           labels={labels}
+          projectDetail={projectDetail}
+          currentConversationId={currentConversationId}
+          onCreateWorktree={onCreateWorktree}
+          onRemoveWorktree={onRemoveWorktree}
         />
       ))}
     </div>
   );
 };
 
-/** Renders one grouped entry: an orphan worktree row, or a primary row followed by
- *  its (optionally collapsed) worktree children. */
 const RepoGroupRows: React.FC<{
   group: ScmRepoGroup;
   selectedRepoId: string;
@@ -613,38 +877,65 @@ const RepoGroupRows: React.FC<{
   isCollapsed: boolean;
   onToggleParent: (repoId: string, collapsed: boolean) => void;
   labels: { worktree: string; expand: string; collapse: string };
-}> = ({ group, selectedRepoId, onSelect, isCollapsed, onToggleParent, labels }) => {
+  projectDetail?: ProjectDetailDto;
+  currentConversationId: string | null;
+  onCreateWorktree: (primary: ScmRepository) => void;
+  onRemoveWorktree: (worktree: ScmRepository) => void;
+}> = ({
+  group,
+  selectedRepoId,
+  onSelect,
+  isCollapsed,
+  onToggleParent,
+  labels,
+  projectDetail,
+  currentConversationId,
+  onCreateWorktree,
+  onRemoveWorktree,
+}) => {
+  const { t } = useTranslation();
+
   if (group.kind === 'orphanWorktree') {
+    const wt = group.repo;
+    const usage = classifyWorktreeUsage(wt, currentConversationId);
+    const { badges, selectLabel } = worktreeRowBits(wt, usage, t);
+    const canManage = canManageWorktrees(wt.capabilities);
     return (
       <RepoRow
-        repo={group.repo}
-        isSelected={group.repo.repo_id === selectedRepoId}
+        repo={wt}
+        isSelected={wt.repo_id === selectedRepoId}
         onSelect={onSelect}
-        leading={<WorktreeGlyph label={labels.worktree} />}
+        title={resolveRepositoryPath(wt, projectDetail)}
+        badges={badges}
+        selectLabel={selectLabel}
+        actions={canManage ? <WorktreeRemoveButton repo={wt} usage={usage} onRemove={onRemoveWorktree} /> : undefined}
       />
     );
   }
 
+  const primary = group.repo;
   const hasWorktrees = group.worktrees.length > 0;
-  // Collapsed (or non-expandable) shows the closed repo glyph; expanded shows the open
-  // one. A repo with worktrees toggles between the two on click.
   const RepoIcon = isCollapsed ? FolderCode : FolderCodeOne;
+  const primaryName = worktreeDisplayName(primary);
+  const canManage = canManageWorktrees(primary.capabilities);
   return (
     <>
       <RepoRow
-        repo={group.repo}
-        isSelected={group.repo.repo_id === selectedRepoId}
+        repo={primary}
+        isSelected={primary.repo_id === selectedRepoId}
         onSelect={onSelect}
+        title={resolveRepositoryPath(primary, projectDetail)}
+        selectLabel={t('conversation.explorer.scm.worktrees.selectAria', { name: primaryName })}
         leading={
           hasWorktrees ? (
             <button
               type='button'
-              data-scm-repo-toggle={group.repo.repo_id}
+              data-scm-repo-toggle={primary.repo_id}
               aria-expanded={!isCollapsed}
               aria-label={isCollapsed ? labels.expand : labels.collapse}
               onClick={(e) => {
                 e.stopPropagation();
-                onToggleParent(group.repo.repo_id, !isCollapsed);
+                onToggleParent(primary.repo_id, !isCollapsed);
               }}
               className='flex-shrink-0 flex items-center justify-center w-14px h-14px text-t-tertiary hover:text-t-primary bg-transparent border-none p-0 cursor-pointer'
             >
@@ -655,7 +946,7 @@ const RepoGroupRows: React.FC<{
             // slot the toggle would, so its name aligns with expandable rows instead of
             // shifting a glyph-width to the left.
             <span
-              data-scm-repo-glyph={group.repo.repo_id}
+              data-scm-repo-glyph={primary.repo_id}
               className='flex-shrink-0 flex items-center justify-center w-14px h-14px text-t-tertiary'
             >
               <FolderCode theme='outline' size='12' />
@@ -663,18 +954,42 @@ const RepoGroupRows: React.FC<{
           )
         }
       />
-      {hasWorktrees &&
-        !isCollapsed &&
-        group.worktrees.map((wt) => (
-          <RepoRow
-            key={wt.repo_id}
-            repo={wt}
-            isSelected={wt.repo_id === selectedRepoId}
-            onSelect={onSelect}
-            indent={REPO_WORKTREE_INDENT}
-            leading={<WorktreeGlyph label={labels.worktree} />}
-          />
-        ))}
+      {!isCollapsed &&
+        group.worktrees.map((wt) => {
+          const usage = classifyWorktreeUsage(wt, currentConversationId);
+          const { badges, selectLabel } = worktreeRowBits(wt, usage, t);
+          return (
+            <RepoRow
+              key={wt.repo_id}
+              repo={wt}
+              isSelected={wt.repo_id === selectedRepoId}
+              onSelect={onSelect}
+              indent={REPO_WORKTREE_INDENT}
+              title={resolveRepositoryPath(wt, projectDetail)}
+              badges={badges}
+              selectLabel={selectLabel}
+              actions={
+                canManageWorktrees(wt.capabilities) ? (
+                  <WorktreeRemoveButton repo={wt} usage={usage} onRemove={onRemoveWorktree} />
+                ) : undefined
+              }
+            />
+          );
+        })}
+      {!isCollapsed && canManage && (
+        <button
+          type='button'
+          data-scm-worktree-add={primary.repo_id}
+          aria-label={t('conversation.explorer.scm.worktrees.addRowAria', { repo: primaryName })}
+          onClick={() => onCreateWorktree(primary)}
+          className={`${worktreeStyle.addRow} ps-[30px]`}
+        >
+          <Plus theme='outline' size='12' aria-hidden='true' />
+          <span className='overflow-hidden text-ellipsis whitespace-nowrap'>
+            {t('conversation.explorer.scm.worktrees.addRow')}
+          </span>
+        </button>
+      )}
     </>
   );
 };

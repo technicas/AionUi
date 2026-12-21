@@ -213,6 +213,24 @@ export interface TConversationForkLineage {
   last_turn_id?: string;
 }
 
+/**
+ * Worktree metadata riding `extra.worktree` on a conversation created from a
+ * linked worktree (REQ-053, P5-1084 §5). Purely informational for the renderer
+ * (header chip / tooltip); it never participates in workspace resolution or
+ * usage checks — those use `extra.workspace` against the real worktree path.
+ * Also used as the `/guid` navigation state payload from the SCM panel.
+ */
+export interface TConversationWorktreeMeta {
+  name: string;
+  branch?: string;
+  repo_name?: string;
+  primary_path?: string;
+  project_id?: string;
+  repository?: string;
+  from_ref?: string;
+  path?: string;
+}
+
 // Token 使用统计数据类型
 export interface TokenUsageBreakdown {
   input_tokens?: number;
@@ -292,6 +310,8 @@ export type TChatConversation =
           cron_job_id?: string;
           /** Fork lineage (present only on forked conversations). */
           fork?: TConversationForkLineage;
+          /** Worktree metadata (present only on conversations started from a linked worktree). */
+          worktree?: TConversationWorktreeMeta;
         }
       >,
       'model'
@@ -487,6 +507,8 @@ export type TChatConversation =
         last_context_limit?: number;
         /** Cron job ID that spawned this conversation */
         cron_job_id?: string;
+        /** Worktree metadata (present only on conversations started from a linked worktree). */
+        worktree?: TConversationWorktreeMeta;
       }
     >;
 

@@ -14,5 +14,18 @@
     "specifyWorkspace": "Select project folder",
     "searchPlaceholder": "Search projects…",
     "noProject": "No Project"
+  },
+  "worktreeContext": {
+    "title": "New session in a worktree",
+    "body": "The new session will run in worktree {{name}} (branch {{branch}}, repository {{repo}}).",
+    "bodyNoRepo": "The new session will run in worktree {{name}} (branch {{branch}}).",
+    "bodyNoBranch": "The new session will run in worktree {{name}} (repository {{repo}}).",
+    "bodyMinimal": "The new session will run in worktree {{name}}.",
+    "currentSessionUntouched": "The current session and its working directory are not changed.",
+    "useRepo": "Use the original repository",
+    "dismiss": "Dismiss notice",
+    "copyPath": "Copy path",
+    "workspaceBadge": "Worktree",
+    "workspaceBadgeTooltip": "Worktree {{name}} · branch {{branch}}"
   }
 }

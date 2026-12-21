@@ -47,6 +47,8 @@ type GuidInputCardProps = {
   workspaceDir: string;
   onSelectWorkspace: (dir: string) => void;
   onClearWorkspace: () => void;
+  /** Worktree context badge next to the workspace pill (REQ-053). */
+  worktreeBadge?: { name: string; branch?: string };
 };
 
 const GuidInputCard: React.FC<GuidInputCardProps> = ({
@@ -72,6 +74,7 @@ const GuidInputCard: React.FC<GuidInputCardProps> = ({
   workspaceDir,
   onSelectWorkspace,
   onClearWorkspace,
+  worktreeBadge,
 }) => {
   const layout = useLayoutContext();
   const isMobile = layout?.isMobile ?? false;
@@ -162,6 +165,7 @@ const GuidInputCard: React.FC<GuidInputCardProps> = ({
         workspaceDir={workspaceDir}
         onSelectWorkspace={onSelectWorkspace}
         onClearWorkspace={onClearWorkspace}
+        worktreeBadge={worktreeBadge}
       />
     </div>
   );

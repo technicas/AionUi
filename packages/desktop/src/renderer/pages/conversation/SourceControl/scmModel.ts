@@ -37,6 +37,20 @@ export type ScmCapabilities = {
   local_branches: boolean;
   history_graph: boolean;
   remote_ops: boolean;
+  /**
+   * Whether the provider supports worktree management (BUG/REQ-053, P5-1084
+   * contract). Additive and optional: older backends omit it, and the UI hides
+   * the create/remove entry points unless it is explicitly `true` (degrade by
+   * hiding; the backend remains the authority).
+   */
+  worktree?: boolean;
+};
+
+/** Dirty pre-check summary for a linked worktree (P5-1084 §2.4, optional). */
+export type ScmWorktreeStatus = {
+  modified?: number;
+  untracked?: number;
+  dirty?: boolean;
 };
 
 export type ScmRepository = {
@@ -68,8 +82,62 @@ export type ScmRepository = {
    * upstream, never by path text; the client treats it as an opaque id.
    */
   worktree_of?: string;
+  /**
+   * Real-case absolute path of the repository/worktree working directory (wire
+   * field `root_path`, P5-1084 §2.4). Display/usage only — never an identity.
+   * Optional: older backends omit it.
+   */
+  root_path?: string;
+  /**
+   * Conversation ids whose workspace is this worktree (wire field
+   * `worktree_used_by`). Optional: when absent the UI shows no usage badge and
+   * does not pre-disable removal; the backend still rejects `worktree_in_use`.
+   */
+  worktree_used_by?: string[];
+  /** Optional dirty summary attached by the backend (wire field `worktree_status`). */
+  worktree_status?: ScmWorktreeStatus;
   capabilities: ScmCapabilities;
   state: 'idle' | 'refreshing' | 'operation' | 'error';
+};
+
+/** `scm/createWorktree` request (P5-1084 §2.1). */
+export type ScmCreateWorktreeParams = {
+  /** Primary repository's repo_id (must not be a linked worktree). */
+  repository: string;
+  name: string;
+  /** Optional start ref; omitted means the repository's current HEAD. */
+  from_ref?: string;
+};
+
+/** `scm/createWorktree` response (P5-1084 §2.1). */
+export type ScmCreateWorktreeResult = {
+  worktree?: ScmRepository;
+  name: string;
+  branch?: string;
+  from_ref?: string;
+  from_commit?: string;
+  /** Absolute path of the new worktree, usable directly as `extra.workspace`. */
+  path: string;
+  relative_path?: string;
+  project_id?: string;
+};
+
+/** `scm/removeWorktree` request (P5-1084 §2.2). Identifies the target by repo_id. */
+export type ScmRemoveWorktreeParams = {
+  repository: string;
+  force?: boolean;
+};
+
+/** `scm/removeWorktree` response (P5-1084 §2.2). */
+export type ScmRemoveWorktreeResult = {
+  removed?: boolean;
+  repository?: string;
+  branch_kept?: string;
+};
+
+/** `scm/worktreeStatus` response (P5-1084 §2.3). */
+export type ScmWorktreeStatusResult = ScmWorktreeStatus & {
+  truncated?: boolean;
 };
 
 /**

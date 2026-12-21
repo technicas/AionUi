@@ -14,5 +14,18 @@
     "specifyWorkspace": "选择项目文件夹",
     "searchPlaceholder": "搜索项目…",
     "noProject": "不使用项目"
+  },
+  "worktreeContext": {
+    "title": "在新工作树中新建会话",
+    "body": "新会话将在工作树 {{name}} 中运行（分支 {{branch}}，关联仓库 {{repo}}）。",
+    "bodyNoRepo": "新会话将在工作树 {{name}} 中运行（分支 {{branch}}）。",
+    "bodyNoBranch": "新会话将在工作树 {{name}} 中运行（关联仓库 {{repo}}）。",
+    "bodyMinimal": "新会话将在工作树 {{name}} 中运行。",
+    "currentSessionUntouched": "当前会话及其工作目录不会改变。",
+    "useRepo": "改用原仓库",
+    "dismiss": "关闭提示",
+    "copyPath": "复制路径",
+    "workspaceBadge": "工作树",
+    "workspaceBadgeTooltip": "工作树 {{name}} · 分支 {{branch}}"
   }
 }

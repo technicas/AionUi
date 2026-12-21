@@ -13,5 +13,18 @@
     "specifyWorkspace": "انتخاب پوشه پروژه",
     "searchPlaceholder": "جستجوی پروژه‌ها…",
     "noProject": "بدون پروژه"
+  },
+  "worktreeContext": {
+    "title": "نشست جدید در درخت‌کاری",
+    "body": "نشست جدید در درخت‌کاری {{name}} اجرا می‌شود (شاخه {{branch}}، مخزن {{repo}}).",
+    "bodyNoRepo": "نشست جدید در درخت‌کاری {{name}} اجرا می‌شود (شاخه {{branch}}).",
+    "bodyNoBranch": "نشست جدید در درخت‌کاری {{name}} اجرا می‌شود (مخزن {{repo}}).",
+    "bodyMinimal": "نشست جدید در درخت‌کاری {{name}} اجرا می‌شود.",
+    "currentSessionUntouched": "نشست فعلی و پوشه کاری آن تغییر نمی‌کند.",
+    "useRepo": "استفاده از مخزن اصلی",
+    "dismiss": "بستن اطلاع",
+    "copyPath": "کپی مسیر",
+    "workspaceBadge": "درخت‌کاری",
+    "workspaceBadgeTooltip": "درخت‌کاری {{name}} · شاخه {{branch}}"
   }
 }
