@@ -80,13 +80,13 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 
 ## G. Version-selective checks (按版本选查)
 
-- [ ] No regression in existing UI folds: `teammate-fold-toggle`=1, `teammate-fold-body`=2, `teammate-fold-toolbar`=1, `teammate-fold-all`=1, `teammate-fold`=3.
+- [ ] No regression in existing UI folds: `teammate-fold-toggle`=1, `teammate-fold-body`=1（fork.62 起 vite 8/rolldown 产物；fork.61 及更早为 2）, `teammate-fold-toolbar`=1, `teammate-fold-all`=1, `teammate-fold`=3.
 - [ ] Turn ledger/tail strings: `turn-activity-tail`=2, `turn-activity-truncated-chip`=1, `truncatedTail`=27, `turn-activity-row-toggle`=1, `data-scroll-mode`=1, `turn-activities`=3.
-- [ ] Settings/display: `sessionDisplayMode`=146, `TurnActivity`=3, `toolSteps`=46, `查看步骤`=2, `停止任务`=2, `后台任务`=3.
+- [ ] Settings/display: `sessionDisplayMode`=80, `TurnActivity`=3, `toolSteps`=33, `查看步骤`=3, `停止任务`=3, `后台任务`=3（fork.62 起 vite 8/rolldown 产物；fork.61 及更早为 146/46/2/2/3）.
 - [ ] Encoding/channel: `unsupportedEncoding`=27, `saveUnmappable`=27, `AIONUI_CHANNEL_SEND`=1, `UNSUPPORTED_ENCODING`=1, `ENCODING_UNMAPPABLE`=1 (asar); `AIONUI_CHANNEL_SEND`=5, `channel-file-send`=4, `im/v1/files`=1 (aioncore).
 - [ ] REQ-033 absent: `ContextResetAdvisory`=0, `AIONUI_TEAM_CONTEXT_ADVISORY`=0 (both asar & aioncore).
 - [ ] BUG-166 CSS (when `MessageList-*.css` contains `._tf*_`): all three `._tfShell_` / `._tfToggle_` / `._tfBody_` rules contain `box-sizing:border-box` (3/3); CSS file name/hash unchanged vs previous when no CSS edits.
-- [ ] REQ-041 / context window (when release includes it): `contextWindow`=174, `contextWindowPlaceholder/Tip/Range/ClearUnsupported`=40 each (fork.52 baseline: 174→30, new keys 0).
+- [ ] REQ-041 / context window (when release includes it): `contextWindow`=174, `contextWindowPlaceholder/Tip/Range/ClearUnsupported`=40 each (fork.52 baseline: 174→30, new keys 0; fork.62 vite 8/rolldown 实测 109 / 27 each，仅 `gt0` 断言).
 - [ ] REQ-040 design assistants (when present): 5 assistant counts 32/247/419/519/69, `sloplint`=64, `design_lint.py`=49; non-stable `enabled_skills` / `SKILL.md` / `9109ee0` deltas noted as info only.
 - [ ] REQ-038 / REQ-039 / other earlier features: compare key counts against previous asar/exe and explain every change.
 - [ ] **Frontend asset names**: JS chunk file names (`MessageList-*.js`, `index-*.js`) are **not deterministic** — fork.54 changed them with zero AionUi source change while all CSS names stayed identical. Treat JS names as info only; regression verdict comes from string counts + CSS hash.
