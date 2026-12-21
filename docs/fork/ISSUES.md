@@ -4480,7 +4480,7 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 
 ### REQ-048 aionrs Plan Mode 审批闭环
 
-- 状态：**partial（2026-12-21 aionrs v0.2.23 `6b28450`（含 `4256dba` 阶段 A）+ AionCore `fcb608c3`/`bbaa1916`（阶段 B）+ AionUi `40060d145`（阶段 C，P5-980）；MT-162 步骤 1/2/3/4/6 真机通过（2026-12-21 会话 86c985c5、83916142、0247aa06），5/7/8/9/10 待验；`2.2.2-fork.62` 起包含，`2.2.2-fork.61` 及更早不含；MT-162 步骤 1/2/3/4/6 真机通过（2026-12-21 会话 86c985c5/83916142/0247aa06），5/7/8/9/10 待验）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945；设计 P5-970；阶段 A P5-974；阶段 B P5-979（`bbaa1916`）；阶段 C P5-980（`40060d145`）；台账 P5-982；真机回写 P5-985、P5-996。
+- 状态：**partial（2026-12-21 aionrs v0.2.23 `6b28450`（含 `4256dba` 阶段 A）+ AionCore `fcb608c3`/`bbaa1916`（阶段 B）+ AionUi `40060d145`（阶段 C，P5-980）；`2.2.2-fork.62` 起包含，`2.2.2-fork.61` 及更早不含；MT-162 步骤 1/2/3/4/6 真机通过（2026-12-21 会话 86c985c5/83916142/0247aa06），5/7/8/9/10 待验）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945；设计 P5-970；阶段 A P5-974；阶段 B P5-979（`bbaa1916`）；阶段 C P5-980（`40060d145`）；台账 P5-982；真机回写 P5-985、P5-996。
 - 背景/缺口：Plan Mode 只有 Enter/Exit 状态切换与只读过滤（`aionrs/crates/aion-agent/src/engine.rs:1570-1587`、`:749-760`）；`ExitPlanMode` 无 `plan_path`/计划文本参数、`plan_content: None`（`plan/tools.rs:80,159`）；`plan/file.rs` 的 `plan_file_path/write_plan/read_plan` 在 `aion-agent/src` 内无调用点；无用户批准/拒绝/反馈等待逻辑；AionCore 对 aionrs `EnterPlanMode/ExitPlanMode` 暂无专用事件映射（调研 grep AionCore `manager/aionrs` 无专用命中，未真机验证，不等于不存在于通用 tool_call 翻译）。
 - 源码证据：`aionrs/crates/aion-agent/src/{plan/tools.rs:80,159,plan/file.rs,engine.rs:1570-1587,749-760}`。
 - 建议方案：`ExitPlanMode` 呈交计划内容/文件路径并等待用户批准/拒绝与反馈；AionCore 映射计划事件并接入 AionUi 计划展示（可复用活动摘要/计划 UI，衔接 REQ-043 清单与 REQ-045 问答通道）。
