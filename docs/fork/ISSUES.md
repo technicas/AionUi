@@ -4452,7 +4452,7 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 
 ### REQ-047 aionrs 多模态/PDF 读取 + 多文件 patch 编辑
 
-- 状态：**partial（2026-12-21 aionrs v0.2.23 `6b28450`（含 `86ccc51` 阶段 A）+ AionCore `fcb608c3`/`d2d818d9`（阶段 B 依赖升级 + 复核测试）；AionUi 无本功能代码改动；`2.2.2-fork.62` 起包含，`2.2.2-fork.61` 及更早不含；待真机 MT-161）**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945；设计 P5-970；阶段 A P5-971；阶段 B P5-978；台账 P5-982。
+- 状态：**partial（2026-12-21 aionrs v0.2.23 `6b28450`（含 `86ccc51` 阶段 A）+ AionCore `fcb608c3`/`d2d818d9`（阶段 B 依赖升级 + 复核测试）；AionUi 无本功能代码改动；`2.2.2-fork.62` 起包含，`2.2.2-fork.61` 及更早不含；MT-161 局部通过（2026-12-21 会话 f45c5599：步骤 1/2/3 通过；步骤 4 Read-first 门控待补测））**；优先级 中；来源：P5-942 调研（doc-center `f53a421` §①/§⑤.2）；登记 P5-945；设计 P5-970；阶段 A P5-971；阶段 B P5-978；台账 P5-982；真机回写 P5-988。
 - 背景/缺口：`Read` 仅文本，二进制只回 `(binary file, N bytes)`（`aionrs/crates/aion-tools/src/read.rs:40-46,114-117,160`），图像另走 `ViewImage`（仅 JPEG/PNG/GIF/WebP，`view_image.rs:111-130`），无 PDF/音频/Notebook；编辑仅单文件精确替换（`edit.rs`），无多文件 patch/delete/move；跨文件改动用 shell 绕过、无原子/审批粒度。
 - 源码证据：`aionrs/crates/aion-tools/src/{read.rs:40-46,114-117,160,view_image.rs:111-130,edit.rs}`；`aion-agent/src/bootstrap.rs:233-258`。
 - 建议方案：`Read` 扩展图像/PDF（复用 ViewImage 能力），按范围考虑 `.ipynb`；编辑增 `apply_patch`/多文件 add/update/delete/move（可借鉴 Codex `apply_patch`、OpenCode `patch`）；AionUi 复用文件变更卡/预览与审批粒度。
@@ -4468,7 +4468,8 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
   - 版本口径：`2.2.2-fork.62` 起包含；`2.2.2-fork.61` 及更早不含。
   - 已知限制：PDF 用 `pdf-extract 0.12.1`（可能 panic 已 catch_unwind）、同步阻塞；ApplyPatch 跨文件非事务（回滚尽力）；Read 无 workspace 边界（可读任意绝对路径）；Read 图像路由按扩展名判定（loader 再校验 magic/大小）；`.ipynb` 不做；Phase 2 文件变更卡未做。
   - 未验证：未真机（MT-161 pending，待 `2.2.2-fork.62` 包）；PDF 大文件/复杂排版抽取质量与同步阻塞耗时未实测；ApplyPatch 回滚边界（磁盘满/权限失败）未实测；AionCore P5-981 门禁已完成（10342 passed / 53 skipped，HEAD `e9a5d2b9` 已推 origin/maintain/v2.2.x）。
-- 关联：P5-942 调研（doc-center `f53a421`）、P5-945（登记）、P5-970 设计（doc-center `4acb5a0`：`D:\doc-center\01-oa-dev\plans\2026-12-21-req047-read-pdf-patch-design.md`）、P5-971 阶段 A（aionrs `86ccc51`）、P5-979 阶段 B（AionCore `d2d818d9`）、MT-161、REQ-045（模型能力/交互）；`2.2.2-fork.62` 起包含，`2.2.2-fork.61` 及更早不含。
+- 真机 MT-161 局部通过（2026-12-21，会话 `f45c5599`，内置 aionrs，模型 deepseek-flash；P5-988 回写）：**步骤 1/2/3 通过**——① Read 图像 `custom-schedule-builder.png`（描述正确）；② Read PDF `mt161-test.pdf`（第 1 页 `AionUI MT-161 PDF Test` / `The quick brown fox jumps over the lazy dog.`，共 2 页）；③ Write `notes/b.txt` 后 ApplyPatch 一次两操作（add `notes/a.txt`、update `notes/b.txt`）成功（返回 `Patch applied: 2 operation(s) / added notes/a.txt (+1 lines) / updated notes/b.txt (+1/-1 lines)`）。日志证据（`2026-12-21.aionrs.log`，`msg_id 00771c12`）：`03:03:20.356366Z`/`03:03:20.357543Z` Read success、`03:03:33.594426Z` Write success、`03:03:35.222069Z` ApplyPatch success。**步骤 4 未验证（仅部分）**：对不存在的 `notes/c.txt` 调 ApplyPatch 返回 `ApplyPatch failed (no files were changed): operation[0] (update): failed to stat notes/c.txt: 系统找不到指定的文件。 (os error 2)`（`03:03:37.906172Z` success=false）——先命中 stat 失败而非 Read-first 门控（`aionrs/crates/aion-tools/src/apply_patch.rs:239-243` stat 先于 `check_read_first`；`:132-135`），「不修改任何文件」成立但「Read-first 拒绝提示」未验证，待补测（ExecCommand 创建 `notes/d.txt` 后不 Read 直接 ApplyPatch）。未验：步骤 4 Read-first 门控、5 回滚诊断、6 权限/Plan Mode、7 越界、8 `.ipynb`、9 既有工具回归；REQ-047 状态保持 partial。
+- 关联：P5-942 调研（doc-center `f53a421`）、P5-945（登记）、P5-970 设计（doc-center `4acb5a0`：`D:\doc-center\01-oa-dev\plans\2026-12-21-req047-read-pdf-patch-design.md`）、P5-971 阶段 A（aionrs `86ccc51`）、P5-979 阶段 B（AionCore `d2d818d9`）、MT-161、P5-988（MT-161 真机局部通过回写）、REQ-045（模型能力/交互）；`2.2.2-fork.62` 起包含，`2.2.2-fork.61` 及更早不含。
 
 <a id="req-048"></a>
 
