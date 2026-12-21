@@ -4646,6 +4646,14 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
 - 未验证项：dsh CUA 跨平台（Linux 不支持口径待核）；随包分发 `@deepseek-ai/dsh` 的许可/体积/离线策略（未决，需用户拍板）；aionrs MCP 工具审批分类与 `DSH_CUA_CONSENT` 交互（待设计核实）；现有 websearch 内置 MCP 详细迁移机制（本登记仅只读路径与部分行号，未逐行核对）；真机未做。
 - 已登记不重复：与 REQ-032（websearch 内置 MCP）、REQ-051（Grep/Glob/MCP resources 工具）为不同能力，不并入。
 - 关联：P5-1005（登记）、P5-1006（设计，待交付 `D:\doc-center\01-oa-dev\plans\2026-12-21-req052-builtin-cua-design.md`）、dsh CUA 文档（doc-center `04-toolchain`：`2026-12-14-claude-code-dsh-cua-mcp-setup.md`、`2026-12-14-dsh-cua-mcp-config-guide.md`、`2026-12-14-dsh-cua-windows-manual.md`）、REQ-032（内置 MCP 范式参考）。
+- 阶段 A 实施记录（2026-12-21，P5-1007 AionUi 侧；用户拍板：`DSH_CUA_CONSENT=allow` + 宿主逐次审批、阶段 A 不随包 dsh、开关默认关、仅 Win11 x64/macOS 14+、YOLO 下阶段 A 不强制审批、助手 fixed MCP 跳过默认挂载）：
+  - wrapper：`packages/desktop/src/process/resources/builtinMcp/cuaEntry.ts` + `cua/launch.ts`（平台/版本/定位/清理纯逻辑）+ `cua/detect.ts`（fs 探测，读 `package.json` 版本）；`scripts/build-mcp-servers.js` 增 `out/main/builtin-mcp-cua.js`。定位顺序 `AIONUI_DSH_BIN` → 随包目录预留 `<builtinMcp>/dsh/lib/bin.js` → PATH（解析 `dsh.cmd`/`dsh` shim 或 npm 全局布局）；版本门禁 ≥ `0.3.0-rc.2`；以同一 node 直启 `dsh/lib/bin.js --profile cua-mcp`；设 `DSH_HOME`（行 env 为准，wrapper 兜底 `~/.aionui/dsh-home`）与 `DSH_CUA_CONSENT`（缺省 allow）；stdio 转发；stdin 关闭/信号/退出时杀子进程树（Win `taskkill /PID /T /F`，Unix 进程组 `SIGKILL`）。stderr 只打生命周期，不打调用参数/代码/截图。
+  - DB 行：`name=aionui-cua`、`builtin:false`、`transport={command:'node',args:[script],env:{DSH_CUA_CONSENT:'allow',DSH_HOME}}`；`runBackendMigrations` 以 `tools.cuaSeeded` 一次性种子（缺省 `enabled:false`，随 `tools.cuaEnabled`），每次启动按开关同步行 `enabled`（`toggleServer`）并自愈脚本路径（`reconcileBuiltinCuaTransport`，保留用户 env/command）。
+  - 设置页：`ToolsModalContent` 新增 CUA 卡片（默认关；开关写 `tools.cuaEnabled` 并同步行 enabled，失败回滚；主进程 `cuaService.detect` IPC 展示已检测/版本过低/未安装/平台不支持，未安装时给安装命令）；`ToolsModalContent`/`McpManagement` 列表隐藏内置 CUA 行（同 image-gen 手法）。
+  - 默认挂载：`common/config/cuaDefaultMount.ts` + `GuidPage.tsx`（开关开时对非 team 后端的新会话默认勾选；用户手动取消不抢回；助手 `defaults.mcps.mode=fixed` 跳过）；老会话快照不变（已知限制）。
+  - 测试：`tests/unit/mcp/cua/{launch,detect}.test.ts`、`tests/unit/migration/cuaMigration.test.ts`、`tests/unit/guid/cuaDefaultMount.test.ts`、`tests/unit/settings/ToolsModalContentCua.dom.test.tsx`；13 locale `settings.json` 新增 10 键 + `i18n-keys.d.ts` 重新生成。
+  - 配套（并行 P5-1008，AionCore 侧）：渠道拒绝（注入过滤 + 嵌入式策略 deny 三工具）与确认卡去掉 always 由 AionCore 提交完成；真机 MT-1..MT-10（设计 §⑦）未做，待出包验证。
+  - 已知限制：aionrs 无 MCP elicitation → 阶段 A 用 `DSH_CUA_CONSENT=allow`；YOLO 下 CUA 无确认卡（阶段 B aionrs 改）；硬杀 wrapper 时孙进程清理依赖阶段 B containment；多会话共享桌面无全局互斥；团队会话不默认挂载；macOS 14+ 真机未验证；本机冒烟以 stdin 关闭退出验证 wrapper 启动 dsh 0.3.0-rc.2 后清理（未走完整 MCP 工具调用）。
 
 ## 二、已完成（fixed / verified / wontfix）
 

@@ -3,6 +3,7 @@ import { Down, Plus } from '@icon-park/react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { BUILTIN_IMAGE_GEN_ID, BUILTIN_IMAGE_GEN_NAME, type IMcpServer } from '@/common/config/storage';
+import { BUILTIN_CUA_MCP_NAME } from '@/common/config/constants';
 import { useMcpConnection, useMcpModal, useMcpOAuth, useMcpServerCRUD, useMcpServers } from '@/renderer/hooks/mcp';
 import AddMcpServerModal from '../components/AddMcpServerModal';
 import McpServerItem from './McpServerItem';
@@ -11,8 +12,13 @@ interface McpManagementProps {
   message: ReturnType<typeof import('@arco-design/web-react').Message.useMessage>[0];
 }
 
+// The built-in CUA row is managed by the CUA capability switch in Settings >
+// Tools, so hide it here like the image-gen row (no edit/delete surface).
 const isVisibleMcpServer = (server: IMcpServer) =>
-  !(server.builtin === true && (server.id === BUILTIN_IMAGE_GEN_ID || server.name === BUILTIN_IMAGE_GEN_NAME));
+  !(
+    (server.builtin === true && (server.id === BUILTIN_IMAGE_GEN_ID || server.name === BUILTIN_IMAGE_GEN_NAME)) ||
+    (server.builtin !== true && server.name === BUILTIN_CUA_MCP_NAME)
+  );
 
 const isOAuthCapableServer = (server: IMcpServer) =>
   server.transport.type === 'http' || server.transport.type === 'sse' || server.transport.type === 'streamable_http';

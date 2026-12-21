@@ -30,6 +30,7 @@ import { useTypewriterPlaceholder } from './hooks/useTypewriterPlaceholder';
 import { ensureBackendMcpCatalog } from '@/renderer/hooks/mcp/catalog';
 import { resolveGuidAssistantDefaults } from './utils/assistantDefaults';
 import { applyDefaultWebsearchMount } from '@/common/config/websearchDefaultMount';
+import { applyDefaultCuaMount } from '@/common/config/cuaDefaultMount';
 import { getClientBusinessSetting } from '@/renderer/services/clientBusinessSettings';
 import SpeechInputButton from '@/renderer/components/chat/SpeechInputButton';
 import { chatFileRefPath, uploadFileRef } from '@/common/types/chatFile';
@@ -459,13 +460,22 @@ const GuidPage: React.FC = () => {
           agentSelection.setSelectedThoughtLevelValue(fallbackThoughtLevel, { persistPreference: false });
         }
       }
-      const websearchMountSwitch = (await getClientBusinessSetting('tools.websearchDefaultMount')) ?? true;
+      const [websearchMountSwitch, cuaMountSwitch] = await Promise.all([
+        getClientBusinessSetting('tools.websearchDefaultMount'),
+        getClientBusinessSetting('tools.cuaEnabled'),
+      ]);
       manualMcpSelectionRef.current = false;
+      const withWebsearch = applyDefaultWebsearchMount(resolvedDefaults.mcpIds, {
+        backend: effectiveBackend,
+        servers: availableMcpServers,
+        switchOn: websearchMountSwitch ?? true,
+      });
       setGuidSelectedMcpServerIds(
-        applyDefaultWebsearchMount(resolvedDefaults.mcpIds, {
+        applyDefaultCuaMount(withWebsearch, {
           backend: effectiveBackend,
           servers: availableMcpServers,
-          switchOn: websearchMountSwitch,
+          switchOn: cuaMountSwitch === true,
+          assistantMcpMode: selectedAssistantDetail.defaults.mcps.mode,
         })
       );
     };
@@ -489,21 +499,30 @@ const GuidPage: React.FC = () => {
   ]);
 
   // The MCP catalog can arrive after the assistant defaults were applied. Add
-  // the default websearch row once the catalog is available, and never fight a
-  // user who unticked it.
+  // the default websearch / CUA rows once the catalog is available, and never
+  // fight a user who unticked them.
   useEffect(() => {
     if (manualMcpSelectionRef.current) return;
     let cancelled = false;
-    void getClientBusinessSetting('tools.websearchDefaultMount')
-      .then((value) => {
+    void Promise.all([
+      getClientBusinessSetting('tools.websearchDefaultMount'),
+      getClientBusinessSetting('tools.cuaEnabled'),
+    ])
+      .then(([websearchValue, cuaValue]) => {
         if (cancelled) return;
-        setGuidSelectedMcpServerIds((prev) =>
-          applyDefaultWebsearchMount(prev, {
+        setGuidSelectedMcpServerIds((prev) => {
+          const withWebsearch = applyDefaultWebsearchMount(prev, {
             backend: agentSelection.selectedAssistantBackend,
             servers: availableMcpServers,
-            switchOn: value ?? true,
-          })
-        );
+            switchOn: websearchValue ?? true,
+          });
+          return applyDefaultCuaMount(withWebsearch, {
+            backend: agentSelection.selectedAssistantBackend,
+            servers: availableMcpServers,
+            switchOn: cuaValue === true,
+            assistantMcpMode: selectedAssistantDetail?.defaults.mcps.mode,
+          });
+        });
       })
       .catch(() => {
         /* settings read failure keeps the existing selection */
@@ -511,7 +530,7 @@ const GuidPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [availableMcpServers, agentSelection.selectedAssistantBackend]);
+  }, [availableMcpServers, agentSelection.selectedAssistantBackend, selectedAssistantDetail?.defaults.mcps.mode]);
 
   const setGuidSelectedMode = useCallback(
     (mode: React.SetStateAction<string>) => {

@@ -6,7 +6,9 @@
 
 import type { ImageGenerationModelSetting } from '@/common/config/clientSettings';
 import { removeImageGenerationEnvKeys, resolveImageGenerationMcpEnv } from '@/common/config/imageGenerationMcpEnv';
-import { mcpService } from '@/common/adapter/ipcBridge';
+import { mcpService, cuaService } from '@/common/adapter/ipcBridge';
+import { BUILTIN_CUA_MCP_NAME } from '@/common/config/constants';
+import type { CuaDetectionResult } from '@/common/types/cua';
 import { type IMcpServer, BUILTIN_IMAGE_GEN_ID, BUILTIN_IMAGE_GEN_NAME } from '@/common/config/storage';
 import { isImageGenSupported } from '@/common/utils/imageModelAllowlist';
 import { Divider, Form, Tooltip, Message, Modal, Switch } from '@arco-design/web-react';
@@ -39,6 +41,7 @@ type MessageInstance = ReturnType<typeof Message.useMessage>[0];
 
 const isBuiltinImageGenServer = (server: IMcpServer) =>
   server.builtin === true && (server.id === BUILTIN_IMAGE_GEN_ID || server.name === BUILTIN_IMAGE_GEN_NAME);
+const isBuiltinCuaServer = (server: IMcpServer) => server.builtin !== true && server.name === BUILTIN_CUA_MCP_NAME;
 const areEnvRecordsEqual = (a: Record<string, string>, b: Record<string, string>) => {
   const aKeys = Object.keys(a);
   const bKeys = Object.keys(b);
@@ -55,7 +58,7 @@ const ModalMcpManagementSection: React.FC<{
   const { t } = useTranslation();
   const { oauthStatus, loggingIn, checkOAuthStatus, markLoginRequired, clearLoginRequired, login } = useMcpOAuth();
   const visibleMcpServers = useMemo(
-    () => mcpServers.filter((server) => !isBuiltinImageGenServer(server)),
+    () => mcpServers.filter((server) => !isBuiltinImageGenServer(server) && !isBuiltinCuaServer(server)),
     [mcpServers]
   );
 
@@ -277,8 +280,12 @@ const ToolsModalContent: React.FC = () => {
   const { modelListWithImage: data } = useConfigModelListWithImage();
   const { mcpServers, extensionMcpServers, saveMcpServers, setMcpServers, isMcpServersLoading } = useMcpServers();
   const builtinImageGenServer = useMemo(() => mcpServers.find(isBuiltinImageGenServer), [mcpServers]);
+  const builtinCuaServer = useMemo(() => mcpServers.find(isBuiltinCuaServer), [mcpServers]);
   const isImageGenerationServerLoading = isMcpServersLoading && !builtinImageGenServer;
   const [websearchDefaultMount, setWebsearchDefaultMount] = useState(true);
+  const [cuaEnabled, setCuaEnabled] = useState(false);
+  const [cuaDetection, setCuaDetection] = useState<CuaDetectionResult | null>(null);
+  const [isUpdatingCua, setIsUpdatingCua] = useState(false);
 
   const imageGenerationModelList = useMemo(() => {
     if (!data) return [];
@@ -301,6 +308,10 @@ const ToolsModalContent: React.FC = () => {
         if (typeof storedWebsearchMount === 'boolean') {
           setWebsearchDefaultMount(storedWebsearchMount);
         }
+        const storedCuaEnabled = await getClientBusinessSetting('tools.cuaEnabled');
+        if (typeof storedCuaEnabled === 'boolean') {
+          setCuaEnabled(storedCuaEnabled);
+        }
       } catch (error) {
         console.error('Failed to load tools config:', error);
       }
@@ -308,6 +319,61 @@ const ToolsModalContent: React.FC = () => {
 
     void loadConfigs();
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const detect = async () => {
+      try {
+        const result = await cuaService.detect.invoke();
+        if (!cancelled) setCuaDetection(result);
+      } catch {
+        if (!cancelled) {
+          setCuaDetection({
+            status: 'unknown',
+            platform: '',
+            arch: '',
+            minVersion: '',
+            installCommand: '',
+          });
+        }
+      }
+    };
+    void detect();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleCuaToggle = useCallback(
+    async (checked: boolean) => {
+      if (!builtinCuaServer) return;
+      const previous = cuaEnabled;
+      setCuaEnabled(checked);
+      setIsUpdatingCua(true);
+      try {
+        await setClientBusinessSetting('tools.cuaEnabled', checked);
+        if (builtinCuaServer.enabled !== checked) {
+          const updatedServer = await mcpService.toggleServer.invoke({ id: builtinCuaServer.id });
+          if (updatedServer.enabled !== checked) {
+            throw new Error(t('settings.mcpSyncError'));
+          }
+          await saveMcpServers((prevServers) =>
+            prevServers.map((server) => (server.id === updatedServer.id ? { ...server, ...updatedServer } : server))
+          );
+        }
+      } catch (error) {
+        console.error('Failed to toggle CUA capability:', error);
+        setCuaEnabled(previous);
+        setClientBusinessSetting('tools.cuaEnabled', previous).catch((rollbackError) => {
+          console.error('Failed to roll back CUA capability setting:', rollbackError);
+        });
+        mcpMessage.error(error instanceof Error ? error.message : t('settings.cuaSyncError'));
+      } finally {
+        setIsUpdatingCua(false);
+      }
+    },
+    [builtinCuaServer, cuaEnabled, mcpMessage, saveMcpServers, t]
+  );
 
   const handleWebsearchDefaultMountToggle = useCallback(async (checked: boolean) => {
     setWebsearchDefaultMount(checked);
@@ -497,6 +563,31 @@ const ToolsModalContent: React.FC = () => {
   const navigateToSettingsTab = useSettingsTabNavigate();
   const isImageGenerationModelUnavailable = !imageGenerationModelList.length || !imageGenerationModel?.use_model;
 
+  const cuaSwitchDisabled =
+    isUpdatingCua || !builtinCuaServer || (!cuaEnabled && (!cuaDetection || cuaDetection.status !== 'ok'));
+  const cuaInstallHint =
+    cuaDetection && (cuaDetection.status === 'not_installed' || cuaDetection.status === 'version_too_low')
+      ? cuaDetection.installCommand
+      : '';
+  const cuaStatusText = (() => {
+    if (!cuaDetection) return t('settings.cuaCapabilityStatusUnknown');
+    switch (cuaDetection.status) {
+      case 'ok':
+        return t('settings.cuaCapabilityStatusOk', { version: cuaDetection.version ?? '' });
+      case 'not_installed':
+        return t('settings.cuaCapabilityStatusNotInstalled');
+      case 'version_too_low':
+        return t('settings.cuaCapabilityStatusVersionTooLow', {
+          version: cuaDetection.version ?? 'unknown',
+          minVersion: cuaDetection.minVersion,
+        });
+      case 'platform_unsupported':
+        return t('settings.cuaCapabilityStatusPlatformUnsupported');
+      default:
+        return t('settings.cuaCapabilityStatusUnknown');
+    }
+  })();
+
   return (
     <div className='flex flex-col h-full w-full'>
       {mcpMessageContext}
@@ -531,6 +622,32 @@ const ToolsModalContent: React.FC = () => {
               </div>
               <Switch checked={websearchDefaultMount} onChange={handleWebsearchDefaultMountToggle} />
             </div>
+          </div>
+          {/* CUA 能力（Computer Use） */}
+          <div
+            data-testid='cua-capability-card'
+            className='px-[12px] md:px-[32px] py-[24px] bg-2 rd-12px md:rd-16px border border-arco-2'
+          >
+            <div className='flex items-center justify-between gap-16px'>
+              <div>
+                <span className='text-14px text-t-primary'>{t('settings.cuaCapability')}</span>
+                <div className='text-12px text-t-secondary mt-4px'>{t('settings.cuaCapabilityHint')}</div>
+              </div>
+              <Switch
+                checked={cuaEnabled}
+                loading={isUpdatingCua}
+                disabled={cuaSwitchDisabled}
+                onChange={handleCuaToggle}
+              />
+            </div>
+            <div className='text-12px text-t-secondary mt-8px'>{cuaStatusText}</div>
+            {cuaInstallHint ? (
+              <div className='text-12px text-t-secondary mt-4px'>
+                <span>{t('settings.cuaCapabilityInstallHint')}</span>{' '}
+                <code className='text-t-primary'>{cuaInstallHint}</code>
+              </div>
+            ) : null}
+            <div className='text-12px text-t-secondary mt-4px'>{t('settings.cuaCapabilityRiskHint')}</div>
           </div>
           {/* 图像生成 */}
           <div className='px-[12px] md:px-[32px] py-[24px] bg-2 rd-12px md:rd-16px border border-arco-2'>

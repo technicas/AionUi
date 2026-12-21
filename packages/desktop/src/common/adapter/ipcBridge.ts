@@ -51,6 +51,7 @@ import type {
   ProviderHealthCheckResponse,
   UpdateProviderRequest,
 } from '../types/provider/providerApi';
+import type { CuaDetectionResult } from '../types/cua';
 import type {
   ITeamAgentRemovedEvent,
   ITeamAgentRenamedEvent,
@@ -1308,6 +1309,15 @@ export const acpConversation = {
     (p) => `/api/conversations/${p.conversation_id}/config-options/${encodeURIComponent(p.option_id)}`,
     (p): SetConfigOptionRequest => ({ value: p.value })
   ),
+};
+
+// ---------------------------------------------------------------------------
+// CUA — Electron-local probe for the built-in CUA MCP wrapper
+// ---------------------------------------------------------------------------
+
+export const cuaService = {
+  /** Detect a locally installed dsh (platform gate, version gate, PATH lookup). */
+  detect: bridge.buildProvider<CuaDetectionResult, void>('cua.detect'),
 };
 
 // ---------------------------------------------------------------------------

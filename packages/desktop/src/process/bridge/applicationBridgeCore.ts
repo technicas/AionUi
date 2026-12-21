@@ -14,7 +14,8 @@ import os from 'os';
 import path from 'path';
 import { ipcBridge } from '@/common';
 import { createSkillFileService } from '@process/services/skills';
-import { getSystemDir, ProcessEnv } from '@process/utils/initStorage';
+import { getSystemDir, getBuiltinMcpScriptPath, ProcessEnv } from '@process/utils/initStorage';
+import { detectCuaSupport } from '@process/utils/cuaDetection';
 import { copyDirectoryRecursively, getConfigPath, getDataPath, resolveCliSafePath } from '@process/utils';
 
 export function initApplicationBridgeCore(): void {
@@ -51,6 +52,12 @@ export function initApplicationBridgeCore(): void {
     }
     await ProcessEnv.set('aionui.dir', { cacheDir: safeCacheDir, workDir: safeWorkDir, logDir: safeLogDir });
   });
+
+  ipcBridge.cuaService.detect.provider(() =>
+    detectCuaSupport({
+      bundledDir: path.dirname(getBuiltinMcpScriptPath('builtin-mcp-cua')),
+    })
+  );
 
   ipcBridge.application.getPath.provider(({ name }) => {
     // Resolve common paths without Electron

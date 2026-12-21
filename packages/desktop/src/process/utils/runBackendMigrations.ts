@@ -9,7 +9,8 @@ import { migrateConfigStorage, migrateLegacyMcpConfigToDb, migrateProviders } fr
 import { httpRequest } from '@/common/adapter/httpBridge';
 import { mcpService } from '@/common/adapter/ipcBridge';
 import type { ImageGenerationModelSetting } from '@/common/config/clientSettings';
-import { BUILTIN_BROWSER_MCP_NAME, BUILTIN_WEBSEARCH_MCP_NAME } from '@/common/config/constants';
+import path from 'node:path';
+import { BUILTIN_BROWSER_MCP_NAME, BUILTIN_CUA_MCP_NAME, BUILTIN_WEBSEARCH_MCP_NAME } from '@/common/config/constants';
 import {
   removeImageGenerationEnvKeys,
   resolveImageGenerationMcpEnv,
@@ -19,6 +20,8 @@ import { BUILTIN_IMAGE_GEN_NAME, type IMcpServer, type IProvider } from '@/commo
 import { getBuiltinMcpScriptPath, type ProcessConfig as ProcessConfigType } from './initStorage';
 import { migrateAssistantsToBackend } from './migrateAssistants';
 import { buildBuiltinWebsearchServer, reconcileBuiltinWebsearchTransport } from './builtinWebsearchServer';
+import { buildBuiltinCuaServer, reconcileBuiltinCuaTransport } from './builtinCuaServer';
+import { getDataPath } from './utils';
 
 type ConfigFile = typeof ProcessConfigType;
 type MigrationStepResult = boolean;
@@ -40,6 +43,16 @@ const BUILTIN_CHROME_DEVTOOLS_NAME = 'chrome-devtools';
  */
 const BUILTIN_BROWSER_SCRIPT = 'builtin-mcp-browser';
 const BUILTIN_WEBSEARCH_SCRIPT = 'builtin-mcp-websearch';
+const BUILTIN_CUA_SCRIPT = 'builtin-mcp-cua';
+
+/** DSH_HOME under the AionUi data directory; wrapper falls back if unavailable. */
+function resolveCuaDshHome(): string | undefined {
+  try {
+    return path.join(getDataPath(), 'dsh-home');
+  } catch {
+    return undefined;
+  }
+}
 
 const LEGACY_BACKEND_CLIENT_PREFERENCE_KEYS = [
   'assistants',
@@ -317,16 +330,29 @@ async function ensureBootstrapMcpServersInDb(configFile: ConfigFile): Promise<vo
   // deliberately removed; the marker records that the first seeding already
   // happened. Path drift is still repaired below for an existing row.
   const websearchSeeded = backendPrefs['tools.websearchSeeded'] === true;
-  const missing = [...defaultServers, imageServer, ...(websearchSeeded ? [] : [websearchServer])].filter(
-    (server) => !existingByName.has(server.name)
-  );
+  // Built-in CUA: the settings switch (`tools.cuaEnabled`, default off) is the
+  // master control. Seeding is one-shot via `tools.cuaSeeded`; afterwards the
+  // row's `enabled` follows the switch and its script path is self-healed.
+  const cuaEnabled = backendPrefs['tools.cuaEnabled'] === true;
+  const cuaSeeded = backendPrefs['tools.cuaSeeded'] === true;
+  const cuaScriptPath = getBuiltinMcpScriptPath(BUILTIN_CUA_SCRIPT);
+  const cuaServer = buildBuiltinCuaServer(cuaScriptPath, { enabled: cuaEnabled, dshHome: resolveCuaDshHome() });
+  const missing = [
+    ...defaultServers,
+    imageServer,
+    ...(websearchSeeded ? [] : [websearchServer]),
+    ...(cuaSeeded ? [] : [cuaServer]),
+  ].filter((server) => !existingByName.has(server.name));
   let imageServerUpdated = false;
 
   if (missing.length > 0) {
     await mcpService.batchImportServers.invoke({ servers: missing });
   }
-  if (!websearchSeeded) {
-    await httpRequest<void>('PUT', '/api/settings/client', { 'tools.websearchSeeded': true });
+  if (!websearchSeeded || !cuaSeeded) {
+    const seedMarkers: Record<string, boolean> = {};
+    if (!websearchSeeded) seedMarkers['tools.websearchSeeded'] = true;
+    if (!cuaSeeded) seedMarkers['tools.cuaSeeded'] = true;
+    await httpRequest<void>('PUT', '/api/settings/client', seedMarkers);
   }
 
   const existingChromeDevtools = existingByName.get(BUILTIN_CHROME_DEVTOOLS_NAME);
@@ -470,12 +496,41 @@ async function ensureBootstrapMcpServersInDb(configFile: ConfigFile): Promise<vo
     }
   }
 
+  // Built-in CUA: repair a stale script path (same self-heal as websearch) and
+  // keep the row's enabled flag in sync with the settings switch.
+  const existingCuaServer = existing.find((server) => server.name === BUILTIN_CUA_MCP_NAME);
+  let cuaServerUpdated = false;
+  if (existingCuaServer && existingCuaServer.transport.type === 'stdio') {
+    const reconciled = reconcileBuiltinCuaTransport(existingCuaServer.transport, cuaScriptPath);
+    const enabledDrift = existingCuaServer.enabled !== cuaEnabled;
+    if (reconciled) {
+      console.info('[Migration] cua MCP script path drifted, repairing args[0], server id: %s', existingCuaServer.id);
+    }
+    if (reconciled) {
+      await mcpService.updateServer.invoke({
+        id: existingCuaServer.id,
+        data: reconciled,
+      });
+      cuaServerUpdated = true;
+    }
+    if (enabledDrift) {
+      console.info(
+        '[Migration] cua MCP enabled drifted from tools.cuaEnabled, toggling, server id: %s, enabled: %s',
+        existingCuaServer.id,
+        cuaEnabled ? 'yes' : 'no'
+      );
+      await mcpService.toggleServer.invoke({ id: existingCuaServer.id });
+      cuaServerUpdated = true;
+    }
+  }
+
   console.info(
-    '[Migration] MCP bootstrap completed, imported %d missing defaults, updated image server: %s, updated browser server: %s, updated websearch server: %s, image config source: %s, image enabled: %s',
+    '[Migration] MCP bootstrap completed, imported %d missing defaults, updated image server: %s, updated browser server: %s, updated websearch server: %s, updated cua server: %s, image config source: %s, image enabled: %s',
     missing.length,
     imageServerUpdated ? 'yes' : 'no',
     browserServerUpdated ? 'yes' : 'no',
     websearchServerUpdated ? 'yes' : 'no',
+    cuaServerUpdated ? 'yes' : 'no',
     imageConfigSource,
     imageConfig?.switch === true ? 'yes' : 'no'
   );

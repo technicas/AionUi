@@ -16,6 +16,10 @@ export type ClientBusinessSettingMap = {
   'tools.websearchDefaultMount': boolean | undefined;
   /** One-shot marker: the built-in websearch MCP row has been seeded already. */
   'tools.websearchSeeded': boolean | undefined;
+  /** Built-in CUA (Computer Use) master switch. Defaults to off. */
+  'tools.cuaEnabled': boolean | undefined;
+  /** One-shot marker: the built-in CUA MCP row has been seeded already. */
+  'tools.cuaSeeded': boolean | undefined;
   'tools.speechToText': SpeechToTextConfig | undefined;
   'acp.promptTimeout': number | undefined;
   'acp.agentIdleTimeout': number | undefined;

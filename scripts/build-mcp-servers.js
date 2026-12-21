@@ -42,6 +42,11 @@ async function main() {
       entryPoints: [path.join(ROOT, 'packages/desktop/src/process/resources/builtinMcp/websearchEntry.ts')],
       outfile: path.join(ROOT, 'out/main/builtin-mcp-websearch.js'),
     }),
+    esbuild.build({
+      ...SHARED_OPTIONS,
+      entryPoints: [path.join(ROOT, 'packages/desktop/src/process/resources/builtinMcp/cuaEntry.ts')],
+      outfile: path.join(ROOT, 'out/main/builtin-mcp-cua.js'),
+    }),
   ]);
 }
 
