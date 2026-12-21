@@ -1,0 +1,425 @@
+/* REQ-047 Phase 2 file-change card (ledger). Shares the permission panel's
+ * card chrome (PermissionRequestPanel.module.css); own.* adds the ledger rows.
+ * Logical properties + semantic tokens only so RTL and themes follow. */
+
+.region {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.headerButton {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.headerButton:hover {
+  background: var(--color-fill-1);
+}
+
+.headerButton:focus-visible {
+  background: var(--color-primary-light-1);
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-text-1);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.titlePath {
+  font-family: var(--font-mono);
+  font-weight: var(--font-mono-weight);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.statsTotal {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.attempted {
+  color: var(--color-text-3);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.statAdded {
+  color: rgb(var(--success-6));
+}
+
+.statRemoved {
+  color: rgb(var(--danger-6));
+}
+
+.statMuted {
+  color: var(--color-text-3);
+}
+
+.iconSuccess {
+  flex: 0 0 auto;
+  color: rgb(var(--success-6));
+}
+
+.iconWarning {
+  flex: 0 0 auto;
+  color: rgb(var(--warning-6));
+}
+
+.iconDanger {
+  flex: 0 0 auto;
+  color: rgb(var(--danger-6));
+}
+
+.iconPending {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  color: var(--color-text-3);
+}
+
+.chevron {
+  flex: 0 0 auto;
+  color: var(--color-text-3);
+  transition: transform 0.16s ease;
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.warning {
+  border-color: var(--color-warning-light-3);
+  color: rgb(var(--warning-6));
+  background: var(--color-warning-light-1);
+}
+
+.bannerText {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.list {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 8px;
+  padding-block: 8px;
+  transition: background-color 0.16s ease;
+}
+
+.row + .row {
+  border-block-start: 1px solid var(--color-border-2);
+}
+
+.row:hover {
+  background: var(--color-fill-1);
+}
+
+.opCell {
+  display: inline-flex;
+  align-items: center;
+  align-self: start;
+  gap: 4px;
+  margin-block-start: 2px;
+}
+
+.opBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border: 1px solid var(--color-border-2);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.opAdd {
+  border-color: var(--color-success-light-3);
+  color: rgb(var(--success-6));
+  background: var(--color-success-light-1);
+}
+
+.opUpdate {
+  border-color: var(--color-primary-light-3);
+  color: rgb(var(--primary-6));
+  background: var(--color-primary-light-1);
+}
+
+.opDelete {
+  border-color: var(--color-danger-light-3);
+  color: rgb(var(--danger-6));
+  background: var(--color-danger-light-1);
+}
+
+.opMove {
+  border-color: var(--color-warning-light-3);
+  color: rgb(var(--warning-6));
+  background: var(--color-warning-light-1);
+}
+
+.pathCell {
+  min-width: 0;
+}
+
+.pathButton {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.pathButton:disabled {
+  cursor: default;
+}
+
+.pathButton:focus-visible {
+  background: var(--color-primary-light-1);
+}
+
+.path {
+  color: var(--color-text-1);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.pathDir {
+  color: var(--color-text-3);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.movedFrom {
+  color: var(--color-text-3);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.unavailableNote {
+  color: var(--color-text-3);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.rowError {
+  margin-block-start: 2px;
+  color: rgb(var(--danger-6));
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.rowActions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.statsButton {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.statsButton:hover:not(:disabled) {
+  background: var(--color-fill-1);
+}
+
+.statsButton:disabled {
+  cursor: default;
+  color: var(--color-text-3);
+}
+
+.binaryLabel {
+  color: var(--color-text-3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border: 1px solid var(--color-border-2);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.statusPending {
+  border-color: var(--color-border-2);
+  color: var(--color-text-3);
+  background: var(--color-fill-1);
+}
+
+.statusFailed {
+  border-color: var(--color-danger-light-3);
+  color: rgb(var(--danger-6));
+  background: var(--color-danger-light-1);
+}
+
+.statusSkipped {
+  border-color: var(--color-border-2);
+  color: var(--color-text-2);
+  background: var(--color-fill-1);
+}
+
+.statusRolledBack {
+  border-color: var(--color-border-2);
+  color: var(--color-text-2);
+  background: var(--color-fill-1);
+}
+
+.statusRollbackFailed {
+  border-color: var(--color-danger-light-3);
+  color: rgb(var(--danger-6));
+  background: var(--color-danger-light-1);
+}
+
+.previewButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-2);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.previewButton:hover:not(:disabled) {
+  background: var(--color-fill-1);
+}
+
+.previewButton:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.previewLabel {
+  line-height: 1.4;
+}
+
+.showMore {
+  align-self: flex-start;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: rgb(var(--primary-6));
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.showMore:hover {
+  background: var(--color-primary-light-1);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@container (max-width: 420px) {
+  .headerButton {
+    flex-wrap: wrap;
+  }
+
+  .row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .rowActions {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .previewLabel {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row,
+  .headerButton,
+  .chevron {
+    transition: none;
+  }
+}

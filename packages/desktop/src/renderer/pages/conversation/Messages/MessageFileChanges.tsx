@@ -5,9 +5,8 @@
  */
 
 import FileChangesPanel, { type FileChangeItem } from '@/renderer/components/base/FileChangesPanel';
-import { usePreviewLauncher } from '@/renderer/hooks/file/usePreviewLauncher';
-import { extractContentFromDiff, parseDiff, type FileChangeInfo } from '@/renderer/utils/file/diffUtils';
-import { getFileTypeInfo } from '@/renderer/utils/file/fileType';
+import { useFileChangePreview } from './useFileChangePreview';
+import { parseDiff, type FileChangeInfo } from '@/renderer/utils/file/diffUtils';
 import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WriteFileResult } from './types';
@@ -26,7 +25,7 @@ const MessageFileChanges: React.FC<MessageFileChangesProps> = ({
   className,
 }) => {
   const { t } = useTranslation();
-  const { launchPreview } = usePreviewLauncher();
+  const { openFile, openDiff } = useFileChangePreview();
 
   const fileChanges = useMemo(() => {
     return Array.from(new Map(diffsChanges.map((fileInfo) => [fileInfo.fullPath, fileInfo])).values()).concat(
@@ -43,36 +42,18 @@ const MessageFileChanges: React.FC<MessageFileChangesProps> = ({
     (file: FileChangeItem) => {
       const fileInfo = fileChanges.find((candidate) => candidate.fullPath === file.fullPath);
       if (!fileInfo) return;
-
-      const { contentType, editable, language } = getFileTypeInfo(fileInfo.file_name);
-
-      void launchPreview({
-        relativePath: fileInfo.fullPath,
-        file_name: fileInfo.file_name,
-        contentType,
-        editable,
-        language,
-        fallbackContent: editable ? extractContentFromDiff(fileInfo.diff) : undefined,
-        diffContent: fileInfo.diff,
-      });
+      openFile({ relativePath: fileInfo.fullPath, file_name: fileInfo.file_name, diff: fileInfo.diff });
     },
-    [fileChanges, launchPreview]
+    [fileChanges, openFile]
   );
 
   const handleDiffClick = useCallback(
     (file: FileChangeItem) => {
       const fileInfo = fileChanges.find((candidate) => candidate.fullPath === file.fullPath);
       if (!fileInfo) return;
-
-      void launchPreview({
-        file_name: fileInfo.file_name,
-        contentType: 'diff',
-        editable: false,
-        language: 'diff',
-        diffContent: fileInfo.diff,
-      });
+      openDiff({ file_name: fileInfo.file_name, diff: fileInfo.diff });
     },
-    [fileChanges, launchPreview]
+    [fileChanges, openDiff]
   );
 
   if (fileChanges.length === 0) {

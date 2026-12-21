@@ -215,6 +215,37 @@ export const isErrorTipMessage = (message: IResponseMessage): boolean => {
   return tipData.type === 'error';
 };
 
+/** REQ-047 Phase 2: structured file-change summary attached to tool results. */
+export type FileChangeOp = 'add' | 'update' | 'delete' | 'move';
+
+export type FileChangeEntryStatus = 'pending' | 'applied' | 'failed' | 'skipped' | 'rolled_back' | 'rollback_failed';
+
+export type FileChangeSummaryResult = 'applied' | 'partial' | 'failed' | 'rolled_back' | 'rollback_failed' | 'pending';
+
+export interface IFileChangeEntry {
+  path: string;
+  old_path?: string;
+  op: FileChangeOp;
+  status: FileChangeEntryStatus;
+  added?: number;
+  removed?: number;
+  binary?: boolean;
+  diff?: string;
+  error?: string;
+}
+
+export interface IFileChangeRollback {
+  attempted: number;
+  restored: number;
+  failed: number;
+}
+
+export interface IFileChangeSummary {
+  result: FileChangeSummaryResult;
+  files: IFileChangeEntry[];
+  rollback?: IFileChangeRollback;
+}
+
 export type IMessageToolCall = IMessage<
   'tool_call',
   {
@@ -226,6 +257,8 @@ export type IMessageToolCall = IMessage<
     input?: Record<string, any>;
     output?: string;
     description?: string;
+    /** REQ-047 Phase 2 additive structured file changes (absent on old messages). */
+    file_changes?: IFileChangeSummary;
     /**
      * Image produced by a direct (non-ACP) tool call, e.g. a screenshot or chart.
      * Backend contract (AionCore `5c7c934a`): `{ path, mime_type, source }`.
@@ -253,6 +286,8 @@ export type IMessageToolGroup = IMessage<
     name: string;
     /** REQ-035 Part 2 stage B structured progress on workflow entries. */
     progress?: ToolStepGroupEntryProgressDto;
+    /** REQ-047 Phase 2 additive structured file changes (absent on old messages). */
+    file_changes?: IFileChangeSummary;
     render_output_as_markdown: boolean;
     result_display?:
       | string

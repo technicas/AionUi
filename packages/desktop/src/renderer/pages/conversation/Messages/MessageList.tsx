@@ -6,12 +6,15 @@
 
 import type { IConversationArtifact } from '@/common/adapter/ipcBridge';
 import type {
+  IFileChangeSummary,
   IMessageAcpToolCall,
   IMessagePlan,
   IMessageToolCall,
   IMessageToolGroup,
   TMessage,
 } from '@/common/chat/chatLib';
+import { extractFileChanges } from '@/common/chat/fileChanges';
+import FileChangeCard from './FileChangeCard';
 import type { TurnActivity } from '@/common/chat/turnActivity';
 import { collectTruncatedActivityTails, coveredLegacyMessageIds } from '@/common/chat/turnActivity';
 import { normalizeTodoEntries, planKey } from '@/common/chat/todo';
@@ -81,6 +84,14 @@ type IMessageVO =
     }
   | { type: 'turn_activity'; id: string; activity: TurnActivity; created_at: number }
   | { type: 'turn_todo'; id: string; plan: IMessagePlan; created_at: number }
+  | {
+      type: 'file_changes';
+      id: string;
+      summary: IFileChangeSummary;
+      tool?: string;
+      sourceMessageId: string;
+      created_at: number;
+    }
   | {
       type: 'turn_activity_tail';
       id: string;
@@ -155,6 +166,11 @@ const getProcessedItemSourceMessageIds = (item: IProcessedItem): string[] => {
   }
   if ('type' in item && item.type === 'file_summary') {
     return item.sourceMessageIds;
+  }
+  if ('type' in item && item.type === 'file_changes') {
+    // Derived card: never attributed to a source message, so the BUG-163
+    // truncated-tail grouping never swallows it under the activity panel.
+    return [];
   }
   return 'id' in item ? [item.id] : [];
 };
@@ -391,6 +407,7 @@ const lastRealMessageId = (items: IProcessedItem[]): string | undefined => {
     if (
       'type' in item &&
       (item.type === 'file_summary' ||
+        item.type === 'file_changes' ||
         item.type === 'tool_summary' ||
         item.type === 'artifact' ||
         item.type === 'turn_activity' ||
@@ -582,6 +599,35 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
         if (fallbackTodo) result.push(fallbackTodo);
         continue;
       }
+      // REQ-047 Phase 2: derive file-change cards BEFORE the activity-coverage
+      // filter so the card shows in both classic and activity-summary modes
+      // (in activity mode the legacy tool row is hidden, the card stays).
+      if (!message.hidden && (message.type === 'tool_call' || message.type === 'tool_group')) {
+        const extracted = extractFileChanges(message);
+        if (extracted.cards.length > 0) {
+          toolList = [];
+          toolSourceMessageIds = [];
+          diffsChanges = [];
+          diffsSourceMessageIds = [];
+          extracted.cards.forEach((card, index) => {
+            result.push({
+              type: 'file_changes',
+              id: `file-changes:${message.id}:${card.itemId ?? index}:${index}`,
+              summary: card.summary,
+              tool: card.tool,
+              sourceMessageId: message.id,
+              created_at: message.created_at ?? 0,
+            });
+          });
+          if (extracted.remainingToolGroupContent) {
+            pushToolList({
+              ...(message as IMessageToolGroup),
+              content: extracted.remainingToolGroupContent as IMessageToolGroup['content'],
+            });
+          }
+          continue;
+        }
+      }
       // Activity-summary mode hides only the legacy rows covered by this turn's snapshot.
       if (activityMode && coveredIds.has(message.id)) continue;
       // Skip hidden and available_commands messages
@@ -766,6 +812,7 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
         if (
           'type' in item &&
           (item.type === 'file_summary' ||
+            item.type === 'file_changes' ||
             item.type === 'tool_summary' ||
             item.type === 'artifact' ||
             item.type === 'turn_activity')
@@ -896,6 +943,7 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
       const targetIndex = processedList.findIndex((item) => {
         if (
           (item as { type?: string }).type === 'file_summary' ||
+          (item as { type?: string }).type === 'file_changes' ||
           (item as { type?: string }).type === 'tool_summary' ||
           (item as { type?: string }).type === 'artifact'
         ) {
@@ -1033,6 +1081,19 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
           ) : (
             <MessageSkillSuggest artifact={item.artifact} />
           )}
+        </div>
+      );
+    }
+    if ('type' in item && item.type === 'file_changes') {
+      return (
+        <div
+          key={item.id}
+          id={`message-${getProcessedItemAnchorId(item)}`}
+          data-testid='file-changes-item'
+          className={`${rowWidthClass} min-w-0 message-item px-8px m-t-10px file_changes`}
+          style={highlighted ? highlightStyle : undefined}
+        >
+          <FileChangeCard summary={item.summary} tool={item.tool} workspace={workspace} />
         </div>
       );
     }
