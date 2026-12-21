@@ -10,11 +10,13 @@ import { getProviderLogo } from '@/renderer/utils/model/modelPlatforms';
 import { ProviderLogo } from '@/renderer/components/agent/ThemedLogo';
 import { withContextLimit } from '@/common/utils/providerContextLimit';
 import {
+  buildProbeExtraHeaders,
   EXTRA_HEADERS_UI_ENABLED,
   recordToRows,
   rowsToRecord,
   supportsExtraHeaders,
   withExtraHeaders,
+  type ExtraHeaderRow,
 } from '@/common/utils/extraHeaders';
 import ProviderContextLimitItem from './ProviderContextLimitItem';
 import ProviderExtraHeaders from './ProviderExtraHeaders';
@@ -36,8 +38,21 @@ const EditModeModal = ModalHOC<{ data?: IProvider; onChange(data: IProvider): vo
     // Fall back to the initial provider value until the form is populated.
     const watchedBaseUrl = Form.useWatch('base_url', form);
     const watchedApiKey = Form.useWatch('api_key', form);
+    const watchedExtraHeaders = Form.useWatch('extra_headers', form) as ExtraHeaderRow[] | undefined;
     const effectiveBaseUrl = watchedBaseUrl ?? data?.base_url;
     const effectiveApiKey = watchedApiKey ?? data?.api_key;
+
+    // BUG-094 / P5-1103: forward form headers (falling back to the saved record
+    // before the form populates) to anonymous probes when enabled.
+    const probeExtraHeaders = useMemo(
+      () =>
+        buildProbeExtraHeaders(
+          data?.platform,
+          watchedExtraHeaders ?? (EXTRA_HEADERS_UI_ENABLED ? recordToRows(data?.extra_headers) : undefined),
+          EXTRA_HEADERS_UI_ENABLED
+        ),
+      [data?.platform, data?.extra_headers, watchedExtraHeaders]
+    );
 
     // 获取供应商 Logo / Get provider logo
     const providerLogo = useMemo(() => {
@@ -59,7 +74,8 @@ const EditModeModal = ModalHOC<{ data?: IProvider; onChange(data: IProvider): vo
       isFullUrl ? '' : effectiveBaseUrl,
       isFullUrl ? '' : effectiveApiKey,
       true,
-      undefined
+      undefined,
+      probeExtraHeaders
     );
 
     // Re-fetch the model list after the user edits the Base URL. This is
@@ -87,11 +103,15 @@ const EditModeModal = ModalHOC<{ data?: IProvider; onChange(data: IProvider): vo
       const selectedModels = (Array.isArray(selected) ? selected : selected ? [selected] : []).filter(Boolean);
 
       try {
+        const platform = data?.platform || 'gemini';
+        const headerRows = form.getFieldValue('extra_headers') as ExtraHeaderRow[] | undefined;
+        const extra_headers = buildProbeExtraHeaders(platform, headerRows, EXTRA_HEADERS_UI_ENABLED);
         const res = await ipcBridge.mode.fetchModelList.invoke({
           base_url: nextBaseUrl,
           api_key: apiKey,
           try_fix: true,
-          platform: data?.platform || 'gemini',
+          platform,
+          ...(extra_headers ? { extra_headers } : {}),
         });
         const models = res.models.map((v) =>
           typeof v === 'string' ? { label: v, value: v } : { label: v.name, value: v.id }

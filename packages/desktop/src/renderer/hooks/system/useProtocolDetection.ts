@@ -21,6 +21,8 @@ interface UseProtocolDetectionOptions {
   timeout?: number;
   /** 是否测试所有 Key / Whether to test all keys */
   testAllKeys?: boolean;
+  /** 自定义 HTTP 请求头 / Custom HTTP headers forwarded to the probe request */
+  extra_headers?: Record<string, string>;
 }
 
 /**
@@ -56,7 +58,7 @@ export function useProtocolDetection(
   api_key: string,
   options: UseProtocolDetectionOptions = {}
 ): UseProtocolDetectionResult {
-  const { debounceMs = 800, autoDetect = true, timeout = 10000, testAllKeys = false } = options;
+  const { debounceMs = 800, autoDetect = true, timeout = 10000, testAllKeys = false, extra_headers } = options;
 
   const [isDetecting, setIsDetecting] = useState(false);
   const [result, setResult] = useState<ProtocolDetectionResponse | null>(null);
@@ -93,11 +95,13 @@ export function useProtocolDetection(
       setError(null);
 
       try {
+        const hasExtraHeaders = !!extra_headers && Object.keys(extra_headers).length > 0;
         const detectionResult = await ipcBridge.mode.detectProtocol.invoke({
           base_url: url,
           api_key: key,
           timeout,
           testAllKeys,
+          ...(hasExtraHeaders ? { extra_headers } : {}),
         });
 
         // 检查是否是最新的请求
@@ -122,7 +126,7 @@ export function useProtocolDetection(
         }
       }
     },
-    [timeout, testAllKeys]
+    [timeout, testAllKeys, extra_headers]
   );
 
   /**
@@ -171,7 +175,7 @@ export function useProtocolDetection(
         clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [base_url, api_key, autoDetect, debounceMs, detect]);
+  }, [base_url, api_key, autoDetect, debounceMs, detect, extra_headers]);
 
   // 组件卸载时清理
   useEffect(() => {

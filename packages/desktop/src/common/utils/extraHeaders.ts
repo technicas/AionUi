@@ -231,6 +231,25 @@ export const recordToRows = (
 };
 
 /**
+ * Build the `extra_headers` field for anonymous probe requests
+ * (`fetch-models` / `detect-protocol`).
+ *
+ * Returns `undefined` when the UI switch is off, the platform does not support
+ * extra headers (bedrock/vertex sign differently), or no non-empty rows are
+ * filled. Callers spread the result conditionally so the wire field is omitted
+ * entirely in those cases.
+ */
+export const buildProbeExtraHeaders = (
+  platform: string | undefined | null,
+  rows: ReadonlyArray<Pick<ExtraHeaderRow, 'name' | 'value'>> | undefined | null,
+  enabled: boolean
+): Record<string, string> | undefined => {
+  if (!enabled || !supportsExtraHeaders(platform)) return undefined;
+  const record = rowsToRecord(rows ?? []);
+  return Object.keys(record).length > 0 ? record : undefined;
+};
+
+/**
  * Apply an optional header record onto a provider payload.
  * - `undefined` → delete the key (create: no config; edit: keep server value)
  * - object (including `{}`) → set it (`{}` explicitly clears on PUT)

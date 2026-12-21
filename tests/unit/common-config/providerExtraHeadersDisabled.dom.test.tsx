@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   onSubmit: vi.fn(),
   protocolReset: vi.fn(),
   mutate: vi.fn(),
+  modelListArgs: [] as unknown[][],
+  protocolOptions: [] as Array<{ extra_headers?: Record<string, string> } | undefined>,
 }));
 
 vi.mock('react-i18next', () => ({
@@ -74,20 +76,26 @@ vi.mock('@/common/utils', () => ({
 }));
 
 vi.mock('@renderer/hooks/agent/useModeModeList', () => ({
-  default: () => ({
-    data: { models: [{ label: 'deepseek-flash', value: 'deepseek-flash' }] },
-    error: null,
-    isLoading: false,
-    mutate: mocks.mutate,
-  }),
+  default: (...args: unknown[]) => {
+    mocks.modelListArgs.push(args);
+    return {
+      data: { models: [{ label: 'deepseek-flash', value: 'deepseek-flash' }] },
+      error: null,
+      isLoading: false,
+      mutate: mocks.mutate,
+    };
+  },
 }));
 
 vi.mock('@renderer/hooks/system/useProtocolDetection', () => ({
-  default: () => ({
-    isDetecting: false,
-    reset: mocks.protocolReset,
-    result: null,
-  }),
+  default: (_url: string, _key: string, options?: { extra_headers?: Record<string, string> }) => {
+    mocks.protocolOptions.push(options);
+    return {
+      isDetecting: false,
+      reset: mocks.protocolReset,
+      result: null,
+    };
+  },
 }));
 
 type Option = { label?: React.ReactNode; value: string };
@@ -193,6 +201,8 @@ const chooseModel = () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.modelListArgs.length = 0;
+  mocks.protocolOptions.length = 0;
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     value: vi.fn().mockImplementation((query: string) => ({
@@ -247,5 +257,31 @@ describe('extraHeaders UI compile-time switch off (default)', () => {
     await waitFor(() => expect(mocks.onChange).toHaveBeenCalled());
     const updated = mocks.onChange.mock.calls[0][0] as IProvider;
     expect('extra_headers' in updated).toBe(false);
+  });
+
+  it('does not forward saved headers to fetch-models or detect-protocol while the switch is off', async () => {
+    render(
+      <AddPlatformModal
+        deepLinkData={{ api_key: 'test-key', base_url: 'https://api.example.com/v1', platform: 'custom' }}
+        modalProps={{ visible: true }}
+        modalCtrl={{ close: mocks.close }}
+        onSubmit={mocks.onSubmit}
+      />
+    );
+    await waitFor(() => expect(screen.getByTestId('model-select')).toBeInTheDocument());
+    expect(mocks.modelListArgs.at(-1)?.[5]).toBeUndefined();
+    expect(mocks.protocolOptions.at(-1)?.extra_headers).toBeUndefined();
+    cleanup();
+
+    render(
+      <EditModeModal
+        data={provider({ extra_headers: { 'x-old': 'v' } })}
+        modalProps={{ visible: true }}
+        modalCtrl={{ close: mocks.close }}
+        onChange={mocks.onChange}
+      />
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'common.save' })).toBeInTheDocument());
+    expect(mocks.modelListArgs.at(-1)?.[5]).toBeUndefined();
   });
 });

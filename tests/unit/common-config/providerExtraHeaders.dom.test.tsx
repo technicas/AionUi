@@ -17,6 +17,9 @@ const mocks = vi.hoisted(() => ({
   onSubmit: vi.fn(),
   protocolReset: vi.fn(),
   mutate: vi.fn(),
+  fetchModelList: vi.fn(),
+  modelListArgs: [] as unknown[][],
+  protocolOptions: [] as Array<{ extra_headers?: Record<string, string> } | undefined>,
 }));
 
 const zh = zhSettings as Record<string, string>;
@@ -79,7 +82,8 @@ vi.mock('@icon-park/react', () => ({
 vi.mock('@/common', () => ({
   ipcBridge: {
     mode: {
-      fetchModelList: { invoke: vi.fn() },
+      fetchModelList: { invoke: mocks.fetchModelList },
+      detectProtocol: { invoke: vi.fn() },
     },
   },
 }));
@@ -89,20 +93,26 @@ vi.mock('@/common/utils', () => ({
 }));
 
 vi.mock('@renderer/hooks/agent/useModeModeList', () => ({
-  default: () => ({
-    data: { models: [{ label: 'deepseek-flash', value: 'deepseek-flash' }] },
-    error: null,
-    isLoading: false,
-    mutate: mocks.mutate,
-  }),
+  default: (...args: unknown[]) => {
+    mocks.modelListArgs.push(args);
+    return {
+      data: { models: [{ label: 'deepseek-flash', value: 'deepseek-flash' }] },
+      error: null,
+      isLoading: false,
+      mutate: mocks.mutate,
+    };
+  },
 }));
 
 vi.mock('@renderer/hooks/system/useProtocolDetection', () => ({
-  default: () => ({
-    isDetecting: false,
-    reset: mocks.protocolReset,
-    result: null,
-  }),
+  default: (_url: string, _key: string, options?: { extra_headers?: Record<string, string> }) => {
+    mocks.protocolOptions.push(options);
+    return {
+      isDetecting: false,
+      reset: mocks.protocolReset,
+      result: null,
+    };
+  },
 }));
 
 type Option = { label?: React.ReactNode; value: string };
@@ -252,6 +262,9 @@ const chooseModel = () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.modelListArgs.length = 0;
+  mocks.protocolOptions.length = 0;
+  mocks.fetchModelList.mockResolvedValue({ models: [] });
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     value: vi.fn().mockImplementation((query: string) => ({
@@ -708,6 +721,93 @@ describe('ProviderExtraHeaders modal integration (flag enabled)', () => {
     await waitFor(() => expect(mocks.onChange).toHaveBeenCalled());
     const updated = mocks.onChange.mock.calls[0][0] as IProvider;
     expect(updated.extra_headers).toEqual({});
+  });
+
+  it('forwards filled form rows to fetch-models and detect-protocol hooks and drops them for Bedrock', async () => {
+    render(
+      <AddPlatformModal
+        deepLinkData={{ api_key: 'test-key', base_url: 'https://api.example.com/v1', platform: 'custom' }}
+        modalProps={{ visible: true }}
+        modalCtrl={{ close: mocks.close }}
+        onSubmit={mocks.onSubmit}
+      />
+    );
+    await waitFor(() => expect(screen.getByTestId('platform-select')).toBeInTheDocument());
+    clickAdd();
+    await waitFor(() => expect(nameInputs()).toHaveLength(1));
+    fireEvent.change(nameInputs()[0], { target: { value: '  x-tenant  ' } });
+    fireEvent.change(valueInputs()[0], { target: { value: ' acme ' } });
+    await waitFor(() => expect(mocks.modelListArgs.at(-1)?.[5]).toEqual({ 'x-tenant': 'acme' }));
+    expect(mocks.protocolOptions.at(-1)?.extra_headers).toEqual({ 'x-tenant': 'acme' });
+
+    fireEvent.change(screen.getByTestId('platform-select'), { target: { value: 'AWS-Bedrock' } });
+    await waitFor(() => expect(mocks.modelListArgs.at(-1)?.[5]).toBeUndefined());
+    expect(mocks.protocolOptions.at(-1)?.extra_headers).toBeUndefined();
+  });
+
+  it('does not forward an empty record to probe hooks', async () => {
+    render(
+      <AddPlatformModal
+        deepLinkData={{ api_key: 'test-key', base_url: 'https://api.example.com/v1', platform: 'custom' }}
+        modalProps={{ visible: true }}
+        modalCtrl={{ close: mocks.close }}
+        onSubmit={mocks.onSubmit}
+      />
+    );
+    await waitFor(() => expect(screen.getByTestId('platform-select')).toBeInTheDocument());
+    clickAdd();
+    await waitFor(() => expect(screen.getByTestId('extra-header-row')).toBeInTheDocument());
+    expect(mocks.modelListArgs.at(-1)?.[5]).toBeUndefined();
+    expect(mocks.protocolOptions.at(-1)?.extra_headers).toBeUndefined();
+  });
+
+  it('forwards saved headers from the edit modal and updates when rows change', async () => {
+    render(
+      <EditModeModal
+        data={provider({ extra_headers: { 'anthropic-beta': 'x' } })}
+        modalProps={{ visible: true }}
+        modalCtrl={{ close: mocks.close }}
+        onChange={mocks.onChange}
+      />
+    );
+    await waitFor(() => expect(mocks.modelListArgs.at(-1)?.[5]).toEqual({ 'anthropic-beta': 'x' }));
+    fireEvent.click(screen.getByTestId('extra-header-remove'));
+    await waitFor(() => expect(mocks.modelListArgs.at(-1)?.[5]).toBeUndefined());
+  });
+
+  it('forwards edit-modal headers on the base-url blur fetch-models call', async () => {
+    render(
+      <EditModeModal
+        data={provider({ extra_headers: { 'x-tenant': 'acme' } })}
+        modalProps={{ visible: true }}
+        modalCtrl={{ close: mocks.close }}
+        onChange={mocks.onChange}
+      />
+    );
+    const baseInput = await screen.findByDisplayValue('https://api.example.com/v1');
+    fireEvent.blur(baseInput);
+    await waitFor(() =>
+      expect(mocks.fetchModelList).toHaveBeenCalledWith(
+        expect.objectContaining({ platform: 'custom', extra_headers: { 'x-tenant': 'acme' } })
+      )
+    );
+  });
+
+  it('omits extra_headers on the base-url blur fetch-models call when no rows are filled', async () => {
+    render(
+      <EditModeModal
+        data={provider()}
+        modalProps={{ visible: true }}
+        modalCtrl={{ close: mocks.close }}
+        onChange={mocks.onChange}
+      />
+    );
+    const baseInput = await screen.findByDisplayValue('https://api.example.com/v1');
+    fireEvent.blur(baseInput);
+    await waitFor(() => expect(mocks.fetchModelList).toHaveBeenCalled());
+    const lastCall = mocks.fetchModelList.mock.calls.at(-1);
+    if (!lastCall) throw new Error('fetchModelList was not called');
+    expect('extra_headers' in (lastCall[0] as Record<string, unknown>)).toBe(false);
   });
 
   it('hides the section and omits extra_headers on Bedrock edit', async () => {

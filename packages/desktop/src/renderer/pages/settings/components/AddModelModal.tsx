@@ -12,6 +12,7 @@ import { PreviewOpen } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import useModeModeList from '@renderer/hooks/agent/useModeModeList';
+import { buildProbeExtraHeaders, EXTRA_HEADERS_UI_ENABLED, recordToRows } from '@/common/utils/extraHeaders';
 import {
   isNewApiPlatform,
   NEW_API_PROTOCOL_OPTIONS,
@@ -27,7 +28,24 @@ const AddModelModal = ModalHOC<{ data?: IProvider; model?: string; onSubmit: (mo
     const [openAiApiMode, setOpenAiApiMode] = useState<ModelOpenAiApiModeChoice>('auto');
     const isNewApi = isNewApiPlatform(data?.platform ?? '');
     const isEditing = Boolean(editingModel);
-    const { data: modelList, isLoading } = useModeModeList(data?.platform, data?.base_url, data?.api_key);
+    // BUG-094 / P5-1103: reuse the provider's saved headers for the probe.
+    const probeExtraHeaders = useMemo(
+      () =>
+        buildProbeExtraHeaders(
+          data?.platform,
+          EXTRA_HEADERS_UI_ENABLED ? recordToRows(data?.extra_headers) : undefined,
+          EXTRA_HEADERS_UI_ENABLED
+        ),
+      [data?.platform, data?.extra_headers]
+    );
+    const { data: modelList, isLoading } = useModeModeList(
+      data?.platform,
+      data?.base_url,
+      data?.api_key,
+      undefined,
+      undefined,
+      probeExtraHeaders
+    );
     const existingModels = data?.models || [];
     const showOpenAiApiMode = supportsOpenAiApiMode(data?.platform ?? '', modelProtocol);
     const optionsList = useMemo(() => {

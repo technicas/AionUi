@@ -10,10 +10,12 @@ import { ipcBridge } from '@/common';
 import { uuid } from '@/common/utils';
 import { withContextLimit } from '@/common/utils/providerContextLimit';
 import {
+  buildProbeExtraHeaders,
   EXTRA_HEADERS_UI_ENABLED,
   rowsToRecord,
   supportsExtraHeaders,
   withExtraHeaders,
+  type ExtraHeaderRow,
 } from '@/common/utils/extraHeaders';
 import { isGoogleApisHost } from '@/common/utils/urlValidation';
 import ProviderContextLimitItem from './ProviderContextLimitItem';
@@ -223,6 +225,7 @@ const AddPlatformModal = ModalHOC<{
   const base_url = Form.useWatch('base_url', form);
   const api_key = Form.useWatch('api_key', form);
   const modelValue = Form.useWatch('model', form);
+  const extraHeaderRows = Form.useWatch('extra_headers', form) as ExtraHeaderRow[] | undefined;
   const bedrockAuthMethod = Form.useWatch('bedrockAuthMethod', form);
   const _bedrockRegion = Form.useWatch('bedrockRegion', form);
 
@@ -259,9 +262,15 @@ const AddPlatformModal = ModalHOC<{
     return selectedPlatform?.base_url || '';
   }, [base_url, selectedPlatform?.base_url]);
 
+  // BUG-094 / P5-1103: forward form headers to anonymous probes when enabled.
+  const probeExtraHeaders = useMemo(
+    () => buildProbeExtraHeaders(platform, extraHeaderRows, EXTRA_HEADERS_UI_ENABLED),
+    [platform, extraHeaderRows]
+  );
+
   // For Bedrock, don't pass bedrock_config to avoid auto-refresh on input changes
   // We'll build it dynamically in onFocus
-  const modelListState = useModeModeList(platform, actualBaseUrl, api_key, true, undefined);
+  const modelListState = useModeModeList(platform, actualBaseUrl, api_key, true, undefined, probeExtraHeaders);
 
   // 协议检测 Hook / Protocol detection hook
   // 启用检测的条件：
@@ -283,6 +292,7 @@ const AddPlatformModal = ModalHOC<{
       debounceMs: 1000,
       autoDetect: true,
       timeout: 10000,
+      extra_headers: probeExtraHeaders,
     }
   );
 

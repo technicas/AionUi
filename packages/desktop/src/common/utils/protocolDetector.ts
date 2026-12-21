@@ -89,6 +89,8 @@ export interface ProtocolDetectionRequest {
   testAllKeys?: boolean;
   /** 指定要测试的协议（如果已知）/ Specific protocol to test (if known) */
   preferredProtocol?: ProtocolType;
+  /** BUG-094 / P5-1103: 自定义 HTTP 请求头 / Custom HTTP headers for the probe (omitted when unused) */
+  extra_headers?: Record<string, string>;
 }
 
 /**

@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   EXTRA_HEADERS_UI_ENABLED,
+  buildProbeExtraHeaders,
   MAX_EXTRA_HEADERS,
   MAX_HEADER_NAME_LENGTH,
   MAX_HEADER_VALUE_LENGTH,
@@ -262,6 +263,22 @@ describe('serialization helpers', () => {
       { id: 'id-1', name: 'anthropic-beta', value: 'x' },
       { id: 'id-2', name: 'x-api-key', value: 'sk' },
     ]);
+  });
+
+  it('buildProbeExtraHeaders gates on flag, platform and non-empty rows', () => {
+    const rows = [
+      { name: '  x-tenant  ', value: ' acme ' },
+      { name: '', value: '' },
+    ];
+    expect(buildProbeExtraHeaders('custom', rows, true)).toEqual({ 'x-tenant': 'acme' });
+    expect(buildProbeExtraHeaders('custom', rows, false)).toBeUndefined();
+    expect(buildProbeExtraHeaders('bedrock', rows, true)).toBeUndefined();
+    expect(buildProbeExtraHeaders('gemini-vertex-ai', rows, true)).toBeUndefined();
+    expect(buildProbeExtraHeaders('gemini-with-google-auth', rows, true)).toBeUndefined();
+    expect(buildProbeExtraHeaders('custom', [], true)).toBeUndefined();
+    expect(buildProbeExtraHeaders('custom', [{ name: '  ', value: 'x' }], true)).toBeUndefined();
+    expect(buildProbeExtraHeaders('custom', undefined, true)).toBeUndefined();
+    expect(buildProbeExtraHeaders(undefined, rows, true)).toBeUndefined();
   });
 
   it('createEmptyHeaderRow uses the injected id generator', () => {

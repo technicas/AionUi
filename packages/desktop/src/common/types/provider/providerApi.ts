@@ -83,6 +83,8 @@ export interface FetchModelsAnonymousRequest {
   api_key: string;
   bedrock_config?: IProvider['bedrock_config'];
   try_fix?: boolean;
+  /** BUG-094 / P5-1103: custom HTTP headers applied to the probe request (omitted when unused). */
+  extra_headers?: Record<string, string>;
 }
 
 export type ProviderHealthCheckErrorKind =
