@@ -39,6 +39,7 @@ vi.mock('@/renderer/pages/team/hooks/TeamTabsContext', () => ({
 }));
 
 import TeamChatView from '@/renderer/pages/team/components/TeamChatView';
+import { CHAT_PIN_BOTTOM_EVENT, type ChatPinBottomDetail } from '@/renderer/utils/chat/chatMinimapEvents';
 import { ipcBridge } from '@/common';
 
 describe('TeamChatView', () => {
@@ -170,6 +171,62 @@ describe('TeamChatView', () => {
     expect(success).toHaveBeenCalledWith('Inserted into the current turn');
     invoke.mockRestore();
     success.mockRestore();
+  });
+
+  it('requests a bottom pin when a team message is sent (BUG-183)', async () => {
+    usePresetAssistantInfoMock.mockReturnValue({ info: null });
+    const invoke = vi.spyOn(ipcBridge.team.sendMessage, 'invoke').mockResolvedValue({
+      enqueue_status: 'accepted',
+      message_id: 'msg-1',
+      run: {
+        team_id: 'team-1',
+        team_run_id: 'run-1',
+        source: 'user_message',
+        has_user_intervention: false,
+        target_slot_id: 'lead',
+        target_role: 'lead',
+        status: 'running',
+        queued_intent_count: 0,
+        starting_batch_count: 0,
+        running_batch_count: 1,
+        active_enqueue_lease_count: 0,
+        slot_work: [],
+      },
+    });
+    const received: Array<ChatPinBottomDetail | undefined> = [];
+    const listener = (event: Event) => {
+      received.push((event as CustomEvent<ChatPinBottomDetail>).detail);
+    };
+    window.addEventListener(CHAT_PIN_BOTTOM_EVENT, listener);
+
+    render(
+      <TeamChatView
+        team_id='team-1'
+        isLeader
+        conversation={{
+          id: 'conv-1',
+          type: 'acp',
+          name: 'Team leader',
+          created_at: Date.now(),
+          updated_at: Date.now(),
+          extra: { workspace: '/tmp' },
+        }}
+      />
+    );
+
+    expect(await screen.findByTestId('mock-acp-chat')).toBeInTheDocument();
+    const props = acpChatMock.mock.calls[0]?.[0] as {
+      teamSendMessage: (payload: { input: string; files: [] }) => Promise<void>;
+    };
+    await act(async () => {
+      await props.teamSendMessage({ input: 'hi', files: [] });
+    });
+    window.removeEventListener(CHAT_PIN_BOTTOM_EVENT, listener);
+
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(received.length).toBeGreaterThanOrEqual(1);
+    expect(received.every((detail) => detail?.conversation_id === 'conv-1')).toBe(true);
+    invoke.mockRestore();
   });
 
   it('does not inject a Team orchestration clear command into the agent slash catalog', async () => {

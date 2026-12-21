@@ -48,6 +48,36 @@ describe('ThoughtDisplay status text', () => {
   });
 });
 
+describe('ThoughtDisplay layout and elapsed stability (BUG-183)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('stays in normal document flow (no absolute/fixed overlay) while the elapsed timer ticks', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(FIXED_NOW);
+
+    const { container } = render(
+      <ThoughtDisplay running externalElapsedSource startedAtMs={FIXED_NOW - 2_000} statusText='Processing…' />
+    );
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.className).not.toMatch(/\b(absolute|fixed|sticky)\b/);
+    expect(root.className).toContain('relative');
+    expect(root.textContent).toContain('Processing…');
+    expect(root.textContent).toContain('(2s)');
+    const classNameBefore = root.className;
+    const childCountBefore = root.childElementCount;
+
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+
+    expect(root.textContent).toContain('(7s)');
+    expect(root.className).toBe(classNameBefore);
+    expect(root.childElementCount).toBe(childCountBefore);
+  });
+});
+
 describe('ThoughtDisplay runtime-failed retry layout', () => {
   it('pins the retry button on the right and truncates a long status instead of hiding it', () => {
     const longStatus = 'This assistant failed to start. '.repeat(20).trim();

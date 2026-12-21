@@ -606,4 +606,31 @@ describe('useAutoScroll', () => {
     });
     expect(scroller.scrollTo).toHaveBeenCalledWith({ top: 1100, behavior: 'auto' });
   });
+
+  it('stays pinned to bottom when the chat viewport shrinks for the processing panel (BUG-183)', () => {
+    const scroller = createScroller({ scrollTop: 600, scrollHeight: 1000, clientHeight: 400 });
+    const content = createContent();
+    const { result } = renderHook(() =>
+      useAutoScroll({
+        messages: [createLeftMessage('hello')],
+        itemCount: 1,
+      })
+    );
+
+    attachElements(result, scroller, content);
+    act(() => {
+      vi.runAllTimers();
+    });
+    vi.mocked(scroller.scrollTo).mockClear();
+
+    // ThoughtDisplay mounts above the send box and shrinks the scroll viewport.
+    scroller.clientHeight = 340;
+    act(() => {
+      resizeObserverCallback?.([], {} as ResizeObserver);
+      vi.runAllTimers();
+    });
+
+    expect(scroller.scrollTo).toHaveBeenCalledWith({ top: 660, behavior: 'auto' });
+    expect(scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop).toBe(0);
+  });
 });

@@ -20,6 +20,7 @@ import TeamChatEmptyState from './TeamChatEmptyState';
 import { useTeamTabs } from '@/renderer/pages/team/hooks/TeamTabsContext';
 import { usePresetAssistantInfo } from '@/renderer/hooks/agent/usePresetAssistantInfo';
 import { resolveConversationBackend } from '@/renderer/pages/conversation/utils/conversationAssistantIdentity';
+import { dispatchChatPinBottom } from '@/renderer/utils/chat/chatMinimapEvents';
 
 const AcpChat = React.lazy(() => import('@/renderer/pages/conversation/platforms/acp/AcpChat'));
 const AionrsChat = React.lazy(() => import('@/renderer/pages/conversation/platforms/aionrs/AionrsChat'));
@@ -157,6 +158,9 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
   const teamSendMessage = useCallback<TeamSendOverride>(
     async ({ input, files }) => {
       if (!team_id) throw new Error('Missing team id for team send');
+      // Team sends write the right bubble without broadcasting a local
+      // new-message event; explicitly ask the slot list to pin to bottom.
+      dispatchChatPinBottom({ conversation_id: conversation.id });
       const announceAck = (ack: ITeamRunAck) => {
         // BUG-046: `steered` means the message was folded into the running turn,
         // not queued — say so instead of leaving the queued hint as the only cue.
@@ -166,14 +170,16 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
       };
       if (isLeader) {
         const ack = await ipcBridge.team.sendMessage.invoke({ team_id, input, files });
+        dispatchChatPinBottom({ conversation_id: conversation.id });
         announceAck(ack);
         return;
       }
       if (!slot_id) throw new Error('Missing slot id for team agent send');
       const ack = await ipcBridge.team.sendMessageToAgent.invoke({ team_id, slot_id, input, files });
+      dispatchChatPinBottom({ conversation_id: conversation.id });
       announceAck(ack);
     },
-    [isLeader, onTeamRunAck, slot_id, t, team_id]
+    [conversation.id, isLeader, onTeamRunAck, slot_id, t, team_id]
   );
   const teamSendMessageOverride = team_id ? teamSendMessage : undefined;
   const resolvedAssistantBackend =

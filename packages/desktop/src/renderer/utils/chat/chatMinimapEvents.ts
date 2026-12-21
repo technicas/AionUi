@@ -40,3 +40,27 @@ export function dispatchChatSearchPanelOpen(detail: ChatSearchPanelOpenDetail) {
     })
   );
 }
+
+/**
+ * Request that the active conversation's message list pin to the bottom.
+ *
+ * Team sends go through the team mailbox; unlike a standalone send they do not
+ * append a local right-position message to the slot conversation, so the list
+ * has no new-message signal to force a bottom jump (BUG-183). The send box
+ * dispatches this after/send so the list pins even if the user had scrolled
+ * away and stays pinned when the processing bar appears.
+ */
+export const CHAT_PIN_BOTTOM_EVENT = 'aionui-chat-pin-bottom';
+
+export interface ChatPinBottomDetail {
+  conversation_id?: string;
+}
+
+export function dispatchChatPinBottom(detail: ChatPinBottomDetail = {}) {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent<ChatPinBottomDetail>(CHAT_PIN_BOTTOM_EVENT, {
+      detail,
+    })
+  );
+}

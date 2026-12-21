@@ -23,7 +23,12 @@ import { useConversationContextSafe } from '@/renderer/hooks/context/Conversatio
 import { useConversationRuntimeView } from '@/renderer/pages/conversation/runtime/useConversationRuntimeView';
 import { getChatSurfaceWidthClass } from '@/renderer/pages/conversation/utils/chatSurfaceWidth';
 import { iconColors } from '@/renderer/styles/colors';
-import { CHAT_MESSAGE_JUMP_EVENT, type ChatMessageJumpDetail } from '@/renderer/utils/chat/chatMinimapEvents';
+import {
+  CHAT_MESSAGE_JUMP_EVENT,
+  CHAT_PIN_BOTTOM_EVENT,
+  type ChatMessageJumpDetail,
+  type ChatPinBottomDetail,
+} from '@/renderer/utils/chat/chatMinimapEvents';
 import { collectAiCopyRows, type TurnCopyItem } from '@/renderer/utils/chat/turnCopy';
 import { Image } from '@arco-design/web-react';
 import { Down, Info } from '@icon-park/react';
@@ -1000,6 +1005,23 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
     processedList,
     scrollElementIntoView,
   ]);
+
+  // Team sends project the right bubble without a local message event; an
+  // explicit pin request keeps the list glued to the bottom (BUG-183).
+  useEffect(() => {
+    const handlePinBottom = (event: Event) => {
+      const detail = (event as CustomEvent<ChatPinBottomDetail>).detail;
+      const currentId = conversationContext?.conversation_id;
+      if (detail?.conversation_id && currentId && detail.conversation_id !== currentId) return;
+      scrollToBottom('auto');
+      // One frame later catches the send box / processing bar height change.
+      requestAnimationFrame(() => scrollToBottom('auto'));
+    };
+    window.addEventListener(CHAT_PIN_BOTTOM_EVENT, handlePinBottom);
+    return () => {
+      window.removeEventListener(CHAT_PIN_BOTTOM_EVENT, handlePinBottom);
+    };
+  }, [conversationContext?.conversation_id, scrollToBottom]);
 
   // Click scroll button
   const handleScrollButtonClick = () => {

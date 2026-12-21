@@ -77,6 +77,8 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
   const userInputActiveRef = useRef(false);
   const scrollAnchorRef = useRef<ScrollAnchorState | null>(null);
   const anchorReleaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pinnedToBottomRef = useRef(false);
+  const lastScrollerHeightRef = useRef<number | undefined>(undefined);
 
   const markProgrammaticScroll = useCallback(() => {
     lastProgrammaticScrollTimeRef.current = Date.now();
@@ -151,6 +153,7 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
     const pinnedToBottom = bottomGap <= FOLLOW_BOTTOM_THRESHOLD_PX;
     setShowScrollButton(!withinButtonThreshold);
 
+    pinnedToBottomRef.current = pinnedToBottom;
     if (pinnedToBottom) {
       userScrolledRef.current = false;
       userInputActiveRef.current = false;
@@ -171,6 +174,7 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
         behavior,
       });
       userScrolledRef.current = false;
+      pinnedToBottomRef.current = true;
       setShowScrollButton(false);
     },
     [itemCount, markProgrammaticScroll, releaseScrollAnchor, scrollerEl]
@@ -266,9 +270,21 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
   useEffect(() => {
     if (!scrollerEl || !contentEl) return;
 
+    lastScrollerHeightRef.current = scrollerEl.clientHeight;
     const observer = new ResizeObserver(() => {
       if (maintainScrollAnchor(scrollerEl)) {
         if (scrollAnchorRef.current) refreshAnchorReleaseTimer();
+        updateBottomState(scrollerEl);
+        return;
+      }
+      const height = scrollerEl.clientHeight;
+      const heightChanged = lastScrollerHeightRef.current !== height;
+      lastScrollerHeightRef.current = height;
+      // BUG-183: the processing bar / send box resizing the chat viewport must
+      // keep a bottom-pinned list glued to the bottom (the user did not scroll).
+      if (heightChanged && (pinnedToBottomRef.current || !userScrolledRef.current)) {
+        userScrolledRef.current = false;
+        scheduleAutoFollow();
         updateBottomState(scrollerEl);
         return;
       }

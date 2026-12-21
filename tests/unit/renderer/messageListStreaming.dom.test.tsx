@@ -47,7 +47,7 @@ vi.mock('@arco-design/web-react', () => ({
 }));
 
 vi.mock('@/renderer/hooks/context/ConversationContext', () => ({
-  useConversationContextSafe: () => null,
+  useConversationContextSafe: () => ({ conversation_id: 'conversation-1', type: 'aionrs' }),
 }));
 
 vi.mock('@/renderer/pages/conversation/Messages/artifacts', () => ({
@@ -264,5 +264,128 @@ describe('MessageList streaming scroll behavior', () => {
     flushResizeObserver();
 
     expect(scroller.scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('pins to bottom when team send asks for it even after the user scrolled up (BUG-183)', () => {
+    const firstMessage = createTextMessage('hello');
+    render(
+      <Wrapper messages={[firstMessage]}>
+        <MessageList />
+      </Wrapper>
+    );
+
+    const scroller = screen.getByTestId('message-list-scroller') as HTMLDivElement;
+    setScrollableMetrics(scroller);
+    act(() => {
+      vi.runAllTimers();
+    });
+    vi.mocked(scroller.scrollTo).mockClear();
+
+    // User scrolled away from the bottom before sending.
+    scroller.scrollTop = 480;
+    vi.setSystemTime(new Date('2026-05-26T12:00:00.250Z'));
+    fireEvent.scroll(scroller);
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('aionui-chat-pin-bottom', { detail: { conversation_id: 'conversation-1' } })
+      );
+      vi.runAllTimers();
+    });
+
+    expect(scroller.scrollTo).toHaveBeenCalledWith({ top: 600, behavior: 'auto' });
+    expect(scroller.scrollTop).toBe(600);
+  });
+
+  it('stays pinned when the processing panel shrink changes the viewport while at bottom (BUG-183)', () => {
+    const firstMessage = createTextMessage('hello');
+    render(
+      <Wrapper messages={[firstMessage]}>
+        <MessageList />
+      </Wrapper>
+    );
+
+    const scroller = screen.getByTestId('message-list-scroller') as HTMLDivElement;
+    setScrollableMetrics(scroller);
+    act(() => {
+      vi.runAllTimers();
+    });
+    vi.mocked(scroller.scrollTo).mockClear();
+
+    // ThoughtDisplay mounts above the send box: the chat viewport shrinks by its height.
+    scroller.clientHeight = 340;
+    flushResizeObserver();
+
+    expect(scroller.scrollTo).toHaveBeenCalledWith({ top: 660, behavior: 'auto' });
+    expect(scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop).toBe(0);
+  });
+
+  it('ignores pin events addressed to another conversation', () => {
+    const firstMessage = createTextMessage('hello');
+    render(
+      <Wrapper messages={[firstMessage]}>
+        <MessageList />
+      </Wrapper>
+    );
+
+    const scroller = screen.getByTestId('message-list-scroller') as HTMLDivElement;
+    setScrollableMetrics(scroller);
+    act(() => {
+      vi.runAllTimers();
+    });
+    vi.mocked(scroller.scrollTo).mockClear();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('aionui-chat-pin-bottom', { detail: { conversation_id: 'other-conversation' } })
+      );
+      vi.runAllTimers();
+    });
+
+    expect(scroller.scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('keeps a newly arriving first AI message visible above the processing bar (BUG-183)', () => {
+    const firstMessage = createTextMessage('hello');
+    const { rerender } = render(
+      <Wrapper messages={[firstMessage]}>
+        <MessageList />
+      </Wrapper>
+    );
+
+    const scroller = screen.getByTestId('message-list-scroller') as HTMLDivElement;
+    setScrollableMetrics(scroller);
+    act(() => {
+      vi.runAllTimers();
+    });
+    vi.mocked(scroller.scrollTo).mockClear();
+
+    // Team send pins the bottom, then the processing bar shrinks the viewport.
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('aionui-chat-pin-bottom', { detail: { conversation_id: 'conversation-1' } })
+      );
+      vi.runAllTimers();
+    });
+    scroller.clientHeight = 340;
+    flushResizeObserver();
+    expect(scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop).toBe(0);
+
+    // First AI reply arrives: content grows while the bar is still visible.
+    const aiMessage: IMessageText = {
+      ...createTextMessage('first assistant reply'),
+      id: 'message-2',
+      msg_id: 'msg-2',
+      created_at: 2,
+    };
+    rerender(
+      <Wrapper messages={[firstMessage, aiMessage]}>
+        <MessageList />
+      </Wrapper>
+    );
+    scroller.scrollHeight = 1100;
+    flushResizeObserver();
+
+    expect(scroller.scrollTo).toHaveBeenLastCalledWith({ top: 760, behavior: 'auto' });
+    expect(scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop).toBe(0);
   });
 });
