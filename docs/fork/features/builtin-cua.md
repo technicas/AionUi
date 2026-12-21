@@ -1,6 +1,6 @@
 # 内置 CUA（Computer Use）MCP（REQ-052）
 
-关联：REQ-052（见 [ISSUES.md](../ISSUES.md#req-052)）、REQ-032（内置 MCP）、REQ-051、MT-166。**状态：partial（AionUi `e30e48091` P5-1007 阶段 A + AionCore `1d1f5138` P5-1008 阶段 A；aionrs 保持 `v0.2.23`；`2.2.2-fork.63` 起包含，`2.2.2-fork.62` 及更早不含；待真机 MT-166；阶段 B 待做）**。
+关联：REQ-052（见 [ISSUES.md](../ISSUES.md#req-052)）、REQ-032（内置 MCP）、REQ-051、MT-166。**状态：partial（阶段 A：AionUi `e30e48091` P5-1007 + AionCore `1d1f5138` P5-1008；阶段 B：AionCore `bbaa7c08` P5-1033 + AionUi `dd789140d` P5-1034；aionrs 保持 `v0.2.23`；阶段 A `2.2.2-fork.63` 起包含，`2.2.2-fork.62` 及更早不含；阶段 B 本地提交未 push、单测未执行、未真机，晚于 `2.2.2-fork.63` 未进包；待真机 MT-166）**。
 
 ## 1. 触发与默认行为
 
@@ -10,33 +10,38 @@
 - wrapper：`packages/desktop/src/process/resources/builtinMcp/cuaEntry.ts` + `cua/launch.ts`（平台/版本/定位/清理纯逻辑）+ `cua/detect.ts`（fs 探测并读 `package.json` 版本）；`scripts/build-mcp-servers.js` 产出 `out/main/builtin-mcp-cua.js`；定位顺序 `AIONUI_DSH_BIN` → 全局 npm 路径等；本机 dsh ≥ `0.3.0-rc.2`（不随包，dsh 约 738MB 不随包分发）。
 - AionCore 渠道拒绝（`1d1f5138`）：`aionui-common/src/constants.rs` 定义 `CUA_MCP_SERVER_NAME="aionui-cua"`、三工具名与 `is_cua_tool_name`/渠道判定；`manager/aionrs/embedded_tool_policy.rs` 渠道分支 deny 三 CUA 工具（桌面允许）；`aionui-conversation/src/service.rs` 渠道 `source` 传 `exclude_cua=true` 并在 `build_runtime_mcp_snapshot` 剔除 `aionui-cua`（team 刷新 false）；`session_context.rs` 渠道会话过滤。
 - 审批：`capability/backend_protocol_sink.rs` 的 `build_confirmation` 对 CUA 工具去 `proceed_always`（仅 `proceed_once`/`cancel`；普通 MCP 保留三选项）；阶段 A 用 `DSH_CUA_CONSENT=allow` + 宿主逐次确认卡（aionrs 无 MCP elicitation）。
-- `2.2.2-fork.63` 起包含；`2.2.2-fork.62` 及更早不含。
+- 阶段 B Elicitation 与审批（AionCore `bbaa7c08` + AionUi `dd789140d`）：aionrs MCP elicitation 经 `BackendProtocolSink` 转为 wire 帧 `elicitation`（`session_id/request_id/server/message/requested_schema`）与恢复用 `confirmation.elicitation`（`id == call_id == request_id`）；前端 `MessageElicitation` 卡 accept/decline/cancel → `POST /api/conversations/{id}/elicitations/{requestId}/answer`；成功广播 `confirmation.remove`；`message ≤2000` / `server ≤256` 截断，序列化 schema >64KiB 自动 decline（不发帧/不写 confirmation）；`stop` 时 pending elicitation `cancel_all` + `ElicitationResolved Unknown`。
+- 阶段 B YOLO/进程：aionrs `check_approval` 对 `is_cua_tool_name(action)` 返回 `false`（YOLO 等各模式均强制逐次确认）；aionrs 会话 `DSH_CUA_CONSENT` 默认 `elicit`（`factory/aionrs.rs` `apply_aionrs_cua_consent`：仅 server `aionui-cua` 且 env 缺失/空/`allow` → `elicit`，显式其它值保留，显式 `allow` 被覆盖）；`McpManager::shutdown` 在 `kill_and_wait` 停回合/stop hooks 后逐个关闭 MCP server（`mcp_shutdown_done` 守卫；sync `kill`/`Drop` spawn；cancel 不关）。
+- 阶段 A `2.2.2-fork.63` 起包含，`2.2.2-fork.62` 及更早不含；阶段 B 晚于 `2.2.2-fork.63`（`bd6028495`）未进包（本地提交未 push、单测未执行、未真机）。
 
 ## 2. 配置
 
 - 设置 `tools.cuaEnabled`（默认 false）；`tools.cuaSeeded` 一次性种子标记；开关切换写 DB 并同步 `aionui-cua` 行 `enabled`（失败回滚）。
-- 环境变量：`AIONUI_DSH_BIN`（可选，指定 dsh 入口）、`DSH_HOME`（wrapper 传入）、`DSH_CUA_CONSENT=allow`（阶段 A wrapper env）。
-- 无 YOLO 强制审批开关（阶段 B aionrs 改）；渠道禁用自动生效，无配置项；`agent-update` 仅会话级注入不落老会话快照。
+- 环境变量：`AIONUI_DSH_BIN`（可选，指定 dsh 入口）、`DSH_HOME`（wrapper 传入）、`DSH_CUA_CONSENT`（阶段 A wrapper env 缺省 `allow`；阶段 B AionCore aionrs factory 对 `aionui-cua` 在 env 缺失/空/`allow` 时改为 `elicit`，显式其它值保留）。
+- 无 YOLO 强制审批开关（阶段 B：aionrs 下 CUA 在 YOLO 亦强制逐次确认）；渠道禁用自动生效，无配置项；`agent-update` 仅会话级注入不落老会话快照。
 
 ## 3. 代码地图
 
-| 层                    | 位置                                                                                                                                                                                                                                                                        | 说明                                                                        |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| AionUi wrapper/探测   | `packages/desktop/src/process/resources/builtinMcp/cuaEntry.ts`、`cua/launch.ts`、`cua/detect.ts`、`scripts/build-mcp-servers.js`（`e30e48091`）                                                                                                                            | 定位/版本/平台检测与清理纯逻辑；产出 `out/main/builtin-mcp-cua.js`          |
-| AionUi 种子/设置/挂载 | `tools.cuaSeeded`/`tools.cuaEnabled`、`ToolsModalContent`、`common/config/cuaDefaultMount.ts`、`GuidPage.tsx`、13 locale `settings.json` 10 键（`e30e48091`）                                                                                                               | CUA 卡片默认关；开关同步行 enabled；非 team 新会话默认勾选；助手 fixed 跳过 |
-| AionCore 策略/常量    | `aionui-common/src/constants.rs`（CUA 工具名/渠道判定）、`aionui-ai-agent/src/manager/aionrs/embedded_tool_policy.rs`（渠道 deny 三工具）、`capability/backend_protocol_sink.rs`（CUA 确认无 always）（`1d1f5138`）                                                         | 桌面允许、渠道拒绝；CUA 确认仅 proceed_once/cancel                          |
-| AionCore 会话快照     | `aionui-conversation/src/{service.rs,session_context.rs,runtime_state.rs,turn_orchestrator.rs,background_stream.rs}`（`1d1f5138`）                                                                                                                                          | 渠道会话 `exclude_cua=true`、快照剔除 `aionui-cua`、运行时状态传递          |
-| 测试                  | `tests/unit/mcp/cua/{launch,detect}.test.ts`、`tests/unit/migration/cuaMigration.test.ts`、`tests/unit/guid/cuaDefaultMount.test.ts`、`tests/unit/settings/ToolsModalContentCua.dom.test.tsx`；AionCore 渠道 deny/桌面允许/CUA 确认无 always 单测（`e30e48091`/`1d1f5138`） | 7 测试文件 51 用例（工程师报告，未复跑）                                    |
+| 层                    | 位置                                                                                                                                                                                                                                                                                                                                                                                                | 说明                                                                                                                                                   |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| AionUi wrapper/探测   | `packages/desktop/src/process/resources/builtinMcp/cuaEntry.ts`、`cua/launch.ts`、`cua/detect.ts`、`scripts/build-mcp-servers.js`（`e30e48091`）                                                                                                                                                                                                                                                    | 定位/版本/平台检测与清理纯逻辑；产出 `out/main/builtin-mcp-cua.js`                                                                                     |
+| AionUi 种子/设置/挂载 | `tools.cuaSeeded`/`tools.cuaEnabled`、`ToolsModalContent`、`common/config/cuaDefaultMount.ts`、`GuidPage.tsx`、13 locale `settings.json` 10 键（`e30e48091`）                                                                                                                                                                                                                                       | CUA 卡片默认关；开关同步行 enabled；非 team 新会话默认勾选；助手 fixed 跳过                                                                            |
+| AionCore 策略/常量    | `aionui-common/src/constants.rs`（CUA 工具名/渠道判定）、`aionui-ai-agent/src/manager/aionrs/embedded_tool_policy.rs`（渠道 deny 三工具）、`capability/backend_protocol_sink.rs`（CUA 确认无 always）（`1d1f5138`）                                                                                                                                                                                 | 桌面允许、渠道拒绝；CUA 确认仅 proceed_once/cancel                                                                                                     |
+| AionCore 会话快照     | `aionui-conversation/src/{service.rs,session_context.rs,runtime_state.rs,turn_orchestrator.rs,background_stream.rs}`（`1d1f5138`）                                                                                                                                                                                                                                                                  | 渠道会话 `exclude_cua=true`、快照剔除 `aionui-cua`、运行时状态传递                                                                                     |
+| 测试                  | `tests/unit/mcp/cua/{launch,detect}.test.ts`、`tests/unit/migration/cuaMigration.test.ts`、`tests/unit/guid/cuaDefaultMount.test.ts`、`tests/unit/settings/ToolsModalContentCua.dom.test.tsx`；AionCore 渠道 deny/桌面允许/CUA 确认无 always 单测（`e30e48091`/`1d1f5138`）                                                                                                                         | 7 测试文件 51 用例（工程师报告，未复跑）                                                                                                               |
+| AionCore 阶段 B       | `aionui-api-types/src/elicitation.rs`、`protocol/events/mod.rs`、`capability/backend_protocol_sink.rs`、`manager/aionrs/{agent.rs,agent_test.rs}`、`factory/aionrs.rs`、`agent_task.rs`、`aionui-common/src/{types.rs,constants.rs}`、`aionui-conversation/src/{routes.rs,service.rs,stream_relay.rs,turn_activity.rs,background_stream.rs}`、`aionui-channel/src/message_service.rs`（`bbaa7c08`） | 宿主 elicitation 响应/确认恢复/回答路由/失败映射/stop `cancel_all`；`McpManager::shutdown`；YOLO 下 CUA 强制确认；aionrs 默认 `DSH_CUA_CONSENT=elicit` |
+| AionUi 阶段 B         | `common/chat/{elicitation.ts,chatLib.ts}`、`common/adapter/ipcBridge.ts`、`Messages/MessageElicitation.tsx`、`usePendingConfirmationsRecovery.ts`、`useConversationListSync.ts`、`TurnActivityRowDetail.tsx`、`browserNotificationCore.ts`、13 locale `messages.json`（`dd789140d`）                                                                                                                | 表单/空 schema/降级 JSON 卡；accept/decline/cancel；恢复/过期；IPC `conversation.answerElicitation`                                                    |
+| 阶段 B 测试           | AionCore：sink 5、agent_test（accept/decline/cancel/NotFound/stop cancel_all/check_approval/kill 幂等）、factory 3、turn_activity 1、stream_relay 2、auxiliary_e2e 5、DTO 4（`bbaa7c08`，已写未执行）；AionUi：`tests/unit/chat/elicitation.test.ts`、`tests/unit/renderer/messageElicitation.dom.test.tsx`、`pendingConfirmationsRecovery*` 等（`dd789140d`，P5-1034 回报口径）                    | 阶段 B 单测未统一执行（留 P5-1058 后批次末）                                                                                                           |
 
 ## 4. 已知限制
 
 - 不随包 dsh：依赖本机 dsh ≥ `0.3.0-rc.2`；未装/版本过低/平台不支持给提示；离线/许可/体积策略未决。
-- 阶段 A `DSH_CUA_CONSENT=allow` + 宿主逐次确认卡（无 always）；aionrs 无 MCP elicitation。
-- YOLO 下 CUA 无确认卡（阶段 B aionrs 改）；硬杀 wrapper 时孙进程清理依赖阶段 B containment。
-- 多会话共享桌面无全局互斥；团队会话不默认挂载；老会话快照不变。
+- 阶段 A `DSH_CUA_CONSENT=allow` + 宿主逐次确认卡（无 always）；阶段 B aionrs 会话默认 `DSH_CUA_CONSENT=elicit`、YOLO 下 CUA 亦强制逐次确认（`check_approval` 返回 false）；限制：`check_approval` 对 `"mcp"` 泛类仍 `true`；aionrs 行显式 `allow` 被覆盖。
+- 硬杀 wrapper 时孙进程清理依赖后续 containment（未做）；`McpManager::shutdown` 仅在 `kill_and_wait` 后关闭 MCP（cancel 不关，真进程未测）。
+- 多会话共享桌面无全局互斥（用户 2026-12-21 拍板 A 不做硬互斥，未加锁）；团队会话不默认挂载；老会话快照不变。
 - 平台门控以 Win x64 为主（macOS 14+ 未验证；Linux 不支持口径待核）。
-- 阶段 B 待做：elicitation 桥/YOLO 强制审批/进程硬杀 containment 等；未真机（MT-166 pending）。
+- 阶段 B 未真机：dsh elicit 报文/超时/decline-cancel 后工具行为、前端 `MessageElicitation` 实时/恢复/过期、aionrs 进程真实 MCP 链路、`McpManager::shutdown` 真进程均未测；阶段 B 单测已写未执行；未真机（MT-166 pending）。
 
 ## 5. 验收
 
-见 `docs/fork/MANUAL-TESTS.md` MT-166（`2.2.2-fork.63` 起可验；pending）。
+见 `docs/fork/MANUAL-TESTS.md` MT-166（阶段 A `2.2.2-fork.63` 起可验；阶段 B 尚未进包；pending；阶段 B 单测未执行/未真机）。
