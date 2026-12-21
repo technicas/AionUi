@@ -5,6 +5,9 @@
 .DESCRIPTION
   Verifies installer/latest.yml/bundled aioncore/asar strings/update-app.cmd/ledger
   state without writing or modifying any file. Exits non-zero if any check fails.
+  Section 5b also asserts the bundled managed node/npm runtime is complete (BUG-068):
+  npm tree file count 2115, key npm files, npm package.json version 11.6.1, and
+  `npx --version` == 11.6.1 executed with the bundled node.exe.
 
   Run this AFTER update-app.cmd has been repointed at the new pack-out directory:
   the default checks assert that update-app.cmd line 22 equals this AppDir.
@@ -372,6 +375,84 @@ if (-not (Test-Path -LiteralPath $bundledExe)) {
   Write-Info ("--version -> {0}" -f $ver)
   Add-Check ($bSha -eq $bsSha -and $bSize -eq $bsSize) 'bundled aioncore matches bundle dir' ''
   Add-Check ($ver -match '^aioncore \d+\.\d+\.\d+') 'aioncore --version format' $ver
+}
+
+# 5b. Managed Node/npm runtime (BUG-068)
+Write-Host ''
+Write-Host '== Managed Node/npm runtime (BUG-068) =='
+$managedRoot = Join-Path $AppDir 'resources\bundled-aioncore\win32-x64\managed-resources'
+$nodeRuntimeRel = 'node\node-v24.11.0-win-x64'
+$managedManifestPath = Join-Path $managedRoot 'manifest.json'
+if (Test-Path -LiteralPath $managedManifestPath -PathType Leaf) {
+  try {
+    $managedManifest = Get-Content -LiteralPath $managedManifestPath -Raw | ConvertFrom-Json
+    $nodeEntry = $managedManifest.PSObject.Properties['node']
+    if ($null -ne $nodeEntry -and $null -ne $nodeEntry.Value) {
+      $rootEntry = $nodeEntry.Value.PSObject.Properties['root']
+      if ($null -ne $rootEntry -and -not [string]::IsNullOrWhiteSpace([string]$rootEntry.Value)) {
+        $nodeRuntimeRel = ([string]$rootEntry.Value) -replace '/', '\'
+      }
+    }
+  } catch {
+    Write-Info "managed-resources manifest unreadable: $($_.Exception.Message)"
+  }
+}
+$nodeRoot = Join-Path $managedRoot $nodeRuntimeRel
+$npmDir = Join-Path $nodeRoot 'node_modules\npm'
+$npxVersionExpected = '11.6.1'
+$npmTreeExpectedFiles = 2115
+if (-not (Test-Path -LiteralPath $nodeRoot -PathType Container)) {
+  Add-Check $false 'managed node runtime dir exists' $nodeRoot
+} else {
+  Write-Info ("node runtime = {0}" -f $nodeRoot)
+  foreach ($wrapper in @('node.exe', 'npm.cmd', 'npx.cmd')) {
+    Add-Check (Test-Path -LiteralPath (Join-Path $nodeRoot $wrapper) -PathType Leaf) "managed node wrapper exists: $wrapper" ''
+  }
+  if (-not (Test-Path -LiteralPath $npmDir -PathType Container)) {
+    Add-Check $false 'managed npm tree dir exists' $npmDir
+  } else {
+    $npmFileCount = @([IO.Directory]::EnumerateFiles($npmDir, '*', [IO.SearchOption]::AllDirectories)).Count
+    Add-Check ($npmFileCount -eq $npmTreeExpectedFiles) 'managed npm tree file count == 2115 (BUG-068)' "count=$npmFileCount expected=$npmTreeExpectedFiles"
+    $npmKeyFiles = @(
+      'package.json',
+      'index.js',
+      'lib\cli.js',
+      'bin\npm-cli.js',
+      'bin\npx-cli.js',
+      'bin\npm-prefix.js',
+      'node_modules\@sigstore\protobuf-specs\dist\__generated__\google\protobuf\timestamp.js',
+      'node_modules\@tufjs\models\node_modules\minimatch\dist\commonjs\assert-valid-pattern.js',
+      'node_modules\spdx-expression-parse\package.json'
+    )
+    foreach ($rel in $npmKeyFiles) {
+      Add-Check (Test-Path -LiteralPath (Join-Path $npmDir $rel) -PathType Leaf) "managed npm key file exists: $rel" ''
+    }
+    $npmPkgPath = Join-Path $npmDir 'package.json'
+    if (Test-Path -LiteralPath $npmPkgPath -PathType Leaf) {
+      $npmPkg = Get-Content -LiteralPath $npmPkgPath -Raw | ConvertFrom-Json
+      Write-Info ("npm package.json name={0} version={1}" -f $npmPkg.name, $npmPkg.version)
+      Add-Check ($npmPkg.name -eq 'npm' -and $npmPkg.version -eq $npxVersionExpected) 'managed npm package.json version == 11.6.1 (BUG-068)' "name=$($npmPkg.name) version=$($npmPkg.version) expected=$npxVersionExpected"
+    }
+    $nodeExe = Join-Path $nodeRoot 'node.exe'
+    $npxCli = Join-Path $npmDir 'bin\npx-cli.js'
+    $npxOut = ''
+    $npxExit = -1
+    if ((Test-Path -LiteralPath $nodeExe -PathType Leaf) -and (Test-Path -LiteralPath $npxCli -PathType Leaf)) {
+      # npm writes user-config warnings to stderr; keep stdout only and avoid
+      # NativeCommandError on Windows PowerShell 5.1 (ErrorActionPreference=Stop).
+      $prevEap = $ErrorActionPreference
+      $ErrorActionPreference = 'Continue'
+      try {
+        $npxOut = (& $nodeExe $npxCli --version 2>$null | Out-String).Trim()
+        $npxExit = $LASTEXITCODE
+      } finally {
+        $ErrorActionPreference = $prevEap
+      }
+    }
+    $npxOutDetail = $npxOut -replace "`r?`n", ' | '
+    Write-Info ("npx --version -> {0} (exit={1})" -f $npxOutDetail, $npxExit)
+    Add-Check ($npxExit -eq 0 -and $npxOut -eq $npxVersionExpected) 'managed npx --version == 11.6.1 (BUG-068)' "exit=$npxExit output=$npxOutDetail expected=$npxVersionExpected"
+  }
 }
 
 # 6. String counts
