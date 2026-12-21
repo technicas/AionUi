@@ -106,6 +106,12 @@ describe('createBrowserNotificationController.onStreamMessage', () => {
     expect(show).toHaveBeenCalledWith({ body: 'confirmation', conversationId: 'c5', kind: 'confirmation' });
   });
 
+  it('shows a confirmation notification on an elicitation stream message', () => {
+    const { show, controller } = makeDeps();
+    controller.onStreamMessage({ type: 'elicitation', conversation_id: 'c6', msg_id: 'm6' });
+    expect(show).toHaveBeenCalledWith({ body: 'confirmation', conversationId: 'c6', kind: 'confirmation' });
+  });
+
   it('dedups repeated confirmation frames carrying the same message id', () => {
     const { show, controller } = makeDeps();
     controller.onStreamMessage({ type: 'acp_permission', conversation_id: 'c1', msg_id: 'm1' });

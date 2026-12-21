@@ -8,10 +8,12 @@ import { ipcBridge } from '@/common';
 import type {
   IConfirmation,
   IMessageAsk,
+  IMessageElicitation,
   IMessagePermission,
   IMessagePlanApproval,
   TMessage,
 } from '@/common/chat/chatLib';
+import { normalizeElicitationContent } from '@/common/chat/elicitation';
 import { useEffect } from 'react';
 import { useUpdateMessageList } from './hooks';
 
@@ -20,7 +22,37 @@ export const pendingConfirmationMsgId = (confirmationId: string) => `confirmatio
 export function buildPendingConfirmationMessage(
   conversation_id: string,
   confirmation: IConfirmation<unknown>
-): IMessagePermission | IMessageAsk | IMessagePlanApproval {
+): IMessagePermission | IMessageAsk | IMessagePlanApproval | IMessageElicitation {
+  // REQ-052 Phase B: an elicitation confirmation carries `elicitation: {server,
+  // message, requested_schema?}` — rebuild the real elicitation card keyed on
+  // call_id == request_id (only once AionCore P5-1033 includes it).
+  if (
+    confirmation.elicitation &&
+    typeof confirmation.elicitation === 'object' &&
+    !Array.isArray(confirmation.elicitation)
+  ) {
+    const payload = confirmation.elicitation;
+    const normalized = normalizeElicitationContent({
+      server: payload.server,
+      message: payload.message,
+      requested_schema: payload.requested_schema ?? {},
+    });
+    return {
+      id: pendingConfirmationMsgId(confirmation.id),
+      msg_id: pendingConfirmationMsgId(confirmation.id),
+      type: 'elicitation',
+      position: 'left',
+      conversation_id,
+      created_at: Date.now(),
+      content: {
+        session_id: conversation_id,
+        request_id: confirmation.call_id,
+        server: normalized.server,
+        message: normalized.message,
+        requested_schema: normalized.requested_schema,
+      },
+    };
+  }
   // REQ-048: a pending Plan approval carries `plan: {plan, plan_path?}` —
   // rebuild the real plan approval card (keyed on call_id = request_id).
   if (confirmation.plan && typeof confirmation.plan.plan === 'string') {
@@ -77,11 +109,28 @@ export function hasPermissionMessageForCallId(list: TMessage[], callId: string):
     (message) =>
       (message.type === 'permission' && message.content?.call_id === callId) ||
       (message.type === 'ask' && message.content?.request_id === callId) ||
-      (message.type === 'plan_approval' && message.content?.request_id === callId)
+      (message.type === 'plan_approval' && message.content?.request_id === callId) ||
+      (message.type === 'elicitation' && message.content?.request_id === callId)
   );
 }
 
-const CONFIRMATION_STREAM_TYPES = new Set(['permission', 'acp_permission', 'ask', 'plan_approval']);
+const CONFIRMATION_STREAM_TYPES = new Set(['permission', 'acp_permission', 'ask', 'plan_approval', 'elicitation']);
+
+/**
+ * A server-side cancel/remove for an elicitation turns the card into its
+ * terminal "expired" state instead of deleting the row, so the user can see
+ * why it is no longer answerable.
+ */
+export function expireElicitationMessage(list: TMessage[], requestId: string): TMessage[] {
+  let changed = false;
+  const next = list.map((message) => {
+    if (message.type !== 'elicitation' || message.content?.request_id !== requestId) return message;
+    if (message.content.expired === true) return message;
+    changed = true;
+    return { ...message, content: { ...message.content, expired: true } };
+  });
+  return changed ? next : list;
+}
 
 /**
  * A permission/ask confirmation arriving live is the trigger to re-read
@@ -145,7 +194,9 @@ export function usePendingConfirmationsRecovery(conversation_id: string) {
 
     const offRemove = ipcBridge.conversation.confirmation.remove.on((event) => {
       if (event.conversation_id !== conversation_id) return;
-      updateMessageList((list) => removePermissionMessage(list, { id: event.id, call_id: event.id }));
+      updateMessageList((list) =>
+        expireElicitationMessage(removePermissionMessage(list, { id: event.id, call_id: event.id }), event.id)
+      );
     });
 
     // Parallel team columns stay mounted for the whole team session, so a

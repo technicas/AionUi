@@ -124,6 +124,12 @@ vi.mock('@/renderer/pages/conversation/Messages/components/MessagePlan', () => (
   default: () => <div>plan</div>,
 }));
 
+vi.mock('@/renderer/pages/conversation/Messages/MessageElicitation', () => ({
+  default: ({ message }: { message: { id: string; content?: { message?: string } } }) => (
+    <div data-testid={`elicitation-${message.id}`}>{message.content?.message}</div>
+  ),
+}));
+
 vi.mock('@/renderer/pages/conversation/Messages/components/MessageThinking', () => ({
   default: () => <div>thinking</div>,
 }));
@@ -657,5 +663,27 @@ describe('MessageList', () => {
     expect(screen.getByTestId('tool-summary')).toHaveTextContent(message.id);
     expect(screen.queryByTestId('file-changes')).not.toBeInTheDocument();
     expect(screen.queryByTestId('tool-group')).not.toBeInTheDocument();
+  });
+
+  it('renders an elicitation frame as a MessageElicitation card', () => {
+    const elicitation = {
+      id: 'elicit-1',
+      msg_id: 'turn-1',
+      conversation_id: 'conversation-1',
+      type: 'elicitation',
+      position: 'left',
+      content: {
+        session_id: 'conversation-1',
+        request_id: 'elicit-1',
+        server: 'aionui-cua',
+        message: 'Allow CUA to control Notepad?',
+        requested_schema: { type: 'object', properties: { allow: { type: 'boolean' } } },
+      },
+      created_at: 3,
+    } as unknown as TMessage;
+    render(<MessageList />, {
+      wrapper: ({ children }) => <Wrapper messages={[elicitation]}>{children}</Wrapper>,
+    });
+    expect(screen.getByTestId('elicitation-elicit-1')).toHaveTextContent('Allow CUA to control Notepad?');
   });
 });

@@ -2,6 +2,7 @@ import type { IConfirmation, TMessage } from '@/common/chat/chatLib';
 import { describe, expect, it } from 'vitest';
 import {
   buildPendingConfirmationMessage,
+  expireElicitationMessage,
   hasPermissionMessageForCallId,
   removePermissionMessage,
 } from '@/renderer/pages/conversation/Messages/usePendingConfirmationsRecovery';
@@ -80,6 +81,74 @@ describe('pending confirmations recovery', () => {
     expect(message.type).toBe('plan_approval');
     if (message.type !== 'plan_approval') throw new Error('expected plan_approval');
     expect(message.content).not.toHaveProperty('plan_path');
+  });
+
+  it('rebuilds an elicitation card from confirmation.elicitation with call_id as request_id', () => {
+    const elicitationConfirmation: IConfirmation<string> = {
+      ...confirmation,
+      id: 'elicit-1',
+      call_id: 'elicit-1',
+      action: 'Elicitation',
+      title: 'MCP elicitation',
+      description: 'Allow CUA to control Notepad?',
+      elicitation: {
+        server: 'aionui-cua',
+        message: 'Allow CUA to control Notepad?',
+        requested_schema: { type: 'object', properties: { allow: { type: 'boolean' } } },
+      },
+    };
+    const message = buildPendingConfirmationMessage('conv-1', elicitationConfirmation);
+    expect(message.type).toBe('elicitation');
+    expect(message.msg_id).toBe('confirmation:elicit-1');
+    if (message.type !== 'elicitation') throw new Error('expected elicitation');
+    expect(message.content).toEqual({
+      session_id: 'conv-1',
+      request_id: 'elicit-1',
+      server: 'aionui-cua',
+      message: 'Allow CUA to control Notepad?',
+      requested_schema: { type: 'object', properties: { allow: { type: 'boolean' } } },
+    });
+    expect(hasPermissionMessageForCallId([message], 'elicit-1')).toBe(true);
+    expect(hasPermissionMessageForCallId([message], 'other')).toBe(false);
+  });
+
+  it('tolerates a partial confirmation.elicitation payload (missing schema/server)', () => {
+    const message = buildPendingConfirmationMessage('conv-1', {
+      ...confirmation,
+      id: 'elicit-2',
+      call_id: 'elicit-2',
+      elicitation: {},
+    });
+    if (message.type !== 'elicitation') throw new Error('expected elicitation');
+    expect(message.content).toMatchObject({
+      session_id: 'conv-1',
+      request_id: 'elicit-2',
+      server: '',
+      message: '',
+      requested_schema: {},
+    });
+  });
+
+  it('marks a recovered elicitation expired instead of removing it on confirmation.remove', () => {
+    const elicitationMessage = buildPendingConfirmationMessage('conv-1', {
+      ...confirmation,
+      id: 'elicit-3',
+      call_id: 'elicit-3',
+      elicitation: { server: 'srv', message: 'hi', requested_schema: {} },
+    });
+    const list = [
+      elicitationMessage,
+      { id: 'text-1', type: 'text', conversation_id: 'conv-1', content: { content: 'hi' } },
+    ] as TMessage[];
+
+    const afterRemove = removePermissionMessage(list, { id: 'elicit-3', call_id: 'elicit-3' });
+    expect(afterRemove).toHaveLength(2);
+    const expired = expireElicitationMessage(afterRemove, 'elicit-3');
+    expect(expired).toHaveLength(2);
+    const card = expired.find((message) => message.type === 'elicitation');
+    expect(card?.type === 'elicitation' ? card.content.expired : undefined).toBe(true);
+    expect(card?.type === 'elicitation' ? card.content.message : undefined).toBe('hi');
+    expect(expireElicitationMessage(expired, 'unknown')).toBe(expired);
   });
 
   it('detects and removes recovered plan approval cards by request_id', () => {

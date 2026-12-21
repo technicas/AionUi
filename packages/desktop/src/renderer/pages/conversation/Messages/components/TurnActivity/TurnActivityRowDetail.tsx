@@ -85,7 +85,13 @@ const messageMatchesBlockKind = (block: TurnActivityBlock, message: TurnActivity
     case 'tool_group':
       return type === 'tool_call' || type === 'tool_group' || type === 'acp_tool_call';
     case 'permission':
-      return type === 'permission' || type === 'acp_permission' || type === 'ask' || type === 'plan_approval';
+      return (
+        type === 'permission' ||
+        type === 'acp_permission' ||
+        type === 'ask' ||
+        type === 'plan_approval' ||
+        type === 'elicitation'
+      );
     default:
       return true;
   }
@@ -269,6 +275,13 @@ const describeMessage = (
       .find((line) => line.trim().length > 0)
       ?.trim();
     return appendProgress(block.description ?? block.title_text ?? firstLine, block, t);
+  }
+
+  if (type === 'elicitation') {
+    // Elicitation detail shows the server prompt (or description fallback),
+    // never the raw schema dump.
+    const prompt = isRecord(content) ? (asString(content.message) ?? asString(content.server)) : undefined;
+    return appendProgress(prompt ?? block.description ?? block.title_text ?? block.kind, block, t);
   }
 
   if (type === 'permission' || type === 'acp_permission' || type === 'ask') {

@@ -101,7 +101,7 @@ export type StreamMessage = {
 // a structured question (`ask`, AskUserQuestion) or a plan approval request
 // (`plan_approval`, REQ-048 ExitPlanMode). All surface the same "needs your
 // input" notification.
-const CONFIRMATION_TYPES = new Set(['acp_permission', 'permission', 'ask', 'plan_approval']);
+const CONFIRMATION_TYPES = new Set(['acp_permission', 'permission', 'ask', 'plan_approval', 'elicitation']);
 
 export const createBrowserNotificationController = (deps: BrowserNotificationDeps) => {
   // Track the last turn we actually notified for, so repeated finish events

@@ -592,3 +592,30 @@ describe('transformMessage', () => {
     }
   });
 });
+
+describe('transformMessage elicitation (REQ-052 phase B)', () => {
+  it('maps an elicitation stream frame into a left-aligned elicitation message', () => {
+    const data = {
+      session_id: 'sess-1',
+      request_id: 'elicit-1',
+      server: 'aionui-cua',
+      message: 'Allow CUA to control Notepad?',
+      requested_schema: { type: 'object', properties: { allow: { type: 'boolean' } } },
+    };
+    const transformed = transformMessage({
+      type: 'elicitation',
+      data,
+      msg_id: 'msg-elicit-1',
+      conversation_id: CONVERSATION_ID,
+      backend_turn_id: 'turn-1',
+    } as IResponseMessage);
+    expect(transformed?.type).toBe('elicitation');
+    expect(transformed).toMatchObject({
+      msg_id: 'msg-elicit-1',
+      conversation_id: CONVERSATION_ID,
+      position: 'left',
+      backend_turn_id: 'turn-1',
+      content: data,
+    });
+  });
+});

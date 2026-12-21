@@ -1,0 +1,285 @@
+/* Elicitation card (REQ-052 phase B MCP elicitation/create). Shares the
+ * permission panel's card chrome (PermissionRequestPanel.module.css); own.*
+ * adds the request header, fields, degraded JSON preview and action row.
+ * Logical properties + semantic tokens only; container query at 420px. */
+
+.region {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.titleRow {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.titleIcon {
+  flex: 0 0 auto;
+  color: rgb(var(--primary-6));
+}
+
+.title {
+  min-width: 0;
+  flex: 1 1 auto;
+  color: var(--color-text-1);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.serverName {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.message {
+  margin: 0;
+  color: var(--color-text-1);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.messageCollapsed {
+  position: relative;
+  max-height: 240px;
+  overflow: hidden;
+}
+
+.messageCollapsed::after {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 56px;
+  background: linear-gradient(to bottom, transparent, var(--color-bg-2));
+  content: '';
+  pointer-events: none;
+}
+
+.form {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.fieldBlock + .fieldBlock {
+  margin-block-start: 14px;
+}
+
+.fieldLabel {
+  display: block;
+  color: var(--color-text-1);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.requiredMark {
+  color: rgb(var(--danger-6));
+}
+
+.fieldControl {
+  margin-block-start: 6px;
+}
+
+.control {
+  width: 100%;
+}
+
+.fieldHelp {
+  margin: 4px 0 0;
+  color: var(--color-text-3);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.fieldError {
+  margin-block-start: 4px;
+  color: rgb(var(--danger-6));
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.switchRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 6px;
+}
+
+.switchState {
+  color: var(--color-text-2);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.noFields {
+  margin: 0;
+  color: var(--color-text-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.warning {
+  border-color: var(--color-warning-light-3);
+  color: rgb(var(--warning-6));
+  background: var(--color-warning-light-1);
+}
+
+.bannerText {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.schemaBlock {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.schemaHeader {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.schemaLabel {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.jsonBody {
+  position: relative;
+  max-height: 200px;
+  margin: 0;
+  overflow: auto;
+  color: var(--color-text-1);
+  font-family: var(--font-mono);
+  font-weight: var(--font-mono-weight);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.jsonCollapsed {
+  max-height: 132px;
+  overflow: hidden;
+}
+
+.jsonCollapsed::after {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 40px;
+  background: linear-gradient(to bottom, transparent, var(--color-fill-1));
+  content: '';
+  pointer-events: none;
+}
+
+.textButton {
+  align-self: flex-start;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: rgb(var(--primary-6));
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.textButton:hover {
+  background: var(--color-primary-light-1);
+}
+
+.textButton:focus-visible {
+  background: var(--color-primary-light-1);
+}
+
+.iconTextButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 16px;
+}
+
+.cancelButton {
+  margin-inline-start: auto;
+}
+
+.disabledButton {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.errorBox {
+  align-items: center;
+}
+
+.errorText {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+.neutralFeedback {
+  color: var(--color-text-2);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@container (max-width: 420px) {
+  .actions {
+    margin-block-start: 12px;
+  }
+
+  .cancelButton {
+    margin-inline-start: 0;
+  }
+
+  .jsonBody {
+    max-height: 160px;
+  }
+
+  .jsonCollapsed {
+    max-height: 132px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .textButton {
+    transition: none;
+  }
+}

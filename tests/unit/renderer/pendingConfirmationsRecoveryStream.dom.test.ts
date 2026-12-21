@@ -64,11 +64,12 @@ const permissionFrame = (conversation_id: string, type = 'acp_permission'): IRes
 });
 
 describe('isConfirmationStreamMessage', () => {
-  it('recognizes permission, acp_permission, ask and plan_approval frames only', () => {
+  it('recognizes permission, acp_permission, ask, plan_approval and elicitation frames only', () => {
     expect(isConfirmationStreamMessage('permission')).toBe(true);
     expect(isConfirmationStreamMessage('acp_permission')).toBe(true);
     expect(isConfirmationStreamMessage('ask')).toBe(true);
     expect(isConfirmationStreamMessage('plan_approval')).toBe(true);
+    expect(isConfirmationStreamMessage('elicitation')).toBe(true);
     expect(isConfirmationStreamMessage('text')).toBe(false);
     expect(isConfirmationStreamMessage(undefined)).toBe(false);
   });
@@ -164,6 +165,50 @@ describe('usePendingConfirmationsRecovery live backfill', () => {
       removeHandler?.({ conversation_id: 'conv-1', id: 'plan-call-1' });
     });
     expect(messages).toHaveLength(0);
+  });
+
+  it('refreshes confirmation.list on an elicitation frame and marks it expired on remove', async () => {
+    renderHook(() => usePendingConfirmationsRecovery('conv-1'));
+
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(1));
+    listMock.mockResolvedValue([
+      {
+        ...confirmation('elicit-call-1'),
+        action: 'Elicitation',
+        title: 'MCP elicitation',
+        elicitation: { server: 'aionui-cua', message: 'Allow CUA?', requested_schema: { type: 'object' } },
+      },
+    ]);
+
+    act(() => {
+      streamHandler?.({
+        type: 'elicitation',
+        data: {
+          session_id: 'conv-1',
+          request_id: 'elicit-call-1',
+          server: 'aionui-cua',
+          message: 'Allow CUA?',
+          requested_schema: { type: 'object' },
+        },
+        msg_id: 'msg-elicit-1',
+        conversation_id: 'conv-1',
+      } as IResponseMessage);
+    });
+
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(messages).toHaveLength(1));
+    const first = messages[0];
+    expect(first.type).toBe('elicitation');
+    expect(first.type === 'elicitation' ? first.content.request_id : undefined).toBe('elicit-call-1');
+
+    act(() => {
+      removeHandler?.({ conversation_id: 'conv-1', id: 'elicit-call-1' });
+    });
+    // The elicitation card stays (so the user sees it is no longer answerable) and flips to expired.
+    expect(messages).toHaveLength(1);
+    const after = messages[0];
+    expect(after.type).toBe('elicitation');
+    expect(after.type === 'elicitation' ? after.content.expired : undefined).toBe(true);
   });
 
   it('does not append anything for a frame when the backend reports no pending confirmation', async () => {

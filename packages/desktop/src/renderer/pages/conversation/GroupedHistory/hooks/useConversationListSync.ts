@@ -131,7 +131,13 @@ export const getSidebarStreamGuardDecision = ({
  * distinct "needs you" icon instead of the generic generating spinner.
  */
 export const isWaitingConfirmationStreamMessage = (type: string): boolean => {
-  return type === 'permission' || type === 'acp_permission' || type === 'ask' || type === 'plan_approval';
+  return (
+    type === 'permission' ||
+    type === 'acp_permission' ||
+    type === 'ask' ||
+    type === 'plan_approval' ||
+    type === 'elicitation'
+  );
 };
 
 /**
@@ -150,7 +156,7 @@ export const extractConfirmationId = (message: { type?: string; data?: unknown }
   }
   const record = data as Record<string, unknown>;
 
-  if (message.type === 'ask' || message.type === 'plan_approval') {
+  if (message.type === 'ask' || message.type === 'plan_approval' || message.type === 'elicitation') {
     return typeof record.request_id === 'string' && record.request_id ? record.request_id : undefined;
   }
   if (message.type === 'permission') {

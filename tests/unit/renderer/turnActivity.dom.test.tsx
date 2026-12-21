@@ -277,6 +277,30 @@ describe('TurnActivity rows and details', () => {
     rerender(<TurnActivityRowDetail id='d1' block={makeBlock({ id: 'b2', kind: 'future_block' })} messages={[]} />);
     expect(screen.getByTestId('turn-activity-detail-empty').textContent).toBe('No details available');
   });
+
+  it('renders an elicitation detail from the server message prompt', () => {
+    const block = makeBlock({
+      id: 'elicit:1',
+      kind: 'permission',
+      status: 'done',
+      detail_ref: { message_id: 'msg-elicit' },
+    });
+    const messages: TurnActivityMessageLike[] = [
+      {
+        id: 'msg-elicit',
+        type: 'elicitation',
+        content: {
+          request_id: 'elicit-1',
+          server: 'aionui-cua',
+          message: 'Allow CUA to control Notepad?',
+          requested_schema: { type: 'object' },
+        },
+      },
+    ];
+    render(<TurnActivityRowDetail id='detail-elicit' block={block} messages={messages} />);
+    expect(screen.getByTestId('turn-activity-detail-text').textContent).toBe('Allow CUA to control Notepad?');
+    expect(findDetailMessage(block, messages)?.id).toBe('msg-elicit');
+  });
 });
 
 describe('TurnActivityPanel auto-follow', () => {

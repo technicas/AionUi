@@ -436,6 +436,12 @@ export const conversation = {
       return feedback ? { approved: p.approved, feedback } : { approved: p.approved };
     }
   ),
+  // REQ-052 Phase B: MCP elicitation answer (accept carries content; decline /
+  // cancel omit the key entirely). Endpoint/fields pending AionCore P5-1033.
+  answerElicitation: httpPost<void, IAnswerElicitationParams>(
+    (p) => `/api/conversations/${p.conversation_id}/elicitations/${encodeURIComponent(p.request_id)}/answer`,
+    (p) => (p.action === 'accept' ? { action: p.action, content: p.content ?? {} } : { action: p.action })
+  ),
   listArtifacts: httpGet<IConversationArtifact[], { conversation_id: string }>(
     (p) => `/api/conversations/${p.conversation_id}/artifacts`
   ),
@@ -1940,6 +1946,13 @@ export interface IAnswerPlanApprovalParams {
   request_id: string;
   approved: boolean;
   feedback?: string;
+}
+
+export interface IAnswerElicitationParams {
+  conversation_id: string;
+  request_id: string;
+  action: 'accept' | 'decline' | 'cancel';
+  content?: Record<string, unknown>;
 }
 
 export interface IConfirmMessageParams {

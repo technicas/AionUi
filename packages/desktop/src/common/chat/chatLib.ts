@@ -67,6 +67,7 @@ type TMessageType =
   | 'acp_permission'
   | 'ask'
   | 'plan_approval'
+  | 'elicitation'
   | 'acp_tool_call'
   | 'plan'
   | 'thinking'
@@ -383,6 +384,13 @@ export interface IPlanApprovalPayload {
   plan_path?: string;
 }
 
+/** Elicitation payload carried by `Confirmation.elicitation` for recovery (P5-1033). */
+export interface IElicitationPayload {
+  server?: string;
+  message?: string;
+  requested_schema?: unknown;
+}
+
 /** Plan approval card (REQ-048: aionrs ExitPlanMode, wire tag `plan_approval`).
  *  Answered via the dedicated plan-approvals decision route with
  *  `{approved, feedback?}`; request_id == call_id == confirmation id. */
@@ -395,6 +403,22 @@ export type IMessagePlanApproval = IMessage<
     plan_path?: string;
   }
 >;
+
+/** REQ-052 Phase B: MCP elicitation request payload (wire tag `elicitation`).
+ *  `request_id` == confirmation id; answered via the elicitations answer route. */
+export interface IMessageElicitationContent {
+  session_id: string;
+  request_id: string;
+  /** MCP server name (never translated). */
+  server: string;
+  /** Server prompt, plain text (never rendered as Markdown/HTML). */
+  message: string;
+  requested_schema?: unknown;
+  /** Set by the recovery path when the request was cancelled/removed server-side. */
+  expired?: boolean;
+}
+
+export type IMessageElicitation = IMessage<'elicitation', IMessageElicitationContent>;
 
 export type IMessageAcpToolCall = IMessage<'acp_tool_call', ToolCallUpdate>;
 
@@ -515,6 +539,7 @@ export type TMessage =
   | IMessageAcpPermission
   | IMessageAsk
   | IMessagePlanApproval
+  | IMessageElicitation
   | IMessageAcpToolCall
   | IMessagePlan
   | IMessageThinking
@@ -540,6 +565,9 @@ export interface IConfirmation<Option extends any = any> {
   /** REQ-048 Plan approval recovery: `{plan, plan_path?}` — when present the
    *  recovery path rebuilds the plan approval card (`id == call_id == request_id`). */
   plan?: IPlanApprovalPayload;
+  /** REQ-052 Phase B elicitation recovery: payload to rebuild the elicitation card
+   *  (`id == call_id == request_id`); absent until AionCore P5-1033 includes it. */
+  elicitation?: IElicitationPayload;
   /**
    * Command type for exec confirmations (e.g., 'curl', 'npm', 'git')
    * Used for "always allow" permission memory
@@ -926,6 +954,17 @@ const transformMessageInner = (message: IResponseMessage): TMessage | undefined 
       return {
         id: uuid(),
         type: 'plan_approval',
+        msg_id: message.msg_id,
+        position: 'left',
+        conversation_id: message.conversation_id,
+        created_at,
+        content: message.data as any,
+      };
+    }
+    case 'elicitation': {
+      return {
+        id: uuid(),
+        type: 'elicitation',
         msg_id: message.msg_id,
         position: 'left',
         conversation_id: message.conversation_id,

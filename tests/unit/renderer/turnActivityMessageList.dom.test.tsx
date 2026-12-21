@@ -5,7 +5,7 @@
  */
 
 import React, { type PropsWithChildren } from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IMessageText, TMessage } from '@/common/chat/chatLib';
 import type { TurnActivity } from '@/common/chat/turnActivity';
@@ -152,6 +152,14 @@ vi.mock('@/renderer/pages/conversation/Messages/acp/MessageAcpTerminalOutput', (
 
 vi.mock('@/renderer/pages/conversation/Messages/MessageQuestion', () => ({
   default: () => <div>question</div>,
+}));
+
+vi.mock('@/renderer/pages/conversation/Messages/MessageElicitation', () => ({
+  default: ({ message }: { message: TMessage }) => (
+    <div data-testid={`elicitation-${message.id}`} data-type={message.type}>
+      elicitation
+    </div>
+  ),
 }));
 
 vi.mock('@/renderer/pages/conversation/Messages/components/MessageAgentStatus', () => ({
@@ -757,5 +765,50 @@ describe('BUG-163 truncated activity tail presentation', () => {
     expect(screen.queryByTestId('turn-activity-tail-note')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('turn-activity-toggle'));
     expect(screen.queryByTestId('turn-activity-truncated')).not.toBeInTheDocument();
+  });
+});
+
+describe('MessageList elicitation frames (REQ-052 phase B)', () => {
+  const elicitationMessage = {
+    id: 'msg-elicit',
+    msg_id: 'turn-1',
+    conversation_id: 'conversation-1',
+    type: 'elicitation',
+    position: 'left',
+    content: {
+      session_id: 'conversation-1',
+      request_id: 'elicit-1',
+      server: 'aionui-cua',
+      message: 'Allow CUA to control Notepad?',
+      requested_schema: { type: 'object', properties: { allow: { type: 'boolean' } } },
+    },
+    created_at: 450,
+  } as unknown as TMessage;
+
+  it('renders the elicitation card in classic mode alongside legacy rows', () => {
+    const list = [...messages, elicitationMessage];
+    render(<MessageList />, { wrapper: ({ children }) => <Wrapper list={list}>{children}</Wrapper> });
+    expect(screen.getByTestId('elicitation-msg-elicit')).toBeInTheDocument();
+    expect(screen.getByTestId('elicitation-msg-elicit')).toHaveAttribute('data-type', 'elicitation');
+  });
+
+  it('keeps the elicitation card visible in activity-summary mode (never covered as a legacy row)', () => {
+    state.mode = 'activity';
+    const list = [...messages, elicitationMessage];
+    render(<MessageList />, { wrapper: ({ children }) => <Wrapper list={list}>{children}</Wrapper> });
+    expect(screen.getByTestId('turn-activity-item')).toBeInTheDocument();
+    expect(screen.getByTestId('elicitation-msg-elicit')).toBeInTheDocument();
+    const content = screen.getByTestId('message-list-content');
+    expect(content.querySelector('[data-testid="elicitation-msg-elicit"]')).not.toBeNull();
+    cleanup();
+
+    // Same message also survives in a truncated-activity tail scenario (not swallowed).
+    state.activities = { 'turn-1': { ...activity, truncated: true } };
+    render(<MessageList />, { wrapper: ({ children }) => <Wrapper list={list}>{children}</Wrapper> });
+    const tail = screen.queryByTestId('turn-activity-tail');
+    if (tail) {
+      expect(within(tail).queryByTestId('elicitation-msg-elicit')).not.toBeInTheDocument();
+    }
+    expect(screen.getByTestId('elicitation-msg-elicit')).toBeInTheDocument();
   });
 });

@@ -14,7 +14,7 @@ import {
 } from '@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync';
 
 describe('isWaitingConfirmationStreamMessage', () => {
-  it.each(['permission', 'acp_permission', 'ask', 'plan_approval'])(
+  it.each(['permission', 'acp_permission', 'ask', 'plan_approval', 'elicitation'])(
     'treats %s as a waiting-confirmation frame',
     (type) => {
       expect(isWaitingConfirmationStreamMessage(type)).toBe(true);
@@ -36,6 +36,16 @@ describe('extractConfirmationId', () => {
       'plan-1'
     );
     expect(extractConfirmationId({ type: 'plan_approval', data: {} })).toBeUndefined();
+  });
+
+  it('reads request_id from an elicitation frame', () => {
+    expect(
+      extractConfirmationId({
+        type: 'elicitation',
+        data: { request_id: 'elicit-1', server: 'aionui-cua', message: 'Allow?', requested_schema: {} },
+      })
+    ).toBe('elicit-1');
+    expect(extractConfirmationId({ type: 'elicitation', data: {} })).toBeUndefined();
   });
 
   it('prefers call_id on a permission frame', () => {
