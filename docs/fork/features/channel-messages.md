@@ -51,21 +51,22 @@
 
 ## 7. 代码地图
 
-| 位置                                                          | 作用                           |
-| ------------------------------------------------------------- | ------------------------------ |
-| `crates/aionui-common/src/feature_flags.rs:9-22`              | 开关与段数上限                 |
-| `crates/aionui-conversation/src/stream_relay.rs:165-223`      | `build_channel_segments`       |
-| `crates/aionui-conversation/src/stream_relay.rs:1053`         | 出站段组装调用点               |
-| `crates/aionui-conversation/src/turn_delivery.rs:56-78`       | TurnOutputSegment              |
-| `crates/aionui-channel/src/outbound.rs:53-85,196-263,291-338` | 去重、逐段投递、来源过滤       |
-| `crates/aionui-channel/src/manager.rs:643-681`                | 入站回放去重                   |
-| `crates/aionui-channel/src/plugins/lark/plugin.rs:860-930`    | 飞书入站解析（无 `post` 分支） |
-| `crates/aionui-channel/src/plugins/weixin/plugin.rs:150-170`  | 微信出站（仅文本）             |
+| 位置                                                                                                                                                                                                    | 作用                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `crates/aionui-common/src/feature_flags.rs:9-22`                                                                                                                                                        | 开关与段数上限                                                             |
+| `crates/aionui-conversation/src/stream_relay.rs:165-223`                                                                                                                                                | `build_channel_segments`                                                   |
+| `crates/aionui-conversation/src/stream_relay.rs:1053`                                                                                                                                                   | 出站段组装调用点                                                           |
+| `crates/aionui-conversation/src/turn_delivery.rs:56-78`                                                                                                                                                 | TurnOutputSegment                                                          |
+| `crates/aionui-channel/src/outbound.rs:53-85,196-263,291-338`                                                                                                                                           | 去重、逐段投递、来源过滤                                                   |
+| `crates/aionui-channel/src/outbound.rs:365,392,462-500`、`crates/aionui-db/src/repository/sqlite_channel.rs:577-609`、`crates/aionui-conversation/src/runtime_state.rs:217-225`、`service.rs:4504,4214` | BUG-023 P5-1094（`699bccfc`）：出站归属校验 fail-closed + 原子 origin 快照 |
+| `crates/aionui-channel/src/manager.rs:643-681`                                                                                                                                                          | 入站回放去重                                                               |
+| `crates/aionui-channel/src/plugins/lark/plugin.rs:860-930`                                                                                                                                              | 飞书入站解析（无 `post` 分支）                                             |
+| `crates/aionui-channel/src/plugins/weixin/plugin.rs:150-170`                                                                                                                                            | 微信出站（仅文本）                                                         |
 
 ## 8. 已知限制与未验证场景
 
 - **飞书 `post` 富文本/语音转写被丢弃**：入站 match 无 `post` 分支，回退占位串（BUG-056，open）；文件消息空文本可能触发空内容错误。
 - **微信文件无法发送**：`send_message` 只取 `message.text`，无媒体上传（BUG-055，open）。
 - 分段仅对「app 文本气泡」生效；工具卡、思考、图片不单独成段。
-- BUG-023 重复投递：最近实测为零流量样本，维持 open；判定需要真实渠道流量（扫描口径见 doc-center 笔记）。
+- BUG-023 重复投递：partial（P1 `d9df90ee` + P2/P3 `699bccfc` 已实施，待 MT-119 真机；入站内容级去重按用户拍板 §5 #22 不做，继续观察真实渠道流量，扫描口径见 doc-center 笔记）。
 - 渠道自愈（BUG-013）只覆盖 Local 模式；AionPro 登录链不适用。
