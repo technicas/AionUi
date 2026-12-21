@@ -18,12 +18,20 @@ import ChannelTelegramLogo from '@/renderer/assets/channel-logos/telegram.svg';
 import ChannelWecomLogo from '@/renderer/assets/channel-logos/wecom.svg';
 import ChannelWeixinLogo from '@/renderer/assets/channel-logos/weixin.svg';
 import { isElectronDesktop } from '@/renderer/utils/platform';
+import { useOptionalAuth } from '@/renderer/hooks/context/AuthContext';
+import { useNavigate } from 'react-router-dom';
 import { Button, Form, Input, Message, Switch, Tabs, Tooltip } from '@arco-design/web-react';
 import { CheckOne, Communication, Copy, Earth, EditTwo, Refresh } from '@icon-park/react';
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '@/renderer/services/i18n/format';
 import { useSettingsViewMode } from '../settingsViewContext';
+import ChangeUsernameModal, { type ChangeUsernameStep } from './webui/ChangeUsernameModal';
+import QrPasswordConfirmModal from './webui/QrPasswordConfirmModal';
+import { useAuthQrState } from './webui/useAuthQrState';
+import { mapChangeUsernameError } from '@/renderer/utils/webui/webuiAuthErrors';
+import { setPostRenameLoginHint } from '@/renderer/utils/webui/postRenameLoginHint';
+import { updateRememberedUsernameAfterRename } from '@/renderer/utils/webui/rememberedLogin';
 
 /**
  * 偏好设置行组件
@@ -65,6 +73,11 @@ const QRCodeSVGLazy = React.lazy(async () => {
 
 const DESKTOP_WEBUI_ENABLED_KEY = 'webui.desktop.enabled';
 
+const focusUsernameField = (field: 'newUsername' | 'currentPassword') => {
+  const input = document.getElementById(`webui-username-form-${field}_input`) as HTMLInputElement | null;
+  input?.focus();
+};
+
 /**
  * WebUI 设置内容组件
  * WebUI settings content component
@@ -73,6 +86,8 @@ const WebuiModalContent: React.FC = () => {
   const { t, i18n } = useTranslation();
   const viewMode = useSettingsViewMode();
   const isPageMode = viewMode === 'page';
+  const navigate = useNavigate();
+  const auth = useOptionalAuth();
   const [activeTab, setActiveTab] = useState<'webui' | 'channels'>('webui');
 
   // 检测是否在 Electron 桌面环境 / Check if running in Electron desktop environment
@@ -94,14 +109,22 @@ const WebuiModalContent: React.FC = () => {
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [setUsernameModalVisible, setSetUsernameModalVisible] = useState(false);
   const [usernameLoading, setUsernameLoading] = useState(false);
+  const [usernameModalStep, setUsernameModalStep] = useState<ChangeUsernameStep>('form');
+  const [reloginUsername, setReloginUsername] = useState('');
+  const [reloginNavigating, setReloginNavigating] = useState(false);
+  const [usernameBanner, setUsernameBanner] = useState<string | null>(null);
   const [form] = Form.useForm();
   const [usernameForm] = Form.useForm();
+  const [qrPasswordForm] = Form.useForm();
+  const usernameSubmittingRef = useRef(false);
+  const reloginNavigatingRef = useRef(false);
 
   // 二维码登录相关状态 / QR code login related state
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [qrExpiresAt, setQrExpiresAt] = useState<number | null>(null);
   const [qrLoading, setQrLoading] = useState(false);
   const qrRefreshTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const authQrRef = useRef<{ clear: () => void } | null>(null);
 
   // 加载状态 / Load status
   const loadStatus = useCallback(async () => {
@@ -301,6 +324,30 @@ const WebuiModalContent: React.FC = () => {
     Message.success(t('common.copySuccess'));
   };
 
+  // 会话失效或改名后清会话 / Clear session after rename or session invalidation
+  const handleSessionInvalidated = useCallback(async () => {
+    authQrRef.current?.clear();
+    setSetUsernameModalVisible(false);
+    setUsernameModalStep('form');
+    setReloginUsername('');
+    setUsernameBanner(null);
+    usernameForm.resetFields();
+    setCachedPassword(null);
+    auth?.clearAuthCache();
+    await auth?.logout();
+    navigate('/login', { replace: true });
+  }, [auth, navigate, usernameForm]);
+
+  const authQr = useAuthQrState({
+    authMode,
+    status,
+    port,
+    form: qrPasswordForm,
+    t: (key) => t(key),
+    onSessionInvalidated: handleSessionInvalidated,
+  });
+  authQrRef.current = { clear: authQr.clear };
+
   // 打开设置新密码弹窗 / Open set new password modal
   const handleResetPassword = () => {
     form.resetFields();
@@ -308,10 +355,25 @@ const WebuiModalContent: React.FC = () => {
   };
 
   const handleResetUsername = () => {
+    usernameForm.resetFields();
+    usernameForm.setFields({ newUsername: { error: undefined }, currentPassword: { error: undefined } });
     usernameForm.setFieldsValue({
       newUsername: status?.adminUsername || 'admin',
+      currentPassword: '',
     });
+    setUsernameModalStep('form');
+    setReloginUsername('');
+    setUsernameBanner(null);
     setSetUsernameModalVisible(true);
+  };
+
+  const handleCancelUsername = () => {
+    if (usernameModalStep === 'relogin' || usernameLoading) return;
+    setSetUsernameModalVisible(false);
+    usernameForm.resetFields();
+    usernameForm.setFields({ newUsername: { error: undefined }, currentPassword: { error: undefined } });
+    setUsernameBanner(null);
+    setUsernameModalStep('form');
   };
 
   // 提交新密码 / Submit new password
@@ -376,27 +438,104 @@ const WebuiModalContent: React.FC = () => {
   };
 
   const handleSetNewUsername = async () => {
+    if (usernameSubmittingRef.current) return;
+    let values: Record<string, unknown>;
     try {
-      const values = await usernameForm.validate();
-      setUsernameLoading(true);
+      values = (await usernameForm.validate()) as Record<string, unknown>;
+    } catch {
+      if (!authMode) Message.error(t('settings.webui.usernameChangeFailed'));
+      return;
+    }
+
+    const rawNewUsername = typeof values.newUsername === 'string' ? values.newUsername : '';
+    const newUsername = rawNewUsername.trim();
+    const currentUsername = status?.adminUsername || 'admin';
+    if (authMode && newUsername === currentUsername) {
+      return;
+    }
+
+    usernameSubmittingRef.current = true;
+    setUsernameLoading(true);
+    setUsernameBanner(null);
+    try {
+      if (authMode) {
+        const currentPassword = typeof values.currentPassword === 'string' ? values.currentPassword : '';
+        const result = await webui.changeUsernameAuth.invoke({ currentPassword, newUsername });
+        const nextUsername = result?.username ?? newUsername;
+        if (nextUsername === currentUsername) {
+          Message.info(t('settings.webui.usernameSameAsCurrent'));
+          setSetUsernameModalVisible(false);
+          usernameForm.resetFields();
+          setStatus((prev) => (prev ? { ...prev, adminUsername: nextUsername } : null));
+          return;
+        }
+        usernameForm.resetFields();
+        authQr.clear();
+        setReloginUsername(nextUsername);
+        setUsernameModalStep('relogin');
+        return;
+      }
 
       // HTTP bridge: changeUsername returns { username: string } directly;
       // httpBridge throws BackendHttpError on 4xx/5xx — caught below.
-      const result = await webui.changeUsername.invoke({
-        newUsername: values.newUsername,
-      });
-      const nextUsername = result?.username ?? values.newUsername.trim();
+      const result = await webui.changeUsername.invoke({ newUsername });
+      const nextUsername = result?.username ?? newUsername;
       Message.success(t('settings.webui.usernameChanged'));
       setSetUsernameModalVisible(false);
       usernameForm.resetFields();
       setStatus((prev) => (prev ? { ...prev, adminUsername: nextUsername } : null));
     } catch (error) {
       console.error('Set new username error:', error);
-      const fallback = t('settings.webui.usernameChangeFailed');
-      const msg = isBackendHttpError(error) && error.backendMessage ? error.backendMessage : fallback;
-      Message.error(msg);
+      if (!authMode) {
+        const fallback = t('settings.webui.usernameChangeFailed');
+        const msg = isBackendHttpError(error) && error.backendMessage ? error.backendMessage : fallback;
+        Message.error(msg);
+        return;
+      }
+      const mapped = mapChangeUsernameError(error, (key) => t(key));
+      if (mapped.target === 'session') {
+        await handleSessionInvalidated();
+        return;
+      }
+      if (mapped.target === 'currentPassword') {
+        usernameForm.setFieldsValue({ currentPassword: '' });
+        usernameForm.setFields({ currentPassword: { error: { message: mapped.message } } });
+        focusUsernameField('currentPassword');
+        return;
+      }
+      if (mapped.target === 'newUsername') {
+        usernameForm.setFields({ newUsername: { error: { message: mapped.message } } });
+        focusUsernameField('newUsername');
+        return;
+      }
+      setUsernameBanner(mapped.message);
     } finally {
+      usernameSubmittingRef.current = false;
       setUsernameLoading(false);
+    }
+  };
+
+  const handleGoToLogin = async () => {
+    if (reloginNavigatingRef.current) return;
+    reloginNavigatingRef.current = true;
+    setReloginNavigating(true);
+    try {
+      const nextUsername = reloginUsername;
+      setPostRenameLoginHint(nextUsername);
+      updateRememberedUsernameAfterRename(nextUsername);
+      authQr.clear();
+      auth?.clearAuthCache();
+      await auth?.logout();
+      setCachedPassword(null);
+      setCanShowPlainPassword(false);
+      setStatus((prev) => (prev ? { ...prev, adminUsername: nextUsername, initialPassword: undefined } : null));
+      setSetUsernameModalVisible(false);
+      usernameForm.resetFields();
+      setUsernameModalStep('form');
+      navigate('/login', { replace: true });
+    } finally {
+      reloginNavigatingRef.current = false;
+      setReloginNavigating(false);
     }
   };
 
@@ -649,19 +788,17 @@ const WebuiModalContent: React.FC = () => {
                   <Copy size={14} />
                 </Button>
               </Tooltip>
-              {!authMode && (
-                <Tooltip content={t('settings.webui.editUsernameTooltip')}>
-                  <Button
-                    type='text'
-                    size='mini'
-                    className='rd-100px !px-6px inline-flex items-center !h-24px'
-                    aria-label={t('settings.webui.editUsernameTooltip')}
-                    onClick={handleResetUsername}
-                  >
-                    <EditTwo size={14} />
-                  </Button>
-                </Tooltip>
-              )}
+              <Tooltip content={t(authMode ? 'settings.webui.changeUsername' : 'settings.webui.editUsernameTooltip')}>
+                <Button
+                  type='text'
+                  size='mini'
+                  className='rd-100px !px-6px inline-flex items-center !h-24px'
+                  aria-label={t(authMode ? 'settings.webui.changeUsername' : 'settings.webui.editUsernameTooltip')}
+                  onClick={handleResetUsername}
+                >
+                  <EditTwo size={14} />
+                </Button>
+              </Tooltip>
             </div>
           </div>
 
@@ -749,6 +886,108 @@ const WebuiModalContent: React.FC = () => {
               </div>
             </>
           )}
+
+          {/* 认证态二维码登录（需先验证当前密码；不自动生成、不自动刷新）/ Auth-mode QR login */}
+          {authMode && status?.running && (
+            <>
+              <div className='border-t border-line my-12px' />
+              <div className='text-14px font-500 mb-4px text-t-primary'>{t('settings.webui.qrLogin')}</div>
+              <div className='text-12px text-t-tertiary mb-12px'>{t('settings.webui.qrAuthHint')}</div>
+
+              {authQr.phase === 'idle' && (
+                <div className='flex justify-center'>
+                  <Button type='primary' size='small' data-testid='webui-qr-generate' onClick={authQr.openConfirm}>
+                    {t('settings.webui.qrGenerate')}
+                  </Button>
+                </div>
+              )}
+
+              {authQr.phase === 'generated' && authQr.qrUrl && (
+                <div className='flex flex-col items-center gap-12px'>
+                  <div
+                    className='p-12px bg-fill-1 border border-line rd-10px'
+                    role='img'
+                    aria-label={t('settings.webui.qrLoginTitle')}
+                    aria-describedby='webui-qr-validity-hint'
+                  >
+                    <div className='p-8px bg-white rd-8px'>
+                      <Suspense
+                        fallback={
+                          <div className='w-140px h-140px flex items-center justify-center'>
+                            <span className='text-14px text-t-tertiary'>{t('common.loading')}</span>
+                          </div>
+                        }
+                      >
+                        <QRCodeSVGLazy value={authQr.qrUrl} size={140} level='M' />
+                      </Suspense>
+                    </div>
+                  </div>
+
+                  <div className='inline-flex items-center gap-6px max-w-full rd-100px border border-line bg-fill-1 px-10px py-4px'>
+                    <span
+                      className='font-mono text-12px text-t-secondary truncate max-w-260px'
+                      dir='ltr'
+                      title={authQr.qrUrl}
+                    >
+                      {authQr.qrUrl}
+                    </span>
+                    <Tooltip content={t('settings.webui.copyQrLink')}>
+                      <Button
+                        type='text'
+                        size='mini'
+                        className='rd-100px !px-6px inline-flex items-center !h-24px'
+                        aria-label={t('settings.webui.copyQrLink')}
+                        onClick={() => handleCopy(authQr.qrUrl ?? '')}
+                      >
+                        <Copy size={14} />
+                      </Button>
+                    </Tooltip>
+                  </div>
+
+                  <div className='flex items-center gap-8px'>
+                    <span
+                      className='text-12px text-t-tertiary font-mono'
+                      style={{ fontVariantNumeric: 'tabular-nums' }}
+                      aria-live='off'
+                      data-testid='webui-qr-countdown'
+                    >
+                      {t('settings.webui.qrExpiresIn', { time: authQr.remainingText })}
+                    </span>
+                    <Tooltip content={t('settings.webui.refreshQr')}>
+                      <Button
+                        type='text'
+                        size='mini'
+                        className='rd-100px !px-6px inline-flex items-center !h-24px'
+                        aria-label={t('settings.webui.refreshQr')}
+                        onClick={authQr.openConfirm}
+                      >
+                        <Refresh size={14} />
+                      </Button>
+                    </Tooltip>
+                  </div>
+
+                  <div id='webui-qr-validity-hint' className='text-12px text-t-tertiary'>
+                    {t('settings.webui.qrAuthValidityHint')}
+                  </div>
+                </div>
+              )}
+
+              {authQr.phase === 'expired' && (
+                <div className='flex justify-center'>
+                  <div
+                    role='status'
+                    className='p-12px bg-fill-1 border border-line rd-10px w-164px min-h-164px flex flex-col items-center justify-center gap-8px text-center'
+                  >
+                    <div className='text-14px text-t-secondary'>{t('settings.webui.qrExpired')}</div>
+                    <div className='text-12px text-t-tertiary'>{t('settings.webui.qrExpiredDesc')}</div>
+                    <Button type='primary' size='small' onClick={authQr.openConfirm}>
+                      {t('settings.webui.qrRegenerate')}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </div>
     </AionScrollArea>
@@ -812,57 +1051,31 @@ const WebuiModalContent: React.FC = () => {
         </div>
       )}
 
-      <AionModal
+      <ChangeUsernameModal
         visible={setUsernameModalVisible}
-        onCancel={() => setSetUsernameModalVisible(false)}
-        onOk={handleSetNewUsername}
-        confirmLoading={usernameLoading}
-        title={t('settings.webui.setNewUsername')}
-        size='small'
-      >
-        <Form form={usernameForm} layout='vertical' className='pt-16px'>
-          <Form.Item
-            label={t('settings.webui.newUsername')}
-            field='newUsername'
-            rules={[
-              { required: true, message: t('settings.webui.newUsernameRequired') },
-              {
-                validator: (value, callback) => {
-                  if (typeof value !== 'string') {
-                    callback();
-                    return;
-                  }
+        authMode={authMode}
+        currentUsername={status?.adminUsername || 'admin'}
+        step={usernameModalStep}
+        reloginUsername={reloginUsername}
+        loading={usernameLoading}
+        reloginNavigating={reloginNavigating}
+        banner={usernameBanner}
+        form={usernameForm}
+        onCancel={handleCancelUsername}
+        onSubmit={() => void handleSetNewUsername()}
+        onGoToLogin={() => void handleGoToLogin()}
+        onCopy={handleCopy}
+        onBannerClear={() => setUsernameBanner(null)}
+      />
 
-                  const trimmed = value.trim();
-                  if (trimmed.length < 3) {
-                    callback(t('settings.webui.usernameMinLength'));
-                    return;
-                  }
-
-                  if (trimmed.length > 32) {
-                    callback(t('settings.webui.usernameMaxLength'));
-                    return;
-                  }
-
-                  if (!/^[a-zA-Z0-9_-]+$/.test(trimmed)) {
-                    callback(t('settings.webui.usernameFormatError'));
-                    return;
-                  }
-
-                  if (/^[_-]|[_-]$/.test(trimmed)) {
-                    callback(t('settings.webui.usernameEdgeError'));
-                    return;
-                  }
-
-                  callback();
-                },
-              },
-            ]}
-          >
-            <Input placeholder={t('settings.webui.newUsernamePlaceholder')} />
-          </Form.Item>
-        </Form>
-      </AionModal>
+      <QrPasswordConfirmModal
+        visible={authQr.confirmOpen}
+        loading={authQr.confirmLoading}
+        banner={authQr.confirmBanner}
+        form={qrPasswordForm}
+        onCancel={authQr.closeConfirm}
+        onSubmit={() => void authQr.submitPassword()}
+      />
 
       {/* 设置新密码弹窗 / Set New Password Modal */}
       <AionModal

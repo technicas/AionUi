@@ -1784,8 +1784,23 @@ export const webui = {
   changeUsername: httpPost<{ username: string }, { newUsername: string }>('/api/webui/change-username', (p) => ({
     new_username: p.newUsername,
   })),
+  /** Auth-mode rename (verifies current password; revokes all sessions on success). */
+  changeUsernameAuth: httpPost<{ username: string }, { currentPassword: string; newUsername: string }>(
+    '/api/auth/change-username',
+    (p) => ({
+      current_password: p.currentPassword,
+      new_username: p.newUsername,
+    })
+  ),
   resetPassword: httpPost<{ new_password: string }, void>('/api/webui/reset-password'),
   generateQRToken: httpPost<{ token: string; expires_at_ms: number }, void>('/api/webui/generate-qr-token'),
+  /** Auth-mode QR token generation (requires current password). */
+  generateQRTokenAuth: httpPost<{ token: string; expires_at_ms: number }, { currentPassword: string }>(
+    '/api/auth/generate-qr-token',
+    (p) => ({
+      current_password: p.currentPassword,
+    })
+  ),
 };
 
 // ---------------------------------------------------------------------------

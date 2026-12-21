@@ -15,6 +15,7 @@
   "languageToggle": "Cambiar idioma",
   "footerPrimary": "Transforma tu IA de línea de comandos",
   "footerSecondary": "Moderno y eficiente",
+  "reloginNotice": "Tu nombre de usuario se ha actualizado. Vuelve a iniciar sesión con el nuevo nombre de usuario.",
   "errors": {
     "empty": "Ingresa usuario y contraseña",
     "invalidCredentials": "Usuario o contraseña inválidos",

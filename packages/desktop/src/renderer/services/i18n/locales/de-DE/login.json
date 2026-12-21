@@ -15,6 +15,7 @@
   "languageToggle": "Sprache ändern",
   "footerPrimary": "Verwandle deine Kommandozeilen-KI",
   "footerSecondary": "Modern & Effizient",
+  "reloginNotice": "Dein Benutzername wurde aktualisiert. Bitte melde dich mit dem neuen Benutzernamen erneut an.",
   "errors": {
     "empty": "Bitte Benutzername und Passwort eingeben",
     "invalidCredentials": "Ungültiger Benutzername oder Passwort",

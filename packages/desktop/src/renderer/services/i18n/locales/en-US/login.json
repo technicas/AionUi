@@ -15,6 +15,7 @@
   "languageToggle": "Change language",
   "footerPrimary": "Transform your command-line AI",
   "footerSecondary": "Modern & Efficient",
+  "reloginNotice": "Your username was updated. Please sign in with your new username.",
   "errors": {
     "empty": "Please enter username and password",
     "invalidCredentials": "Invalid username or password",

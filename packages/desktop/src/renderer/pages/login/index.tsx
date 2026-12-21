@@ -5,30 +5,19 @@ import { changeLanguage } from '@/renderer/services/i18n';
 import { useNavigate } from 'react-router-dom';
 import AppLoader from '@renderer/components/layout/AppLoader';
 import { useAuth } from '../../hooks/context/AuthContext';
+import {
+  REMEMBER_ME_KEY,
+  REMEMBERED_PASSWORD_KEY,
+  REMEMBERED_USERNAME_KEY,
+  deobfuscate,
+  obfuscate,
+} from '@renderer/utils/webui/rememberedLogin';
+import { consumePostRenameLoginHint } from '@renderer/utils/webui/postRenameLoginHint';
 import './LoginPage.css';
 
 type MessageState = {
   type: 'error' | 'success';
   text: string;
-};
-
-const REMEMBER_ME_KEY = 'rememberMe';
-const REMEMBERED_USERNAME_KEY = 'rememberedUsername';
-const REMEMBERED_PASSWORD_KEY = 'rememberedPassword';
-
-// Simple obfuscation for stored credentials (not cryptographically secure, but prevents plain text storage)
-const obfuscate = (text: string): string => {
-  const encoded = btoa(encodeURIComponent(text));
-  return encoded.split('').toReversed().join('');
-};
-
-const deobfuscate = (text: string): string => {
-  try {
-    const reversed = text.split('').toReversed().join('');
-    return decodeURIComponent(atob(reversed));
-  } catch {
-    return '';
-  }
 };
 
 const LoginPage: React.FC = () => {
@@ -46,6 +35,8 @@ const LoginPage: React.FC = () => {
   const usernameRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
   const messageTimer = useRef<number | undefined>(undefined);
+  const tRef = useRef(t);
+  tRef.current = t;
 
   useEffect(() => {
     document.body.classList.add('login-page-active');
@@ -62,17 +53,26 @@ const LoginPage: React.FC = () => {
   }, [i18n.language]);
 
   useEffect(() => {
-    const isRememberMe = localStorage.getItem(REMEMBER_ME_KEY) === 'true';
-    if (isRememberMe) {
-      const storedUsername = localStorage.getItem(REMEMBERED_USERNAME_KEY);
-      const storedPassword = localStorage.getItem(REMEMBERED_PASSWORD_KEY);
-      if (storedUsername) setUsername(deobfuscate(storedUsername));
-      if (storedPassword) setPassword(deobfuscate(storedPassword));
-      setRememberMe(true);
+    const postRenameUsername = consumePostRenameLoginHint();
+    if (postRenameUsername) {
+      setUsername(postRenameUsername);
+      setMessage({ type: 'success', text: tRef.current('login.reloginNotice') });
+      window.setTimeout(() => {
+        passwordRef.current?.focus();
+      }, 0);
+    } else {
+      const isRememberMe = localStorage.getItem(REMEMBER_ME_KEY) === 'true';
+      if (isRememberMe) {
+        const storedUsername = localStorage.getItem(REMEMBERED_USERNAME_KEY);
+        const storedPassword = localStorage.getItem(REMEMBERED_PASSWORD_KEY);
+        if (storedUsername) setUsername(deobfuscate(storedUsername));
+        if (storedPassword) setPassword(deobfuscate(storedPassword));
+        setRememberMe(true);
+      }
+      window.setTimeout(() => {
+        usernameRef.current?.focus();
+      }, 0);
     }
-    window.setTimeout(() => {
-      usernameRef.current?.focus();
-    }, 0);
 
     return () => {
       if (messageTimer.current) {
