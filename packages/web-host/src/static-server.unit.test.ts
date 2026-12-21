@@ -1147,6 +1147,7 @@ describe('static-server remote auth probe', () => {
       ['401 JSON success true', 401, 'application/json', { success: true, code: 'UNAUTHORIZED' }],
       ['401 JSON wrong code', 401, 'application/json', { success: false, code: 'OTHER' }],
       ['401 JSON missing code', 401, 'application/json', { success: false }],
+      ['401 JSON malformed body', 401, 'application/json', '{not json'],
       ['200 JSON error', 200, 'application/json', { success: false, code: 'UNAUTHORIZED' }],
       ['500 JSON', 500, 'application/json', { success: false, code: 'UNAUTHORIZED' }],
     ];

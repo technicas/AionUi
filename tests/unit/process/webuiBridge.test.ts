@@ -78,4 +78,8 @@ describe('webuiBridge getStatus', () => {
 
     expect(status.authMode).toBe(false);
   });
+
+  it('rejects the start provider when allowRemote is requested', async () => {
+    await expect(mocks.providers.start({ allowRemote: true })).rejects.toThrow('remote requires auth');
+  });
 });

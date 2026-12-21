@@ -142,7 +142,7 @@ chmod +x /opt/AionUi/start-aionui.sh
 
 AionUi WebUI listens on loopback (`127.0.0.1:25808`) by default.
 
-> **Important (BUG-145 P0):** Remote WebUI binding is currently disabled. `--remote` — and the equivalent `AIONUI_ALLOW_REMOTE`, `AIONUI_REMOTE`, `AIONUI_HOST=0.0.0.0`, and `webui.config.json` `"allowRemote": true` settings — is refused at startup with exit code 1 because the local backend has no authentication. Remote binding will return once the authenticated backend (P1) is available. Keep the WebUI on loopback and use one of the methods below to access it from another machine.
+> **Desktop `--webui` stays loopback-only.** The Electron launcher (`/usr/bin/AionUi --webui` used below) reuses the desktop backend, which runs in local mode without authentication, so remote binding (`--remote`, `AIONUI_ALLOW_REMOTE`, `AIONUI_REMOTE`, `AIONUI_HOST=0.0.0.0`, `webui.config.json` `"allowRemote": true`) is refused at startup (exit code 1) by the auth capability probe. Keep this deployment on loopback and use one of the methods below to access it from another machine. For direct remote binding on this server, run the standalone WebUI CLI (`aionui-web start --remote`, which starts the backend in authenticated mode with a per-launch bootstrap secret) and front it with HTTPS.
 
 ### Option A: SSH Tunnel (Recommended)
 
@@ -155,7 +155,7 @@ ssh -L 25808:127.0.0.1:25808 user@YOUR_SERVER_IP
 
 Run nginx/Caddy (or another reverse proxy) on the same server, listening on HTTPS with your own access control, and forward to `http://127.0.0.1:25808`.
 
-> **Security note:** Do not expose the loopback WebUI port directly to the network or a public tunnel without adding your own authentication — the local-mode backend is currently unauthenticated.
+> **Security note:** Do not expose the loopback WebUI port directly to the network or a public tunnel without adding your own authentication — the desktop `--webui` backend is unauthenticated. The standalone `aionui-web start --remote` CLI uses the authenticated backend but should still be put behind HTTPS when exposed beyond a trusted LAN.
 
 ---
 
@@ -251,15 +251,15 @@ For Gemini API calls, configure the proxy inside AionUi WebUI:
 
 ## Troubleshooting
 
-| Issue                                     | Solution                                                                                                      |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `dpkg` dependency errors in containers    | `dpkg --force-all -i AionUi-linux-amd64.deb`                                                                  |
-| AionUi can only access `/tmp`             | Set `WORKDIR` in the startup script to your workspace path                                                    |
-| WebUI not accessible remotely             | Remote binding is disabled (BUG-145 P0); use an SSH tunnel or authenticated reverse proxy (see Remote Access) |
-| All requests fail when proxy is down      | Use PAC file (`--proxy-pac-url`) instead of `--proxy-server`                                                  |
-| `curl` fails after SSH tunnel disconnects | Add `PROMPT_COMMAND` auto-detect to `~/.bashrc` (see Step 3)                                                  |
-| Port 25808 already in use                 | `kill $(lsof -t -i:25808)` then restart                                                                       |
-| Xvfb errors                               | `apt-get install -y xvfb libxkbcommon-x11-0`                                                                  |
+| Issue                                     | Solution                                                                                                                                                                                        |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dpkg` dependency errors in containers    | `dpkg --force-all -i AionUi-linux-amd64.deb`                                                                                                                                                    |
+| AionUi can only access `/tmp`             | Set `WORKDIR` in the startup script to your workspace path                                                                                                                                      |
+| WebUI not accessible remotely             | Desktop `--webui` is loopback-only (unauthenticated local backend); use an SSH tunnel or authenticated reverse proxy, or run the standalone `aionui-web start --remote` CLI (see Remote Access) |
+| All requests fail when proxy is down      | Use PAC file (`--proxy-pac-url`) instead of `--proxy-server`                                                                                                                                    |
+| `curl` fails after SSH tunnel disconnects | Add `PROMPT_COMMAND` auto-detect to `~/.bashrc` (see Step 3)                                                                                                                                    |
+| Port 25808 already in use                 | `kill $(lsof -t -i:25808)` then restart                                                                                                                                                         |
+| Xvfb errors                               | `apt-get install -y xvfb libxkbcommon-x11-0`                                                                                                                                                    |
 
 ---
 
@@ -409,14 +409,14 @@ esac
 
 AionUi WebUI 默认仅监听本机回环地址 `127.0.0.1:25808`。
 
-> **重要（BUG-145 P0）**：远程 WebUI 绑定当前禁用。`--remote`（以及等效的 `AIONUI_ALLOW_REMOTE`、`AIONUI_REMOTE`、`AIONUI_HOST=0.0.0.0` 和 `webui.config.json` 中的 `"allowRemote": true`）会在启动时被拒绝并以退出码 1 结束，因为本地后端没有鉴权。待认证后端（P1）完成后恢复远程绑定。当前请保持 WebUI 仅监听回环，并通过以下方式从其他机器访问：
+> **桌面 `--webui` 仍仅监听回环**：下文的 Electron 启动方式（`/usr/bin/AionUi --webui`）复用桌面后端，而桌面后端以无鉴权的 local 模式运行，因此远程绑定（`--remote`、`AIONUI_ALLOW_REMOTE`、`AIONUI_REMOTE`、`AIONUI_HOST=0.0.0.0`、`webui.config.json` 的 `"allowRemote": true`）会在启动时被鉴权能力探测拒绝（退出码 1）。本部署请保持仅监听回环，并通过以下方式从其他机器访问。若要在本机直接开启远程绑定，请改用独立 WebUI CLI（`aionui-web start --remote`，以带每次启动 bootstrap secret 的认证后端运行），并在外层加 HTTPS。也可以通过以下方式从其他机器访问：
 
 | 方式                    | 适用场景      | 命令/做法                                                                                         |
 | ----------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
 | SSH 隧道（推荐）        | 仅个人使用    | `ssh -L 25808:127.0.0.1:25808 user@server`，随后访问 `http://localhost:25808`                     |
 | 带鉴权与 TLS 的反向代理 | 多人/长期访问 | 在同机部署 nginx/Caddy 等反向代理，启用 HTTPS 与你自己的访问控制，转发到 `http://127.0.0.1:25808` |
 
-> **安全提示**：请勿在未增加自有鉴权的情况下把回环 WebUI 端口直接暴露到网络或公网隧道——当前 local 模式后端未鉴权。
+> **安全提示**：请勿在未增加自有鉴权的情况下把回环 WebUI 端口直接暴露到网络或公网隧道——桌面 `--webui` 后端未鉴权；独立 `aionui-web start --remote` 虽使用认证后端，暴露到可信局域网之外时仍应加 HTTPS。
 
 ## 代理自动回退
 
@@ -484,11 +484,11 @@ PROMPT_COMMAND="_auto_proxy;${PROMPT_COMMAND}"
 
 ## 常见问题
 
-| 问题                   | 解决方案                                                                          |
-| ---------------------- | --------------------------------------------------------------------------------- |
-| 容器内 dpkg 依赖报错   | `dpkg --force-all -i` 强制安装                                                    |
-| AionUi 只能访问 /tmp   | 修改启动脚本中的 `WORKDIR`                                                        |
-| 远程无法访问 WebUI     | 远程绑定当前禁用（BUG-145 P0）；请使用 SSH 隧道或带鉴权的反向代理（见“远程访问”） |
-| 代理断开后所有请求失败 | 用 PAC 文件替代 `--proxy-server`                                                  |
-| SSH 断开后 curl 失败   | bashrc 添加 `PROMPT_COMMAND` 自动检测                                             |
-| 端口 25808 被占用      | `kill $(lsof -t -i:25808)` 后重启                                                 |
+| 问题                   | 解决方案                                                                                                                                     |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 容器内 dpkg 依赖报错   | `dpkg --force-all -i` 强制安装                                                                                                               |
+| AionUi 只能访问 /tmp   | 修改启动脚本中的 `WORKDIR`                                                                                                                   |
+| 远程无法访问 WebUI     | 桌面 `--webui` 仅监听回环（local 后端无鉴权）；请使用 SSH 隧道或带鉴权的反向代理，或改用独立 `aionui-web start --remote` CLI（见“远程访问”） |
+| 代理断开后所有请求失败 | 用 PAC 文件替代 `--proxy-server`                                                                                                             |
+| SSH 断开后 curl 失败   | bashrc 添加 `PROMPT_COMMAND` 自动检测                                                                                                        |
+| 端口 25808 被占用      | `kill $(lsof -t -i:25808)` 后重启                                                                                                            |

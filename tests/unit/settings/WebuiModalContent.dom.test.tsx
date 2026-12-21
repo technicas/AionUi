@@ -318,4 +318,43 @@ describe('WebuiModalContent remote guard', () => {
     });
     consoleError.mockRestore();
   });
+
+  it('shows the top steps as pending when WebUI is stopped and marks remote access unavailable', async () => {
+    mocks.getStatus.mockResolvedValue({
+      running: false,
+      port: 25808,
+      allowRemote: false,
+      localUrl: 'http://localhost:25808',
+      adminUsername: 'admin',
+    });
+
+    render(<WebuiModalContent />);
+
+    const enableStep = await screen.findByTestId('webui-step-enable');
+    const accessStep = screen.getByTestId('webui-step-accessUrl');
+    const remoteStep = screen.getByTestId('webui-step-allowRemote');
+    expect(enableStep).toHaveAttribute('data-step-state', 'pending');
+    expect(accessStep).toHaveAttribute('data-step-state', 'pending');
+    expect(enableStep.querySelector('svg')).toBeNull();
+    expect(accessStep.querySelector('svg')).toBeNull();
+    expect(remoteStep).toHaveAttribute('data-step-state', 'unavailable');
+    expect(remoteStep).toHaveAttribute('title', 'settings.webui.allowRemoteUnavailable');
+    expect(remoteStep.querySelector('svg')).toBeNull();
+  });
+
+  it('marks enable and access-url steps done when WebUI is running, keeping remote unavailable', async () => {
+    mocks.getStatus.mockResolvedValue(baseStatus);
+
+    render(<WebuiModalContent />);
+
+    const enableStep = await screen.findByTestId('webui-step-enable');
+    await waitFor(() => expect(enableStep).toHaveAttribute('data-step-state', 'done'));
+    const accessStep = screen.getByTestId('webui-step-accessUrl');
+    const remoteStep = screen.getByTestId('webui-step-allowRemote');
+    expect(accessStep).toHaveAttribute('data-step-state', 'done');
+    expect(enableStep.querySelector('svg')).not.toBeNull();
+    expect(accessStep.querySelector('svg')).not.toBeNull();
+    expect(remoteStep).toHaveAttribute('data-step-state', 'unavailable');
+    expect(remoteStep.querySelector('svg')).toBeNull();
+  });
 });

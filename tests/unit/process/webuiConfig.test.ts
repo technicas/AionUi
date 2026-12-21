@@ -38,12 +38,15 @@ import {
   detectBackendAuthMode,
   restoreDesktopWebUIFromPreferences,
   startDesktopWebUI,
+  stopDesktopWebUI,
 } from '@process/utils/webuiConfig';
 
 const REMOTE_REJECTED = 'Remote WebUI requires an authenticated backend; Local mode can only be served on loopback';
 
 describe('desktop WebUI remote guard', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // Reset module-level currentHandle so each test starts from a stopped state.
+    await stopDesktopWebUI();
     mocks.startWebHost.mockReset();
     mocks.httpRequest.mockReset();
     mocks.handleStop.mockReset().mockResolvedValue(undefined);
@@ -115,6 +118,7 @@ describe('desktop WebUI remote guard', () => {
     await restoreDesktopWebUIFromPreferences();
 
     expect(mocks.startWebHost).toHaveBeenCalledWith(expect.objectContaining({ allowRemote: false, port: 25808 }));
+    expect(mocks.handleStop).not.toHaveBeenCalled();
   });
 });
 

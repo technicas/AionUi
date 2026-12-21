@@ -2,10 +2,20 @@ import { startWebHost, startStaticServer } from '@aionui/web-host';
 import type { WebHostHandle, StaticServerHandle } from '@aionui/web-host';
 import { setTimeout as delay } from 'node:timers/promises';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openBrowserUrl, shouldAutoOpenBrowser } from './browser.js';
+import {
+  DEFAULT_WEBUI_PORT,
+  parseCliArgs,
+  resolveAllowRemote,
+  resolveBackendBinary,
+  resolveDataDir,
+  resolveLogDir,
+  resolvePort,
+  resolveStaticDir,
+  type CliResolveContext,
+} from './cliArgs.js';
 import {
   buildOfflineBackendOptions,
   buildOwnBackendOptions,
@@ -56,76 +66,17 @@ const isPackaged = (() => {
   return exeName === 'aionui-web' || exeName === 'aionui-web.exe';
 })();
 
-const BACKEND_BINARY = process.platform === 'win32' ? 'aioncore.exe' : 'aioncore';
-const DEFAULT_PORT = 25808;
+const DEFAULT_PORT = DEFAULT_WEBUI_PORT;
 const RESET_COMMAND = isPackaged ? 'aionui-web resetpass' : 'bun run resetpass';
 
+const cliCtx: CliResolveContext = {
+  cliRoot,
+  env: process.env,
+  platform: process.platform,
+  arch: process.arch,
+};
+
 let currentHandle: WebHostHandle | StaticServerHandle | null = null;
-
-function parseArgs(argv: string[]): { command: string; flags: Map<string, string | true> } {
-  const [command = 'start', ...rest] = argv;
-  const flags = new Map<string, string | true>();
-  for (let i = 0; i < rest.length; i++) {
-    const token = rest[i];
-    if (!token.startsWith('--')) continue;
-    const name = token.slice(2);
-    const next = rest[i + 1];
-    if (next && !next.startsWith('--')) {
-      flags.set(name, next);
-      i++;
-    } else {
-      flags.set(name, true);
-    }
-  }
-  return { command, flags };
-}
-
-function resolveBackendBinary(flags: Map<string, string | true>): string {
-  const override = flags.get('backend-bin');
-  if (typeof override === 'string') return path.resolve(override);
-  const envOverride = process.env.AIONUI_BACKEND_BIN;
-  if (envOverride) return path.resolve(envOverride);
-  const platArch = `${process.platform}-${process.arch}`;
-  const bundled = path.join(cliRoot, 'bundled-aioncore', platArch, BACKEND_BINARY);
-  return bundled;
-}
-
-function resolveStaticDir(flags: Map<string, string | true>): string {
-  const override = flags.get('static-dir');
-  if (typeof override === 'string') return path.resolve(override);
-  return path.join(cliRoot, 'static');
-}
-
-function resolveDataDir(flags: Map<string, string | true>): string {
-  const override = flags.get('data-dir');
-  if (typeof override === 'string') return path.resolve(override);
-  const envOverride = process.env.AIONUI_DATA_DIR;
-  if (envOverride) return path.resolve(envOverride);
-  return path.join(os.homedir(), '.aionui-web');
-}
-
-function resolveLogDir(flags: Map<string, string | true>, dataDir: string): string {
-  const override = flags.get('log-dir');
-  if (typeof override === 'string') return path.resolve(override);
-  const envOverride = process.env.AIONUI_LOG_DIR;
-  if (envOverride) return path.resolve(envOverride);
-  return path.join(dataDir, 'logs');
-}
-
-function resolvePort(flags: Map<string, string | true>): number {
-  const cli = flags.get('port');
-  if (typeof cli === 'string' && /^\d+$/.test(cli)) return Number(cli);
-  const env = process.env.AIONUI_PORT ?? process.env.PORT;
-  if (env && /^\d+$/.test(env)) return Number(env);
-  return DEFAULT_PORT;
-}
-
-function resolveAllowRemote(flags: Map<string, string | true>): boolean {
-  if (flags.has('remote')) return true;
-  const env = process.env.AIONUI_ALLOW_REMOTE ?? process.env.AIONUI_REMOTE;
-  if (!env) return false;
-  return ['1', 'true', 'yes', 'on'].includes(env.trim().toLowerCase());
-}
 
 function readPackageVersion(): string {
   try {
@@ -138,14 +89,14 @@ function readPackageVersion(): string {
 }
 
 async function runStart(flags: Map<string, string | true>): Promise<void> {
-  const backendBin = resolveBackendBinary(flags);
-  const staticDir = resolveStaticDir(flags);
-  const dataDir = resolveDataDir(flags);
+  const backendBin = resolveBackendBinary(flags, cliCtx);
+  const staticDir = resolveStaticDir(flags, cliCtx);
+  const dataDir = resolveDataDir(flags, cliCtx);
   fs.mkdirSync(dataDir, { recursive: true });
-  const logDir = resolveLogDir(flags, dataDir);
+  const logDir = resolveLogDir(flags, dataDir, cliCtx);
   fs.mkdirSync(logDir, { recursive: true });
-  const port = resolvePort(flags);
-  const allowRemote = resolveAllowRemote(flags);
+  const port = resolvePort(flags, process.env);
+  const allowRemote = resolveAllowRemote(flags, process.env);
   const version = readPackageVersion();
   const autoOpenBrowser = shouldAutoOpenBrowser({
     allowRemote,
@@ -288,17 +239,17 @@ async function runStart(flags: Map<string, string | true>): Promise<void> {
  * both Phase 1 and older AionCore builds.
  */
 async function runResetPassword(flags: Map<string, string | true>): Promise<void> {
-  const backendBin = resolveBackendBinary(flags);
+  const backendBin = resolveBackendBinary(flags, cliCtx);
   if (!fs.existsSync(backendBin)) {
     console.error(`[aionui-web] backend binary not found: ${backendBin}`);
     console.error('  hint: pass --backend-bin <path> or set AIONUI_BACKEND_BIN');
     process.exit(1);
   }
-  const dataDir = resolveDataDir(flags);
+  const dataDir = resolveDataDir(flags, cliCtx);
   fs.mkdirSync(dataDir, { recursive: true });
-  const logDir = resolveLogDir(flags, dataDir);
+  const logDir = resolveLogDir(flags, dataDir, cliCtx);
   fs.mkdirSync(logDir, { recursive: true });
-  const staticDir = resolveStaticDir(flags);
+  const staticDir = resolveStaticDir(flags, cliCtx);
   const version = readPackageVersion();
 
   console.log(`[aionui-web] resetting admin password in ${dataDir}`);
@@ -377,7 +328,7 @@ async function runResetPassword(flags: Map<string, string | true>): Promise<void
 }
 
 async function main(): Promise<void> {
-  const { command, flags } = parseArgs(process.argv.slice(2));
+  const { command, flags } = parseCliArgs(process.argv.slice(2));
 
   if (command === '--version' || command === 'version' || command === '-v') {
     console.log(readPackageVersion());

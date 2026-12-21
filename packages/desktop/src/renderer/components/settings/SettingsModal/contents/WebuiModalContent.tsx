@@ -107,8 +107,8 @@ const WebuiModalContent: React.FC = () => {
   const loadStatus = useCallback(async () => {
     setLoading(true);
     try {
-      // Remote binding is disabled until the backend enforces authentication
-      // (BUG-145 P0).
+      // Desktop WebUI reuses the local (unauthenticated) backend, so remote
+      // binding stays unavailable; the top step list marks it unavailable.
 
       // getStatus goes via IPC to the Electron main process which tracks the
       // WebUI lifecycle; backend does not know it's being wrapped.
@@ -513,16 +513,45 @@ const WebuiModalContent: React.FC = () => {
           <p className='m-0 text-13px text-t-secondary leading-relaxed'>{t('settings.webui.description')}</p>
           <div className='flex flex-wrap gap-x-12px gap-y-6px'>
             {[
-              t('settings.webui.enable', { defaultValue: 'Enable WebUI' }),
-              t('settings.webui.accessUrl', { defaultValue: 'Access URL' }),
-              t('settings.webui.allowRemote', { defaultValue: 'Allow Remote Access' }),
-            ].map((stepLabel, idx) => (
-              <div key={stepLabel} className='inline-flex items-center gap-6px'>
-                <span className='inline-flex items-center justify-center w-16px h-16px rd-50% text-10px font-600 bg-[rgba(var(--primary-6),0.12)] text-[rgb(var(--primary-6))]'>
+              {
+                key: 'enable',
+                label: t('settings.webui.enable', { defaultValue: 'Enable WebUI' }),
+                done: webuiEnabled,
+                unavailable: false,
+              },
+              {
+                key: 'accessUrl',
+                label: t('settings.webui.accessUrl', { defaultValue: 'Access URL' }),
+                done: webuiEnabled,
+                unavailable: false,
+              },
+              {
+                key: 'allowRemote',
+                label: t('settings.webui.allowRemote', { defaultValue: 'Allow Remote Access' }),
+                done: false,
+                unavailable: true,
+              },
+            ].map((step, idx) => (
+              <div
+                key={step.key}
+                data-testid={`webui-step-${step.key}`}
+                data-step-state={step.unavailable ? 'unavailable' : step.done ? 'done' : 'pending'}
+                title={step.unavailable ? t('settings.webui.allowRemoteUnavailable') : undefined}
+                className='inline-flex items-center gap-6px'
+              >
+                <span
+                  className={`inline-flex items-center justify-center w-16px h-16px rd-50% text-10px font-600 ${
+                    step.unavailable
+                      ? 'bg-fill-2 text-t-tertiary'
+                      : 'bg-[rgba(var(--primary-6),0.12)] text-[rgb(var(--primary-6))]'
+                  }`}
+                >
                   {idx + 1}
                 </span>
-                <CheckOne theme='outline' size='12' className='text-[rgb(var(--primary-6))]' />
-                <span className='text-12px text-t-secondary'>{stepLabel}</span>
+                {step.done ? <CheckOne theme='outline' size='12' className='text-[rgb(var(--primary-6))]' /> : null}
+                <span className={step.unavailable ? 'text-12px text-t-tertiary' : 'text-12px text-t-secondary'}>
+                  {step.label}
+                </span>
               </div>
             ))}
           </div>

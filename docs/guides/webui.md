@@ -19,7 +19,7 @@ AionUi supports WebUI mode, allowing you to access the application through a web
 WebUI mode starts AionUi with an embedded web server, allowing you to:
 
 - Access the application through any modern web browser
-- Use AionUi from another machine via an SSH tunnel or an authenticated reverse proxy (direct `--remote` binding is temporarily disabled — see [Remote Access](#remote-access))
+- Use AionUi from another machine via an SSH tunnel or an authenticated reverse proxy, or run the standalone WebUI CLI (`aionui-web start --remote` or `bun run webui --remote`) which starts an authenticated backend (see [Remote Access](#remote-access))
 - Run the application headless on servers
 
 Default access URL: `http://localhost:3000` (port may vary, check the application output)
@@ -195,8 +195,10 @@ After=network.target
 [Service]
 Type=simple
 User=YOUR_USERNAME
-# Remote binding (--remote) is temporarily disabled (BUG-145 P0).
-# Keep the WebUI on loopback and use an SSH tunnel or authenticated reverse proxy for remote access.
+# The desktop `--webui` mode reuses the local (unauthenticated) backend, so it
+# only listens on loopback and rejects `--remote`. Keep it on loopback and use
+# an SSH tunnel or authenticated reverse proxy for remote access, or use the
+# standalone `aionui-web start --remote` CLI (authenticated backend).
 ExecStart=/opt/AionUi/aionui --webui
 Restart=on-failure
 RestartSec=10
@@ -333,9 +335,9 @@ These errors are related to D-Bus and X server, which are not needed for WebUI m
 
 ### Remote Access
 
-> **Remote binding is currently disabled (BUG-145 P0).** Starting with `--remote` — or setting `AIONUI_ALLOW_REMOTE=true`, `AIONUI_REMOTE`, `AIONUI_HOST=0.0.0.0`, or `"allowRemote": true` in `webui.config.json` — is refused at startup with exit code 1 until the authenticated backend (P1) is available.
+> **Desktop `--webui` stays loopback-only.** The Electron launcher (`AionUi --webui`) reuses the desktop backend, which runs in local mode without authentication, so remote binding (`--remote`, `AIONUI_ALLOW_REMOTE=true`, `AIONUI_REMOTE`, `AIONUI_HOST=0.0.0.0`, or `"allowRemote": true` in `webui.config.json`) is refused at startup (exit code 1) by the auth capability probe.
 
-Keep WebUI on loopback and reach `http://127.0.0.1:25808` from another machine through an SSH tunnel or an authenticated reverse proxy (see [Remote Access](#remote-access)).
+Keep desktop WebUI on loopback and reach `http://127.0.0.1:25808` from another machine through an SSH tunnel or an authenticated reverse proxy. For direct remote binding, use the standalone WebUI CLI (`aionui-web start --remote` or `bun run webui --remote`), which starts the backend in authenticated mode with a per-launch bootstrap secret — see [Remote Access](#remote-access).
 
 ### Troubleshooting
 
@@ -418,9 +420,10 @@ If you encounter issues or have suggestions for improving Android support:
 
 ## Remote Access
 
-> **Important (BUG-145 P0):** Remote WebUI binding is currently disabled. `--remote` — and every equivalent switch (`AIONUI_ALLOW_REMOTE=true`, `AIONUI_REMOTE`, `AIONUI_HOST=0.0.0.0`, or `"allowRemote": true` in `webui.config.json`) — is refused at startup with exit code 1 because the local backend has no authentication. Remote binding will be re-enabled once the authenticated backend (P1) is available.
+AionUi WebUI listens on loopback by default: `http://127.0.0.1:25808` (or the port printed at startup). There are two launchers with different remote behavior:
 
-AionUi WebUI listens on loopback only: `http://127.0.0.1:25808` (or the port printed at startup).
+- **Desktop `AionUi --webui`** reuses the desktop backend, which runs in local mode without authentication. It refuses remote binding at startup (exit code 1) via the auth capability probe, and the "Allow Remote Access" switch in Settings stays disabled. Use Option A or B below.
+- **Standalone WebUI CLI** (`aionui-web start` / `bun run webui`, built from this repo or the `aionui-web` tarball) starts the backend in authenticated mode with a per-launch bootstrap secret and supports direct remote binding: pass `--remote`, or set `AIONUI_ALLOW_REMOTE=true`, `AIONUI_REMOTE=1`, or `AIONUI_HOST=0.0.0.0`. It requires the AionCore bundled with this release (the Phase 1 auth capability header); an older AionCore is rejected at startup instead of exposing an unauthenticated listener. Put HTTPS in front of it for anything beyond a trusted LAN.
 
 ### Option A: SSH Tunnel (Recommended)
 
@@ -436,7 +439,17 @@ Then open `http://localhost:25808` locally.
 
 Run nginx/Caddy (or another reverse proxy) on the same machine, add your own HTTPS and access control, and forward to `http://127.0.0.1:25808`.
 
-> **Security note:** Do not expose the loopback WebUI port directly to the network or a public tunnel without adding your own authentication — the local-mode backend is currently unauthenticated.
+### Option C: Standalone CLI with Authenticated Backend
+
+```bash
+aionui-web start --remote
+# or from a development checkout:
+bun run webui --remote
+```
+
+The browser must sign in with the admin account (initial credentials are printed on first start; reset with `aionui-web resetpass` / `bun run resetpass`). See [Troubleshooting](#troubleshooting) if startup fails with a "Remote WebUI requires an authenticated backend" or "missing Phase 1 auth capabilities" error.
+
+> **Security note:** Desktop `--webui` uses a local-mode backend that is unauthenticated — do not expose its loopback port directly to the network or a public tunnel without your own authentication. The standalone CLI's authenticated backend still deserves HTTPS (reverse proxy) when exposed beyond a trusted LAN.
 
 ---
 
@@ -459,7 +472,7 @@ If port 3000 is already in use, the application will automatically try the next 
 
 ### Remote Access / Firewall
 
-Remote WebUI binding is currently disabled (BUG-145 P0). An SSH tunnel needs no inbound firewall rule. If you put an authenticated reverse proxy in front, open only the proxy's HTTPS port (for example 443) and keep the WebUI port bound to loopback.
+Desktop `AionUi --webui` only listens on loopback, so an SSH tunnel needs no inbound firewall rule. If you put an authenticated reverse proxy in front, open only the proxy's HTTPS port (for example 443) and keep the WebUI port bound to loopback. If you run the standalone `aionui-web start --remote` CLI instead (binds `0.0.0.0`), open the WebUI port only on trusted networks and front it with HTTPS.
 
 ### Application Not Found
 
@@ -509,13 +522,14 @@ You can customize WebUI behavior with environment variables:
 # Override the listening port
 export AIONUI_PORT=8080
 
-# Remote access is temporarily disabled (BUG-145 P0). These variables are still
-# recognized for compatibility, but remote binding is refused at startup (exit 1)
-# until the authenticated backend (P1) lands:
+# Remote binding: desktop `AionUi --webui` refuses it at startup because it
+# reuses the local (unauthenticated) backend. Use an SSH tunnel / reverse proxy,
+# or the standalone CLI (`aionui-web start --remote` / `bun run webui --remote`),
+# which starts the authenticated backend:
 # export AIONUI_ALLOW_REMOTE=true
 # export AIONUI_HOST=0.0.0.0
 
-# Then start the application (loopback only)
+# Then start the desktop WebUI (loopback only)
 aionui --webui
 
 # You can also pass the port directly via CLI
@@ -543,7 +557,7 @@ Example file:
 }
 ```
 
-`allowRemote` must remain `false`: setting it to `true` makes startup fail closed (exit code 1) under BUG-145 P0 until remote binding returns with the authenticated backend (P1).
+For desktop `AionUi --webui`, `allowRemote` must remain `false`: setting it to `true` makes startup fail closed (exit code 1) because the desktop backend runs without authentication. Standalone `aionui-web start --remote` / `bun run webui --remote` uses the authenticated backend and does not read this desktop config file.
 
 Settings from CLI flags take priority, followed by environment variables, then the user config file.
 
@@ -551,10 +565,10 @@ Settings from CLI flags take priority, followed by environment variables, then t
 
 ## Command Line Options Summary
 
-| Option     | Description                                                                                                                                                           |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--webui`  | Start in WebUI mode (loopback only)                                                                                                                                   |
-| `--remote` | Temporarily disabled (BUG-145 P0): remote binding is refused at startup until the authenticated backend (P1) is available; use an SSH tunnel or reverse proxy instead |
+| Option     | Description                                                                                                                                                                                                                                        |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--webui`  | Start in WebUI mode (desktop mode is loopback only)                                                                                                                                                                                                |
+| `--remote` | Desktop `--webui` refuses remote binding (exit 1, local backend is unauthenticated). For direct remote binding use the standalone `aionui-web start --remote` / `bun run webui --remote` (authenticated backend), or an SSH tunnel / reverse proxy |
 
 ---
 
