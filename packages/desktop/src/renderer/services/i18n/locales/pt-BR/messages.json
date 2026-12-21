@@ -98,6 +98,15 @@
   "askSubmitting": "Enviando…",
   "askSubmitError": "Falha ao enviar. Tente novamente.",
   "askRetry": "Tentar novamente",
+  "planApprovalTitle": "Aprovação do plano",
+  "planApprove": "Aprovar",
+  "planReject": "Rejeitar",
+  "planRejectConfirm": "Confirmar rejeição",
+  "planFeedbackPlaceholder": "Adicionar feedback de revisão (opcional)",
+  "planApproved": "Aprovado",
+  "planRejected": "Rejeitado",
+  "planExpand": "Mostrar plano completo",
+  "planCollapse": "Recolher plano",
   "requestDetails": "Detalhes da solicitação:",
   "delivery": {
     "pending": "Não lido"

@@ -85,7 +85,7 @@ const messageMatchesBlockKind = (block: TurnActivityBlock, message: TurnActivity
     case 'tool_group':
       return type === 'tool_call' || type === 'tool_group' || type === 'acp_tool_call';
     case 'permission':
-      return type === 'permission' || type === 'acp_permission' || type === 'ask';
+      return type === 'permission' || type === 'acp_permission' || type === 'ask' || type === 'plan_approval';
     default:
       return true;
   }
@@ -258,6 +258,17 @@ const describeMessage = (
       lines.push(status === 'completed' ? `✓ ${entryText}` : `○ ${entryText}`);
     }
     return appendProgress(lines.length > 0 ? lines.join('\n') : (block.description ?? block.title_text), block, t);
+  }
+
+  if (type === 'plan_approval') {
+    // Plan approval detail falls back to the block summary or the plan's first
+    // non-empty line instead of dumping the full plan into the activity row.
+    const planText = isRecord(content) ? asString(content.plan) : undefined;
+    const firstLine = planText
+      ?.split('\n')
+      .find((line) => line.trim().length > 0)
+      ?.trim();
+    return appendProgress(block.description ?? block.title_text ?? firstLine, block, t);
   }
 
   if (type === 'permission' || type === 'acp_permission' || type === 'ask') {

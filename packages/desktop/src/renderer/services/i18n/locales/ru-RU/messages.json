@@ -102,6 +102,15 @@
   "askSubmitting": "Отправка…",
   "askSubmitError": "Не удалось отправить. Попробуйте ещё раз.",
   "askRetry": "Повторить",
+  "planApprovalTitle": "Подтверждение плана",
+  "planApprove": "Утвердить",
+  "planReject": "Отклонить",
+  "planRejectConfirm": "Подтвердить отклонение",
+  "planFeedbackPlaceholder": "Добавьте замечания (необязательно)",
+  "planApproved": "Утверждено",
+  "planRejected": "Отклонено",
+  "planExpand": "Показать весь план",
+  "planCollapse": "Свернуть план",
   "requestDetails": "Детали запроса:",
   "delivery": {
     "pending": "Непрочитано"

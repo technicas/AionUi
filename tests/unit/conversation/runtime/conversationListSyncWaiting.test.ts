@@ -14,9 +14,12 @@ import {
 } from '@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync';
 
 describe('isWaitingConfirmationStreamMessage', () => {
-  it.each(['permission', 'acp_permission', 'ask'])('treats %s as a waiting-confirmation frame', (type) => {
-    expect(isWaitingConfirmationStreamMessage(type)).toBe(true);
-  });
+  it.each(['permission', 'acp_permission', 'ask', 'plan_approval'])(
+    'treats %s as a waiting-confirmation frame',
+    (type) => {
+      expect(isWaitingConfirmationStreamMessage(type)).toBe(true);
+    }
+  );
 
   it.each(['content', 'tool_call', 'finish', 'thinking', 'plan'])('does not treat %s as waiting', (type) => {
     expect(isWaitingConfirmationStreamMessage(type)).toBe(false);
@@ -26,6 +29,13 @@ describe('isWaitingConfirmationStreamMessage', () => {
 describe('extractConfirmationId', () => {
   it('reads request_id from an ask frame', () => {
     expect(extractConfirmationId({ type: 'ask', data: { request_id: 'req-1', questions: [] } })).toBe('req-1');
+  });
+
+  it('reads request_id from a plan_approval frame', () => {
+    expect(extractConfirmationId({ type: 'plan_approval', data: { request_id: 'plan-1', plan: '# Plan' } })).toBe(
+      'plan-1'
+    );
+    expect(extractConfirmationId({ type: 'plan_approval', data: {} })).toBeUndefined();
   });
 
   it('prefers call_id on a permission frame', () => {

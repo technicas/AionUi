@@ -26,6 +26,7 @@ import { Image } from '@arco-design/web-react';
 import { Down, Info } from '@icon-park/react';
 import MessageAcpPermission from '@renderer/pages/conversation/Messages/acp/MessageAcpPermission';
 import MessageQuestion from './MessageQuestion';
+import MessagePlanApproval from './MessagePlanApproval';
 import MessagePermission from './components/MessagePermission';
 import MessageAcpTerminalOutput from '@renderer/pages/conversation/Messages/acp/MessageAcpTerminalOutput';
 import MessageAcpToolCall from '@renderer/pages/conversation/Messages/acp/MessageAcpToolCall';
@@ -339,6 +340,8 @@ const MessageItem: React.FC<{
           return <MessageAcpPermission message={message}></MessageAcpPermission>;
         case 'ask':
           return <MessageQuestion message={message}></MessageQuestion>;
+        case 'plan_approval':
+          return <MessagePlanApproval message={message}></MessagePlanApproval>;
         case 'acp_tool_call':
           return <MessageAcpToolCall message={message}></MessageAcpToolCall>;
         case 'acp_terminal_output':

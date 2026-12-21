@@ -104,6 +104,15 @@
   "askSubmitting": "Надсилання…",
   "askSubmitError": "Не вдалося надіслати. Спробуйте ще раз.",
   "askRetry": "Повторити",
+  "planApprovalTitle": "Підтвердження плану",
+  "planApprove": "Затвердити",
+  "planReject": "Відхилити",
+  "planRejectConfirm": "Підтвердити відхилення",
+  "planFeedbackPlaceholder": "Додайте зауваження (необов’язково)",
+  "planApproved": "Затверджено",
+  "planRejected": "Відхилено",
+  "planExpand": "Показати весь план",
+  "planCollapse": "Згорнути план",
   "requestDetails": "Деталі запиту:",
   "delivery": {
     "pending": "Непрочитано"

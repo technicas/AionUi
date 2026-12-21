@@ -1,0 +1,96 @@
+/* Plan approval card (REQ-048: aionrs ExitPlanMode). Shares the permission
+ * panel's card chrome via PermissionRequestPanel.module.css; own.* adds the
+ * plan-specific pieces (title row, scrollable/collapsible Markdown body,
+ * feedback textarea). Uses logical properties and semantic tokens so RTL and
+ * light/dark/custom themes follow. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  margin-block-end: 8px;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.title {
+  color: var(--color-text-1);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.planPath {
+  min-width: 0;
+  color: var(--color-text-3);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.planBody {
+  max-width: 100%;
+  min-width: 0;
+  padding-block: 8px;
+  border-block: 1px solid var(--color-border-2);
+  overflow-wrap: anywhere;
+}
+
+/* Long plans start collapsed; the fade uses the card surface token so the
+ * mask follows light/dark/custom themes (same approach as CollapsibleContent). */
+.planCollapsed {
+  position: relative;
+  max-height: 320px;
+  overflow: hidden;
+}
+
+.planCollapsed::after {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 48px;
+  background: linear-gradient(to bottom, transparent, var(--bg-1));
+  content: '';
+  pointer-events: none;
+}
+
+.toggle {
+  align-self: flex-start;
+  margin-block-start: 4px;
+}
+
+.feedbackBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+
+.feedbackInput {
+  width: 100%;
+}
+
+.actions {
+  display: flex;
+  margin-block-start: 12px;
+  align-items: center;
+  gap: 8px;
+}
+
+.errorBox {
+  margin-block-start: 12px;
+  align-items: center;
+}
+
+.errorText {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rejectedFeedback {
+  color: var(--color-text-2);
+}

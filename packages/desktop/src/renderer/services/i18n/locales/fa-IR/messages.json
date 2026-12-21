@@ -98,6 +98,15 @@
   "askSubmitting": "در حال ارسال…",
   "askSubmitError": "ارسال ناموفق بود. لطفاً دوباره تلاش کنید.",
   "askRetry": "تلاش مجدد",
+  "planApprovalTitle": "تأیید طرح",
+  "planApprove": "تأیید",
+  "planReject": "رد",
+  "planRejectConfirm": "تأیید رد",
+  "planFeedbackPlaceholder": "افزودن بازخورد اصلاحی (اختیاری)",
+  "planApproved": "تأیید شد",
+  "planRejected": "رد شد",
+  "planExpand": "نمایش کل طرح",
+  "planCollapse": "جمع کردن طرح",
   "requestDetails": "جزئیات درخواست:",
   "delivery": {
     "pending": "خوانده‌نشده"

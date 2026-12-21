@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const listMock = vi.fn();
 const removeOnMock = vi.fn((_handler: (event: { conversation_id: string; id: string }) => void) => () => {});
 let streamHandler: ((message: IResponseMessage) => void) | undefined;
+let removeHandler: ((event: { conversation_id: string; id: string }) => void) | undefined;
 const responseStreamOnMock = vi.fn((handler: (message: IResponseMessage) => void) => {
   streamHandler = handler;
   return () => {
@@ -18,7 +19,12 @@ vi.mock('@/common', () => ({
     conversation: {
       confirmation: {
         list: { invoke: (...args: unknown[]) => listMock(...args) },
-        remove: { on: (handler: (event: { conversation_id: string; id: string }) => void) => removeOnMock(handler) },
+        remove: {
+          on: (handler: (event: { conversation_id: string; id: string }) => void) => {
+            removeHandler = handler;
+            return removeOnMock(handler);
+          },
+        },
       },
       responseStream: {
         on: (handler: (message: IResponseMessage) => void) => responseStreamOnMock(handler),
@@ -58,10 +64,11 @@ const permissionFrame = (conversation_id: string, type = 'acp_permission'): IRes
 });
 
 describe('isConfirmationStreamMessage', () => {
-  it('recognizes permission, acp_permission and ask frames only', () => {
+  it('recognizes permission, acp_permission, ask and plan_approval frames only', () => {
     expect(isConfirmationStreamMessage('permission')).toBe(true);
     expect(isConfirmationStreamMessage('acp_permission')).toBe(true);
     expect(isConfirmationStreamMessage('ask')).toBe(true);
+    expect(isConfirmationStreamMessage('plan_approval')).toBe(true);
     expect(isConfirmationStreamMessage('text')).toBe(false);
     expect(isConfirmationStreamMessage(undefined)).toBe(false);
   });
@@ -71,6 +78,7 @@ describe('usePendingConfirmationsRecovery live backfill', () => {
   beforeEach(() => {
     messages = [];
     streamHandler = undefined;
+    removeHandler = undefined;
     listMock.mockReset().mockResolvedValue([]);
     removeOnMock.mockClear();
     responseStreamOnMock.mockClear();
@@ -121,6 +129,41 @@ describe('usePendingConfirmationsRecovery live backfill', () => {
 
     await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
     expect(messages).toHaveLength(1);
+  });
+
+  it('refreshes confirmation.list and rebuilds the plan approval card on a plan_approval frame', async () => {
+    renderHook(() => usePendingConfirmationsRecovery('conv-1'));
+
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(1));
+    listMock.mockResolvedValue([
+      {
+        ...confirmation('plan-call-1'),
+        action: 'PlanApproval',
+        title: 'ExitPlanMode',
+        plan: { plan: '# Plan body', plan_path: '.aionrs/plans/s1.md' },
+      },
+    ]);
+
+    act(() => {
+      streamHandler?.({
+        type: 'plan_approval',
+        data: { session_id: 'conv-1', request_id: 'plan-call-1', plan: '# Plan body' },
+        msg_id: 'msg-plan-1',
+        conversation_id: 'conv-1',
+      } as IResponseMessage);
+    });
+
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(messages).toHaveLength(1));
+    const first = messages[0];
+    expect(first.type).toBe('plan_approval');
+    expect(first.type === 'plan_approval' ? first.content.request_id : undefined).toBe('plan-call-1');
+    expect(first.type === 'plan_approval' ? first.content.plan : undefined).toBe('# Plan body');
+
+    act(() => {
+      removeHandler?.({ conversation_id: 'conv-1', id: 'plan-call-1' });
+    });
+    expect(messages).toHaveLength(0);
   });
 
   it('does not append anything for a frame when the backend reports no pending confirmation', async () => {

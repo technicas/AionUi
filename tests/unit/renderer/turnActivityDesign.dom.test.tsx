@@ -800,3 +800,32 @@ describe('REQ-044 aionrs background task block rendering', () => {
     expect(detail.textContent).toContain('5s');
   });
 });
+
+describe('REQ-048 plan approval permission block detail', () => {
+  it('matches a plan_approval message and falls back to the plan first line', () => {
+    const block = makeBlock({
+      id: 'perm:plan-req-1',
+      seq: 1,
+      kind: 'permission',
+      status: 'blocked',
+      detail_ref: { message_id: 'plan-msg-1', call_id: 'plan-req-1', source: 'plan_approval' },
+    });
+    const messages: TurnActivityMessageLike[] = [
+      {
+        id: 'live-row-1',
+        msg_id: 'plan-msg-1',
+        type: 'plan_approval',
+        content: {
+          session_id: 'conv-1',
+          request_id: 'plan-req-1',
+          plan: '# Refactor plan\n\n- step 1\n- step 2',
+        },
+      },
+    ];
+    render(<TurnActivityRowDetail id='d-plan-approval' block={block} messages={messages} />);
+    const detail = screen.getByTestId('turn-activity-row-detail');
+    expect(detail.getAttribute('data-kind')).toBe('permission');
+    expect(detail.textContent).toContain('# Refactor plan');
+    expect(detail.textContent).not.toContain('- step 2');
+  });
+});

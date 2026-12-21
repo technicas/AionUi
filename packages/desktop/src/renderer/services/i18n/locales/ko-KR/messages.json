@@ -98,6 +98,15 @@
   "askSubmitting": "제출 중…",
   "askSubmitError": "제출하지 못했습니다. 다시 시도해 주세요.",
   "askRetry": "다시 시도",
+  "planApprovalTitle": "계획 승인",
+  "planApprove": "승인",
+  "planReject": "거부",
+  "planRejectConfirm": "거부 확인",
+  "planFeedbackPlaceholder": "수정 의견 입력(선택)",
+  "planApproved": "승인됨",
+  "planRejected": "거부됨",
+  "planExpand": "전체 계획 보기",
+  "planCollapse": "계획 접기",
   "requestDetails": "요청 내용:",
   "delivery": {
     "pending": "읽지 않음"

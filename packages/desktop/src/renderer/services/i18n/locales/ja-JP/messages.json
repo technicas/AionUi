@@ -98,6 +98,15 @@
   "askSubmitting": "送信中…",
   "askSubmitError": "送信に失敗しました。もう一度お試しください。",
   "askRetry": "再試行",
+  "planApprovalTitle": "プラン承認",
+  "planApprove": "承認",
+  "planReject": "拒否",
+  "planRejectConfirm": "拒否を確定",
+  "planFeedbackPlaceholder": "修正のフィードバックを入力（任意）",
+  "planApproved": "承認済み",
+  "planRejected": "拒否済み",
+  "planExpand": "プラン全体を表示",
+  "planCollapse": "プランを折りたたむ",
   "requestDetails": "リクエスト内容:",
   "delivery": {
     "pending": "未読"

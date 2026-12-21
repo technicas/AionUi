@@ -97,10 +97,11 @@ export type StreamMessage = {
 };
 
 // Stream `type` values that represent the agent blocking on the user: a tool
-// permission request (`acp_permission` from ACP; `permission` too from aionrs)
-// or a structured question (`ask`, AskUserQuestion). All surface the same
-// "needs your input" notification.
-const CONFIRMATION_TYPES = new Set(['acp_permission', 'permission', 'ask']);
+// permission request (`acp_permission` from ACP; `permission` too from aionrs),
+// a structured question (`ask`, AskUserQuestion) or a plan approval request
+// (`plan_approval`, REQ-048 ExitPlanMode). All surface the same "needs your
+// input" notification.
+const CONFIRMATION_TYPES = new Set(['acp_permission', 'permission', 'ask', 'plan_approval']);
 
 export const createBrowserNotificationController = (deps: BrowserNotificationDeps) => {
   // Track the last turn we actually notified for, so repeated finish events

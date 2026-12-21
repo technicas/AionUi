@@ -98,6 +98,15 @@
   "askSubmitting": "提交中…",
   "askSubmitError": "提交失敗，請重試",
   "askRetry": "重試",
+  "planApprovalTitle": "計畫審批",
+  "planApprove": "批准",
+  "planReject": "拒絕",
+  "planRejectConfirm": "確認拒絕",
+  "planFeedbackPlaceholder": "輸入修改意見（選填）",
+  "planApproved": "已批准",
+  "planRejected": "已拒絕",
+  "planExpand": "展開計畫全文",
+  "planCollapse": "收起計畫全文",
   "requestDetails": "請求內容：",
   "delivery": {
     "pending": "未讀"

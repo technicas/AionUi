@@ -426,6 +426,15 @@ export const conversation = {
     (p) => `/api/conversations/${p.conversation_id}/asks/${encodeURIComponent(p.request_id)}/answer`,
     (p) => (p.decline ? { decline: true } : { answers: p.answers ?? [] })
   ),
+  // REQ-048: Plan Mode approval decision (ExitPlanMode). Feedback is optional
+  // and only meaningful on reject; omit the key entirely when absent/empty.
+  answerPlanApproval: httpPost<void, IAnswerPlanApprovalParams>(
+    (p) => `/api/conversations/${p.conversation_id}/plan-approvals/${encodeURIComponent(p.request_id)}/decision`,
+    (p) => {
+      const feedback = typeof p.feedback === 'string' ? p.feedback.trim() : '';
+      return feedback ? { approved: p.approved, feedback } : { approved: p.approved };
+    }
+  ),
   listArtifacts: httpGet<IConversationArtifact[], { conversation_id: string }>(
     (p) => `/api/conversations/${p.conversation_id}/artifacts`
   ),
@@ -1914,6 +1923,13 @@ export interface IAnswerAskParams {
   request_id: string;
   answers?: Array<{ question: string; labels: string[] }>;
   decline?: boolean;
+}
+
+export interface IAnswerPlanApprovalParams {
+  conversation_id: string;
+  request_id: string;
+  approved: boolean;
+  feedback?: string;
 }
 
 export interface IConfirmMessageParams {

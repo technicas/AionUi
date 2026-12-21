@@ -98,6 +98,15 @@
   "askSubmitting": "Wird gesendet…",
   "askSubmitError": "Senden fehlgeschlagen. Bitte erneut versuchen.",
   "askRetry": "Erneut versuchen",
+  "planApprovalTitle": "Planfreigabe",
+  "planApprove": "Genehmigen",
+  "planReject": "Ablehnen",
+  "planRejectConfirm": "Ablehnung bestätigen",
+  "planFeedbackPlaceholder": "Änderungsfeedback hinzufügen (optional)",
+  "planApproved": "Genehmigt",
+  "planRejected": "Abgelehnt",
+  "planExpand": "Gesamten Plan anzeigen",
+  "planCollapse": "Plan einklappen",
   "requestDetails": "Anfragedetails:",
   "delivery": {
     "pending": "Ungelesen"

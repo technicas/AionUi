@@ -131,14 +131,14 @@ export const getSidebarStreamGuardDecision = ({
  * distinct "needs you" icon instead of the generic generating spinner.
  */
 export const isWaitingConfirmationStreamMessage = (type: string): boolean => {
-  return type === 'permission' || type === 'acp_permission' || type === 'ask';
+  return type === 'permission' || type === 'acp_permission' || type === 'ask' || type === 'plan_approval';
 };
 
 /**
  * Extract the confirmation id from a waiting-confirmation stream frame, aligned
  * with the `id` the backend later carries on the `confirmation.remove` event so
  * the waiting state clears against the right pending request:
- *  - `ask`            → `request_id`
+ *  - `ask` / `plan_approval` → `request_id`
  *  - `permission`     → `call_id` (falls back to `id`)
  *  - `acp_permission` → `tool_call.tool_call_id`
  * Returns `undefined` when the frame carries no usable id.
@@ -150,7 +150,7 @@ export const extractConfirmationId = (message: { type?: string; data?: unknown }
   }
   const record = data as Record<string, unknown>;
 
-  if (message.type === 'ask') {
+  if (message.type === 'ask' || message.type === 'plan_approval') {
     return typeof record.request_id === 'string' && record.request_id ? record.request_id : undefined;
   }
   if (message.type === 'permission') {

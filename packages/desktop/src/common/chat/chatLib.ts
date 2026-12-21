@@ -66,6 +66,7 @@ type TMessageType =
   | 'permission'
   | 'acp_permission'
   | 'ask'
+  | 'plan_approval'
   | 'acp_tool_call'
   | 'plan'
   | 'thinking'
@@ -341,6 +342,25 @@ export type IMessageAsk = IMessage<
 
 export type IMessagePermission = IMessage<'permission', IConfirmation>;
 
+/** Plan Mode approval payload carried by `Confirmation.plan` for recovery. */
+export interface IPlanApprovalPayload {
+  plan: string;
+  plan_path?: string;
+}
+
+/** Plan approval card (REQ-048: aionrs ExitPlanMode, wire tag `plan_approval`).
+ *  Answered via the dedicated plan-approvals decision route with
+ *  `{approved, feedback?}`; request_id == call_id == confirmation id. */
+export type IMessagePlanApproval = IMessage<
+  'plan_approval',
+  {
+    session_id: string;
+    request_id: string;
+    plan: string;
+    plan_path?: string;
+  }
+>;
+
 export type IMessageAcpToolCall = IMessage<'acp_tool_call', ToolCallUpdate>;
 
 /** Live snapshot of a client-hosted terminal (ACP terminal/*). Stream-only —
@@ -459,6 +479,7 @@ export type TMessage =
   | IMessagePermission
   | IMessageAcpPermission
   | IMessageAsk
+  | IMessagePlanApproval
   | IMessageAcpToolCall
   | IMessagePlan
   | IMessageThinking
@@ -481,6 +502,9 @@ export interface IConfirmation<Option extends any = any> {
   /** AskUserQuestion recovery: the bare questions[] payload — when present the
    *  recovery path rebuilds the real question card instead of a permission card. */
   questions?: IAskQuestion[];
+  /** REQ-048 Plan approval recovery: `{plan, plan_path?}` — when present the
+   *  recovery path rebuilds the plan approval card (`id == call_id == request_id`). */
+  plan?: IPlanApprovalPayload;
   /**
    * Command type for exec confirmations (e.g., 'curl', 'npm', 'git')
    * Used for "always allow" permission memory
@@ -856,6 +880,17 @@ const transformMessageInner = (message: IResponseMessage): TMessage | undefined 
       return {
         id: uuid(),
         type: 'ask',
+        msg_id: message.msg_id,
+        position: 'left',
+        conversation_id: message.conversation_id,
+        created_at,
+        content: message.data as any,
+      };
+    }
+    case 'plan_approval': {
+      return {
+        id: uuid(),
+        type: 'plan_approval',
         msg_id: message.msg_id,
         position: 'left',
         conversation_id: message.conversation_id,

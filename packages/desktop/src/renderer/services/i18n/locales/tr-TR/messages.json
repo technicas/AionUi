@@ -98,6 +98,15 @@
   "askSubmitting": "Gönderiliyor…",
   "askSubmitError": "Gönderilemedi. Lütfen tekrar deneyin.",
   "askRetry": "Tekrar dene",
+  "planApprovalTitle": "Plan onayı",
+  "planApprove": "Onayla",
+  "planReject": "Reddet",
+  "planRejectConfirm": "Reddi onayla",
+  "planFeedbackPlaceholder": "Revizyon geri bildirimi ekle (isteğe bağlı)",
+  "planApproved": "Onaylandı",
+  "planRejected": "Reddedildi",
+  "planExpand": "Planın tamamını göster",
+  "planCollapse": "Planı daralt",
   "requestDetails": "İstek ayrıntıları:",
   "delivery": {
     "pending": "Okunmadı"

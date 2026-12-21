@@ -98,6 +98,15 @@
   "askSubmitting": "Envoi…",
   "askSubmitError": "Échec de l'envoi. Veuillez réessayer.",
   "askRetry": "Réessayer",
+  "planApprovalTitle": "Validation du plan",
+  "planApprove": "Approuver",
+  "planReject": "Rejeter",
+  "planRejectConfirm": "Confirmer le rejet",
+  "planFeedbackPlaceholder": "Ajouter des remarques (facultatif)",
+  "planApproved": "Approuvé",
+  "planRejected": "Rejeté",
+  "planExpand": "Afficher tout le plan",
+  "planCollapse": "Réduire le plan",
   "requestDetails": "Détails de la demande :",
   "delivery": {
     "pending": "Non lu"

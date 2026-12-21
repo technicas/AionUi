@@ -98,6 +98,15 @@
   "askSubmitting": "Submitting…",
   "askSubmitError": "Failed to submit. Please try again.",
   "askRetry": "Retry",
+  "planApprovalTitle": "Plan approval",
+  "planApprove": "Approve",
+  "planReject": "Reject",
+  "planRejectConfirm": "Confirm reject",
+  "planFeedbackPlaceholder": "Add revision feedback (optional)",
+  "planApproved": "Approved",
+  "planRejected": "Rejected",
+  "planExpand": "Show full plan",
+  "planCollapse": "Collapse plan",
   "requestDetails": "Request details:",
   "delivery": {
     "pending": "Unread"

@@ -43,4 +43,61 @@ describe('pending confirmations recovery', () => {
     expect(result).toHaveLength(1);
     expect(result[0].type).toBe('text');
   });
+
+  it('rebuilds a plan approval card from confirmation.plan (before questions)', () => {
+    const planConfirmation: IConfirmation<string> = {
+      ...confirmation,
+      id: 'plan-1',
+      call_id: 'plan-1',
+      action: 'PlanApproval',
+      title: 'ExitPlanMode',
+      description: '# Plan',
+      plan: { plan: '# Plan\n\n- step 1', plan_path: '.aionrs/plans/s1.md' },
+      questions: [{ question: 'ignored when plan exists', options: [] }],
+    };
+
+    const message = buildPendingConfirmationMessage('conv-1', planConfirmation);
+
+    expect(message.type).toBe('plan_approval');
+    expect(message.msg_id).toBe('confirmation:plan-1');
+    if (message.type !== 'plan_approval') throw new Error('expected plan_approval');
+    expect(message.content).toEqual({
+      session_id: 'conv-1',
+      request_id: 'plan-1',
+      plan: '# Plan\n\n- step 1',
+      plan_path: '.aionrs/plans/s1.md',
+    });
+  });
+
+  it('omits plan_path when the confirmation does not carry one', () => {
+    const message = buildPendingConfirmationMessage('conv-1', {
+      ...confirmation,
+      id: 'plan-2',
+      call_id: 'plan-2',
+      plan: { plan: '# Only plan' },
+    });
+
+    expect(message.type).toBe('plan_approval');
+    if (message.type !== 'plan_approval') throw new Error('expected plan_approval');
+    expect(message.content).not.toHaveProperty('plan_path');
+  });
+
+  it('detects and removes recovered plan approval cards by request_id', () => {
+    const planMessage = buildPendingConfirmationMessage('conv-1', {
+      ...confirmation,
+      id: 'plan-3',
+      call_id: 'plan-3',
+      plan: { plan: '# Plan 3' },
+    });
+    const list = [
+      planMessage,
+      { id: 'text-1', type: 'text', conversation_id: 'conv-1', content: { content: 'hi' } },
+    ] as TMessage[];
+
+    expect(hasPermissionMessageForCallId(list, 'plan-3')).toBe(true);
+    expect(hasPermissionMessageForCallId(list, 'other')).toBe(false);
+    const removed = removePermissionMessage(list, { id: 'plan-3', call_id: 'plan-3' });
+    expect(removed).toHaveLength(1);
+    expect(removed[0].type).toBe('text');
+  });
 });

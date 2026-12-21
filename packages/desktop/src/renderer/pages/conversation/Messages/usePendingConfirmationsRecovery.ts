@@ -5,7 +5,13 @@
  */
 
 import { ipcBridge } from '@/common';
-import type { IConfirmation, IMessageAsk, IMessagePermission, TMessage } from '@/common/chat/chatLib';
+import type {
+  IConfirmation,
+  IMessageAsk,
+  IMessagePermission,
+  IMessagePlanApproval,
+  TMessage,
+} from '@/common/chat/chatLib';
 import { useEffect } from 'react';
 import { useUpdateMessageList } from './hooks';
 
@@ -14,7 +20,27 @@ export const pendingConfirmationMsgId = (confirmationId: string) => `confirmatio
 export function buildPendingConfirmationMessage(
   conversation_id: string,
   confirmation: IConfirmation<unknown>
-): IMessagePermission | IMessageAsk {
+): IMessagePermission | IMessageAsk | IMessagePlanApproval {
+  // REQ-048: a pending Plan approval carries `plan: {plan, plan_path?}` —
+  // rebuild the real plan approval card (keyed on call_id = request_id).
+  if (confirmation.plan && typeof confirmation.plan.plan === 'string') {
+    return {
+      id: pendingConfirmationMsgId(confirmation.id),
+      msg_id: pendingConfirmationMsgId(confirmation.id),
+      type: 'plan_approval',
+      position: 'left',
+      conversation_id,
+      created_at: Date.now(),
+      content: {
+        session_id: conversation_id,
+        request_id: confirmation.call_id,
+        plan: confirmation.plan.plan,
+        ...(typeof confirmation.plan.plan_path === 'string' && confirmation.plan.plan_path
+          ? { plan_path: confirmation.plan.plan_path }
+          : {}),
+      },
+    };
+  }
   // A pending AskUserQuestion carries its questions[] payload — rebuild the
   // REAL question card (title/multi-question/multiSelect/Other), answered via
   // the ask confirm contract keyed on call_id = request_id. Without this the
@@ -50,11 +76,12 @@ export function hasPermissionMessageForCallId(list: TMessage[], callId: string):
   return list.some(
     (message) =>
       (message.type === 'permission' && message.content?.call_id === callId) ||
-      (message.type === 'ask' && message.content?.request_id === callId)
+      (message.type === 'ask' && message.content?.request_id === callId) ||
+      (message.type === 'plan_approval' && message.content?.request_id === callId)
   );
 }
 
-const CONFIRMATION_STREAM_TYPES = new Set(['permission', 'acp_permission', 'ask']);
+const CONFIRMATION_STREAM_TYPES = new Set(['permission', 'acp_permission', 'ask', 'plan_approval']);
 
 /**
  * A permission/ask confirmation arriving live is the trigger to re-read
@@ -68,8 +95,8 @@ export function isConfirmationStreamMessage(type: string | undefined): boolean {
 
 export function removePermissionMessage(list: TMessage[], target: { id?: string; call_id?: string }): TMessage[] {
   return list.filter((message) => {
-    if (message.type === 'ask') {
-      // A recovered ask is keyed by request_id (== call_id == confirmation id).
+    if (message.type === 'ask' || message.type === 'plan_approval') {
+      // A recovered ask/plan approval is keyed by request_id (== call_id == confirmation id).
       if (target.id && message.content.request_id === target.id) return false;
       if (target.call_id && message.content.request_id === target.call_id) return false;
       return true;
