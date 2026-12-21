@@ -204,10 +204,10 @@ legacy `description`/`output` 保留不动；同一帧增可选结构化 `progre
 
 ### 10.3 低项/观察（P5-757，非阻断，记录待后续）
 
-1. **DB json_patch 嵌套 progress 缺省键残留**：`sqlite_conversation.rs` merge-patch 对对象递归合并，若某帧 `phase`/`agent_label` 有值、后续 focus 变化的帧缺省（skip None），DB 旧键保留；live WS 为整对象替换，重载后可能短暂显示上一帧 phase/label（agents 数组整体替换仍正确）。现有 DB 测试仅覆盖终态整省 progress。
+1. **DB json_patch 嵌套 progress 缺省键残留（P5-1045 AionCore 侧已修，`a60b2a26`）**：`sqlite_conversation.rs` merge-patch 对对象递归合并，若某帧 `phase`/`agent_label` 有值、后续 focus 变化的帧缺省（skip None），DB 旧键保留；live WS 为整对象替换，重载后可能短暂显示上一帧 phase/label（agents 数组整体替换仍正确）。现有 DB 测试仅覆盖终态整省 progress。**修复**：`sqlite_conversation.rs:140,151` 入站帧带 `$.progress` 时 `json_patch(json_patch(messages.content, json_object('progress', json('null'))), excluded.content)` 整对象替换（不带 progress 的终态帧保持原 `json_patch` 保留旧 progress）；测试 `:2825 upsert_message_replaces_nested_tool_progress_when_frame_omits_keys`（批次 B1 已过）。
 2. **unmatched agent 排序与 legacy 不同**：legacy `render_output` 用 `BTreeMap<Option<u32>>` 把无 phase agent 排在最前；新前端将 unmatched 追加在最后 phase 之后（`toolStepProgress.test.ts` 固化新顺序），视觉上可能看似归入最后 phase。
-3. **`WorkflowPhaseProgress.title` 后端必填 vs 前端 DTO 可选**：仅前端防御性，线上不会缺省，无功能影响。
-4. **小边界**：focus agent 有 `phase_title` 但 `phase_index=None` 时 `phase.index = 0`（仅描述不用于分组）；`formatClock` 缺省 `00:00` 而非回退 legacy（后端卡帧恒带 `elapsed_ms`）；background 结构化 description 原样不截断（legacy headline elide 48 字符）。
+3. **`WorkflowPhaseProgress.title` 后端必填 vs 前端 DTO 可选（P5-1045 已改 `Option`，`a60b2a26`）**：仅前端防御性，线上不会缺省，无功能影响。**修复**：`protocol/events/tool_call.rs:81`、wire DTO `aionui-api-types/src/turn_activity.rs:325`、`conversation/turn_activity.rs:2191 convert_phase` 将 `index`/`title` 改 `Option`（`#[serde(default, skip_serializing_if="Option::is_none")]`；生产帧正常路径仍 `Some`，wire 形状不变）；测试 `tool_call.rs:526 workflow_phase_progress_tolerates_missing_optional_index_and_title`、`conversation/turn_activity.rs:2600 convert_phase_preserves_optional_index_and_title`（批次 B1 已过）。
+4. **小边界（P5-1045 已修 phase.index 部分，`a60b2a26`）**：focus agent 有 `phase_title` 但 `phase_index=None` 时 `phase.index = 0`（仅描述不用于分组）→ `workflow_progress.rs:487` 不再 `unwrap_or(0)`、`:516` 写 `Some(idx)`/`Some(title)`，测试 `:1388 focus_phase_without_index_omits_index_instead_of_fabricating_zero`（批次 B1 已过）；`formatClock` 缺省 `00:00` 而非回退 legacy（后端卡帧恒带 `elapsed_ms`；属 AionUi 前端 `toolStepText.ts`，本轮未做）；background 结构化 description 原样不截断（legacy headline elide 48 字符；既有契约，单测 `background_progress_carries_raw_desc_and_elapsed_ms` 断言有意设计，不改）。
 
 ### 10.4 风险与未验证（阶段 B 剩余）
 

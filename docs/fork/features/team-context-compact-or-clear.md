@@ -88,7 +88,7 @@
 
 - 不新增配置、不做前端 UI、不强制自动清空；只有模型在咨询中选 CLEAR 才执行。
 - 仅非 Lead 团队成员 ACP（有 usage）；Lead 自身/aionrs/antigravity/普通单会话不适用。
-- **offer 仅按 `capability.supported`**：`supported=true` 也覆盖 SessionStopped/Dormant/Busy，这些场景仍会 offer CLEAR；实际 reset 由 `clear_agent_context_inner` 拒绝并映射 `Skipped{reason}` 仅 warn（无数据变更，offer 前提宽于可立即清空）。
+- **offer 仅按 `capability.supported`（历史，P5-1045 已收紧）**：`supported=true` 也覆盖 SessionStopped/Dormant/Busy，故这些场景仍会 offer CLEAR，实际 reset 由 inner 拒绝并映射 `Skipped{reason}` 仅 warn（无数据变更，但 offer 前提宽于可立即清空）。**2026-12-21 P5-1045（AionCore `a60b2a26`）已收紧**：`team/service.rs:3274` `context_reset_offer_for_conversation` 改为 `capability.supported && capability.availability == TeamContextResetAvailability::Ready`（SessionStopped/Dormant/Busy/Removing/LeaderNotTargetable 不再 offer CLEAR；实际 clear 拒绝逻辑不变）；测试新增 `context_reset_offer_requires_ready_availability` + 既有 `context_reset_offer_uses_live_roster_and_excludes_lead_and_non_team` 适配；单测已过（批次 B1，test2.log 5082 passed 0 failed）；未真机 MT-123。
 - **step=0 下 skip 后下一回合仍 ≥60% 可能再次询问并再次尝试 CLEAR**。
 - **端口异步查询扩宽既有 `consult_in_flight && epoch==0` 抑制窗口**（`session_agent.rs:1188-1206` 在置 in-flight 后新增异步查询；窗口内到达的其它帧会被 `consult_turn = consult_in_flight && (epoch==0 || gen==epoch)` 视作 consult_turn 抑制；本地查询毫秒级，未做并发/压力测试，推断风险）。
 - `TeamContextReset` 直接 terminate 不合成 Finish（旧实现 Drop 驱动也不 emit Finish，无新增缺 Finish 回归；真实 CLI terminate 时序/幂等未真机验证）。
