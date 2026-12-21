@@ -81,7 +81,7 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 ## G. Version-selective checks (按版本选查)
 
 - [ ] No regression in existing UI folds: `teammate-fold-toggle`=1, `teammate-fold-body`=1（fork.62 起 vite 8/rolldown 产物；fork.61 及更早为 2）, `teammate-fold-toolbar`=1, `teammate-fold-all`=1, `teammate-fold`=3.
-- [ ] Turn ledger/tail strings: `turn-activity-tail`=2, `turn-activity-truncated-chip`=1, `truncatedTail`=27, `turn-activity-row-toggle`=1, `data-scroll-mode`=1, `turn-activities`=3.
+- [ ] Turn ledger/tail strings: `turn-activity-tail`=1（fork.63 起 rolldown 输出合并到同一行；fork.62 及更早为 2）, `turn-activity-truncated-chip`=1, `truncatedTail`=27, `turn-activity-row-toggle`=1, `data-scroll-mode`=1, `turn-activities`=3.
 - [ ] Settings/display: `sessionDisplayMode`=80, `TurnActivity`=3, `toolSteps`=33, `查看步骤`=3, `停止任务`=3, `后台任务`=3（fork.62 起 vite 8/rolldown 产物；fork.61 及更早为 146/46/2/2/3）.
 - [ ] Encoding/channel: `unsupportedEncoding`=27, `saveUnmappable`=27, `AIONUI_CHANNEL_SEND`=1, `UNSUPPORTED_ENCODING`=1, `ENCODING_UNMAPPABLE`=1 (asar); `AIONUI_CHANNEL_SEND`=5, `channel-file-send`=4, `im/v1/files`=1 (aioncore).
 - [ ] REQ-033 absent: `ContextResetAdvisory`=0, `AIONUI_TEAM_CONTEXT_ADVISORY`=0 (both asar & aioncore).
