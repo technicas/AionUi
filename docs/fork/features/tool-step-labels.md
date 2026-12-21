@@ -1,6 +1,6 @@
 # 工具步骤标签结构化与多语言（REQ-035 Part 2，方案 A）
 
-关联：REQ-035（见 [ISSUES.md](../ISSUES.md#req-035)），Part 1 见 `ISSUES.md` REQ-035 实施与验证。设计依据：P5-745 只读设计（`%TEMP%\req035-part2-design\report.md`，2026-12-15）与 Lead 采纳决定（P5-746 文档先行）。**状态：阶段 A 已实施（fork.41 起包含）——AionCore `d7b224c7` + AionUi `4f5ed027a` / 修复 `90a856830`；阶段 B 已实施（fork.41 起包含）——AionCore `7a88b691`（15 文件 +1172/−17）+ AionUi `18d551565`（23 文件 +940/−26）+ `42527e10c`（4 文件 +303/−16），P5-757 复核通过；阶段 C 后续排期**。版本口径：**fork.41 起包含：AionCore `d7b224c7`+`7a88b691`、AionUi `90a856830`+`42527e10c`**，待 MT-125 真机。Part 1 已实施 AionUi `40a06964e`，待 MT-124。事实基线：AionCore `7a88b691`、AionUi `42527e10c`（2026-12-15）；下文 §2/§3 行号基于设计基线 `c33fc8e9`/`403bd30b6`，实施后行号见 §9/§10。
+关联：REQ-035（见 [ISSUES.md](../ISSUES.md#req-035)），Part 1 见 `ISSUES.md` REQ-035 实施与验证。设计依据：P5-745 只读设计（`%TEMP%\req035-part2-design\report.md`，2026-12-15）与 Lead 采纳决定（P5-746 文档先行）。**状态：阶段 A 已实施（fork.41 起包含）——AionCore `d7b224c7` + AionUi `4f5ed027a` / 修复 `90a856830`；阶段 B 已实施（fork.41 起包含）——AionCore `7a88b691`（15 文件 +1172/−17）+ AionUi `18d551565`（23 文件 +940/−26）+ `42527e10c`（4 文件 +303/−16），P5-757 复核通过；阶段 C 已实施（未真机/未出包，2026-12-21）——AionUi `03a684c6a`（21 文件 +381/−27，见 §11）**。版本口径：**fork.41 起包含：AionCore `d7b224c7`+`7a88b691`、AionUi `90a856830`+`42527e10c`**，待 MT-125 真机。Part 1 已实施 AionUi `40a06964e`，待 MT-124。事实基线：AionCore `7a88b691`、AionUi `42527e10c`（2026-12-15）；下文 §2/§3 行号基于设计基线 `c33fc8e9`/`403bd30b6`，实施后行号见 §9/§10/§11。
 
 ## 1. 解决什么问题、用户如何感知
 
@@ -160,7 +160,7 @@ legacy `description`/`output` 保留不动；同一帧增可选结构化 `progre
 - **payload 体积**：工作流 500ms 刷新重复携带 roster（与 legacy 文本同量级为推断，需实测）。
 - **模型文本预期**：description/subject/phase title 等保持原语言；若用户期望全 locale 界面需产品确认（Lead 已决定不翻译）。
 - **compact 截断**：detail 截断 96 字符远小于 4096 预览阈值（推断安全，未真机）；`startup_recovery` 保留新字段需测试。
-- **未验证**：阶段 A/B 已实施（阶段 C 未实施）；模型真实输出分布、ACP 第三方 `title` 全集、aionrs 工具名集合、WS/DB 真实 payload 体积、真实 i18next 语言切换、真实 CLI 多 Running 帧/迟到帧、真实 CLI Workflow 捕获、真机 MT-125 均未验证；13 locale 文案待人工校对；全量门禁未跑。
+- **未验证**：阶段 A/B/C 已实施（阶段 C 未真机）；模型真实输出分布、ACP 第三方 `title` 全集、aionrs 工具名集合、WS/DB 真实 payload 体积、真实 i18next 语言切换、真实 CLI 多 Running 帧/迟到帧、真实 CLI Workflow 捕获、真机 MT-125 均未验证；13 locale 文案待人工校对；全量门禁未跑。
 
 ## 9. 实施记录（阶段 A，2026-12-15）
 
@@ -185,7 +185,7 @@ legacy `description`/`output` 保留不动；同一帧增可选结构化 `progre
 
 - 未真机验证 MT-125（pending）；fork.41 起包含（需含新提交的新包），待真机。
 - 13 locale 新文案待人工校对；真实 i18next 语言切换/插值未在桌面验证（测试用 mock `t`）；真实 CLI 多 Running 帧 / 迟到 Running 帧对 label 存留未抓包；渠道仅消费 legacy `name`/`status`（`message_service.rs:238-241`，已核实不消费 label）。
-- 未跑全量门禁；阶段 A 时点 B 未实施（现已实施，见 §10）；阶段 C 后续排期；未改 DB schema/无迁移。
+- 未跑全量门禁；阶段 A 时点 B 未实施（现已实施，见 §10）；阶段 C 已实施（§11，未真机）；未改 DB schema/无迁移。
 
 ## 10. 实施记录（阶段 B，2026-12-15）
 
@@ -212,4 +212,21 @@ legacy `description`/`output` 保留不动；同一帧增可选结构化 `progre
 ### 10.4 风险与未验证（阶段 B 剩余）
 
 - MT-125 真机 pending；fork.41 起包含（需含 AionCore `d7b224c7`+`7a88b691`、AionUi `90a856830`+`42527e10c` 的新包），待真机。
-- 真实 CLI Workflow 捕获/真实工作流卡与 roster 语言切换/重载后 DB 行渲染未真机；真实 i18next 切换/插值未在桌面验证（测试 mock `t`）；13 locale 文案待人工校对；payload 体积未实测；全量门禁未跑（仅定向 + fmt + clippy 相关 crate）；阶段 C 后续排期；未改 DB schema/无迁移。
+- 真实 CLI Workflow 捕获/真实工作流卡与 roster 语言切换/重载后 DB 行渲染未真机；真实 i18next 切换/插值未在桌面验证（测试 mock `t`）；13 locale 文案待人工校对；payload 体积未实测；全量门禁未跑（仅定向 + fmt + clippy 相关 crate）；阶段 C 已实施（§11，未真机）；未改 DB schema/无迁移。
+
+## 11. 实施记录（阶段 C，2026-12-21）
+
+### 11.1 提交与改动域
+
+- 前端：AionUi `03a684c6ac5d76459c804754672ef8364a14491b` `fix(acp): localize ACP tool card labels and param summary (REQ-035 stage C)`（父 `de9ceb678`，21 文件 +381/−27，无 AI 签名，未 push）。
+- 改动：`MessageAcpToolCall.tsx` 固定词→`acp.toolCall.status.pending`/`inProgress`（`:27,29`）、`acp.toolCall.kind.edit`/`read`/`execute`（`:95,97,99`）、`acp.toolCall.unknownFile`（`:46`）、`acp.toolCall.toolCallId`（`:188`，`{{id}}`）；`normalizeToolCall.ts` `buildParamSummary(kind, rawInput?, t?)`（`:119`）+ `joinIn`（`:121-123`，无 `t` 返回 legacy `in ${target}`），search/grep（`:135-136`）与 glob（`:142`）改用之；`normalizeAcpToolCall(message, t?)`（`:169`）/`normalizeToolMessages(messages, t?)`（`:252`）；`MessageToolGroupSummary.tsx:80,187` 与 `TurnActivityRowDetail.tsx:550` 传 `t`（`:326` 仅取 length 未传不影响）。
+- i18n：13 份 `acp.json` 各 +8 键（`:32` 起 `toolCall`：`status.pending`/`status.inProgress`/`kind.edit`/`kind.read`/`kind.execute`/`unknownFile`/`toolCallId`/`in`；en-US 原文不变 `Pending`/`In Progress`/`File Edit`/`File Read`/`Shell Command`/`Unknown file`/`Tool Call ID: {{id}}`/`in {{target}}`；zh-CN `待处理`/`进行中`/`编辑文件`/`读取文件`/`Shell 命令`/`未知文件`/`工具调用 ID：{{id}}`/`在 {{target}} 中`；其余 11 语补译）；`i18n-keys.d.ts:26-33` +8 键。
+
+### 11.2 测试与证据
+
+- P5-1089 回报口径（本记录未重跑）：3 个测试文件——`tests/unit/chat/MessageAcpToolCall.dom.test.tsx`（更新 kind fallback/status 断言 + 新增 toolCallId、unknownFile 2 用例，mock `t` 支持 `id` 选项）；`tests/unit/common/normalizeToolCall.test.ts` 新增 2 用例（有 t 本地化 `in`、无 t legacy）；新增 `tests/unit/chat/acpToolCallLocales.test.ts` 3 用例（13 locale 8 键非空、占位符与 en-US 一致、en-US 原文不变）。
+- 定向 vitest 7 文件 69 passed；回归 53 文件 850 passed；`tsc --noEmit` 0；`node scripts/check-i18n.js` 通过；`oxfmt` 过；oxlint 仅既有 warning（`normalizeToolCall.ts:199 _compact` 前移，oxlint 仅跑变更文件）。
+
+### 11.3 未验证/边界
+
+- 未真机/未联 AionCore ACP 帧真实渲染；除 en-US/zh-CN 外译文未人工校对（仅键/占位符完整性校验）；无 `t` 的调用仍回退 legacy 英文；antigravity subagent 文案不在本任务范围未改；未出包（fork.63 不含 `03a684c6a`，待下次出包）。
