@@ -75,5 +75,5 @@
 
 - **user_queued 语义过保守（推断，P5-238 证据链）**：`user_input_during_turn` 由任意 mid-turn steer 置位；团队 teammate 每回合都被 Lead steer 时会一直挡住咨询，即使 steer 已在同一回合内完成。8bc0fec8（73.8%）从未触发即此原因。
 - 每 terminal 的精确 percent 未落日志（只有 seed 时的百分比），无法从现有 info 日志逐回合还原。
-- 咨询回合在 aionrs 后端的可用性：aionrs 无 SessionAgentTask pump，本机制不适用（见 BUG-037）。
+- 咨询回合在 aionrs 后端的可用性：aionrs 无 SessionAgentTask pump，本机制不适用（见 BUG-037）。（**2026-12-22 补注：BUG-037 Phase 2 已实施独立 aionrs 咨询 worker（AionCore `2c0750e4`，不走 SessionAgentTask pump；`effective_autocompact_threshold`/终态后不可见咨询/内部 `/compact`/`CODE_COMPACTION_COMPLETED` Tips 转发）；`%TEMP%\p1099\` 测试通过（ai-agent 1386/conversation 791/channel 404/app 1031，0 failed）；未真机 MT-120**）
 - 未逐模式验证（default/auto_edit/yolo）下咨询是否受权限卡影响；代码处理是「出现权限即取消咨询」。
