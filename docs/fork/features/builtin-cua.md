@@ -1,6 +1,6 @@
 # 内置 CUA（Computer Use）MCP（REQ-052）
 
-关联：REQ-052（见 [ISSUES.md](../ISSUES.md#req-052)）、REQ-032（内置 MCP）、REQ-051、MT-166。**状态：partial（阶段 A：AionUi `e30e48091` P5-1007 + AionCore `1d1f5138` P5-1008；阶段 B：AionCore `bbaa7c08` P5-1033 + AionUi `dd789140d` P5-1034；aionrs 保持 `v0.2.23`；阶段 A `2.2.2-fork.63` 起包含，`2.2.2-fork.62` 及更早不含；阶段 B 本地提交未 push、单测未执行、未真机，晚于 `2.2.2-fork.63` 未进包；待真机 MT-166）**。
+关联：REQ-052（见 [ISSUES.md](../ISSUES.md#req-052)）、REQ-032（内置 MCP）、REQ-051、MT-166。**状态：partial（阶段 A：AionUi `e30e48091` P5-1007 + AionCore `1d1f5138` P5-1008；阶段 B：AionCore `bbaa7c08` P5-1033 + AionUi `dd789140d` P5-1034；aionrs 保持 `v0.2.23`；阶段 A `2.2.2-fork.63` 起包含，`2.2.2-fork.62` 及更早不含；阶段 B 本地提交未 push、单测已过（随 P5-1058 批次，第二轮 173 块 0 failed/50 ignored）、未真机，晚于 `2.2.2-fork.63` 未进包；待真机 MT-166）**。
 
 ## 1. 触发与默认行为
 
@@ -12,7 +12,7 @@
 - 审批：`capability/backend_protocol_sink.rs` 的 `build_confirmation` 对 CUA 工具去 `proceed_always`（仅 `proceed_once`/`cancel`；普通 MCP 保留三选项）；阶段 A 用 `DSH_CUA_CONSENT=allow` + 宿主逐次确认卡（aionrs 无 MCP elicitation）。
 - 阶段 B Elicitation 与审批（AionCore `bbaa7c08` + AionUi `dd789140d`）：aionrs MCP elicitation 经 `BackendProtocolSink` 转为 wire 帧 `elicitation`（`session_id/request_id/server/message/requested_schema`）与恢复用 `confirmation.elicitation`（`id == call_id == request_id`）；前端 `MessageElicitation` 卡 accept/decline/cancel → `POST /api/conversations/{id}/elicitations/{requestId}/answer`；成功广播 `confirmation.remove`；`message ≤2000` / `server ≤256` 截断，序列化 schema >64KiB 自动 decline（不发帧/不写 confirmation）；`stop` 时 pending elicitation `cancel_all` + `ElicitationResolved Unknown`。
 - 阶段 B YOLO/进程：aionrs `check_approval` 对 `is_cua_tool_name(action)` 返回 `false`（YOLO 等各模式均强制逐次确认）；aionrs 会话 `DSH_CUA_CONSENT` 默认 `elicit`（`factory/aionrs.rs` `apply_aionrs_cua_consent`：仅 server `aionui-cua` 且 env 缺失/空/`allow` → `elicit`，显式其它值保留，显式 `allow` 被覆盖）；`McpManager::shutdown` 在 `kill_and_wait` 停回合/stop hooks 后逐个关闭 MCP server（`mcp_shutdown_done` 守卫；sync `kill`/`Drop` spawn；cancel 不关）。
-- 阶段 A `2.2.2-fork.63` 起包含，`2.2.2-fork.62` 及更早不含；阶段 B 晚于 `2.2.2-fork.63`（`bd6028495`）未进包（本地提交未 push、单测未执行、未真机）。
+- 阶段 A `2.2.2-fork.63` 起包含，`2.2.2-fork.62` 及更早不含；阶段 B 晚于 `2.2.2-fork.63`（`bd6028495`）未进包（本地提交未 push、单测已过、未真机）。
 
 ## 2. 配置
 
@@ -31,7 +31,7 @@
 | 测试                  | `tests/unit/mcp/cua/{launch,detect}.test.ts`、`tests/unit/migration/cuaMigration.test.ts`、`tests/unit/guid/cuaDefaultMount.test.ts`、`tests/unit/settings/ToolsModalContentCua.dom.test.tsx`；AionCore 渠道 deny/桌面允许/CUA 确认无 always 单测（`e30e48091`/`1d1f5138`）                                                                                                                         | 7 测试文件 51 用例（工程师报告，未复跑）                                                                                                               |
 | AionCore 阶段 B       | `aionui-api-types/src/elicitation.rs`、`protocol/events/mod.rs`、`capability/backend_protocol_sink.rs`、`manager/aionrs/{agent.rs,agent_test.rs}`、`factory/aionrs.rs`、`agent_task.rs`、`aionui-common/src/{types.rs,constants.rs}`、`aionui-conversation/src/{routes.rs,service.rs,stream_relay.rs,turn_activity.rs,background_stream.rs}`、`aionui-channel/src/message_service.rs`（`bbaa7c08`） | 宿主 elicitation 响应/确认恢复/回答路由/失败映射/stop `cancel_all`；`McpManager::shutdown`；YOLO 下 CUA 强制确认；aionrs 默认 `DSH_CUA_CONSENT=elicit` |
 | AionUi 阶段 B         | `common/chat/{elicitation.ts,chatLib.ts}`、`common/adapter/ipcBridge.ts`、`Messages/MessageElicitation.tsx`、`usePendingConfirmationsRecovery.ts`、`useConversationListSync.ts`、`TurnActivityRowDetail.tsx`、`browserNotificationCore.ts`、13 locale `messages.json`（`dd789140d`）                                                                                                                | 表单/空 schema/降级 JSON 卡；accept/decline/cancel；恢复/过期；IPC `conversation.answerElicitation`                                                    |
-| 阶段 B 测试           | AionCore：sink 5、agent_test（accept/decline/cancel/NotFound/stop cancel_all/check_approval/kill 幂等）、factory 3、turn_activity 1、stream_relay 2、auxiliary_e2e 5、DTO 4（`bbaa7c08`，已写未执行）；AionUi：`tests/unit/chat/elicitation.test.ts`、`tests/unit/renderer/messageElicitation.dom.test.tsx`、`pendingConfirmationsRecovery*` 等（`dd789140d`，P5-1034 回报口径）                    | 阶段 B 单测未统一执行（留 P5-1058 后批次末）                                                                                                           |
+| 阶段 B 测试           | AionCore：sink 5、agent_test（accept/decline/cancel/NotFound/stop cancel_all/check_approval/kill 幂等）、factory 3、turn_activity 1、stream_relay 2、auxiliary_e2e 5、DTO 4（`bbaa7c08`，已随 P5-1058 批次执行通过）；AionUi：`tests/unit/chat/elicitation.test.ts`、`tests/unit/renderer/messageElicitation.dom.test.tsx`、`pendingConfirmationsRecovery*` 等（`dd789140d`，P5-1034 回报口径）     | 阶段 B 单测已随 P5-1058 批次通过（第二轮 173 块 0 failed）；未真机                                                                                     |
 
 ## 4. 已知限制
 
@@ -40,8 +40,8 @@
 - 硬杀 wrapper 时孙进程清理依赖后续 containment（未做）；`McpManager::shutdown` 仅在 `kill_and_wait` 后关闭 MCP（cancel 不关，真进程未测）。
 - 多会话共享桌面无全局互斥（用户 2026-12-21 拍板 A 不做硬互斥，未加锁）；团队会话不默认挂载；老会话快照不变。
 - 平台门控以 Win x64 为主（macOS 14+ 未验证；Linux 不支持口径待核）。
-- 阶段 B 未真机：dsh elicit 报文/超时/decline-cancel 后工具行为、前端 `MessageElicitation` 实时/恢复/过期、aionrs 进程真实 MCP 链路、`McpManager::shutdown` 真进程均未测；阶段 B 单测已写未执行；未真机（MT-166 pending）。
+- 阶段 B 未真机：dsh elicit 报文/超时/decline-cancel 后工具行为、前端 `MessageElicitation` 实时/恢复/过期、aionrs 进程真实 MCP 链路、`McpManager::shutdown` 真进程均未测；阶段 B 单测已过（随 P5-1058 批次）；未真机（MT-166 pending）。
 
 ## 5. 验收
 
-见 `docs/fork/MANUAL-TESTS.md` MT-166（阶段 A `2.2.2-fork.63` 起可验；阶段 B 尚未进包；pending；阶段 B 单测未执行/未真机）。
+见 `docs/fork/MANUAL-TESTS.md` MT-166（阶段 A `2.2.2-fork.63` 起可验；阶段 B 尚未进包；pending；阶段 B 单测已过/未真机）。
