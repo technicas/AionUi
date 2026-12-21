@@ -7,6 +7,7 @@
 import { ipcBridge } from '@/common';
 import type { IProvider } from '@/common/config/storage';
 import { supportsOpenAiApiMode } from '@/common/utils/modelCapabilities';
+import { shouldWarnExtraHeadersUnsupported } from '@/common/utils/extraHeaders';
 import {
   Alert,
   Button,
@@ -130,14 +131,13 @@ const ModelModalContent: React.FC = () => {
    * Create when the provider id is new, update otherwise.
    * The caller is expected to have mutated the id-bearing record already.
    */
-  const persistPlatform = async (platform: IProvider): Promise<void> => {
+  const persistPlatform = async (platform: IProvider): Promise<IProvider | undefined> => {
     const existing = (data || []).some((item) => item.id === platform.id);
     if (existing) {
       const { id, ...body } = platform;
-      await ipcBridge.mode.updateProvider.invoke({ id, ...body });
-    } else {
-      await ipcBridge.mode.createProvider.invoke(platform);
+      return ipcBridge.mode.updateProvider.invoke({ id, ...body });
     }
+    return ipcBridge.mode.createProvider.invoke(platform);
   };
 
   const updatePlatform = (platform: IProvider, success: () => void) => {
@@ -150,7 +150,10 @@ const ModelModalContent: React.FC = () => {
     void mutate(nextArray, false);
 
     persistPlatform(platform)
-      .then(() => {
+      .then((saved) => {
+        if (shouldWarnExtraHeadersUnsupported(platform.extra_headers, saved)) {
+          message.warning(t('settings.extraHeadersUnsupported'));
+        }
         void mutate();
         success();
       })

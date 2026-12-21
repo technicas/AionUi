@@ -9,7 +9,15 @@ import useModeModeList from '@renderer/hooks/agent/useModeModeList';
 import { getProviderLogo } from '@/renderer/utils/model/modelPlatforms';
 import { ProviderLogo } from '@/renderer/components/agent/ThemedLogo';
 import { withContextLimit } from '@/common/utils/providerContextLimit';
+import {
+  EXTRA_HEADERS_UI_ENABLED,
+  recordToRows,
+  rowsToRecord,
+  supportsExtraHeaders,
+  withExtraHeaders,
+} from '@/common/utils/extraHeaders';
 import ProviderContextLimitItem from './ProviderContextLimitItem';
+import ProviderExtraHeaders from './ProviderExtraHeaders';
 
 const EditModeModal = ModalHOC<{ data?: IProvider; onChange(data: IProvider): void }>(
   ({ modalProps, modalCtrl, ...props }) => {
@@ -127,6 +135,7 @@ const EditModeModal = ModalHOC<{ data?: IProvider; onChange(data: IProvider): vo
           bedrockAccessKeyId: data.bedrock_config?.access_key_id || '',
           bedrockSecretAccessKey: data.bedrock_config?.secret_access_key || '',
           bedrockProfile: data.bedrock_config?.profile || '',
+          extra_headers: EXTRA_HEADERS_UI_ENABLED ? recordToRows(data.extra_headers) : undefined,
         });
       }
     }, [data, form]);
@@ -141,13 +150,21 @@ const EditModeModal = ModalHOC<{ data?: IProvider; onChange(data: IProvider): vo
         onOk={async () => {
           try {
             const values = await form.validate();
+            const { extra_headers: headerRows, ...restValues } = values;
             const baseProvider: IProvider = {
               ...data,
-              ...values,
+              ...restValues,
+              extra_headers: undefined,
               // Ensure models is always an array
               models: Array.isArray(values.model) ? values.model : [values.model],
             };
-            const updatedProvider: IProvider = withContextLimit(baseProvider, values.context_limit);
+            const withHeaders = withExtraHeaders(
+              baseProvider,
+              EXTRA_HEADERS_UI_ENABLED && supportsExtraHeaders(data?.platform)
+                ? rowsToRecord(headerRows ?? [])
+                : undefined
+            );
+            const updatedProvider: IProvider = withContextLimit(withHeaders, values.context_limit);
 
             // Add Bedrock configuration if platform is Bedrock
             if (isBedrock) {
@@ -227,6 +244,9 @@ const EditModeModal = ModalHOC<{ data?: IProvider; onChange(data: IProvider): vo
             >
               <Input.TextArea rows={4} placeholder={t('settings.apiKeyPlaceholder')} />
             </Form.Item>
+
+            {/* Custom HTTP request headers (BUG-094) */}
+            {supportsExtraHeaders(data?.platform) && EXTRA_HEADERS_UI_ENABLED && <ProviderExtraHeaders />}
 
             {/* AWS Bedrock Authentication Method */}
             <Form.Item

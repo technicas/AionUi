@@ -587,6 +587,12 @@ export interface IProvider {
    */
   model_settings?: Record<string, ModelSettings>;
   is_full_url?: boolean;
+  /**
+   * BUG-094: per-provider custom HTTP request headers (Anthropic/OpenAI-compatible
+   * transports only). Empty object on update clears stored headers; omitted keeps
+   * the stored value. Mirrors aionrs `compat.extra_headers`.
+   */
+  extra_headers?: Record<string, string>;
 }
 
 export type TProviderWithModel = Omit<IProvider, 'models'> & {

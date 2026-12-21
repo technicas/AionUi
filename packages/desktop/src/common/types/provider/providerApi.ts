@@ -35,6 +35,8 @@ export interface CreateProviderRequest {
   model_settings?: IProvider['model_settings'];
   bedrock_config?: IProvider['bedrock_config'];
   is_full_url?: boolean;
+  /** BUG-094: optional custom HTTP headers stored with the provider. */
+  extra_headers?: Record<string, string>;
 }
 
 /**
@@ -56,6 +58,8 @@ export interface UpdateProviderRequest {
   model_settings?: IProvider['model_settings'];
   bedrock_config?: IProvider['bedrock_config'];
   is_full_url?: boolean;
+  /** BUG-094: `{}` clears stored headers; omitted leaves them untouched. */
+  extra_headers?: Record<string, string>;
 }
 
 /**

@@ -9,8 +9,15 @@ import type { ProtocolDetectionResponse, ProtocolType } from '@/common/utils/pro
 import { ipcBridge } from '@/common';
 import { uuid } from '@/common/utils';
 import { withContextLimit } from '@/common/utils/providerContextLimit';
+import {
+  EXTRA_HEADERS_UI_ENABLED,
+  rowsToRecord,
+  supportsExtraHeaders,
+  withExtraHeaders,
+} from '@/common/utils/extraHeaders';
 import { isGoogleApisHost } from '@/common/utils/urlValidation';
 import ProviderContextLimitItem from './ProviderContextLimitItem';
+import ProviderExtraHeaders from './ProviderExtraHeaders';
 import ModalHOC from '@/renderer/utils/ui/ModalHOC';
 import { Form, Input, Message, Select, Switch } from '@arco-design/web-react';
 import { Loading, PreviewOpen, Refresh, Search } from '@icon-park/react';
@@ -393,7 +400,11 @@ const AddPlatformModal = ModalHOC<{
           showOpenAiApiMode ? openAiApiMode : 'auto'
         );
 
-        onSubmit(withContextLimit(provider, values.context_limit));
+        const headerRecord =
+          EXTRA_HEADERS_UI_ENABLED && supportsExtraHeaders(platform)
+            ? rowsToRecord(values.extra_headers ?? [])
+            : undefined;
+        onSubmit(withContextLimit(withExtraHeaders(provider, headerRecord), values.context_limit));
         modalCtrl.close();
       })
       .catch(() => {
@@ -546,6 +557,9 @@ const AddPlatformModal = ModalHOC<{
               }}
             />
           </Form.Item>
+
+          {/* Custom HTTP request headers (BUG-094) */}
+          {supportsExtraHeaders(platform) && EXTRA_HEADERS_UI_ENABLED && <ProviderExtraHeaders />}
 
           {/* AWS Bedrock Authentication Method */}
           <Form.Item
