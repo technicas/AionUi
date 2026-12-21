@@ -14,8 +14,8 @@
 
 import type { IProvider } from '@/common/config/storage';
 
-/** Compile-time switch; flip to true together with AionCore P5-1097. */
-export const EXTRA_HEADERS_UI_ENABLED = false;
+/** Compile-time switch; enabled with AionCore P5-1097 (BUG-094 backend). */
+export const EXTRA_HEADERS_UI_ENABLED = true;
 
 export const MAX_EXTRA_HEADERS = 50;
 export const MAX_HEADER_NAME_LENGTH = 128;
@@ -105,9 +105,10 @@ export const isAuthOverrideHeaderName = (name: string): boolean =>
 export const headerNameError = (name: string): 'nameInvalid' | 'nameReserved' | 'nameTooLong' | null => {
   const trimmed = (name ?? '').trim();
   if (!trimmed) return null;
+  // Same precedence as backend validate_extra_headers: length → tchar → reserved.
+  if (trimmed.length > MAX_HEADER_NAME_LENGTH) return 'nameTooLong';
   if (!HEADER_NAME_TOKEN_PATTERN.test(trimmed)) return 'nameInvalid';
   if (RESERVED_HEADER_NAMES.has(trimmed.toLowerCase())) return 'nameReserved';
-  if (trimmed.length > MAX_HEADER_NAME_LENGTH) return 'nameTooLong';
   return null;
 };
 
@@ -128,6 +129,7 @@ export const validateHeaderRows = (
 ): HeaderValidationResult => {
   const errors: Record<string, HeaderRowErrors> = {};
   const seenNames = new Set<string>();
+  let nonEmptyRows = 0;
   let first: HeaderValidationResult['first'];
 
   for (const row of rows) {
@@ -141,6 +143,7 @@ export const validateHeaderRows = (
       // Fully empty row: allowed draft state, dropped on serialize.
       continue;
     }
+    nonEmptyRows += 1;
 
     if (trimmedName === '') {
       rowErrors.name = 'nameRequired';
@@ -190,7 +193,9 @@ export const validateHeaderRows = (
     }
   }
 
-  const tooMany = rows.length > MAX_EXTRA_HEADERS;
+  // Count only filled rows so blank draft rows never trigger the limit
+  // (mirrors the backend, which validates the serialized map).
+  const tooMany = nonEmptyRows > MAX_EXTRA_HEADERS;
   const hasRowErrors = Object.keys(errors).length > 0;
   return {
     errors,

@@ -51,7 +51,11 @@ vi.mock('@/renderer/components/agent/ThemedLogo', () => ({
 }));
 
 vi.mock('@icon-park/react', () => ({
+  DeleteFour: () => <span aria-hidden='true'>delete</span>,
+  Info: () => <span aria-hidden='true'>info</span>,
   Loading: () => <span aria-hidden='true'>loading</span>,
+  Plus: () => <span aria-hidden='true'>plus</span>,
+  PreviewClose: () => <span aria-hidden='true'>eye-off</span>,
   PreviewOpen: () => <span aria-hidden='true'>vision</span>,
   Refresh: () => <span aria-hidden='true'>refresh</span>,
   Search: () => <span aria-hidden='true'>search</span>,

@@ -29,8 +29,8 @@ import {
 const row = (id: string, name: string, value: string): ExtraHeaderRow => ({ id, name, value });
 
 describe('extraHeaders constants', () => {
-  it('ships disabled by default until the backend supports extra_headers', () => {
-    expect(EXTRA_HEADERS_UI_ENABLED).toBe(false);
+  it('ships enabled now that the backend supports extra_headers', () => {
+    expect(EXTRA_HEADERS_UI_ENABLED).toBe(true);
     expect(MAX_EXTRA_HEADERS).toBe(50);
     expect(MAX_HEADER_NAME_LENGTH).toBe(128);
     expect(MAX_HEADER_VALUE_LENGTH).toBe(4096);
@@ -141,6 +141,8 @@ describe('headerNameError', () => {
     expect(headerNameError('a'.repeat(128))).toBeNull();
     expect(headerNameError('a'.repeat(129))).toBe('nameTooLong');
     expect(headerNameError(`  ${'a'.repeat(128)}  `)).toBeNull();
+    // Backend precedence: length before tchar/reserved.
+    expect(headerNameError(`${'bad '.repeat(40)}`)).toBe('nameTooLong');
   });
 });
 
@@ -231,6 +233,14 @@ describe('validateHeaderRows', () => {
     const result = validateHeaderRows(rows51);
     expect(result.tooMany).toBe(true);
     expect(result.blockSubmit).toBe(true);
+  });
+
+  it('does not count blank draft rows toward the 50-header limit (matches backend map validation)', () => {
+    const rows50 = Array.from({ length: 50 }, (_, i) => row(`r${i}`, `x-h${i}`, 'v'));
+    const blanks = [row('blank-1', '', ''), row('blank-2', '   ', '  ')];
+    const result = validateHeaderRows([...rows50, ...blanks]);
+    expect(result.tooMany).toBe(false);
+    expect(result.blockSubmit).toBe(false);
   });
 
   it('does not mutate its input', () => {

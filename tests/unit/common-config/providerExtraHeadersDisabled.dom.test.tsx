@@ -25,6 +25,11 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
+vi.mock('@/common/utils/extraHeaders', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/common/utils/extraHeaders')>();
+  return { ...actual, EXTRA_HEADERS_UI_ENABLED: false };
+});
+
 vi.mock('@/renderer/components/base/AionModal', () => ({
   default: ({
     visible,
@@ -223,7 +228,7 @@ afterEach(() => {
   cleanup();
 });
 
-describe('extraHeaders UI compile-time switch off (default)', () => {
+describe('extraHeaders UI compile-time switch off', () => {
   it('hides the section in AddPlatformModal and omits extra_headers from the payload', async () => {
     render(
       <AddPlatformModal

@@ -36,11 +36,6 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: translate }),
 }));
 
-vi.mock('@/common/utils/extraHeaders', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/common/utils/extraHeaders')>();
-  return { ...actual, EXTRA_HEADERS_UI_ENABLED: true };
-});
-
 vi.mock('@/renderer/components/base/AionModal', () => ({
   default: ({
     visible,
@@ -515,6 +510,22 @@ describe('ProviderExtraHeaders component', () => {
     await waitFor(() => expect(onValidate).toHaveBeenCalledWith(expect.objectContaining({ ok: false })));
   });
 
+  it('does not count blank draft rows toward the 50-header UI limit', async () => {
+    const fortyNine = rowsFixture(Array.from({ length: 49 }, (_, index) => `x-h${index}`));
+    const blanks: ExtraHeaderRow[] = [
+      { id: 'blank-1', name: '', value: '' },
+      { id: 'blank-2', name: '   ', value: '  ' },
+    ];
+    const onValidate = vi.fn();
+    render(<Harness initialRows={[...fortyNine, ...blanks]} onValidate={onValidate} />);
+    await waitFor(() => expect(screen.getAllByTestId('extra-header-row')).toHaveLength(51));
+    expect(addButton()).not.toBeDisabled();
+    fireEvent.click(screen.getByTestId('validate-btn'));
+    await waitFor(() => expect(onValidate).toHaveBeenLastCalledWith(expect.objectContaining({ ok: true })));
+    const values = onValidate.mock.calls.at(-1)?.[0]?.values as { extra_headers: ExtraHeaderRow[] };
+    expect(Object.keys(rowsToRecord(values.extra_headers))).toHaveLength(49);
+  });
+
   it('validates and exposes accessible structure and LTR inputs', async () => {
     const { container } = render(
       <div dir='rtl'>
@@ -562,7 +573,7 @@ describe('ProviderExtraHeaders component', () => {
   });
 });
 
-describe('ProviderExtraHeaders modal integration (flag enabled)', () => {
+describe('ProviderExtraHeaders modal integration (default switch enabled)', () => {
   it('submits trimmed extra_headers from the add-provider form', async () => {
     render(
       <AddPlatformModal

@@ -84,8 +84,10 @@ const ExtraHeadersEditor: React.FC<EditorProps> = ({ value, onChange }) => {
     commitRows(rows.map((row) => (row.id === id ? { ...row, ...patch } : row)));
   };
 
+  const filledRowCount = rows.filter((row) => row.name.trim() !== '' || row.value.trim() !== '').length;
+
   const handleAdd = () => {
-    if (rows.length >= MAX_EXTRA_HEADERS) return;
+    if (filledRowCount >= MAX_EXTRA_HEADERS) return;
     const row = createEmptyHeaderRow();
     commitRows([...rows, row]);
     setPendingFocusAdd(false);
@@ -164,7 +166,7 @@ const ExtraHeadersEditor: React.FC<EditorProps> = ({ value, onChange }) => {
   }, [rows, pendingFocusAdd]);
 
   const tooManyText = t('settings.extraHeadersErrTooMany', { max: MAX_EXTRA_HEADERS });
-  const atLimit = rows.length >= MAX_EXTRA_HEADERS;
+  const atLimit = filledRowCount >= MAX_EXTRA_HEADERS;
 
   const addButton = (
     <Tooltip content={atLimit ? tooManyText : undefined} disabled={!atLimit}>
