@@ -4522,7 +4522,13 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
   - 未验证：折叠条展开内容数据源（活动步骤/thinking/工具行）、折叠条展开状态与实际渲染高度；可能为「无步骤可显示」或「展开后内容未渲染/高度为 0」，二者均未核实；未读相关前端/后端源码与日志。
 - 复发/验收判据（待定位后细化）：团队会话点开「正在处理」折叠条后应能看见该回合的活动步骤/工具行；若无步骤应给出明确文案而非空白，且滚动可达。
 - 关联：BUG-183（待查）、BUG-184（待查）、fork.64（发现版本）、P5-1024（登记/台账）。
-  <a id="req-036"></a>
+- 用户后续反馈（2026-12-22）：稍后活动步骤重新出现（用户原话「现在又出来了，你先把这个记下来，以后排查吧。」），现象暂时自愈；根因未定位，BUG-185 保持 open/待排查，排期用户定。
+- Lead 只读核实（供以后排查，未真机复现；2026-12-22）：
+  - AionCore DB `turn_activities` 行 `turn_d7a0e8be` 运行中 revision 221/294、blocks 91–122（thinking/tool_call/tool_group），header ToolStep → 后端有产出。
+  - Lead 用本地只读 WS 客户端连 AionCore `/ws` 收到 `message.turnActivity` 帧（`kind=snapshot`、`hidden=false`、conv `7ab58fd0`、turn `d7a0e8be`、rev 294/295、blocks 122、header ToolStep）→ 后端广播正常。
+  - 截图 08:45:56（turn 开始后 23 秒）时 header 显示「正在处理」且无 steps chip，与前端当时 activity 为空 blocks 的首个快照一致（推断，待验）。
+  - AionCore 日志（时间戳按原文）：`00:44:36` WS conn-1 established、`00:44:40` GET /turn-activities 200（唯一一次 history 拉取）。
+    <a id="req-036"></a>
 
 ### REQ-036 团队任务/成员按需分配技能（Lead 向 teammate/任务投递 skill）
 
