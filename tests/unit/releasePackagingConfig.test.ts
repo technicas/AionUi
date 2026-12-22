@@ -51,6 +51,25 @@ describe('release packaging configuration', () => {
     expect(script).toMatch(/--mac\s+dmg\s+zip\s+--\$\{targetArch\}\s+--prepackaged/);
   });
 
+  it('unpacks every builtin MCP server bundle produced by the build script (P5-1116)', () => {
+    const config = readProjectFile('packages/desktop/electron-builder.yml');
+    const unpackBlock = yamlBlock(config, 'asarUnpack');
+    const buildScript = readProjectFile('scripts/build-mcp-servers.js');
+    const bundles = [...new Set([...buildScript.matchAll(/out\/main\/(builtin-mcp-[\w-]+\.js)/g)].map((m) => m[1]))];
+
+    expect(bundles).toEqual(
+      expect.arrayContaining([
+        'builtin-mcp-image-gen.js',
+        'builtin-mcp-browser.js',
+        'builtin-mcp-websearch.js',
+        'builtin-mcp-cua.js',
+      ])
+    );
+    for (const bundle of bundles) {
+      expect(unpackBlock).toContain(`- 'out/main/${bundle}'`);
+    }
+  });
+
   itWithBash('fails release asset preparation when a mac zip is missing', () => {
     const tempDir = mkdtempSync(resolve(tmpdir(), 'aionui-release-assets-'));
     const artifactsDir = resolve(tempDir, 'build-artifacts');
