@@ -1361,6 +1361,13 @@ MT-128 结论：选一个：通过 / 失败
 >
 > **未覆盖**：步骤 7 渠道会话；步骤 9 回归（TurnTodo/ConversationPlanBar/既有权限卡/问答卡/活动摘要 permission 块）；步骤 10 主题/locale/a11y/窄屏/读屏/控制台；步骤 5 浏览器通知（系统通知）。
 
+> 真机记录六（2026-12-22，Lead 用 dsh CUA 驱动 AionUi 2.2.2-fork.64 窗口，aionrs 会话 `aionrs-temp-2f8b8bef`，权限·默认）：**步骤 9（回归）部分通过——任务清单条（REQ-043 TurnTodo / ConversationPlanBar）正常渲染，保持 partial**——
+>
+> - 14:16 发「Call the TodoWrite tool to set a todo list with three items: content 'MT162 step one' status in_progress, content 'MT162 step two' status pending, content 'MT162 step three' status pending. Then call TodoWrite again with MT162 step one completed and MT162 step two in_progress. Then reply TODO-DONE. Report raw tool results verbatim.」→ 无权限确认卡，直接执行（`aionrs.log` `06:16:22.270Z` `tool execution started tool TodoWrite call_id call_00_tbqlQVufoboN1OVt7fp37936`、`06:16:23.117Z` `tool execution started tool TodoWrite call_id call_00_ET_seP32YhO7qPFXnwuDfrI1163`）；活动条「用时 2 秒」。
+> - 模型回复原文：`TodoWrite (call 1):` `Todo list updated: 3 items (in_progress: 1, pending: 2)`；`TodoWrite (call 2):` `Todo list updated: 3 items (completed: 1, in_progress: 1, pending: 1)`；`TODO-DONE`。
+> - 界面显示「任务清单 (1/3)」面板（ConversationPlanBar）展开：顶部进度条绿/橙/灰三段；三项 `MT162 step one`（已完成样式）、`MT162 step two`（高亮行 + 右侧「进行中」标签）、`MT162 step three`（待办）；截图 `%TEMP%\p1052cua\shot-1797920189710.png`。
+> - **未覆盖/说明**：既有权限卡/问答卡回归在此前 MT-160/MT-163/MT-158 真机记录已覆盖；活动摘要 permission 块匹配未在本次专门复核；步骤 10（主题/13 locale/窄屏/RTL/键盘/读屏/控制台）未测。
+
 ### 内置 aionrs 子代理管理（REQ-049，aionrs v0.2.23 `6b28450`（含 `17e6f5e`）+ AionCore `fcb608c3`/`4bd21138`）
 
 > 注：fork.61 及更早不含 REQ-049（`Spawn` 仅阻塞并行，无生命周期工具）；`2.2.2-fork.62` 起包含（aionrs `17e6f5e` + AionCore `4bd21138`），可执行验收；真机通过前状态保持 pending。已知限制：后台完成不主动通知父回合；子代理工具步骤不嵌套；无自动超时；状态仅内存；沿用 `auto_approve=true`；子代理继承 hooks；Resume 缺省提示固定英文；Interrupt 最多等 5s；ID 为 UUIDv7 末 8 位；`SubagentUpdate` 经 `BackendOutputSink::emit_subagent_update`（非 ProtocolSink）；并发超限报错、`max_total` 拒绝新建。实现口径见 `docs/fork/features/subagent-management.md`。
