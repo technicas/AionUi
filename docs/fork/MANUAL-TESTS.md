@@ -1394,6 +1394,13 @@ MT-128 结论：选一个：通过 / 失败
 > - UI 截图 `%TEMP%\p1052cua\shot-1797918724071.png`：活动条「已完成 1 个步骤」「19 秒」，模型回复 `Started subagent sa_b8b99d73 (stoptask).`（停止点击到达时 `was_running:false`，即回合回复已输出，故 UI 显示已完成而非停止；子代理仍被关闭/结算为 Stopped/Cancelled）。
 > - **未覆盖**：idle scanner 在子代理运行时不回收会话（未测）；删除会话路径；步骤 6 限额、步骤 8 兼容/边界仍未覆盖。
 
+> 真机记录九（2026-12-22，Lead 用 dsh CUA 驱动 AionUi 2.2.2-fork.64 窗口，aionrs 会话 `aionrs-temp-2f8b8bef`，权限·默认）：**步骤 8（子代理不可递归 Spawn）部分通过，保持 partial**——
+>
+> - 发「Use Spawn with run_in_background:true, name 'rec', task 'Call the Spawn tool to start a subagent named child with task: reply OK. Report the raw tool result.' Then WaitAgent for it and report the raw tool results verbatim.」→ 两张权限确认卡「exec wants to use: Spawn / Spawn: rec」（截图 `%TEMP%\p1052cua\shot-1797919938458.png`）、「exec wants to use: WaitAgent」（截图 `%TEMP%\p1052cua\shot-1797919962763.png`），均点「是，允许一次」。
+> - 模型回复原文（截图 `%TEMP%\p1052cua\shot-1797919985658.png`）：`Spawn:` `Started subagent sa_579ba81d (rec)`；`WaitAgent:` `sa_579ba81d | rec | completed | turns=1 | tokens=3575/305` + 文本 `I can't complete this request: there is no **Spawn** tool available to me in this session.`（子代理内无 Spawn 工具，不可递归创建子代理）；活动条「已完成 2 个步骤」「46 秒」。
+> - `aionrs.log`：`06:12:33.116Z`（parent span `msg_id d3f75a54`）`tool execution started tool Spawn`（`call_id call_00_0MFq25oCpqzFKR3ABYi32991`）→ `06:12:33.117Z` `subagent started subagent_id sa_579ba81d name rec background true` → `06:12:34.710Z` `subagent finished subagent_id sa_579ba81d status completed turns 1 tokens_in 3575 tokens_out 305 elapsed_ms 1593`。
+> - **未覆盖（保持 partial）**：子代理继承父 hooks（未配置 post hook 观察）；步骤 6 限额（需 `config.toml` `[subagent]`）；其余步骤 1–7/8 的其它边界见既有记录。
+
 ### 内置 aionrs hooks 生命周期扩展（REQ-050，aionrs v0.2.23 `6b28450`（含 `08de2ec`）+ AionCore `fcb608c3`/`a843ae08`）
 
 > 注：fork.61 及更早不含 REQ-050（仅 `pre_tool_use`/`post_tool_use`/`stop`，且嵌入态无 stop hooks 调用）；`2.2.2-fork.62` 起包含（aionrs `08de2ec` + AionCore `a843ae08`），可执行验收；真机通过前状态保持 pending。已知限制：`post_tool_use` 语义变化（工具失败只触发 `post_tool_use_failure`，不再触发 `post_tool_use`）；`permission_request` 仅 deny 且仅 `needs_approval` 触发；`pre_compact` advisory；`stop` 在 cancel/kill 触发（turn 自然结束不触发）；**HookEvent 协议可观测未实现**（aionrs v0.2.23 无 `ProtocolEvent::HookEvent`，留后续版本）；子代理继承 hooks；`/clear`、`/compact` 触发 `session_start`。实现口径见 `docs/fork/features/hooks-lifecycle.md`。
