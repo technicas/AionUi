@@ -34,6 +34,9 @@ const BREAKDOWN_KEYS = [
   'cached_write_tokens',
 ] as const;
 
+/** Low-frequency backend recheck while the UI believes a turn is running (BUG-088, BUG-188). */
+const RUNNING_RECHECK_MS = 30_000;
+
 /**
  * Convert the live `acp_context_usage` frame (the aionrs manager emits it from
  * AgentResult.usage before Finish — BUG-037) into the indicator's payload.
@@ -111,6 +114,11 @@ export const useAionrsMessage = (
   const hasActiveToolsRef = useRef(hasActiveTools);
   const streamRunningRef = useRef(streamRunning);
   const waitingResponseRef = useRef(waitingResponse);
+  // Set once the current turn reaches a terminal frame (or the backend reports
+  // it idle). Late non-terminal frames (e.g. a background task settlement
+  // tool_call after finish) must merge into the list without re-lighting running.
+  const turnFinishedRef = useRef(false);
+  const runningRef = useRef(false);
 
   // Track whether current turn has content output
   // Only reset waitingResponse when finish arrives after content (not after tool calls)
@@ -177,6 +185,21 @@ export const useAionrsMessage = (
 
   // Combined running state: waiting for response OR stream is running OR tools are active
   const running = waitingResponse || streamRunning || hasActiveTools;
+
+  useEffect(() => {
+    runningRef.current = running;
+  }, [running]);
+
+  const clearRunningState = useCallback(() => {
+    turnFinishedRef.current = true;
+    setStreamRunning(false);
+    streamRunningRef.current = false;
+    setWaitingResponse(false);
+    waitingResponseRef.current = false;
+    setHasActiveTools(false);
+    hasActiveToolsRef.current = false;
+    setThought({ subject: '', description: '' });
+  }, []);
 
   // Keep the persisted turn origin in sync with the running state so the
   // elapsed indicator does not restart from zero after a conversation switch.
@@ -261,6 +284,7 @@ export const useAionrsMessage = (
       }
 
       if (isErrorTipMessage(message)) {
+        turnFinishedRef.current = true;
         setStreamRunning(false);
         streamRunningRef.current = false;
         setWaitingResponse(false);
@@ -305,13 +329,14 @@ export const useAionrsMessage = (
       switch (message.type) {
         case 'thought':
           // Auto-recover streamRunning if thought arrives after finish
-          if (!streamRunningRef.current) {
+          if (!streamRunningRef.current && !turnFinishedRef.current) {
             setStreamRunning(true);
             streamRunningRef.current = true;
           }
           throttledSetThought(message.data as ThoughtData);
           break;
         case 'start':
+          turnFinishedRef.current = false;
           setStreamRunning(true);
           streamRunningRef.current = true;
           // Don't reset waitingResponse here - let tool completion flow handle it
@@ -334,8 +359,13 @@ export const useAionrsMessage = (
                 merge_extra: true,
               });
             }
+            turnFinishedRef.current = true;
             setStreamRunning(false);
+            streamRunningRef.current = false;
             setWaitingResponse(false);
+            waitingResponseRef.current = false;
+            setHasActiveTools(false);
+            hasActiveToolsRef.current = false;
             setThought({ subject: '', description: '' });
             if (message.msg_id) {
               void processCompletedAssistantMessage(message.msg_id);
@@ -347,17 +377,23 @@ export const useAionrsMessage = (
             // Mark that current turn has content output
             hasContentInTurnRef.current = true;
 
-            // Auto-recover streamRunning if tool_group arrives after finish
-            if (!streamRunningRef.current) {
-              setStreamRunning(true);
-              streamRunningRef.current = true;
-            }
-
             // Check if any tools are executing or awaiting confirmation
             const tools = message.data as Array<{ status: string; name?: string }>;
             const activeStatuses = new Set(['Executing', 'Confirming', 'Pending']);
             const hasActive = tools.some((tool) => activeStatuses.has(tool.status));
             const wasActive = hasActiveToolsRef.current;
+
+            // Active tools mean live work for a turn (clears a finished latch);
+            // a late settled tool_group after finish must not re-light running.
+            if (hasActive) {
+              turnFinishedRef.current = false;
+            }
+
+            // Auto-recover streamRunning if tool_group arrives after finish
+            if (!streamRunningRef.current && !turnFinishedRef.current) {
+              setStreamRunning(true);
+              streamRunningRef.current = true;
+            }
 
             setHasActiveTools(hasActive);
             hasActiveToolsRef.current = hasActive; // Sync update ref immediately
@@ -395,6 +431,7 @@ export const useAionrsMessage = (
           break;
         case 'permission':
         case 'acp_permission':
+          turnFinishedRef.current = false;
           if (!streamRunningRef.current) {
             setStreamRunning(true);
             streamRunningRef.current = true;
@@ -450,10 +487,19 @@ export const useAionrsMessage = (
             }
             // Auto-recover streamRunning if content arrives after finish.
             // Final-text replace overrides arrive after the terminal frame and
-            // must not flip running back on (BUG-069).
+            // must not flip running back on (BUG-069). A genuine streaming
+            // content frame is a new turn and clears the finished latch; other
+            // late frames (e.g. background task settlement tool_call) merge
+            // into the list without re-lighting running (BUG-188).
             if (!streamRunningRef.current && !isContentReplacementFrame(message)) {
-              setStreamRunning(true);
-              streamRunningRef.current = true;
+              if (message.type === 'content' || message.type === 'text') {
+                turnFinishedRef.current = false;
+                setStreamRunning(true);
+                streamRunningRef.current = true;
+              } else if (!turnFinishedRef.current) {
+                setStreamRunning(true);
+                streamRunningRef.current = true;
+              }
             }
           }
           // Backend handles persistence, Frontend only updates UI
@@ -472,6 +518,7 @@ export const useAionrsMessage = (
     setTokenUsage(null);
     setContextLimit(0);
     hasContentInTurnRef.current = false;
+    turnFinishedRef.current = false;
     setHasHydratedRunningState(false);
 
     // Check actual conversation status from backend before resetting all running states
@@ -484,6 +531,7 @@ export const useAionrsMessage = (
       if (!res) {
         hydratedConversationRef.current = conversation_id;
         endConversationTurn(conversation_id);
+        turnFinishedRef.current = true;
         setStreamRunning(false);
         streamRunningRef.current = false;
         setHasActiveTools(false);
@@ -495,6 +543,9 @@ export const useAionrsMessage = (
       }
       const isRunning = isConversationProcessing(res);
       hydratedConversationRef.current = conversation_id;
+      // Idle hydration means any turn already ended; block late frames from
+      // re-lighting running until a new turn's start/active frame arrives.
+      turnFinishedRef.current = !isRunning;
       if (!isRunning) {
         // Turn ended while this conversation was in the background — drop the
         // stale origin so the next turn starts from its own send time. (The
@@ -527,7 +578,51 @@ export const useAionrsMessage = (
     };
   }, [conversation_id]);
 
+  // BUG-188: a live background task can hold the backend turn claim after the
+  // prompt's Finish frame. If this hook hydrates a still-processing runtime in
+  // that window, the later turn.completed (runtime released) is the only signal
+  // that the turn ended — no further finish frame arrives.
+  useEffect(() => {
+    const emitter = ipcBridge.conversation?.turnCompleted;
+    if (!emitter || typeof emitter.on !== 'function') return;
+    return emitter.on((event) => {
+      if (event.session_id !== conversation_id) return;
+      if (event.runtime?.is_processing === true) return;
+      clearRunningState();
+    });
+  }, [clearRunningState, conversation_id]);
+
+  // BUG-088 parity: a missed terminal frame (dropped `finish`, subscription
+  // gap or a stale hydration snapshot) leaves `running` set forever. While
+  // running, re-read the backend processing state at a low frequency and clear
+  // the spinner as soon as the turn has actually ended.
+  useEffect(() => {
+    if (!running) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const recheck = async () => {
+      let processing = true;
+      try {
+        processing = isConversationProcessing(await getConversationOrNull(conversation_id));
+      } catch {
+        // Snapshot unavailable: keep the current state and retry next tick.
+      }
+      if (cancelled || !runningRef.current) return;
+      if (!processing) {
+        clearRunningState();
+        return;
+      }
+      timer = setTimeout(() => void recheck(), RUNNING_RECHECK_MS);
+    };
+    timer = setTimeout(() => void recheck(), RUNNING_RECHECK_MS);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [clearRunningState, conversation_id, running]);
+
   const resetState = useCallback(() => {
+    turnFinishedRef.current = true;
     setWaitingResponse(false);
     waitingResponseRef.current = false;
     setStreamRunning(false);

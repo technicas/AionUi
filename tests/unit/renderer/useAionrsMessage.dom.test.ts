@@ -11,15 +11,33 @@ import { getConversationOrNull } from '@/renderer/pages/conversation/utils/conve
 import { resetConversationTurnClockForTests } from '@/renderer/pages/conversation/utils/conversationTurnClock';
 import type { IResponseMessage } from '@/common/adapter/ipcBridge';
 
-const { addOrUpdateMessageMock, conversationUpdateInvokeMock, responseStreamOnMock, responseStreamHandlerRef } =
-  vi.hoisted(() => ({
-    addOrUpdateMessageMock: vi.fn(),
-    conversationUpdateInvokeMock: vi.fn(),
-    responseStreamOnMock: vi.fn(),
-    responseStreamHandlerRef: {
-      current: undefined as ((message: IResponseMessage) => void) | undefined,
-    },
-  }));
+type TurnCompletedHandler = (event: {
+  session_id: string;
+  turn_id?: string;
+  runtime?: { is_processing?: boolean };
+}) => void;
+
+const {
+  addOrUpdateMessageMock,
+  conversationUpdateInvokeMock,
+  responseStreamOnMock,
+  responseStreamHandlerRef,
+  turnCompletedOnMock,
+  turnCompletedHandlerRef,
+} = vi.hoisted(() => ({
+  addOrUpdateMessageMock: vi.fn(),
+  conversationUpdateInvokeMock: vi.fn(),
+  responseStreamOnMock: vi.fn(),
+  responseStreamHandlerRef: {
+    current: undefined as ((message: IResponseMessage) => void) | undefined,
+  },
+  turnCompletedOnMock: vi.fn(),
+  turnCompletedHandlerRef: {
+    current: undefined as
+      | ((event: { session_id: string; turn_id?: string; runtime?: { is_processing?: boolean } }) => void)
+      | undefined,
+  },
+}));
 
 vi.mock('@/renderer/pages/conversation/Messages/hooks', () => ({
   useAddOrUpdateMessage: () => addOrUpdateMessageMock,
@@ -36,6 +54,12 @@ vi.mock('@/common', () => ({
       responseStream: {
         on: responseStreamOnMock.mockImplementation((handler: (message: IResponseMessage) => void) => {
           responseStreamHandlerRef.current = handler;
+          return vi.fn();
+        }),
+      },
+      turnCompleted: {
+        on: turnCompletedOnMock.mockImplementation((handler: TurnCompletedHandler) => {
+          turnCompletedHandlerRef.current = handler;
           return vi.fn();
         }),
       },
@@ -420,6 +444,134 @@ describe('useAionrsMessage terminal frames (BUG-069 frontend)', () => {
         type: 'content',
         msg_id: 'turn-1',
         data: { content: 'late delta' },
+      } as unknown as IResponseMessage);
+    });
+    expect(result.current.running).toBe(true);
+  });
+});
+
+describe('useAionrsMessage stale running recovery (BUG-188)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetConversationTurnClockForTests();
+    conversationUpdateInvokeMock.mockResolvedValue(undefined);
+    responseStreamHandlerRef.current = undefined;
+    turnCompletedHandlerRef.current = undefined;
+  });
+
+  it('clears stale running when turn.completed reports the runtime idle after hydration saw processing', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue({ runtime: { is_processing: true } } as never);
+    const { result } = renderHook(() => useAionrsMessage('conv-1'));
+    await waitFor(() => expect(result.current.hasHydratedRunningState).toBe(true));
+    expect(result.current.running).toBe(true);
+
+    act(() => {
+      turnCompletedHandlerRef.current?.({
+        session_id: 'conv-1',
+        turn_id: 'turn-1',
+        runtime: { is_processing: false },
+      });
+    });
+
+    expect(result.current.running).toBe(false);
+    expect(result.current.turnStartedAtMs).toBeNull();
+  });
+
+  it('ignores turn.completed for another conversation and keeps running while processing', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue({ runtime: { is_processing: true } } as never);
+    const { result } = renderHook(() => useAionrsMessage('conv-1'));
+    await waitFor(() => expect(result.current.hasHydratedRunningState).toBe(true));
+    expect(result.current.running).toBe(true);
+
+    act(() => {
+      turnCompletedHandlerRef.current?.({
+        session_id: 'conv-2',
+        turn_id: 'turn-2',
+        runtime: { is_processing: false },
+      });
+      turnCompletedHandlerRef.current?.({
+        session_id: 'conv-1',
+        turn_id: 'turn-1',
+        runtime: { is_processing: true },
+      });
+    });
+
+    expect(result.current.running).toBe(true);
+  });
+
+  it('clears stale running when the backend recheck reports idle (BUG-088 parity)', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue({ runtime: { is_processing: true } } as never);
+    vi.useFakeTimers();
+
+    try {
+      const { result, unmount } = renderHook(() => useAionrsMessage('conv-1'));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.running).toBe(true);
+
+      vi.mocked(getConversationOrNull).mockResolvedValue({ runtime: { is_processing: false } } as never);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+
+      expect(result.current.running).toBe(false);
+      expect(result.current.turnStartedAtMs).toBeNull();
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores late non-terminal frames after finish so background task settlement does not re-light running', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+    const { result } = renderHook(() => useAionrsMessage('conv-1'));
+    await waitFor(() => expect(result.current.hasHydratedRunningState).toBe(true));
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'start',
+        msg_id: 'turn-1',
+      } as unknown as IResponseMessage);
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'finish',
+        msg_id: 'turn-1',
+        data: null,
+      } as unknown as IResponseMessage);
+    });
+    expect(result.current.running).toBe(false);
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'tool_call',
+        msg_id: 'turn-1',
+        data: { call_id: 'call-1', status: 'Completed' },
+      } as unknown as IResponseMessage);
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'thought',
+        msg_id: 'turn-1',
+        data: { subject: 'late', description: 'late thought' },
+      } as unknown as IResponseMessage);
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'tool_group',
+        msg_id: 'turn-1',
+        data: [{ call_id: 'call-1', name: 'ExecCommand', status: 'Completed' }],
+      } as unknown as IResponseMessage);
+    });
+    expect(result.current.running).toBe(false);
+    expect(addOrUpdateMessageMock).toHaveBeenCalled();
+
+    // A new turn's start frame clears the finished latch.
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'start',
+        msg_id: 'turn-2',
       } as unknown as IResponseMessage);
     });
     expect(result.current.running).toBe(true);
