@@ -1,0 +1,34 @@
+# 平台级 Worktree（REQ-053）
+
+关联：REQ-053（见 [ISSUES.md](../ISSUES.md#req-053)）、P5-1084（契约评估/拍板 §5 #20）、P5-1058（前后端实施）、P5-1060（UI 稿）。**状态：partial（AionUi 前端 `1af9798d3` + AionCore 后端 `42db3bf5`；`2.2.2-fork.64` 起包含，`2.2.2-fork.63` 及更早不含；未联调/未真机）**。
+
+## 1. 触发与默认行为
+
+- SourceControl 面板新增 worktree 区：新建（`CreateWorktreeModal`）/移除（`RemoveWorktreeModal`）；占用中的 worktree 不可移除（`aria-disabled`，tooltip 说明 current/in-use）。
+- 创建成功跳转 Guid 并预填 worktree 路径：新 worktree 目录作为会话 workspace（`custom_workspace:true`），不切换当前会话 cwd；会话带 `extra.worktree` 元数据（会话芯片展示）。
+- 能力门控：仅 `capabilities.worktree === true` 显示入口；port 缺失按 `worktree_unsupported` 拒绝。
+- 安全/校验（AionCore）：名称 1..64、`^[A-Za-z0-9][A-Za-z0-9._-]*$`、Windows 保留名拒绝；限定允许根内；git2 实现无 shell；primary 非 worktree；`.worktrees` canonical 防符号链接外逃；同名分支拒；失败回滚删分支与目录；remove 只按 `repo_id`；dirty（含 untracked）/in-use/locked 拒绝，`force` 不绕过占用与 locked。
+
+## 2. 配置
+
+- 无新增设置项。
+- SCM WS 信封 `scm`：`scm/createWorktree` / `scm/removeWorktree` / `scm/worktreeStatus`（错误码 `-32050..-32053` + `data.reason`）。
+- `POST /api/conversations` 新增可选 `project_id`（workspace 须在某 explorer root 内，否则 400 `workspace_outside_project`；未知/外项目 404；创建前校验不落孤儿行）。
+
+## 3. 代码地图
+
+| 层            | 位置                                                                                                                                                                                                                                                                                                                                             | 说明                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| AionUi 前端   | `SourceControl/worktreeUi/`（6 文件：`worktreeModel.ts`/`useScmWorktrees.ts` 等）、`ScmPanel.tsx`（`CreateWorktreeModal`/`RemoveWorktreeModal`）、`GuidPage.tsx` + `GuidWorktreeContextBanner.tsx`、`scmModel.ts`、`ipcBridge.ts`、13 locale（`1af9798d3`）                                                                                      | worktree 区/两弹窗/Guid 会话流/会话芯片；+6951/−117  |
+| AionCore 后端 | `crates/aionui-project/src/scm/{actor.rs,git_provider.rs,error.rs,wire.rs,runtime.rs,types.rs}`、`crates/aionui-api-types/src/conversation.rs`、`crates/aionui-conversation/src/service.rs`、`crates/aionui-db/src/repository/{conversation.rs,sqlite_conversation.rs}`、`crates/aionui-app/src/router/{scm_monitor.rs,routes.rs}`（`42db3bf5`） | WS 方法 + git2 实现 + 错误映射 + 会话绑定；+2217/−43 |
+
+## 4. 已知限制
+
+- 未联调、未真机、未在 Linux/macOS 实跑；不做会话内 Enter/Exit（不改 aionrs 工具面）。
+- 分支名=worktree 名；remove 保留分支（`branch_kept`）；from_ref 缺省 primary HEAD（unborn → `worktree_invalid_ref`）；一期无 detached。
+- `listRepositories` 附带 `worktree_status`（扫描成本）；`worktree_locked` 前端未单列（按 -32053 fallback）。
+- 悬空 symlink 返回 `worktree_operation_failed` 而非 `worktree_out_of_scope`；词法 canonical 绑定；Windows 占用文件 prune 失败路径未构造样本。
+
+## 5. 台账与关联
+
+- ISSUES REQ-053；P5-1017 评估、P5-1084 契约评估/拍板、P5-1058 实施、P5-1060 UI 稿；后续可关联 REQ-049 子代理 isolation。

@@ -1,6 +1,6 @@
 # 内置 CUA（Computer Use）MCP（REQ-052）
 
-关联：REQ-052（见 [ISSUES.md](../ISSUES.md#req-052)）、REQ-032（内置 MCP）、REQ-051、MT-166。**状态：partial（阶段 A：AionUi `e30e48091` P5-1007 + AionCore `1d1f5138` P5-1008；阶段 B：AionCore `bbaa7c08` P5-1033 + AionUi `dd789140d` P5-1034；aionrs 保持 `v0.2.23`；阶段 A `2.2.2-fork.63` 起包含，`2.2.2-fork.62` 及更早不含；阶段 B 本地提交未 push、单测已过（随 P5-1058 批次，第二轮 173 块 0 failed/50 ignored）、未真机，晚于 `2.2.2-fork.63` 未进包；待真机 MT-166）**。
+关联：REQ-052（见 [ISSUES.md](../ISSUES.md#req-052)）、REQ-032（内置 MCP）、REQ-051、MT-166。**状态：partial（阶段 A：AionUi `e30e48091` P5-1007 + AionCore `1d1f5138` P5-1008；阶段 B：AionCore `bbaa7c08` P5-1033 + AionUi `dd789140d` P5-1034；aionrs v0.2.24 `4a2c515`（阶段 B）；阶段 A `2.2.2-fork.63` 起包含，`2.2.2-fork.62` 及更早不含；阶段 B（AionCore `bbaa7c08` + AionUi `dd789140d` + aionrs v0.2.24 `4a2c515`）`2.2.2-fork.64` 起包含，`2.2.2-fork.63` 及更早不含；单测已过（随 P5-1058 批次，第二轮 173 块 0 failed/50 ignored）、未真机；待真机 MT-166）**。
 
 ## 1. 触发与默认行为
 
@@ -12,7 +12,7 @@
 - 审批：`capability/backend_protocol_sink.rs` 的 `build_confirmation` 对 CUA 工具去 `proceed_always`（仅 `proceed_once`/`cancel`；普通 MCP 保留三选项）；阶段 A 用 `DSH_CUA_CONSENT=allow` + 宿主逐次确认卡（aionrs 无 MCP elicitation）。
 - 阶段 B Elicitation 与审批（AionCore `bbaa7c08` + AionUi `dd789140d`）：aionrs MCP elicitation 经 `BackendProtocolSink` 转为 wire 帧 `elicitation`（`session_id/request_id/server/message/requested_schema`）与恢复用 `confirmation.elicitation`（`id == call_id == request_id`）；前端 `MessageElicitation` 卡 accept/decline/cancel → `POST /api/conversations/{id}/elicitations/{requestId}/answer`；成功广播 `confirmation.remove`；`message ≤2000` / `server ≤256` 截断，序列化 schema >64KiB 自动 decline（不发帧/不写 confirmation）；`stop` 时 pending elicitation `cancel_all` + `ElicitationResolved Unknown`。
 - 阶段 B YOLO/进程：aionrs `check_approval` 对 `is_cua_tool_name(action)` 返回 `false`（YOLO 等各模式均强制逐次确认）；aionrs 会话 `DSH_CUA_CONSENT` 默认 `elicit`（`factory/aionrs.rs` `apply_aionrs_cua_consent`：仅 server `aionui-cua` 且 env 缺失/空/`allow` → `elicit`，显式其它值保留，显式 `allow` 被覆盖）；`McpManager::shutdown` 在 `kill_and_wait` 停回合/stop hooks 后逐个关闭 MCP server（`mcp_shutdown_done` 守卫；sync `kill`/`Drop` spawn；cancel 不关）。
-- 阶段 A `2.2.2-fork.63` 起包含，`2.2.2-fork.62` 及更早不含；阶段 B 晚于 `2.2.2-fork.63`（`bd6028495`）未进包（本地提交未 push、单测已过、未真机）。
+- 阶段 A `2.2.2-fork.63` 起包含，`2.2.2-fork.62` 及更早不含；阶段 B（AionCore `bbaa7c08` + AionUi `dd789140d` + aionrs v0.2.24 `4a2c515`）`2.2.2-fork.64` 起包含，`2.2.2-fork.63` 及更早不含（单测已过、未真机）。
 
 ## 2. 配置
 
