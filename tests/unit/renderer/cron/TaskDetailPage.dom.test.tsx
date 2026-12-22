@@ -205,6 +205,35 @@ describe('TaskDetailPage', () => {
     expect(navigateMock).toHaveBeenCalledWith('/conversation/conv-run');
   });
 
+  it('opens the owning team after run-now lands on a team-owned conversation (BUG-191)', async () => {
+    runNowInvokeMock.mockResolvedValue({ conversation_id: 'conv-team-run' });
+    getConversationInvokeMock.mockResolvedValue(
+      conversation({
+        id: 'conv-team-run',
+        name: 'Team run',
+        extra: {
+          workspace: '/tmp/project',
+          team_id: 'team-1',
+        },
+      })
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/scheduled/job-1']}>
+        <Routes>
+          <Route path='/scheduled/:job_id' element={<TaskDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(getJobInvokeMock).toHaveBeenCalledWith({ job_id: 'job-1' }));
+
+    fireEvent.click(await screen.findByText('cron.detail.runNow'));
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/team/team-1'));
+    expect(navigateMock).not.toHaveBeenCalledWith('/conversation/conv-team-run');
+  });
+
   it('shows the latest execution error when hovering the failed status', async () => {
     getJobInvokeMock.mockResolvedValue(
       job({

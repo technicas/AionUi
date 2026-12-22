@@ -21,6 +21,7 @@ import { useTeamTabs } from '@/renderer/pages/team/hooks/TeamTabsContext';
 import { usePresetAssistantInfo } from '@/renderer/hooks/agent/usePresetAssistantInfo';
 import { resolveConversationBackend } from '@/renderer/pages/conversation/utils/conversationAssistantIdentity';
 import { dispatchChatPinBottom } from '@/renderer/utils/chat/chatMinimapEvents';
+import { resolveTeamIdFromConversation } from '../utils/teamConversationNavigation';
 
 const AcpChat = React.lazy(() => import('@/renderer/pages/conversation/platforms/acp/AcpChat'));
 const AionrsChat = React.lazy(() => import('@/renderer/pages/conversation/platforms/aionrs/AionrsChat'));
@@ -141,12 +142,15 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
   const { activeSlotId, switchTab } = useTeamTabs();
   const { info: presetAssistantInfo } = usePresetAssistantInfo(conversation);
   const capabilitySnapshot = conversation.extra as TeamConversationCapabilitySnapshot | undefined;
+  // Even without the explicit `team_id` prop, a team-owned conversation must
+  // never fall back to the standalone send route (403 FORBIDDEN, BUG-191).
+  const effectiveTeamId = team_id ?? resolveTeamIdFromConversation(conversation);
   // Single source of truth for the team greeting. Each *Chat simply forwards
   // `emptySlot` to MessageList. The empty state can derive preset assistant
   // details from the shared SWR-cached conversation record, but it should
   // prefer the assistant identity already carried by the team runtime.
   const resolvedHideSendBox = hideSendBox || isLegacyReadOnlyConversationType(conversation.type);
-  const emptySlot = team_id ? (
+  const emptySlot = effectiveTeamId ? (
     <TeamChatEmptyState
       conversation_id={conversation.id}
       assistant_name={assistant_name}
@@ -157,7 +161,7 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
   ) : undefined;
   const teamSendMessage = useCallback<TeamSendOverride>(
     async ({ input, files }) => {
-      if (!team_id) throw new Error('Missing team id for team send');
+      if (!effectiveTeamId) throw new Error('Missing team id for team send');
       // Team sends write the right bubble without broadcasting a local
       // new-message event; explicitly ask the slot list to pin to bottom.
       dispatchChatPinBottom({ conversation_id: conversation.id });
@@ -169,19 +173,24 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
         onTeamRunAck?.(ack);
       };
       if (isLeader) {
-        const ack = await ipcBridge.team.sendMessage.invoke({ team_id, input, files });
+        const ack = await ipcBridge.team.sendMessage.invoke({ team_id: effectiveTeamId, input, files });
         dispatchChatPinBottom({ conversation_id: conversation.id });
         announceAck(ack);
         return;
       }
       if (!slot_id) throw new Error('Missing slot id for team agent send');
-      const ack = await ipcBridge.team.sendMessageToAgent.invoke({ team_id, slot_id, input, files });
+      const ack = await ipcBridge.team.sendMessageToAgent.invoke({
+        team_id: effectiveTeamId,
+        slot_id,
+        input,
+        files,
+      });
       dispatchChatPinBottom({ conversation_id: conversation.id });
       announceAck(ack);
     },
-    [conversation.id, isLeader, onTeamRunAck, slot_id, t, team_id]
+    [conversation.id, effectiveTeamId, isLeader, onTeamRunAck, slot_id, t]
   );
-  const teamSendMessageOverride = team_id ? teamSendMessage : undefined;
+  const teamSendMessageOverride = effectiveTeamId ? teamSendMessage : undefined;
   const resolvedAssistantBackend =
     resolveConversationBackend(conversation, assistant_backend || presetAssistantInfo?.backend) || 'claude';
   const resolvedAssistantName = resolveAssistantDisplayName(
@@ -208,11 +217,11 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
       });
   const isRuntimeFailed = slot_id ? slotWork?.blocked_reason === 'runtime_failed' : false;
   const interruptAndSend =
-    team_id && slot_id && !isLeader && slotWork?.active_turn_id
+    effectiveTeamId && slot_id && !isLeader && slotWork?.active_turn_id
       ? async ({ input, files }: Parameters<NonNullable<TeamSendBoxRuntime['onInterruptSend']>>[0]) => {
           try {
             await ipcBridge.team.interruptAgent.invoke({
-              team_id,
+              team_id: effectiveTeamId,
               slot_id,
               input,
               files,
@@ -227,7 +236,7 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
         }
       : undefined;
   const teamRuntime =
-    team_id && slot_id
+    effectiveTeamId && slot_id
       ? {
           ...buildTeamSendRuntime({
             slot_id,
@@ -235,7 +244,7 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
             statusText: teamWorkStatusText,
             sessionStopped: teamRunView.sessionStopped,
             onStop: buildTeamStopHandler({
-              team_id,
+              team_id: effectiveTeamId,
               slot_id,
               runView: teamRunView,
               pauseSlotWork: (params) => ipcBridge.team.pauseSlotWork.invoke(params),
@@ -250,7 +259,7 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
           }),
           // Only offer "retry start" when this slot's runtime failed; it triggers
           // a directed per-member attach (not warmupSession/ensure_session).
-          onRetryStart: isRuntimeFailed ? buildTeamRetryStartHandler({ team_id, slot_id }) : undefined,
+          onRetryStart: isRuntimeFailed ? buildTeamRetryStartHandler({ team_id: effectiveTeamId, slot_id }) : undefined,
           onInterruptSend: interruptAndSend,
           // Focus coordination: the active tab owns its column's sendbox focus,
           // and focusing that sendbox syncs the active tab back.

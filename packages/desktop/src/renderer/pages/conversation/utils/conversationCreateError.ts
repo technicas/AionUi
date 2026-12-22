@@ -199,11 +199,23 @@ export const getConversationCreateErrorMessage = (error: unknown, t: TFunction):
   return rawMessage;
 };
 
+/**
+ * A team-owned conversation rejects ordinary sends with 403 FORBIDDEN
+ * (BUG-191). Callers surface it as a readable, non-retryable team-send error
+ * instead of the generic AIONUI_INTERNAL_ERROR fallback.
+ */
+export const isTeamConversationSendForbiddenError = (error: unknown): boolean =>
+  isBackendHttpError(error) && error.status === 403 && error.code === 'FORBIDDEN';
+
 export const getConversationRuntimeWorkspaceErrorMessage = (error: unknown, t: TFunction): string => {
   const normalizedCode = normalizeConversationRuntimeWorkspaceErrorCode(error);
   const payload = getWorkspacePathErrorPayload(error);
   const workspacePath = getWorkspacePathFromErrorDetails(error);
   const rawMessage = payload?.error || parseError(error) || t('common.unknownError');
+
+  if (isTeamConversationSendForbiddenError(error)) {
+    return t('conversation.agentError.codes.AIONUI_TEAM_SEND_REQUIRED.body', { defaultValue: rawMessage });
+  }
 
   if (normalizedCode) {
     if (workspacePath) {

@@ -5,7 +5,11 @@
  */
 
 import { isBackendHttpError } from '@/common/adapter/httpBridge';
-import { getWorkspacePathFromErrorDetails, normalizeWorkspacePathErrorCode } from '../../utils/conversationCreateError';
+import {
+  getWorkspacePathFromErrorDetails,
+  isTeamConversationSendForbiddenError,
+  normalizeWorkspacePathErrorCode,
+} from '../../utils/conversationCreateError';
 import { classifyConversationBusyError } from '../conversationBusyError';
 import { buildRawErrorSummary } from './errorDiagnostics';
 import type { AgentStreamErrorInfo } from '@/common/chat/chatLib';
@@ -89,6 +93,20 @@ export const buildSendFailureError = (error: unknown, message: string): AgentStr
       detail: message,
       retryable: true,
       feedback_recommended: true,
+    };
+  }
+
+  // BUG-191: team-owned conversations reject the ordinary send route with 403
+  // FORBIDDEN. This is a routing misconfiguration, not an app crash — show a
+  // specific, non-retryable message pointing back to the team page.
+  if (isTeamConversationSendForbiddenError(error)) {
+    return {
+      message,
+      code: 'AIONUI_TEAM_SEND_REQUIRED',
+      ownership: 'aionui',
+      detail: message,
+      retryable: false,
+      feedback_recommended: false,
     };
   }
 

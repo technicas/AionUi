@@ -18,7 +18,11 @@ import { Button, Dropdown, Menu, Message, Tooltip, Typography } from '@arco-desi
 import { History } from '@icon-park/react';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
+import {
+  resolveConversationNavigationPath,
+  resolveTeamIdFromConversation,
+} from '@/renderer/pages/team/utils/teamConversationNavigation';
 import useSWR from 'swr';
 import { emitter } from '../../../utils/emitter';
 import AcpChat from '../platforms/acp/AcpChat';
@@ -65,7 +69,8 @@ const _AssociatedConversation: React.FC<{ conversation_id: string }> = ({ conver
       droplist={
         <Menu
           onClickMenuItem={(key) => {
-            Promise.resolve(navigate(`/conversation/${key}`)).catch((error) => {
+            const target = list.find((item) => item.id === key);
+            Promise.resolve(navigate(resolveConversationNavigationPath(key, target))).catch((error) => {
               console.error('Navigation failed:', error);
             });
           }}
@@ -269,7 +274,7 @@ const AionrsConversationPanel: React.FC<{ conversation: AionrsConversation; slid
   );
 };
 
-const ChatConversation: React.FC<{
+const ChatConversationContent: React.FC<{
   conversation?: TChatConversation;
   hideSendBox?: boolean;
 }> = ({ conversation, hideSendBox }) => {
@@ -449,6 +454,23 @@ const ChatConversation: React.FC<{
       {conversationNode}
     </ChatLayout>
   );
+};
+
+/**
+ * Guard: team-owned conversations must never mount the standalone chat (its
+ * send box would POST to `/api/conversations/:id/messages` and get 403). Any
+ * entry that reaches this component with a team conversation redirects to the
+ * team page instead (BUG-191).
+ */
+const ChatConversation: React.FC<{
+  conversation?: TChatConversation;
+  hideSendBox?: boolean;
+}> = (props) => {
+  const teamId = resolveTeamIdFromConversation(props.conversation);
+  if (teamId) {
+    return <Navigate to={`/team/${teamId}`} replace />;
+  }
+  return <ChatConversationContent {...props} />;
 };
 
 export default ChatConversation;

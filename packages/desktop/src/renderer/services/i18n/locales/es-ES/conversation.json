@@ -167,6 +167,10 @@
         "title": "La solicitud falló en la aplicación",
         "body": "La solicitud falló mientras la aplicación la procesaba. Por favor reintenta una vez; si se repite, envía comentarios."
       },
+      "AIONUI_TEAM_SEND_REQUIRED": {
+        "title": "Envía desde la página del equipo",
+        "body": "Esta conversación pertenece a un equipo y no se puede enviar desde la página de chat normal. Abre la página del equipo y vuelve a enviar el mensaje desde la conversación de ese miembro."
+      },
       "AIONUI_CONVERSATION_BUSY": {
         "title": "La conversación está ocupada",
         "body": "Otra respuesta aún está en ejecución. Espera a que termine antes de enviar un nuevo mensaje."

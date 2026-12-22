@@ -13,6 +13,7 @@ import { usePresetAssistantInfo } from '@/renderer/hooks/agent/usePresetAssistan
 import { useAgentLogos } from '@/renderer/utils/model/agentLogo';
 import ThemedLogo from '@/renderer/components/agent/ThemedLogo';
 import { resolveConversationLeadingMark } from '@/renderer/pages/conversation/utils/conversationAssistantIdentity';
+import { resolveConversationNavigationPath } from '@/renderer/pages/team/utils/teamConversationNavigation';
 import { blockMobileInputFocus, blurActiveElement } from '@/renderer/utils/ui/focus';
 import { isPrimaryApplicationShortcut } from '@/renderer/utils/ui/keyboardShortcuts';
 import { Empty, Spin, Typography } from '@arco-design/web-react';
@@ -271,7 +272,7 @@ const ConversationSearchPopover: React.FC<ConversationSearchPopoverProps> = ({
       onConversationSelect?.();
 
       await Promise.resolve(
-        navigate(`/conversation/${item.conversation.id}`, {
+        navigate(resolveConversationNavigationPath(item.conversation.id, item.conversation), {
           state: {
             targetMessageId: item.message_id,
             fromConversationSearch: true,

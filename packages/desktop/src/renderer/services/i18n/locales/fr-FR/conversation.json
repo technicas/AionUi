@@ -167,6 +167,10 @@
         "title": "La demande a échoué dans l'application",
         "body": "La demande a échoué pendant que l'application la traitait. Veuillez réessayer une fois ; si cela se répète, envoyez des commentaires."
       },
+      "AIONUI_TEAM_SEND_REQUIRED": {
+        "title": "Envoyer depuis la page d'équipe",
+        "body": "Cette conversation appartient à une équipe et ne peut pas être envoyée depuis la page de discussion standard. Ouvrez la page de l'équipe et renvoyez le message depuis la conversation de ce membre."
+      },
       "AIONUI_CONVERSATION_BUSY": {
         "title": "La conversation est occupée",
         "body": "Une autre réponse est toujours en cours. Attendez qu'il soit terminé avant d'envoyer un nouveau message."

@@ -167,6 +167,10 @@
         "title": "Request failed in the app",
         "body": "The request failed while the app was processing it. Please retry once; if it repeats, send feedback."
       },
+      "AIONUI_TEAM_SEND_REQUIRED": {
+        "title": "Send from the team page",
+        "body": "This conversation belongs to a team and cannot send from the standalone chat page. Open the team page and send the message from that member's conversation."
+      },
       "AIONUI_CONVERSATION_BUSY": {
         "title": "Conversation is busy",
         "body": "Another response is still running. Wait for it to finish before sending a new message."

@@ -150,6 +150,10 @@
         "title": "İstek uygulamada başarısız oldu",
         "body": "Uygulama isteği işlerken hata oluştu. Bir kez yeniden deneyin; tekrarlanırsa geri bildirim gönderin."
       },
+      "AIONUI_TEAM_SEND_REQUIRED": {
+        "title": "Ekip sayfasından gönderin",
+        "body": "Bu konuşma bir ekibe ait ve normal sohbet sayfasından gönderilemez. Ekip sayfasını açın ve mesajı o üyenin konuşmasından yeniden gönderin."
+      },
       "AIONUI_CONVERSATION_BUSY": {
         "title": "Konuşma meşgul",
         "body": "Başka bir yanıt hâlâ çalışıyor. Yeni mesaj göndermeden önce bitmesini bekleyin."

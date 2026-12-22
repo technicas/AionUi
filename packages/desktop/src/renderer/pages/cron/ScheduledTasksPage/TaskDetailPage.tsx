@@ -25,15 +25,7 @@ import { getActivityTime } from '@/renderer/utils/chat/timeline';
 import { mutate } from 'swr';
 import { getConversationRuntimeWorkspaceErrorMessage } from '@renderer/pages/conversation/utils/conversationCreateError';
 import { emitter } from '@/renderer/utils/emitter';
-
-const resolveTeamId = (conversation: TChatConversation): string | undefined => {
-  const extra = conversation.extra as { team_id?: unknown; teamId?: unknown } | undefined;
-  const snakeCase = extra?.team_id;
-  if (typeof snakeCase === 'string' && snakeCase.trim()) return snakeCase;
-  const camelCase = extra?.teamId;
-  if (typeof camelCase === 'string' && camelCase.trim()) return camelCase;
-  return undefined;
-};
+import { resolveTeamIdFromConversation } from '@renderer/pages/team/utils/teamConversationNavigation';
 
 const TaskDetailPage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -187,7 +179,12 @@ const TaskDetailPage: React.FC = () => {
           await mutate<TChatConversation>(conversationKey, latestConversation, false);
         }
 
-        navigate(`/conversation/${result.conversation_id}`);
+        const teamId = resolveTeamIdFromConversation(latestConversation);
+        if (teamId) {
+          navigate(`/team/${teamId}`);
+        } else {
+          navigate(`/conversation/${result.conversation_id}`);
+        }
       }
     } catch (err) {
       Message.error(getConversationRuntimeWorkspaceErrorMessage(err, t));
@@ -462,7 +459,7 @@ const TaskDetailPage: React.FC = () => {
                             toggleConversationSelected(conv.id);
                             return;
                           }
-                          const teamId = resolveTeamId(conv);
+                          const teamId = resolveTeamIdFromConversation(conv);
                           navigate(teamId ? `/team/${teamId}` : `/conversation/${conv.id}`);
                         }}
                       >

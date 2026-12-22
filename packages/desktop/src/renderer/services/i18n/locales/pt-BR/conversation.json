@@ -168,6 +168,10 @@
         "title": "A solicitação falhou no aplicativo",
         "body": "A solicitação falhou enquanto o aplicativo a estava processando. Tente novamente uma vez; se se repetir, envie feedback."
       },
+      "AIONUI_TEAM_SEND_REQUIRED": {
+        "title": "Envie pela página da equipe",
+        "body": "Esta conversa pertence a uma equipe e não pode ser enviada pela página de conversa comum. Abra a página da equipe e reenvie a mensagem na conversa desse membro."
+      },
       "AIONUI_CONVERSATION_BUSY": {
         "title": "A conversa está ocupada",
         "body": "Ainda há outra resposta em execução. Espere ela terminar antes de enviar uma nova mensagem."

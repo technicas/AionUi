@@ -7,6 +7,7 @@
 import { useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ipcBridge } from '@/common';
+import { resolveConversationNavigationPathById } from '@/renderer/pages/team/utils/teamConversationNavigation';
 
 /**
  * Hook to listen for notification click events from main process.
@@ -20,8 +21,10 @@ export const useNotificationClick = () => {
       console.log('[useNotificationClick] Received notification click:', payload);
       if (payload.conversation_id) {
         // Navigate to the conversation page / 导航到会话页面
+        // Team-owned conversations land on their team page; opening the
+        // standalone chat would route sends through the ordinary API (403).
         console.log('[useNotificationClick] Navigating to conversation:', payload.conversation_id);
-        void navigate(`/conversation/${payload.conversation_id}`);
+        void resolveConversationNavigationPathById(payload.conversation_id).then((path) => navigate(path));
       } else {
         console.warn('[useNotificationClick] No conversation_id in payload');
       }

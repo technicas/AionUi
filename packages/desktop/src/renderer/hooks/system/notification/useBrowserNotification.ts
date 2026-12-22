@@ -11,6 +11,7 @@ import { ipcBridge } from '@/common';
 import { configService } from '@/common/config/configService';
 import { isElectronDesktop } from '@/renderer/utils/platform';
 import { getSnapshotConversationName } from '@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync';
+import { resolveConversationNavigationPathById } from '@/renderer/pages/team/utils/teamConversationNavigation';
 import {
   createBrowserNotificationController,
   shouldShowNotification,
@@ -66,7 +67,10 @@ export const useBrowserNotification = (): void => {
           const notification = new Notification('AionUi', { body });
           notification.onclick = () => {
             window.focus();
-            if (conversationId) void navigate(`/conversation/${conversationId}`);
+            if (conversationId) {
+              // Team-owned conversations must open on the team page (BUG-191).
+              void resolveConversationNavigationPathById(conversationId).then((path) => navigate(path));
+            }
             notification.close();
           };
         } catch (error) {

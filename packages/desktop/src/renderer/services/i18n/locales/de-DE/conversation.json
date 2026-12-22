@@ -167,6 +167,10 @@
         "title": "Anfrage in der App fehlgeschlagen",
         "body": "Die Anfrage ist fehlgeschlagen, während die App sie verarbeitete. Bitte versuche es einmal erneut; wenn es wiederholt passiert, sende Feedback."
       },
+      "AIONUI_TEAM_SEND_REQUIRED": {
+        "title": "Über die Team-Seite senden",
+        "body": "Diese Unterhaltung gehört zu einem Team und kann nicht über die normale Chat-Seite gesendet werden. Öffne die Team-Seite und sende die Nachricht in der Unterhaltung dieses Mitglieds erneut."
+      },
       "AIONUI_CONVERSATION_BUSY": {
         "title": "Unterhaltung ist beschäftigt",
         "body": "Eine weitere Antwort wird noch verarbeitet. Warte, bis sie fertig ist, bevor du eine neue Nachricht sendest."

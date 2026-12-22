@@ -2,7 +2,7 @@ import { ipcBridge } from '@/common';
 import { Message, Spin } from '@arco-design/web-react';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import useSWR from 'swr';
 import ChatConversation from './components/ChatConversation';
 import { usePreviewContext } from '@/renderer/pages/conversation/Preview';
@@ -12,6 +12,7 @@ import { setCurrentConversation } from '@/renderer/pages/conversation/explorer/c
 import { useAutoTitle } from '@/renderer/hooks/chat/useAutoTitle';
 import { getConversationOrNull } from '@/renderer/pages/conversation/utils/conversationCache';
 import { getSnapshotConversationProjectId } from '@/renderer/pages/conversation/GroupedHistory/hooks/useConversationListSync';
+import { resolveTeamIdFromConversation } from '@/renderer/pages/team/utils/teamConversationNavigation';
 
 const ChatConversationIndex: React.FC = () => {
   const { id } = useParams();
@@ -107,6 +108,13 @@ const ChatConversationIndex: React.FC = () => {
   }, [id, isLoading, data, navigate, t]);
 
   if (isLoading) return <Spin loading></Spin>;
+  // Team-owned conversations must open on the team page; the standalone chat
+  // sends through `/api/conversations/:id/messages`, which the backend rejects
+  // with 403 FORBIDDEN (BUG-191).
+  const teamId = resolveTeamIdFromConversation(data);
+  if (teamId) {
+    return <Navigate to={`/team/${teamId}`} replace />;
+  }
   return <ChatConversation conversation={data ?? undefined}></ChatConversation>;
 };
 

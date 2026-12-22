@@ -35,6 +35,7 @@ import { useBrowserNotification } from '@renderer/hooks/system/notification/useB
 import { useDesktopTurnNotification } from '@renderer/hooks/system/notification/useDesktopTurnNotification';
 import { cleanupSiderTooltips } from '@renderer/utils/ui/siderTooltip';
 import { useConversationShortcuts } from '@renderer/hooks/ui/useConversationShortcuts';
+import { resolveConversationNavigationPathById } from '@renderer/pages/team/utils/teamConversationNavigation';
 import RealtimeConnectionNotice from '@renderer/components/realtime/RealtimeConnectionNotice';
 import { isElectronDesktop } from '@renderer/utils/platform';
 import { IS_DISCONTINUED_BUILD } from '@/renderer/utils/discontinuedBuild';
@@ -307,7 +308,10 @@ const Layout: React.FC<{
 
     // Navigate to conversation when requested from tray / 托盘请求导航到对话页面
     const handleNavigateToConversation = (event: CustomEvent<{ conversation_id: string }>) => {
-      void navigate(`/conversation/${event.detail.conversation_id}`);
+      const conversationId = event.detail.conversation_id;
+      if (!conversationId) return;
+      // Team-owned conversations open on their team page (BUG-191).
+      void resolveConversationNavigationPathById(conversationId).then((path) => navigate(path));
     };
 
     // Open about dialog when requested from tray / 托盘请求打开关于对话框

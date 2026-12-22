@@ -4,9 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
 
 const streamHandlers: Array<(e: unknown) => void> = [];
+const getConversationInvokeMock = vi.fn();
 
 vi.mock('@/common', () => ({
   ipcBridge: {
@@ -17,6 +18,7 @@ vi.mock('@/common', () => ({
           return () => {};
         },
       },
+      get: { invoke: (...args: unknown[]) => getConversationInvokeMock(...args) },
     },
   },
 }));
@@ -47,6 +49,8 @@ beforeEach(() => {
   streamHandlers.length = 0;
   FakeNotification.instances.length = 0;
   navigate.mockClear();
+  getConversationInvokeMock.mockReset();
+  getConversationInvokeMock.mockResolvedValue(null);
   (globalThis as unknown as { Notification: unknown }).Notification = FakeNotification;
   // jsdom does not implement window.focus(); stub it so the click path is quiet.
   window.focus = vi.fn();
@@ -65,13 +69,21 @@ describe('useBrowserNotification', () => {
     expect(FakeNotification.instances[0].options.body).toBe('settings.browserNotification.bodyConfirmation');
   });
 
-  it('shows a turn-completed notification on a finish stream message and navigates on click', () => {
+  it('shows a turn-completed notification on a finish stream message and navigates on click', async () => {
     renderHook(() => useBrowserNotification());
     emitStream({ type: 'finish', conversation_id: 's1', turn_id: 't1' });
     expect(FakeNotification.instances).toHaveLength(1);
     expect(FakeNotification.instances[0].options.body).toBe('settings.browserNotification.bodyTurnCompleted');
     FakeNotification.instances[0].onclick?.();
-    expect(navigate).toHaveBeenCalledWith('/conversation/s1');
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/conversation/s1'));
+  });
+
+  it('navigates to the team page when clicking a notification for a team-owned conversation (BUG-191)', async () => {
+    getConversationInvokeMock.mockResolvedValue({ id: 's-team', extra: { team_id: 'team-9' } });
+    renderHook(() => useBrowserNotification());
+    emitStream({ type: 'finish', conversation_id: 's-team', turn_id: 't2' });
+    FakeNotification.instances[0].onclick?.();
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/team/team-9'));
   });
 
   it('ignores non-terminal stream messages', () => {

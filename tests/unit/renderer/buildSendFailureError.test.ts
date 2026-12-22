@@ -172,6 +172,21 @@ describe('buildSendFailureError', () => {
     expect(result.rawError?.message).toContain('[REDACTED_KEY]');
   });
 
+  it('classifies 403 FORBIDDEN ordinary-send rejection as AIONUI_TEAM_SEND_REQUIRED (BUG-191)', () => {
+    const err = httpError(403, 'FORBIDDEN', 'Forbidden.');
+
+    const result = buildSendFailureError(err, 'Forbidden.');
+
+    expect(result).toEqual({
+      message: 'Forbidden.',
+      code: 'AIONUI_TEAM_SEND_REQUIRED',
+      ownership: 'aionui',
+      detail: 'Forbidden.',
+      retryable: false,
+      feedback_recommended: false,
+    });
+  });
+
   it('does not attach rawError to classified (non-fallback) branches', () => {
     const err = httpError(502, 'BAD_GATEWAY', 'Bad gateway: upstream timeout');
 

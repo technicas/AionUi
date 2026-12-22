@@ -60,6 +60,11 @@ vi.mock('@/renderer/hooks/context/LayoutContext', () => ({
   useLayoutContext: () => ({ isMobile: false }),
 }));
 
+vi.mock('react-router-dom', () => ({
+  Navigate: ({ to }: { to: string }) => <div data-testid='mock-navigate-to'>{to}</div>,
+  useNavigate: () => vi.fn(),
+}));
+
 vi.mock('@/renderer/pages/conversation/Preview', () => ({
   usePreviewContext: () => ({ openPreview: vi.fn() }),
 }));
@@ -207,5 +212,32 @@ describe('ChatConversation worktree chip (REQ-053)', () => {
   it('omits the worktree chip when extra.worktree is absent', () => {
     render(<ChatConversation conversation={legacyConversation('codex')} />);
     expect(screen.queryByTestId('worktree-conversation-chip')).toBeNull();
+  });
+});
+
+describe('ChatConversation team-owned guard (BUG-191)', () => {
+  beforeEach(() => {
+    usePresetAssistantInfoMock.mockReset();
+    acpChatMock.mockClear();
+    acpModelSelectorMock.mockClear();
+    usePresetAssistantInfoMock.mockReturnValue({ info: undefined, isLoading: false });
+  });
+
+  it.each([
+    ['snake_case team_id', { team_id: 'team-1' }],
+    ['camelCase teamId', { teamId: 'team-2' }],
+  ])('redirects a team-owned conversation to the team page for %s instead of mounting chat', (_label, teamExtra) => {
+    const conversation = {
+      ...legacyConversation('codex'),
+      type: 'acp',
+      extra: { workspace: '/tmp/aionui-history', backend: 'claude', ...teamExtra },
+    } as TChatConversation;
+
+    render(<ChatConversation conversation={conversation} />);
+
+    const expectedTeamId = 'team_id' in teamExtra ? 'team-1' : 'team-2';
+    expect(screen.getByTestId('mock-navigate-to')).toHaveTextContent(`/team/${expectedTeamId}`);
+    expect(acpChatMock).not.toHaveBeenCalled();
+    expect(screen.queryByText('message history')).not.toBeInTheDocument();
   });
 });
