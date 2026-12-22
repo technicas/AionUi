@@ -73,8 +73,30 @@
 
 | 2.2.2-fork.63 | 2026-12-21 | bd6028495 | `1d1f5138` | AionUi `3f142ffdf..bd6028495`（21 提交：代码/行为 1（`e30e48091` P5-1007 REQ-052 阶段 A 内置 CUA MCP wrapper/种子/设置开关/默认挂载/13 locale）+ docs/台账 19（P5-985~1009：MT-158~165 真机局部回写、BUG-174 登记与回写 + `bugs/BUG-174.md`、BUG-175/176 登记与回写、REQ-052 登记/设计/回写 + MT-166）+ 版本号/占位提交 1）；AionCore `e9a5d2b9..1d1f5138`（3 提交：`6ca5ff58` BUG-174 广播 confirmation.remove + `0da01b94` BUG-176 out-of-turn card refresh + `1d1f5138` REQ-052 阶段 A 渠道拒绝/去 always；10 文件 +679/−51）；aionrs 保持 v0.2.23（`6b28450`，Cargo.toml/Cargo.lock 未改；本地 `a821a4d` BUG-175 未打 tag、不进本包） | `3513afea7238426cee5281012205b0ac6defed03549421e373ea4e89cc65e965`（正式包，本地构建） |
 | 2.2.2-fork.64 | 2026-12-22 | 3abc27d77 | `2c0750e4` | AionUi `b3b186f23..3abc27d77`（61 提交：代码/测试/脚本 19 + docs/台账 41 + 版本号/占位提交 1）；AionCore `1d1f5138..2c0750e4`（33 提交；235 文件 +608224/−1143，含 vendor libsqlite3-sys 与迁移 047/048）；aionrs 升至 v0.2.24（`4a2c515`，22 提交，`Cargo.toml`/`Cargo.lock` 升 tag `v0.2.24`） | `0b9d509d7e777796a4a89b51178c690e060244666a868f25ad80cb6853303563`（正式包，本地构建） |
+| 2.2.2-fork.65 | 2026-12-22 | <待 p1120 回填版本提交> | `80fbabf6` | AionUi `11ad0d01d..<待 p1120 回填版本提交>`（43 提交：代码/测试 5 + docs/台账 37 + 版本号/占位提交 1）；AionCore `2c0750e4..80fbabf6`（2 提交：`8d7fece1` BUG-189 + `80fbabf6` 升 aionrs v0.2.25；16 文件 +1855/−59）；aionrs 升至 v0.2.25（`0bd1aa7`，2 提交：`ffe7d70` BUG-187 + `0bd1aa7` release 0.2.25） | <待 p1120 回填>（正式包，本地构建） |
 
 ## 2026-12-22
+
+### 待构建（占位待 p1120 回填）正式包 2.2.2-fork.65（BUG-186/187/188/189/191 修复 + 桌面 dsh launcher + asarUnpack + aionrs v0.2.25）
+
+- 基线：AionUi 占位 `<待 p1120 回填>`（版本提交与构建时 HEAD `<待 p1120 回填>`；代码基线 `baab7d611`，基线 `11ad0d01d` 为 fork.64 回填提交；本地提交未 push）+ AionCore `80fbabf6`（本地 HEAD `80fbabf636d254b993d3e86ae139241bf3941884`，已推 origin/maintain/v2.2.x；构建时工作区干净，冻结只读；本版重编 AionCore bundle）+ aionrs `v0.2.25`（`0bd1aa7`，含 `ffe7d70` BUG-187；tag `v0.2.25` 已推）
+- 内容（AionUi `11ad0d01d..<待 p1120 回填>`，43 提交 = 代码/测试 5 + docs/台账 37 + 版本号/占位提交 1）：
+  - 代码/测试 5：`b26f100b7`（BUG-186 敏感请求头名称输入保持挂载，3 文件 +82/−13）、`25d47c4c9`（BUG-188 aionrs 回合结束后清除陈旧 running 状态，2 文件 +266/−19）、`87c30593d`（BUG-191 团队会话普通路由发送拦截，31 文件 +544/−34）、`4094f3569`（P5-1115 桌面 DeepSeek Harness dsh launcher，5 文件 +340/−19）、`baab7d611`（打包 asarUnpack `builtin-mcp-cua.js`，2 文件 +20）
+  - docs/台账 37：`56abec61d`…`7ebac67e7`（MT-167~190 与 fork.64 真机 CUA 记录、BUG-185/186/187/188/189/190→REQ-055/191 登记与回写、BUG-174 verified 等）
+  - `<待 p1120 回填>` 版本号/占位提交：根 `package.json` → `2.2.2-fork.65`、CHANGELOG/VERSIONING 占位行与待构建条目、ISSUES/BUGFIXES/bugs/MANUAL-TESTS 本轮 BUG-186/187/188/189/191 口径改为「`2.2.2-fork.65` 起包含，`2.2.2-fork.64` 及更早仍含」、旧版口径措辞清理至残留 0
+- 内容（AionCore `2c0750e4..80fbabf6`，2 提交，16 文件 +1855/−59）：
+  - `8d7fece1` BUG-189：`fix(channel): deliver Lark image messages to agent as file attachments (BUG-189)`（15 文件 +1816/−20）
+  - `80fbabf6`：`chore(deps): bump aionrs to v0.2.25`（Cargo.toml 6 crate tag + Cargo.lock；2 文件 +39/−39）
+- 随包状态：BUG-186/187/188/189/191 fixed（待真机验证；`2.2.2-fork.65` 起包含，`2.2.2-fork.64` 及更早仍含）；桌面 dsh launcher（`4094f3569`）与 asarUnpack（`baab7d611`）随包（无独立 ISSUES/BUGFIXES 条目，文档缺漏）；BUG-185/REQ-055 未随包（open）；aionrs v0.2.25（`ffe7d70` BUG-187）
+- 版本：根 `package.json` → `2.2.2-fork.65`（提交 `<待 p1120 回填>`）
+- 变更文件：`<待 p1120 回填核对>`（AionUi `11ad0d01d..<待 p1120 回填版本提交>`；AionCore `2c0750e4..80fbabf6` 16 文件 +1855/−59）
+- AionCore bundle：本版基于 `80fbabf6` 重编到 `D:\AionUi\.build\aioncore-bundle-p1120\`（保留 `aioncore-bundle-p1050`/`p1010` 等回滚点；变更集含 aionrs v0.2.25 升级 + BUG-189）：`<待 p1120 回填>`
+- 安装包：`<待 p1120 回填>`（路径/版本/大小）
+- sha256：`<待 p1120 回填>`
+- 迁移：<待 p1120 回填核对>
+- 包内验证：`<待 p1120 回填>`
+- 构建说明：`<待 p1120 回填>`（预注：本地源码构建 AionUi `baab7d611` / AionCore `80fbabf6` / aionrs v0.2.25；不推送；`pack-out-p1120-fork65`，旧 `pack-out-p1050-fork64` 保留回滚；`AIONUI_HUB_SKIP=1` 沿用既有 hub）
+- 未推送计数（占版本时实测）：`<待 p1120 回填>`
 
 ### 08:29 正式包 2.2.2-fork.64（aionrs v0.2.24 + REQ-036 团队技能 + REQ-053 Worktree + REQ-054 LSP + REQ-052 阶段 B + BUG-094/069/037 Phase 2/122/145/077/087/068 等修复）
 
