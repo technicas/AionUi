@@ -114,7 +114,7 @@ pwsh -NoProfile -File scripts/verify-fork-pack.ps1 `
   -UpdateAppCmd "D:\AionUi\update-app.cmd"
 ```
 
-- Default full run takes ~45–60s (scans new + previous asar/exe for literal string counts). Checks: installer size/sha256, `latest.yml` version + sha512, `AionUi.exe` FileVersion/ProductVersion, asar root `package.json` version, bundled `aioncore.exe` sha256/size/`--version`, key string counts vs previous pack, BUG-166 CSS when present, `update-app.cmd` lines 22–25, both repos HEAD/clean/unpushed.
+- Default full run takes ~45–60s (scans new + previous asar/exe for literal string counts). Checks: installer size/sha256, `latest.yml` version + sha512, `AionUi.exe` FileVersion/ProductVersion, asar root `package.json` version, bundled `aioncore.exe` sha256/size/`--version`, key string counts vs previous pack, BUG-166 CSS when present, `update-app.cmd` lines 22–25, both repos HEAD/branch/clean/unpushed (clean = no tracked changes; untracked files are reported as info only).
 - Lightweight options (default behavior remains the full check):
   - `-SkipPrev` — skip reading/scanning the previous pack (no old/delta columns); still runs all built-in assertions.
   - `-SkipStrings` — skip the string-count section entirely.
@@ -123,7 +123,7 @@ pwsh -NoProfile -File scripts/verify-fork-pack.ps1 `
   - `-SkipGit` — skip the git section.
 - Non-zero exit = not deliverable; fix the cause (do not paper over). Record the full output in the report/backfill.
 - Add version-specific new strings with `-Strings` (asar OR aioncore), `-AsarStrings`, `-AionCoreStrings`. Both forms are accepted and normalized identically (split on comma, trim, strip single/double quotes, drop empty, dedupe): in-session `& .\scripts\verify-fork-pack.ps1 ... -AsarStrings @('a','b')` or a comma string `-AsarStrings "a,b"` / `-AsarStrings 'a','b'` (also works through `pwsh -File`). Example (fork.57): `-AionCoreStrings @('channel attachment policy rejected','outside_allowed_roots','invalid_path','sensitive_name')`.
-- **Version coupling**: the built-in exact counts (`sessionDisplayMode`, `contextWindow`, per-key counts, etc.) are release-coupled. fork.62 起（vite 8/rolldown 产物）为 `sessionDisplayMode=80`、`toolSteps=33`、`查看步骤=3`、`停止任务=3`、`teammate-fold-body=1`（fork.61 及更早为 146/46/2/2/2；`contextWindow` 与四键在 fork.62 实测 109/27，仅 `gt0` 断言）；fork.64 起 `turn-activity-tail=2`（CSS 与 JS 分列两行，字节次数仍 8/8；fork.63 为 1；fork.62 及更早为 2）。If a release legitimately changes them, update the default list in the script (and the reference table here) or use `-LenientStrings`; never silently ignore a red result. `enabled_skills` / `SKILL.md` / `9109ee0` are info-only non-regression metrics.
+- **Version coupling**: the built-in exact counts (`sessionDisplayMode`, `contextWindow`, per-key counts, etc.) are release-coupled. fork.62 起（vite 8/rolldown 产物）为 `sessionDisplayMode=80`、`toolSteps=33`、`查看步骤=3`、`停止任务=3`、`teammate-fold-body=1`（fork.61 及更早为 146/46/2/2/2；`contextWindow` 与四键在 fork.62 实测 109/27，仅 `gt0` 断言）；fork.65 起 `turn-activity-tail=1`（CSS 与 JS 合并回同一行，字节次数仍 8/8；fork.64 为 2；fork.63 为 1；fork.62 及更早为 2）。If a release legitimately changes them, update the default list in the script (and the reference table here) or use `-LenientStrings`; never silently ignore a red result. `enabled_skills` / `SKILL.md` / `9109ee0` are info-only non-regression metrics.
 - Re-run once after the backfill commit (step 7) to confirm clean repos and the final unpushed counts; after backfill a fastest check is `-OnlyGit` or the full run (~50s) per checklist.
 
 ### 7. Backfill (local commit, no push)

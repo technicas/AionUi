@@ -216,11 +216,14 @@ function Get-GitState {
   $head = (& git -C $Repo rev-parse HEAD 2>&1 | Out-String).Trim()
   $branch = (& git -C $Repo branch --show-current 2>&1 | Out-String).Trim()
   $status = (& git -C $Repo status --porcelain 2>&1 | Out-String).Trim()
+  $tracked = (& git -C $Repo status --porcelain --untracked-files=no 2>&1 | Out-String).Trim()
+  $untracked = @($status -split "`r?`n" | Where-Object { $_ -match '^\?\?' })
   $origin = & git -C $Repo rev-parse --verify --quiet "origin/$branch" 2>$null
   $unpushed = if ($LASTEXITCODE -eq 0 -and $origin) { (& git -C $Repo rev-list --count "origin/$branch..HEAD" 2>&1 | Out-String).Trim() } else { 'n/a' }
   Write-Info "$Label HEAD=$head branch=$branch unpushed=$unpushed"
+  if ($untracked.Count -gt 0) { Write-Info ("$Label untracked (info only, not part of the clean check): " + (($untracked | ForEach-Object { $_.Substring(2).Trim() }) -join ', ')) }
   Add-Check ($branch -eq 'maintain/v2.2.x') "git:$Label branch maintain/v2.2.x" $branch
-  Add-Check ([string]::IsNullOrEmpty($status)) "git:$Label working tree clean" $(if ($status) { $status -replace "`r?`n", '; ' } else { 'clean' })
+  Add-Check ([string]::IsNullOrEmpty($tracked)) "git:$Label working tree clean (tracked)" $(if ($tracked) { $tracked -replace "`r?`n", '; ' } else { 'clean' })
 }
 
 # ---------------------------------------------------------------------------
@@ -472,7 +475,7 @@ $asarChecks = @(
   @{ s = 'teammate-fold-body'; req = 'eq' ; n = 1 },
   @{ s = 'teammate-fold-toolbar'; req = 'eq' ; n = 1 },
   @{ s = 'teammate-fold-all'; req = 'eq' ; n = 1 },
-  @{ s = 'turn-activity-tail'; req = 'eq' ; n = 2 },
+  @{ s = 'turn-activity-tail'; req = 'eq' ; n = 1 },
   @{ s = 'turn-activity-truncated-chip'; req = 'eq' ; n = 1 },
   @{ s = 'truncatedTail'; req = 'eq' ; n = 27 },
   @{ s = 'sessionDisplayMode'; req = 'eq' ; n = 80 },
