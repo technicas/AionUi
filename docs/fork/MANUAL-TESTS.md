@@ -1284,6 +1284,8 @@ MT-128 结论：选一个：通过 / 失败
 
 > 真机记录四（2026-12-22，Lead 用 dsh CUA 驱动 AionUi 2.2.2-fork.64 窗口）：**部分通过（保持 partial）**——aionrs 会话调 `AskUserQuestion` → 卡片「Color preference / Which color do you prefer? Red/Blue/其它」+「等待批准」；选 `Blue` → 提交 → 模型回复「You chose Blue.」，用时 25 秒。未覆盖：不回答/停止清除（BUG-174 复验步骤 7）、渠道 Deny、8/10 及主题 locale a11y 等其余步骤。
 
+> 真机记录五（2026-12-22，Lead 用 dsh CUA 驱动 AionUi 2.2.2-fork.64 窗口，aionrs 会话 `aionrs-temp-2f8b8bef`）：**不回答路径与 BUG-174 停止清除复验通过（保持 partial）**——① **不回答**：再次触发 `AskUserQuestion` 卡（Color / Which color do you prefer? Red/Blue/其它）→ 点「不回答」→ 卡片消失；活动条「用时 24 秒」带橙色标签「已拒绝 1」；模型回复原文：`You declined to answer the question card, so no color preference was recorded. If you'd like, just tell me in plain text: Red or Blue?`（截图 `%TEMP%\p1052cua\shot-1797916381753.png`）。② **BUG-174 复验（Ask 卡停止后清除，MT-160 步骤 7）**：再次触发 `AskUserQuestion` 卡（等待批准中）→ 点击输入区停止按钮（无回答）→ 卡片消失（无残留）；活动条「用时 23 秒」（带橙色标签；截图 `%TEMP%\p1052cua\shot-1797916423754.png`）→ Ask 卡停止清除通过；MT-162 步骤 6（Plan 审批卡）未测。未覆盖：渠道 Deny、主题 locale a11y 等其余步骤。
+
 ### 内置 aionrs Read 图像/PDF 与 ApplyPatch 多文件补丁（REQ-047，aionrs v0.2.23 `6b28450`（含 `86ccc51`）+ AionCore `fcb608c3`/`d2d818d9`）
 
 > 注：fork.61 及更早不含 REQ-047（aionrs 无 Read 图像/PDF、无 ApplyPatch）；`2.2.2-fork.62` 起包含（aionrs v0.2.23 `6b28450` 含 `86ccc51` + AionCore `fcb608c3`/`d2d818d9`），可执行验收；真机通过前状态保持 pending。已知限制：PDF 用 `pdf-extract 0.12.1`（panic 已 catch_unwind）、同步阻塞；ApplyPatch 跨文件非事务（回滚尽力）；Read 无 workspace 边界；图像按扩展名路由（loader 再校验 magic/20 MB）；`.ipynb` 不做；Phase 2 文件变更卡未做。实现口径见 `docs/fork/features/read-pdf-apply-patch.md`。
