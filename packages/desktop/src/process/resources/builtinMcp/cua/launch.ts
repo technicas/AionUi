@@ -95,6 +95,88 @@ export function resolveShimBinJs(content: string, shimDir: string): string | und
   return path.resolve(shimDir, ref);
 }
 
+/** How the located dsh is launched. */
+export type DshLaunchKind = 'node' | 'desktop-shim';
+
+const DESKTOP_SHIM_PATH_HINT = /deepseek harness[\\/]+resources[\\/]+runtime[\\/]+cli[\\/]+bin(?:[\\/]|$)/i;
+const DESKTOP_SHIM_CONTENT_HINTS = [/dsh[-_]?desktop[-_]?host/i, /app\.asar/i, /\bcli\.js\b/i];
+
+/**
+ * The desktop DeepSeek Harness ships a `dsh.cmd` shim that runs its bundled
+ * Electron binary with `ELECTRON_RUN_AS_NODE=1` against `cli.js` inside
+ * `app.asar` instead of an npm `lib/bin.js`. Recognize it by its install path
+ * or its shim contents so the launcher can invoke it through cmd.exe.
+ */
+export function isDesktopDshShim(content: string | undefined, shimPath: string): boolean {
+  if (DESKTOP_SHIM_PATH_HINT.test(shimPath)) return true;
+  if (!content) return false;
+  return DESKTOP_SHIM_CONTENT_HINTS.some((pattern) => pattern.test(content));
+}
+
+function formatCmdArgument(arg: string): string {
+  if (!/[\s"]/.test(arg)) return arg;
+  return `"${arg.replace(/"/g, '""')}"`;
+}
+
+export type DesktopShimCommand = {
+  command: string;
+  args: string[];
+  windowsVerbatimArguments: boolean;
+};
+
+/**
+ * Run a Windows `.cmd` shim through cmd.exe. `/s` makes cmd strip the outer
+ * quote pair of the `/c` string, leaving `"<shim path>" <args>` so paths with
+ * spaces (e.g. `DeepSeek Harness`) are quoted exactly once.
+ */
+export function buildDesktopShimCommand(
+  shimPath: string,
+  extraArgs: readonly string[],
+  options?: { comspec?: string }
+): DesktopShimCommand {
+  const command = options?.comspec?.trim() || 'cmd.exe';
+  const commandLine = [`"${shimPath}"`, ...extraArgs.map(formatCmdArgument)].join(' ');
+  return {
+    command,
+    args: ['/d', '/s', '/c', `"${commandLine}"`],
+    windowsVerbatimArguments: true,
+  };
+}
+
+const CUA_PROFILE_ARGS = ['--profile', 'cua-mcp'] as const;
+
+export type DshSpawnPlan = DesktopShimCommand & {
+  /** Extra env required by the launch target (desktop shim runs Electron's exe as node). */
+  extraEnv: Record<string, string>;
+};
+
+export function buildDshSpawnPlan(
+  located: { binJs: string; launchKind: DshLaunchKind },
+  options: { nodeExecPath: string; platform: string; comspec?: string }
+): DshSpawnPlan {
+  if (located.launchKind === 'desktop-shim') {
+    return {
+      ...buildDesktopShimCommand(located.binJs, CUA_PROFILE_ARGS, { comspec: options.comspec }),
+      extraEnv: { ELECTRON_RUN_AS_NODE: '1' },
+    };
+  }
+  return {
+    command: options.nodeExecPath,
+    args: [located.binJs, ...CUA_PROFILE_ARGS],
+    windowsVerbatimArguments: false,
+    extraEnv: {},
+  };
+}
+
+const SEMVER_IN_TEXT_PATTERN = /\bv?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\b/;
+
+/** Extract the first semver token from `<shim> --version` output. */
+export function parseDshVersionOutput(output: string | undefined): string | undefined {
+  if (!output) return undefined;
+  const match = SEMVER_IN_TEXT_PATTERN.exec(output);
+  return match ? match[1] : undefined;
+}
+
 export type DshLookupSource = 'override' | 'bundled' | 'path';
 
 export type DshLookupSpec =

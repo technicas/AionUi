@@ -7,9 +7,10 @@
  * go to stderr and never include tool arguments, code or screen content.
  *
  * Responsibilities: platform gate, locate local dsh, version gate, DSH_HOME /
- * DSH_CUA_CONSENT defaults, run `node <dsh>/lib/bin.js --profile cua-mcp`
- * directly (no cmd.exe), forward stdio, and tear down the whole child process
- * tree when the MCP client closes stdin or the wrapper is signalled.
+ * DSH_CUA_CONSENT defaults, launch `node <dsh>/lib/bin.js --profile cua-mcp`
+ * (npm installs) or `cmd.exe /c <shim> --profile cua-mcp` (desktop DeepSeek
+ * Harness shim), forward stdio, and tear down the whole child process tree
+ * when the MCP client closes stdin or the wrapper is signalled.
  */
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -17,7 +18,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { CUA_DSH_MIN_VERSION } from '../../../common/config/constants';
 import { detectDsh } from './cua/detect';
-import { buildDshChildEnv, buildKillTreePlan, CUA_INSTALL_COMMAND, isCuaPlatformSupported } from './cua/launch';
+import {
+  buildDshChildEnv,
+  buildDshSpawnPlan,
+  buildKillTreePlan,
+  CUA_INSTALL_COMMAND,
+  isCuaPlatformSupported,
+} from './cua/launch';
 
 function log(message: string): void {
   process.stderr.write(`[builtin-mcp-cua] ${message}\n`);
@@ -49,17 +56,26 @@ if (!detection.versionSupported) {
   process.exit(1);
 }
 
-const dshBinJs = detection.located.binJs;
+const located = detection.located;
 const defaultDshHome = path.join(os.homedir(), '.aionui', 'dsh-home');
 const childEnv = buildDshChildEnv(process.env, defaultDshHome);
+const spawnPlan = buildDshSpawnPlan(located, {
+  nodeExecPath: process.execPath,
+  platform: process.platform,
+  comspec: process.env.ComSpec,
+});
 
-log(`starting dsh ${detection.located.version ?? ''} from ${dshBinJs}`);
+log(
+  `starting dsh ${located.version ?? ''} from ${located.binJs}` +
+    (located.launchKind === 'desktop-shim' ? ' (desktop shim)' : '')
+);
 
-const child = spawn(process.execPath, [dshBinJs, '--profile', 'cua-mcp'], {
-  env: childEnv as NodeJS.ProcessEnv,
+const child = spawn(spawnPlan.command, spawnPlan.args, {
+  env: { ...childEnv, ...spawnPlan.extraEnv } as NodeJS.ProcessEnv,
   stdio: ['pipe', 'pipe', 'pipe'],
   windowsHide: true,
   detached: process.platform !== 'win32',
+  ...(spawnPlan.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
 });
 
 let childExited = false;
