@@ -472,7 +472,7 @@ $asarChecks = @(
   @{ s = 'teammate-fold-body'; req = 'eq' ; n = 1 },
   @{ s = 'teammate-fold-toolbar'; req = 'eq' ; n = 1 },
   @{ s = 'teammate-fold-all'; req = 'eq' ; n = 1 },
-  @{ s = 'turn-activity-tail'; req = 'eq' ; n = 1 },
+  @{ s = 'turn-activity-tail'; req = 'eq' ; n = 2 },
   @{ s = 'turn-activity-truncated-chip'; req = 'eq' ; n = 1 },
   @{ s = 'truncatedTail'; req = 'eq' ; n = 27 },
   @{ s = 'sessionDisplayMode'; req = 'eq' ; n = 80 },
@@ -600,7 +600,7 @@ if (-not (Test-Path -LiteralPath $UpdateAppCmd)) {
     $line22 = if ($m.Success) { $m.Groups[1].Value.TrimEnd('\') } else { '' }
     Add-Check ($line22 -ieq $AppDir) 'update-app.cmd line 22 points to this AppDir' "$line22 vs $AppDir"
     $line23 = $lines[22]
-    Add-Check ($line23 -match 'pack-out-p\d+\\win-unpacked' -and $line23 -notmatch [regex]::Escape($AppDir)) 'update-app.cmd line 23 is a different rollback dir' $line23
+    Add-Check ($line23 -match 'pack-out-p\d+(?:-fork\d+)?\\win-unpacked' -and $line23 -notmatch [regex]::Escape($AppDir)) 'update-app.cmd line 23 is a different rollback dir' $line23
   }
 }
 
