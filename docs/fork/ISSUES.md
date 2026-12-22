@@ -244,6 +244,7 @@ eport.md`：High 经 `is_same_entry_rename:155-160` 对称隔离必返 AlreadyEx
 | BUG-183 | 缺陷 | 团队会话发送新消息后面板未自动滚到底并遮挡首句对话（用户反馈 2026-12-21，fork.63） | 中高 | fixed（待验证；2026-12-21 P5-1095 AionUi 前端 `095df67d1`，8 文件 +308/−3，本地未 push、未真机复验；`2.2.2-fork.64` 起包含，`2.2.2-fork.63` 及更早仍含 BUG-183） | 用户反馈（2026-12-21，安装 fork.63）：团队会话（TeamChatView）发送新消息后底部出现「正在处理中……（N秒）」面板（带 spinner；截图为「正在处理中……（2秒）」），消息列表未自动滚到底、第一句与 AI 的对话被该面板遮挡，需鼠标滚轮才到底。截图 `%TEMP%\aionui\7ab58fd0\image-1(11).png`。根因（P5-1095 回报，只读源码）：① 团队发送不产生本地 right 消息事件（`TeamChatView.tsx:157-177`（修复前基线）→ `ipcBridge.team.sendMessage/sendMessageToAgent`；AionCore `session.rs:1192-1201` 仅 `TeamMessageProjection::project` 写 DB，`message_projection.rs:267-279` position `"right"`、`:238-243` 对 `TeamProjectionSource::User` 不广播 WS，回合以 `persist_user_message:false` 运行 `team_conversation_adapters.rs:113`）→ `useAutoScroll.ts:295-329`（修复前基线）仅 `lastMessage.position === 'right'` 才强制贴底，不触发；② processing 面板（`ThoughtDisplay.tsx:136-158`，挂于 SendBox 上方文档流 `AionrsSendBox.tsx:802-811`/`AcpSendBox.tsx:818-826`）出现使 scroller clientHeight 收缩，RO 回调（`useAutoScroll.ts:266-283`（修复前基线））仅 `scheduleAutoFollow()`（`:180` 在 `userScrolledRef.current === true` 时 return），视口高度变化不重置贴底状态；③ 计时每秒 tick 只改文本不改高度（已加测试断言）。修复（`095df67d1`）：`chatMinimapEvents.ts:53-66` 新增 `CHAT_PIN_BOTTOM_EVENT`/`dispatchChatPinBottom`（按 conversation_id 定向）；`TeamChatView.tsx:163,173,179` invoke 前后派发（leader/agent 两路径）；`MessageList.tsx:1011-1024` 监听 → `scrollToBottom('auto')` + 下一 rAF 再调一次；`useAutoScroll.ts:80-81,156,177,274-293` 新增 `pinnedToBottomRef`/`lastScrollerHeightRef`，RO 检测 clientHeight 变化且贴底/未手动滚动时保持贴底。测试（P5-1095 回报口径，本回写未重跑）：4 个测试文件（messageListStreaming 先红后绿、useAutoScroll、TeamChatView、ThoughtDisplay；`git show` 可见 7 个新增用例）；定向 vitest 57 文件 429 passed；格式化后复跑 4 文件 47 passed；tsc 0；oxfmt 过；oxlint 仅既有 warning（`MessageList.tsx:128` `_compact`）。未验证：未在安装版 fork.63/Electron 真机复现回归（jsdom 模拟）；未实测 Chromium 滚动动画/像素遮挡；AionCore 侧未改（团队后端结论基于只读源码）；用户主动上翻历史时 processing 面板出现不强拉回底部（既有设计，仅发送时强制贴底 + 原本贴底时随视口收缩保持贴底）。关联 P5-1095、fork.63、BUG-088（同类 processing UI，无因果）、P5-1024；真机复验排 Phase 6（fork.64）。 [详情](#bug-183) |
 | BUG-184 | 缺陷 | 团队会话成员状态图标在执行脱离回合的后台任务时显示灰色（用户反馈 2026-12-22，fork.63） | 高 | open（用户反馈 2026-12-22 / 待定位 P5-1104 / 出包后修） | 用户反馈原话「先记录一个bug：发布工程师应该在忙，但看他的状态图标是灰的。」（2026-12-22 约 08:25，fork.63；截图 `%TEMP%\aionui\7ab58fd0\image-1(12).png`）：发布工程师正在跑脱离回合的 NSIS 打包（WMI PID 27396 等后台进程，日志 `%TEMP%\p1050\nsis.log`，Vite 构建阶段）期间，Lead 调 `team_members` 返回 `status: "idle"`（其它成员当时也均 idle）。初步判定（推断，待 P5-1104 只读复核）：图标大概率如实反映 Team agent turn 状态（idle），非渲染错误；属「脱离回合的后台长任务运行期间 agent 呈 idle → 顶栏图标显示灰（空闲），用户期望显示忙」的信号/口径问题。待办 P5-1104：只读定位团队顶栏成员状态来源（候选 `TeamTabs.tsx`/`TeamPage.tsx`/`TeamTabsContext.tsx`/`TeamMembersLauncher.tsx`，未核实）与后台任务活跃信号能否纳入 busy 判定；修前先定口径；先记录，出包后修。 [详情](#bug-184) |
 | BUG-185 | 缺陷 | 团队会话点开「正在处理」折叠条后下方空白（用户反馈 2026-12-22，fork.64） | 高 | open（用户反馈 2026-12-22 / 待定位） | 用户反馈原话「新的bug：我已经点开这个"正在处理"了，但是它下面什么都没有，什么都看不到。往下滚动鼠标也看不到，就这么一小条。」（2026-12-22，发现版本 2.2.2-fork.64；截图 `%TEMP%\aionui\7ab58fd0\image-1(14).png`）：截图可见团队会话顶部「正在处理」折叠条（橙点 + 「23秒」+ 向下箭头，呈展开状态），其下方直接是「正在处理……（23秒）」thinking 行与输入框，中间空白、无工具步骤/活动行。只读查看截图确认可见内容；未复现、未读源码、未抓日志，根因待定位。与 BUG-183（P5-1095 `095df67d1`，fork.64 刚改过团队会话滚动/处理条）及 BUG-184（P5-1104）的关联均标注「待查」，不作结论。 [详情](#bug-185) |
+| BUG-186 | 缺陷 | 敏感请求头名称输入被截断（输入 authorization 只保存 auth） | 中 | open（待复核/待定位；CUA 真机测试 MT-171 发现，2026-12-22，fork.64） | 现象（CUA 真机 MT-171，fork.64，设置→模型→添加模型→自定义平台）：在「自定义 HTTP 请求头」名称输入框输入 `authorization`（CUA `typeText` 逐字符）后在值框输入 `Bearer topsecret123`，截图显示名称只剩 `auth` +「敏感」标签（值掩码/眼睛切换正常）；保存后只读 `GET /api/providers`（provider id `05b2614f`，测试 provider 已删）回读 `extra_headers: {"auth":"Bearer topsecret123","x-gateway-test":"ok"}`，落库名称为 `auth` 而非 `authorization`。截图 `%TEMP%\p1052cua\shot-1797914769427.png`/`shot-1797914779387.png`。待复核：是否确定性复现、是否与输入法/自动化 typeText 逐字符输入有关；候选 `ProviderExtraHeaders.tsx:208,238-264`、`extraHeaders.ts:56-58,95-100`（待复核，未定位根因）；关联 BUG-094、MT-171。 [详情](#bug-186) |
 
 <a id="bug-001"></a>
 
@@ -4528,7 +4529,24 @@ BUG-107（同一功能的上一处缺口：普通锚点）；P5-382；P5-361/BUG
   - Lead 用本地只读 WS 客户端连 AionCore `/ws` 收到 `message.turnActivity` 帧（`kind=snapshot`、`hidden=false`、conv `7ab58fd0`、turn `d7a0e8be`、rev 294/295、blocks 122、header ToolStep）→ 后端广播正常。
   - 截图 08:45:56（turn 开始后 23 秒）时 header 显示「正在处理」且无 steps chip，与前端当时 activity 为空 blocks 的首个快照一致（推断，待验）。
   - AionCore 日志（时间戳按原文）：`00:44:36` WS conn-1 established、`00:44:40` GET /turn-activities 200（唯一一次 history 拉取）。
-    <a id="req-036"></a>
+    <a id="bug-186"></a>
+
+### BUG-186 敏感请求头名称输入被截断（输入 authorization 只保存 auth）
+
+- 状态：**open（待复核/待定位）**；严重 中；发现版本：`2.2.2-fork.64`；来源：CUA 真机测试 MT-171（2026-12-22，Lead 确认为用户未见过的 CUA 测试新发现）；归属：待复核（AionUi 前端 Provider 自定义 HTTP 请求头表单，未定位）。
+- 现象（CUA 真机测试，2026-12-22）：
+  - 路径：设置 → 模型 → 添加模型 → 手动添加「自定义」平台 →「自定义 HTTP 请求头」。
+  - 在第一行「请求头名称」输入框输入 `authorization`（CUA `typeText` 逐字符），随后在值框输入 `Bearer topsecret123`；截图显示名称输入框只保留 `auth`，右侧出现「敏感」标签（值掩码圆点、眼睛切换正常）。
+  - 保存后对运行中 AionCore 只读 `GET /api/providers` 回读（provider id `05b2614f`，测试 provider 已删除）：`extra_headers: {"auth":"Bearer topsecret123","x-gateway-test":"ok"}` → 落库的 header 名为 `auth` 而非 `authorization`。
+  - 截图证据：`%TEMP%\p1052cua\shot-1797914769427.png`（掩码态，名称显示 `auth` +「敏感」）与 `shot-1797914779387.png`（眼睛切换明文）；本回写只读查看第一张确认名称 `auth` +「敏感」标签与掩码态。
+- 待复核（推断，不作结论）：
+  - 是否确定性复现（手动逐键输入/粘贴/不同速度/IME/自动化 `typeText` 逐字符输入）；是否与输入法或自动化逐字符输入有关。
+  - 候选代码位置（只读列出，未定位根因）：`packages/desktop/src/renderer/pages/settings/components/ProviderExtraHeaders.tsx:208`（`isSensitiveHeaderName(row.name)`）、`:238-264`（受控 `Input value={row.name}` + 条件 `suffix`「敏感」+ `onChange` → `updateRow`）、`packages/desktop/src/common/utils/extraHeaders.ts:56-58`（`SENSITIVE_NAME_PATTERN`，`auth` 可命中）与 `:95-100`（`isSensitiveHeaderName`）；是否因输入到 `auth` 即触发「敏感」标签渲染/受控输入/宽度或焦点变化导致剩余字符丢失，待复核。
+  - 未复现（仅 CUA 一次真机样本）、未录屏/抓控制台与 DOM 事件、未抓保存请求；回读的是服务端已保存的 `extra_headers`，前端提交前是否已为 `auth` 待复核；未核实是否仅名称输入受影响（值字段/其它带 `auth` 前缀头名如 `x-auth-token` 待复核）。
+- 影响（待评估）：若配置 `authorization` 等敏感头实际保存为 `auth`，请求头名错误会导致鉴权/网关校验失败；BUG-094 Extra Headers（fork.64）验收 MT-171 需记录此现象。
+- 复发/验收判据（待定位后细化）：输入 `authorization` 后名称显示与保存值均为 `authorization`；「敏感」标签与值掩码/眼睛切换仍正常；保存后 `GET /api/providers` 回读 `extra_headers` 名称一致；手动逐键/粘贴/不同速度/IME/自动化输入均不丢字符。
+- 关联：BUG-094（Extra HTTP Headers，fork.64 起包含）、MT-171（fork.64 验收条目；本条由 CUA 真机测试发现）、P5-1054a（MT-171 登记）、P5-1052（CUA 真机验收）。
+  <a id="req-036"></a>
 
 ### REQ-036 团队任务/成员按需分配技能（Lead 向 teammate/任务投递 skill）
 
