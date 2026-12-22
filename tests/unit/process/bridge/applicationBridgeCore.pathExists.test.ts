@@ -28,6 +28,9 @@ vi.mock('@/common', () => ({
       updateSystemInfo: { provider: vi.fn() },
       getPath: { provider: vi.fn() },
     },
+    cuaService: {
+      detect: { provider: vi.fn() },
+    },
   },
 }));
 
