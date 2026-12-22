@@ -347,6 +347,54 @@ describe('ProviderExtraHeaders component', () => {
     expect(valueInputs()[0].getAttribute('type')).toBe('password');
   });
 
+  it('keeps the same name input focused and the full value when typing a sensitive header name (BUG-186)', async () => {
+    render(<Harness />);
+    clickAdd();
+    await waitFor(() => expect(nameInputs()).toHaveLength(1));
+    const input = nameInputs()[0];
+    input.focus();
+    expect(document.activeElement).toBe(input);
+
+    let typed = '';
+    let badgeSeenAt: string | undefined;
+    for (const char of 'authorization') {
+      typed += char;
+      // Real keystrokes land on the focused element; a remount (focus loss) drops them.
+      if (document.activeElement === input) {
+        fireEvent.change(input, { target: { value: typed } });
+      }
+      if (typed === 'auth' && screen.queryByLabelText(zh.extraHeadersSensitiveHint)) {
+        badgeSeenAt = typed;
+      }
+    }
+
+    expect(badgeSeenAt).toBe('auth');
+    expect(nameInputs()[0]).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect(nameInputs()[0].value).toBe('authorization');
+  });
+
+  it('submits the full authorization header name after character-by-character typing', async () => {
+    const onValidate = vi.fn();
+    render(<Harness onValidate={onValidate} />);
+    clickAdd();
+    await waitFor(() => expect(nameInputs()).toHaveLength(1));
+    const nameInput = nameInputs()[0];
+    nameInput.focus();
+    let typed = '';
+    for (const char of 'authorization') {
+      typed += char;
+      if (document.activeElement === nameInput) {
+        fireEvent.change(nameInput, { target: { value: typed } });
+      }
+    }
+    fireEvent.change(valueInputs()[0], { target: { value: 'Bearer topsecret123' } });
+    fireEvent.click(screen.getByTestId('validate-btn'));
+    await waitFor(() => expect(onValidate).toHaveBeenCalledWith(expect.objectContaining({ ok: true })));
+    const values = onValidate.mock.calls.at(-1)?.[0]?.values as { extra_headers: ExtraHeaderRow[] };
+    expect(rowsToRecord(values.extra_headers)).toEqual({ authorization: 'Bearer topsecret123' });
+  });
+
   it('never echoes a sensitive value in titles, aria-labels, or text nodes', async () => {
     const { container } = render(<Harness />);
     clickAdd();

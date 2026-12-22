@@ -225,7 +225,11 @@ const ExtraHeadersEditor: React.FC<EditorProps> = ({ value, onChange }) => {
               data-sensitive={sensitive ? 'true' : undefined}
               data-invalid={nameErr || valueErr ? 'true' : undefined}
             >
-              <div className={styles.nameWrap} data-invalid={nameErr ? 'true' : undefined}>
+              <div
+                className={styles.nameWrap}
+                data-invalid={nameErr ? 'true' : undefined}
+                data-sensitive={sensitive ? 'true' : undefined}
+              >
                 <Input
                   ref={(element) => {
                     if (element) nameRefs.current.set(row.id, element as unknown as RefInputType);
@@ -241,21 +245,26 @@ const ExtraHeadersEditor: React.FC<EditorProps> = ({ value, onChange }) => {
                   aria-invalid={nameErr ? true : undefined}
                   aria-describedby={nameErr ? nameErrorId : undefined}
                   status={nameErr ? 'error' : undefined}
-                  suffix={
-                    sensitive ? (
-                      <span
-                        className={styles.sensitiveBadge}
-                        title={t('settings.extraHeadersSensitiveHint')}
-                        aria-label={t('settings.extraHeadersSensitiveHint')}
-                      >
-                        <Info size={11} theme='outline' strokeWidth={4} aria-hidden='true' />
-                        <span>{t('settings.extraHeadersSensitiveTag')}</span>
-                      </span>
-                    ) : undefined
-                  }
                   onChange={(next) => updateRow(row.id, { name: typeof next === 'string' ? next : '' })}
                   onBlur={() => handleBlur(row.id, 'name')}
                 />
+                {/* BUG-186: render the badge outside Arco Input. Toggling Input's
+                    `suffix` switches its root from InputComponent to a wrapper div,
+                    remounting the focused <input> and dropping subsequent keys. */}
+                {sensitive && (
+                  <span
+                    className={styles.sensitiveBadge}
+                    title={t('settings.extraHeadersSensitiveHint')}
+                    aria-label={t('settings.extraHeadersSensitiveHint')}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      nameRefs.current.get(row.id)?.focus();
+                    }}
+                  >
+                    <Info size={11} theme='outline' strokeWidth={4} aria-hidden='true' />
+                    <span>{t('settings.extraHeadersSensitiveTag')}</span>
+                  </span>
+                )}
               </div>
               <div className={styles.valueWrap} data-invalid={valueErr ? 'true' : undefined}>
                 <Input

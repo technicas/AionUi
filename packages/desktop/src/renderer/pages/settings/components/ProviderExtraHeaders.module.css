@@ -69,6 +69,14 @@
   min-width: 0;
 }
 
+.nameWrap {
+  position: relative;
+}
+
+.nameWrap[data-sensitive='true'] :global(.arco-input) {
+  padding-inline-end: 64px;
+}
+
 .nameWrap :global(.arco-input),
 .valueWrap :global(.arco-input) {
   font-family: var(--font-mono);
@@ -139,6 +147,10 @@
 }
 
 .sensitiveBadge {
+  position: absolute;
+  inset-inline-end: 8px;
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   gap: 3px;
