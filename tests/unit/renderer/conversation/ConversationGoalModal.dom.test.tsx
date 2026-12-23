@@ -136,6 +136,32 @@ describe('ConversationGoalModal', () => {
     expect(props.onRetry).toHaveBeenCalledTimes(1);
   });
 
+  it('gives the criteria error its own id and links aria-describedby to it', async () => {
+    render(
+      <ConversationGoalModal
+        {...baseProps({ mode: 'edit', initial: { text: 'Ship it', done_criteria: 'x'.repeat(1001) } })}
+      />
+    );
+    await waitFor(() => expect(textInput()).toHaveValue('Ship it'));
+    fireEvent.click(screen.getByTestId('goal-submit'));
+    await waitFor(() => expect(criteriaInput()).toHaveAttribute('aria-invalid', 'true'));
+    const describedBy = criteriaInput().getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    const modal = screen.getByTestId('goal-modal');
+    const criteriaErrorNode = [...modal.querySelectorAll('span[id]')].find((node) => node.id === describedBy);
+    expect(criteriaErrorNode).toBeTruthy();
+    expect(criteriaErrorNode).toHaveTextContent('conversation.goal.errorInvalidInput');
+    expect(screen.queryByTestId('goal-text-error')).toBeNull();
+
+    // Triggering the required-goal error too must keep the two error ids distinct.
+    fireEvent.change(textInput(), { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('goal-submit'));
+    const textError = await screen.findByTestId('goal-text-error');
+    expect(textError.id).not.toBe(describedBy);
+    expect(criteriaInput().getAttribute('aria-describedby')).toBe(describedBy);
+    expect([...modal.querySelectorAll('span[id]')].some((node) => node.id === describedBy)).toBe(true);
+  });
+
   it('maps GOAL_INVALID_INPUT to the goal field error instead of the alert bar', async () => {
     render(<ConversationGoalModal {...baseProps({ error: 'invalid-input' })} />);
     expect(screen.queryByTestId('goal-modal-error')).toBeNull();

@@ -54,6 +54,7 @@ const ConversationGoalModal: React.FC<ConversationGoalModalProps> = ({
   const { t } = useTranslation();
   const idPrefix = useId();
   const textErrorId = `${idPrefix}-text-error`;
+  const criteriaErrorId = `${idPrefix}-criteria-error`;
   const criteriaHelpId = `${idPrefix}-criteria-help`;
   const textRef = useRef<RefTextAreaType | null>(null);
   const errorRef = useRef<HTMLDivElement | null>(null);
@@ -231,11 +232,11 @@ const ConversationGoalModal: React.FC<ConversationGoalModalProps> = ({
             placeholder={t('conversation.goal.criteriaPlaceholder')}
             disabled={submitting}
             aria-invalid={criteriaError ? true : undefined}
-            aria-describedby={criteriaError ? textErrorId : criteriaHelpId}
+            aria-describedby={criteriaError ? criteriaErrorId : criteriaHelpId}
             data-testid='goal-criteria-input'
           />
           {criteriaError ? (
-            <span className={styles.fieldError} id={textErrorId}>
+            <span className={styles.fieldError} id={criteriaErrorId}>
               {t('conversation.goal.errorInvalidInput')}
             </span>
           ) : (

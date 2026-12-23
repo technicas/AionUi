@@ -2,6 +2,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TChatConversation } from '@/common/config/storage';
+import { BackendHttpError } from '@/common/adapter/httpBridge';
 import type { ConversationGoalDto, ConversationGoalStateResponse } from '@/common/types/conversation/goalTypes';
 
 const mocks = vi.hoisted(() => ({
@@ -206,7 +207,7 @@ describe('ConversationGoalStatus', () => {
     const trigger = triggerEl();
     expect(trigger).toHaveTextContent('conversation.goal.entry');
     expect(trigger).toHaveAttribute('aria-label', 'conversation.goal.entry');
-    expect(trigger).not.toHaveAttribute('aria-haspopup');
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
     expect(screen.getAllByRole('status')).toHaveLength(1);
 
     fireEvent.click(trigger);
@@ -576,6 +577,39 @@ describe('ConversationGoalStatus', () => {
     expect(screen.getByTestId('goal-popover')).toHaveAttribute('data-state', 'completed');
     expect(screen.queryByTestId('goal-popover-delete-confirm')).toBeNull();
     expect(screen.getByTestId('goal-popover-new')).toBeInTheDocument();
+  });
+
+  it('mutation GOAL_UNSUPPORTED_CONVERSATION shows errorUnsupported inline without unmounting the UI', async () => {
+    const unsupported = new BackendHttpError({
+      method: 'POST',
+      path: '/api/conversations/conv-1/goal/stop',
+      status: 409,
+      body: { code: 'GOAL_UNSUPPORTED_CONVERSATION', error: 'unsupported' },
+    });
+    mocks.stop.mockRejectedValueOnce(unsupported);
+    mocks.put.mockRejectedValueOnce(unsupported);
+    await renderGoal({ initialGoal: makeGoal({ status: 'active' }) });
+
+    openPopover();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('goal-popover-stop'));
+    });
+    expect(screen.getByTestId('goal-error')).toHaveTextContent('conversation.goal.errorUnsupported');
+    expect(statusEl()).toHaveAttribute('data-kind', 'active');
+    expect(screen.getByTestId('goal-popover')).toBeInTheDocument();
+
+    // Close the popover and attempt an edit through the modal: the modal stays open with the inline error.
+    fireEvent.keyDown(screen.getByTestId('goal-popover'), { key: 'Escape' });
+    openPopover();
+    fireEvent.click(screen.getByTestId('goal-popover-edit'));
+    const modal = await screen.findByTestId('goal-modal');
+    await waitFor(() => expect(screen.getByTestId('goal-text-input')).toHaveValue('Finish the migration'));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('goal-submit'));
+    });
+    expect(await screen.findByTestId('goal-modal-error')).toHaveTextContent('conversation.goal.errorUnsupported');
+    expect(modal).toBeInTheDocument();
+    expect(statusEl()).toHaveAttribute('data-kind', 'active');
   });
 
   it('goal.continued bumps the pill turn count optimistically', async () => {

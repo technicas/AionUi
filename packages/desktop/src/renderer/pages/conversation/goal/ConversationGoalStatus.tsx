@@ -574,6 +574,7 @@ const ConversationGoalStatus: React.FC<ConversationGoalStatusProps> = ({ convers
         className={pillClass}
         data-testid='goal-trigger'
         aria-label={fullText}
+        aria-haspopup='dialog'
         title={fullText}
         onClick={openCreateModal}
       >
