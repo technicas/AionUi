@@ -829,3 +829,15 @@ describe('REQ-048 plan approval permission block detail', () => {
     expect(detail.textContent).not.toContain('- step 2');
   });
 });
+
+describe('BUG-185 P2 CSS details', () => {
+  it('toggleEmpty resets narrow-container alignment and disabled toggle keeps neutral text color', () => {
+    expect(cssSource).toMatch(
+      /\.toggleEmpty\s*\{[^}]*grid-template-areas:\s*'mark title meta'[^}]*align-items:\s*center/
+    );
+    expect(cssSource).toMatch(/\.toggleEmpty\s*\{[^}]*row-gap:\s*0\b/);
+    expect(cssSource).toMatch(
+      /\.headerRow\[data-empty='true'\]\s+\.toggle:disabled\s*\{[^}]*color:\s*var\(--color-text-2\)/
+    );
+  });
+});

@@ -1411,6 +1411,8 @@
 .toggleEmpty {
   grid-template-columns: 24px minmax(0, 1fr) auto;
   grid-template-areas: 'mark title meta';
+  align-items: center;
+  row-gap: 0;
 }
 
 .headerRow[data-empty='true'] .toggle:hover {
@@ -1421,6 +1423,7 @@
 .headerRow[data-empty='true'] .toggle:disabled {
   cursor: default;
   opacity: 1;
+  color: var(--color-text-2);
 }
 
 .headerRow[data-empty='true'] .toggle:focus-visible {
