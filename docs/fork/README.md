@@ -17,3 +17,4 @@
 3. **每次构建必须更新 CHANGELOG**：列出基线、包含的提交、产物路径与 sha256。
 4. **状态值统一**：`open` / `fixing` / `fixed` / `verified` / `wontfix`。
 5. 提交信息沿用 Conventional Commits，不加 AI 署名（见根目录 AGENTS.md）。
+6. **红线（专有/解包源码）**：遵循根目录 `AGENTS.md` 第 20 条——只学机制与取舍，不把任何源码片段、提示词原文、上游内部标识符/函数名/常量/路径行号复制进台账或设计稿；证据只引本仓 `file:line` 与自有日志，发现疑似照搬立即报告 Lead。
