@@ -475,7 +475,7 @@ $asarChecks = @(
   @{ s = 'teammate-fold-body'; req = 'eq' ; n = 1 },
   @{ s = 'teammate-fold-toolbar'; req = 'eq' ; n = 1 },
   @{ s = 'teammate-fold-all'; req = 'eq' ; n = 1 },
-  @{ s = 'turn-activity-tail'; req = 'eq' ; n = 1 },
+  @{ s = 'turn-activity-tail'; req = 'eq' ; n = 2 },
   @{ s = 'turn-activity-truncated-chip'; req = 'eq' ; n = 1 },
   @{ s = 'truncatedTail'; req = 'eq' ; n = 27 },
   @{ s = 'sessionDisplayMode'; req = 'eq' ; n = 80 },
