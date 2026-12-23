@@ -174,7 +174,12 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver((entries) => {
-      const rectWidth = entries[0]?.contentRect?.width;
+      const entry = entries[0];
+      const borderBox = entry?.borderBoxSize?.[0]?.inlineSize;
+      const rectWidth =
+        typeof borderBox === 'number' && Number.isFinite(borderBox)
+          ? borderBox
+          : entry?.target?.getBoundingClientRect?.().width;
       if (typeof rectWidth === 'number' && Number.isFinite(rectWidth)) measure(rectWidth);
     });
     observer.observe(header);

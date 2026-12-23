@@ -60,9 +60,17 @@
   border-color: rgba(var(--primary-6), 0.22);
 }
 
+.pillRunning:hover {
+  background: rgba(var(--primary-6), 0.14);
+}
+
 .pillPaused {
   background: rgba(var(--warning-6), 0.1);
   border-color: rgba(var(--warning-6), 0.3);
+}
+
+.pillPaused:hover {
+  background: rgba(var(--warning-6), 0.18);
 }
 
 .pillApproved {

@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { Message } from '@arco-design/web-react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -174,21 +176,36 @@ const noopStop = vi.fn(async () => undefined);
 const noopResume = vi.fn(async () => undefined);
 
 let resizeCallback: ResizeObserverCallback | null = null;
+let resizeTarget: Element | null = null;
 let resolveStop: () => void = () => {};
 class ResizeObserverMock {
   constructor(callback: ResizeObserverCallback) {
     resizeCallback = callback;
   }
-  observe() {}
+  observe(target: Element) {
+    resizeTarget = target;
+  }
   unobserve() {}
   disconnect() {}
 }
 
-const emitWidth = (width: number) => {
+const emitWidth = (width: number, options: { contentWidth?: number; withBorderBox?: boolean } = {}) => {
+  const contentWidth = options.contentWidth ?? width - 32;
   act(() => {
-    resizeCallback?.([{ contentRect: { width } } as ResizeObserverEntry], {} as ResizeObserver);
+    resizeCallback?.(
+      [
+        {
+          contentRect: { width: contentWidth },
+          borderBoxSize: options.withBorderBox === false ? [] : [{ inlineSize: width, blockSize: 48 }],
+          target: resizeTarget,
+        } as unknown as ResizeObserverEntry,
+      ],
+      {} as ResizeObserver
+    );
   });
 };
+
+const statusEl = () => screen.getByTestId('team-autonomy-status');
 
 const renderStatus = (
   view: TeamAutonomyView,
@@ -246,6 +263,44 @@ describe('TeamAutonomyStatus', () => {
     expect(densityForWidth(DENSITY_COMPACT_MIN)).toBe('compact');
     expect(densityForWidth(DENSITY_COMPACT_MIN - 1)).toBe('icon');
     expect(densityForWidth(Number.NaN)).toBe('icon');
+  });
+
+  it('uses the header border-box width for ResizeObserver thresholds (920 wide / 760 compact / 759 icon)', () => {
+    renderStatus(runningView(), { densityWidth: 1000 });
+    expect(statusEl()).toHaveAttribute('data-density', 'wide');
+    // contentRect is 32px narrower than borderBoxSize (header px-16px).
+    emitWidth(920, { contentWidth: 888 });
+    expect(statusEl()).toHaveAttribute('data-density', 'wide');
+    emitWidth(919, { contentWidth: 887 });
+    expect(statusEl()).toHaveAttribute('data-density', 'compact');
+    emitWidth(760, { contentWidth: 728 });
+    expect(statusEl()).toHaveAttribute('data-density', 'compact');
+    emitWidth(759, { contentWidth: 727 });
+    expect(statusEl()).toHaveAttribute('data-density', 'icon');
+  });
+
+  it('falls back to target.getBoundingClientRect().width when borderBoxSize is unavailable', () => {
+    renderStatus(runningView(), { densityWidth: 1000 });
+    const status = screen.getByTestId('team-autonomy-status');
+    const header = status.closest('.chat-layout-header') as HTMLElement;
+    header.getBoundingClientRect = () =>
+      ({ width: 920, height: 48, top: 0, left: 0, right: 920, bottom: 48, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    emitWidth(920, { contentWidth: 888, withBorderBox: false });
+    expect(status).toHaveAttribute('data-density', 'wide');
+    header.getBoundingClientRect = () =>
+      ({ width: 760, height: 48, top: 0, left: 0, right: 760, bottom: 48, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    emitWidth(760, { contentWidth: 728, withBorderBox: false });
+    expect(status).toHaveAttribute('data-density', 'compact');
+  });
+
+  it('running/paused pills keep their state tint on hover', () => {
+    const cssPath = path.resolve(
+      process.cwd(),
+      'packages/desktop/src/renderer/pages/team/components/TeamAutonomyStatus.module.css'
+    );
+    const css = fs.readFileSync(cssPath, 'utf-8');
+    expect(css).toMatch(/\.pillRunning:hover\s*\{[^}]*background:\s*rgba\(var\(--primary-6\),\s*0\.14\)/);
+    expect(css).toMatch(/\.pillPaused:hover\s*\{[^}]*background:\s*rgba\(var\(--warning-6\),\s*0\.18\)/);
   });
 
   it('pending: pill, wide inline primary action, dismissible popover with budget rows and notes', async () => {
