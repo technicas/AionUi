@@ -43,6 +43,8 @@ This repository is a self-maintained fork. Before starting any fork work:
 
     All fields must come from actual verification — never invent a sha256 or claim "verified". When AionCore has no changes, write `AionCore 0 个` or omit it.
 
+20. **Proprietary / leaked source red line**: for unpacked, leaked, or non-open-source-licensed code (such as unpacked Claude Code binaries), learn mechanisms and trade-offs only. Never copy any source snippet, prompt text, upstream internal identifier, function name, constant expression or constant value, or upstream internal file path/line number into any file in this repository, design drafts, or doc-center prose. Cite only repository URLs/versions and high-level mechanisms, rewrite in your own words; evidence must cite this repository's own `file:line` and our own logs. Violation means rework and a cleanup sweep.
+
 ## Code Conventions
 
 ### File & Directory Structure
