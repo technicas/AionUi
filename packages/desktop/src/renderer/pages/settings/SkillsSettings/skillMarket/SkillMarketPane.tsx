@@ -388,7 +388,13 @@ const SkillMarketPane: React.FC<SkillMarketPaneProps> = ({
         </div>
       ) : null}
       <div className='mt-12px flex flex-wrap items-center justify-center gap-8px'>
-        <Button type='primary' size='small' onClick={retryLoad} data-testid='btn-market-error-retry'>
+        <Button
+          type='primary'
+          size='small'
+          loading={refreshing}
+          onClick={retryLoad}
+          data-testid='btn-market-error-retry'
+        >
           {t('common.retry', { defaultValue: 'Retry' })}
         </Button>
         <Button size='small' onClick={onImportUrl} data-testid='btn-market-error-import-url'>

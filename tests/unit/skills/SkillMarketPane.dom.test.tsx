@@ -435,6 +435,34 @@ describe('SkillMarketPane', () => {
     expect(listSkillMarketMock).toHaveBeenLastCalledWith({ refresh: true });
   });
 
+  it('shows loading on the error block retry button while retrying and ignores duplicate clicks', async () => {
+    listSkillMarketMock.mockRejectedValueOnce(
+      new BackendHttpError({
+        method: 'GET',
+        path: '/api/skills/market',
+        status: 503,
+        body: { code: 'SKILL_MARKET_UNAVAILABLE', error: 'no cache' },
+      })
+    );
+    let resolveRetry: (value: SkillMarketListResponse) => void = () => {};
+    listSkillMarketMock.mockImplementationOnce(
+      () =>
+        new Promise<SkillMarketListResponse>((resolve) => {
+          resolveRetry = resolve;
+        })
+    );
+    renderPane();
+    const retry = await screen.findByTestId('btn-market-error-retry');
+    fireEvent.click(retry);
+    await waitFor(() => expect(retry.className).toMatch(/arco-btn-loading/));
+    fireEvent.click(retry);
+    expect(listSkillMarketMock).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      resolveRetry(market());
+    });
+    await waitFor(() => expect(screen.getByTestId('market-list')).toBeInTheDocument());
+  });
+
   it('renders the empty block (200, 0 items) with refresh and URL import CTAs', async () => {
     listSkillMarketMock.mockResolvedValue(market({ items: [] }));
     const { onImportUrl } = renderPane();
