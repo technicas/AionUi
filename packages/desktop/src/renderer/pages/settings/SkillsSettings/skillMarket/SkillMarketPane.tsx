@@ -334,6 +334,7 @@ const SkillMarketPane: React.FC<SkillMarketPaneProps> = ({
             <a
               href={linkTarget}
               role='link'
+              rel='noopener noreferrer'
               aria-label={t('settings.skillsHub.marketOpenSource')}
               title={item.source_ref ? `${linkTarget}\n${item.source_ref}` : linkTarget}
               onClick={(event) => {

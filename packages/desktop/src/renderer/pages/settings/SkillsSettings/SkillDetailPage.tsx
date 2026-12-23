@@ -258,6 +258,7 @@ const SkillDetailPage: React.FC = () => {
                       <a
                         href={sourceUrl}
                         role='link'
+                        rel='noopener noreferrer'
                         aria-label={t('settings.skillsHub.marketOpenSource', { defaultValue: 'Open source link' })}
                         title={sourceUrl}
                         onClick={(event) => {

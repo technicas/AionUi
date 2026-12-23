@@ -679,6 +679,7 @@ const SkillsHubSettings: React.FC<SkillsHubSettingsProps> = ({ withWrapper = tru
                               <a
                                 href={group.sourceUrl}
                                 role='link'
+                                rel='noopener noreferrer'
                                 aria-label={t('settings.skillsHub.marketOpenSource')}
                                 title={group.sourceUrl}
                                 onClick={(event) => {
