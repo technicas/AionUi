@@ -17,12 +17,12 @@
 ### 2.1 P5-1226｜AionCore 测试夹具跳探测（`09318970`，34 文件 +308/−76，基线上 仅测试 + ProbePolicy）
 
 - 新增 `ProbePolicy.skip_version_probe`（**生产默认 false，保持不变**）与测试专用 `AppServices` 构造对（`ProbePolicy::skip_version_probes`：仍解析 PATH 可用性，只跳过 44 个内建 agent 的 `--version` 子进程探测）；`aionui-app` lib/e2e 与 `aionui-cron` service_integration 夹具切到测试构造；`office_e2e` 循环复用 1 个 app（原 5 次）；保留既有断言与覆盖；新增 skip-probe 单测（unix + windows）。
-- 实测（P5-1226 实施回报）：`aionui-app` nextest 1032 passed / 392s（用例耗时 sum 基线 11448.9→6222.2s，**−45.7%**）；`aionui-cron` 79 passed / 31.7s；`aionui-ai-agent` 1353 passed；全量门禁耗时待 P5-1252 实测（占位时进行中）。
+- 实测（P5-1226 实施回报）：`aionui-app` nextest 1032 passed / 392s（用例耗时 sum 基线 11448.9→6222.2s，**−45.7%**）；`aionui-cron` 79 passed / 31.7s；`aionui-ai-agent` 1353 passed；全量门禁：P5-1252 第 1 次因 `acp_session_sync` 时间窗口 flake 失败（`gate-20261224-040943.log`，BUG-199，已由 `01e13070` 轮询修复），第 2 次通过（18m28s，10932 passed / 53 skipped，tests 803.648s）。
 
 ### 2.2 P5-1227｜AionUi vitest 线程池 + 慢文件（`2c7af2aaa`，5 文件 +202/−73）
 
 - `vitest.config.ts`：`pool: 'threads'`（复用 Node 进程避免 per-file fork 启动；保留 per-file isolation；commit 注释实测同机全量 forks 335.5s vs threads 193.2s）；`packages/web-host/src/static-server.ts`（**生产代码小幅调整**：stop 时按 socket 跟踪在途 HTTP 请求、空闲 keep-alive/未路由 TCP 立即回收，缩短关闭等待；非纯测试文件）、`tests/integration/migrateAssistants.realFixture.test.ts`（共享/条件等待）、`tests/unit/previews/PreviewPanel.dom.test.tsx`、`tests/unit/settings/WebuiModalContent.dom.test.tsx`。
-- 实施回报（P5-1227）：static-server 18.3→2.05s、realFixture 17.9→7.43s、WebuiModalContent 12.96→8.48s、PreviewPanel 5.48→2.5s；全量全绿 193.23s（高负载机；空闲/门禁实测待 fork.72 AionUi 门禁确认）。
+- 实施回报（P5-1227）：static-server 18.3→2.05s、realFixture 17.9→7.43s、WebuiModalContent 12.96→8.48s、PreviewPanel 5.48→2.5s；全量全绿 193.23s（高负载机）；fork.72 AionUi 门禁实测 162.59s / 墙钟 3m09s（`gate-20261224-045709.log`）。
 
 ### 2.3 P5-1228 / P5-1243｜aionrs 测试瘦身与 v0.2.27 门禁硬化
 
@@ -31,16 +31,16 @@
 
 ## 3. 门禁前后数据（事实与待测）
 
-| 仓       | 加速前基线                                                                                                                                                                    | 加速后                                                                                                                                   |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| AionCore | fork.70 门禁 27m19s（tests 10877 / 1097.968s）；fork.71 门禁 37m37s（tests 10910 / 1246.381s，含 aionrs v0.2.26 重编；`gate-20261223-223639.log`/`gate-20261224-011206.log`） | **待 P5-1252 实测**（`09318970` 之后首次全量门禁；当前 `gate-20261224-040943.log` 进行中）；局部：`aionui-app` nextest sum −45.7%、392s  |
-| AionUi   | fork.70 门禁 177.30s（715 files/7350 tests）；fork.71 门禁 148.49s（721 files/7422 tests；`gate-20261224-015731.log`）                                                        | 本批 `2c7af2aaa` 后全量本地 193.23s（高负载机）；**fork.72 门禁实测待出包门禁**（尚无门禁日志）                                          |
-| aionrs   | v0.2.26 门禁 2887 tests / 94.643s（干净）                                                                                                                                     | v0.2.27 第 4 遍 2893 tests / 139.017s（高负载机，`%TEMP%\p1243\just-push-4.log`）；另 3 遍 flaky 已由 `04e60a4`/`09b0890`/`759bded` 硬化 |
+| 仓       | 加速前基线                                                                                                                                                                    | 加速后                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AionCore | fork.70 门禁 27m19s（tests 10877 / 1097.968s）；fork.71 门禁 37m37s（tests 10910 / 1246.381s，含 aionrs v0.2.26 重编；`gate-20261223-223639.log`/`gate-20261224-011206.log`） | **fork.72 门禁 18m28s**（`gate-20261224-043610.log`：04:36:10 启动，`Summary [ 803.648s] 10932 tests run: 10932 passed (3 leaky), 53 skipped`，push `a4d75f73..01e13070`；含 `09318970` 夹具跳探测 + aionrs v0.2.27 重编；首跑 `gate-20261224-040943.log` 因 BUG-199 flake 在 829/10932 失败，`01e13070` 修复后通过；较 fork.71 墙钟 −19m）；局部：`aionui-app` nextest sum −45.7%、392s；fork.73 门禁（P5-1280）`<待回填>` |
+| AionUi   | fork.70 门禁 177.30s（715 files/7350 tests）；fork.71 门禁 148.49s（721 files/7422 tests；`gate-20261224-015731.log`）                                                        | **fork.72 门禁 3m09s**（`gate-20261224-045709.log`：04:57:09 启动，`Test Files 725 passed (725)` / `Tests 7466 passed                                                                                                                                                                                                                                                                                                       | 4 skipped (7470)`/`Duration 162.59s`，push `5760a6314..389fac67e`；并行负载下与 fork.71 同量级，`pool=threads` + 4 慢文件优化已随包）；fork.73 门禁（P5-1282）`<待回填>` |
+| aionrs   | v0.2.26 门禁 2887 tests / 94.643s（干净）                                                                                                                                     | v0.2.27 第 4 遍 2893 tests / 139.017s（高负载机，`%TEMP%\p1243\just-push-4.log`）；另 3 遍 flaky 已由 `04e60a4`/`09b0890`/`759bded` 硬化                                                                                                                                                                                                                                                                                    |
 
 ## 4. 已知底噪与剩余
 
 - AionCore：44 个内建 agent 的 `--version` 真实探测仅在测试夹具跳过（生产默认仍探测）；e2e 剩余内存 DB + router + bcrypt 登录等夹具底噪仍在（P5-1225 估 1–3s/条；Lead 口径残余 e2e 约 ~6s/条，**待 P5-1252 门禁实测确认**）。
 - AionUi：import/jsdom 环境占 71% 的底噪仍在（未做环境瘦身/进一步拆分）；`pool=threads` 依赖各文件隔离（保留 isolation）。
 - aionrs：timing/shell/hooks 测试对主机负载敏感，v0.2.27 门禁需 4 遍（已加串行化/放宽超时/硬化等待）；绝对 wall 随负载波动。
-- 未验证：加速后全量门禁（AionCore P5-1252 进行中、AionUi fork.72 门禁待跑）；aionrs 空闲墙钟收益；`pool=threads` 在 16 核以上/CI 环境表现。
+- 未验证：fork.73 门禁（AionCore P5-1280 / AionUi P5-1282）实测待回填；aionrs 空闲墙钟收益；`pool=threads` 在 16 核以上/CI 环境表现；fork.72 门禁为高负载并行时段实测（AionUi 162.59s vs fork.71 148.49s），不单独作为加速比结论。
 - 说明：本批绝大多数为测试/夹具/配置改动；`2c7af2aaa` 含 `packages/web-host/src/static-server.ts`（生产代码：stop 时按 socket 跟踪在途请求、空闲 keep-alive 立即回收，缩短关闭等待；随包需回归 WebHost 启停，未真机）；其余无产品运行时行为变更（`ProbePolicy` 生产默认 false）；无独立 MANUAL-TESTS 真机项。

@@ -1,0 +1,72 @@
+# 内置 aionrs 子代理类型与用户级 [agents] 配置（P5-1266 / P5-1267）
+
+关联：REQ-049（[subagent-management.md](./subagent-management.md)）、P5-1266 设计（doc-center `2026-12-24-p1266-subagent-types-design.md`）、P5-1267（aionrs `04cce98`）、P5-1273 只读复核（`%TEMP%\p1273\report.md`）、P5-1274（aionrs `08395a1`）、P5-1270（AionCore `6e6b9d89`）、MT-205。**状态：fixed（待验证；aionrs `04cce98` + `cb77042` 随 v0.2.28 `cb77042` 发布、`08395a1` 随 v0.2.29 `53c1ff3`；AionCore `6e6b9d89` 升 aionrs v0.2.29；`2.2.2-fork.73` 起包含，fork.72 及更早不含；P1a 已做，P1b/P1c 未做；未真机，MT-205 pending）**。
+
+## 1. 机制与默认值
+
+### 1.1 内置子代理类型
+
+- `Spawn` 新增可选 `subagent_type`（别名 `agent`），对每个 task 可单独指定（也支持顶层默认）；解析顺序：task 的 `subagent_type`/`agent` → 顶层 `subagent_type`/`agent` → 未指定（general）。同层两者都给出且忽略大小写不等报 `'subagent_type' and 'agent' disagree`；类型名 trim + 小写归一；空串视为未指定。
+- 三个内置类型：
+  - `explore`：只读探索（allow `Read`/`Grep`/`Glob`，deny `Write`/`Edit`/`ExecCommand`；默认 `max_turns=50`；带只读定位/路径行号/结论的角色提示段）。
+  - `verifier`：独立验证（同只读工具集与默认 50 轮；角色提示要求逐项结论 + 证据、不得以主观判断代替证据，需实跑命令时交父代理执行）。
+  - `general`：无限制，与旧路径等价（未指定或 `general` 时不写类型、不追加角色提示、工具策略/文本/旧测试完全不变）。
+- 未知类型 → 整批不启动：`Spawn` 在解析阶段即报错（`Unknown subagent_type '<name>'. Available types: explore, verifier, general[, <custom…>]`），前台/后台均不创建子代理、不产生 provider 请求；`SubagentManager` 后台批启动前同样逐个校验。
+- `max_turns` / `max_output_tokens`：任务显式值优先；省略时取类型默认并夹到 `[subagent]` 上限（如 `explore` 默认 50、上限 200 时为 50，上限设 30 则夹到 30）；显式越界报错。
+- **安全边界**：子代理最终策略 = 父策略 ∩ 类型/自定义 allow − 类型/自定义 deny − 父侧 `denied_subagent_tools`（父禁用 `ExecCommand` 时始终排除）；类型不能放大父策略（父 `AllowOnly` 取交集、父 `Deny` 保留父禁项、父 `Unrestricted` 也仅给 allow 列表）；自定义 `read_only=true` 无条件追加 deny `Write`/`Edit`/`ExecCommand`；子代理工具池仍固定 6 个基础工具（无 `Spawn`/`Task*`/`Memory`）；审批通道逻辑不变。
+- 前台（`spawn_one`）与后台（`build_background_engine`）统一应用类型：模型覆盖、角色提示追加（父提示末尾追加以 `\n\n` 连接的 `# …` 角色段；无类型保持旧 `system_prompt` 行为）、轮次/token、工具策略。
+- 后台续聊 / `SendMessage` / `ResumeAgent` 复用同一已建引擎，类型与工具池保持；entry/snapshot 记录 `agent_type`。
+- 可观测面：`ListAgents` 第 3 列为类型（空显示 `general`）；`TaskOutput` 子代理快照增加 `Agent: <type>` 行（无类型省略，旧模板不变）；`Spawn` 前台 header `## <name> [<type>] [<status>]`、后台行 `Started subagent <id> (<name>) [<type>]`（无类型旧文本）。
+- 系统提示：delegation 段新增类型选择说明（`Spawn` 被 deny 时整段省略）；verification 段改为优先 `subagent_type: "verifier"` 并注明需实跑命令时由父执行或选可执行代理。
+
+### 1.2 用户级 `[agents.<name>]` 配置（P1a）
+
+- 仅用户级 `config.toml` 可定义；项目级 `.aionrs.toml` 中的 `[agents]` 被忽略并 `warn`（`[agents] settings in the project config are ignored; configure them in the user-level config`）。
+- 加载/启动时 fail-closed 校验，错误在 `bootstrap` 早期报 `Invalid [agents] configuration: …` 并列出具体 agent 与字段：
+  - 名称：`[a-z0-9][a-z0-9_-]{0,31}`（≤32 字符），保留名 `general`/`explore`/`verifier` 禁止重定义；
+  - `tools`/`deny_tools`：仅允许 6 个基础子代理工具（未知工具报错并列出允许集合；`Spawn` 不可配）；
+  - `read_only=true`：强制追加 deny `Write`/`Edit`/`ExecCommand`（与 `deny_tools` 去重）；
+  - `max_turns`：1..=`[subagent].max_turns`（默认上限 200）；`max_output_tokens`：256..=`[subagent].max_output_tokens`（默认上限 32768）；
+  - `system_prompt`：≤8192 字节；`memory`：仅接受 `none`/空（其它报 `memory scopes are not supported yet; only 'none' is accepted`）。
+- **`tools = []` 语义（P5-1274 `08395a1`）**：省略 `tools`（`None`）继承父策略；显式 `tools = []` 视为严格空工具集（fail-closed，无工具），不再回退为继承父全量 6 工具；stub fork 覆盖旧行为（空 `allowed_tools` 仍为继承）不受影响。
+
+## 2. 配置
+
+`[agents.<name>]` 字段（全部可选，默认空）：
+
+| 字段                | 类型     | 说明                                                |
+| ------------------- | -------- | --------------------------------------------------- |
+| `description`       | string   | 说明文本（无长度上限）                              |
+| `system_prompt`     | string   | 追加到父系统提示之后的角色段，≤8192 字节            |
+| `model`             | string   | 覆盖子代理模型（无格式校验）                        |
+| `max_turns`         | int      | 1..=`[subagent].max_turns`                          |
+| `max_output_tokens` | int      | 256..=`[subagent].max_output_tokens`                |
+| `tools`             | string[] | 6 基础工具内的 allow 列表；省略=继承父，`[]`=无工具 |
+| `deny_tools`        | string[] | 6 基础工具内的 deny 列表                            |
+| `read_only`         | bool     | 强制 deny `Write`/`Edit`/`ExecCommand`              |
+| `memory`            | string   | 仅 `none`/空                                        |
+
+无 UI 配置项；`[subagent]` 现有上限继续生效（见 [subagent-management.md](./subagent-management.md) §2）。
+
+## 3. 代码地图
+
+| 层                 | 位置                                                                                                                                                                                                                                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| aionrs 配置        | `crates/aion-config/src/agents.rs`（`AgentConfig` `:27-49`、`validate_agents` `:51-136`、`BASE_SUBAGENT_TOOLS`/`RESERVED_AGENT_NAMES`/`MAX_AGENT_SYSTEM_PROMPT_BYTES` `:16-24`）、`config.rs`（`ConfigFile.agents` `:111-113`、合并仅 global `:824-831`、`Config.agents` `:328-330`）、`lib.rs`（`pub mod agents`） |
+| aionrs 类型/注册表 | `crates/aion-agent/src/subagent/agents.rs`（内置三类型 `:105-139`、`resolve`/`resolve_selection` `:143-186`、只读模板与角色段 `:21-46,195-208`、`profile_from_config`/`read_only` 强制 deny `:210-252`、类型默认夹取 `:77-82`）                                                                                     |
+| aionrs Spawn 解析  | `crates/aion-agent/src/spawn_tool.rs`（类型优先级/冲突 `:281-345`、默认轮次/token `:347-386`、结果文本 `:91-128`、schema `:218-237`）                                                                                                                                                                               |
+| aionrs 安全策略    | `crates/aion-agent/src/spawner.rs`（`resolve_child_spec` `:120-164`、前后台应用 `:220-275,342-385`、`effective_child_tool_policy` `:477-500`、`build_tool_registry` `:502-541`；`08395a1` 改 `Option<&[String]>` 语义）                                                                                             |
+| aionrs 管理/状态   | `crates/aion-agent/src/subagent/manager.rs:133-210`、`state.rs:42-72,177-200`、`tools.rs:148-162`、`task_tools.rs:128-142`、`bootstrap.rs:311-318,618-667`、`context.rs:199-223`、`crates/aion-types/src/spawner.rs:18-21`、`crates/aion-skills/src/executor.rs:88-96`                                              |
+| AionCore           | 无需改动（类型只在 aionrs 进程内与工具文本可见；AionCore 仅依赖升级 `6e6b9d89`）                                                                                                                                                                                                                                    |
+
+## 4. 已知限制与未验证
+
+- **P1b 未做**：`SubagentUpdateEvent`/`update_event` 不含 `agent_type`，`SubagentSnapshot.agent_type` 仅进程内（ListAgents/TaskOutput 文本）；AionCore/AionUi 无类型展示/筛选 UI。
+- **P1c 未做**：自定义 `system_prompt`（≤8 KiB）在父完整系统提示（含任务板/delegation/memory 等段）之后追加，未做按类型干净重建提示；可能受父提示影响。
+- 类型默认 `max_turns`/`max_output_tokens` 仅经 `Spawn` 解析路径计算；直接调 `SubagentManager::start_background(_batch)` 的 typed 配置需自带显式轮次/token。
+- 顶层 `subagent_type` 为未知值但每个 task 都显式覆盖时不报错（未被选中的顶层默认不校验）。
+- `WaitAgent` 未加类型字段（设计可选）；`description`/`model` 无长度/格式限制；`memory=""` 视为 none。
+- 复核时 `04cce98` 曾漏 `aion-providers/src/provider_test.rs` 的 `Config` 新字段致 workspace 测试编译失败（`E0063`），已由 `cb77042` 修，且 v0.2.28 tag 指向 `cb77042`；v0.2.29 含 `08395a1`。
+- 子代理审批沿用既有通道语义（继承父审批、`always` 共享 category、`[subagent <name>]` 前缀；见 [agent-orchestration.md](./agent-orchestration.md) §5/§6）。
+- 未真机：explore/verifier 真实模型是否遵守只读约束、Spawn 类型选择/未知类型整批不启动、`[agents]` 用户级配置加载与错误提示、前后台类型保持、ListAgents/TaskOutput/`[type]` 文本展示均未验证；未复跑 47 个新用例与门禁（复核为纯静态）。
+- 验收：见 [MANUAL-TESTS.md](../MANUAL-TESTS.md) MT-205（`2.2.2-fork.73` 起可验；pending）。

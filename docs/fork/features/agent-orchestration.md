@@ -1,6 +1,6 @@
 # 子代理任务编排改进（aionrs A/B/C/B2）与团队角色提示（AionCore）
 
-关联：REQ-055（Phase 2 2A solo Goal 同期批次）、[team-autonomy.md](./team-autonomy.md)、MT-202、P5-1187/1188/1196/1197/1207/1212、P5-1180/1184（来源报告，上游侦察 P5-1210 清查改写）；aionrs v0.2.26（`96786fd`，tag `v0.2.26`）；AionCore `81185c87`、`752c7631`、`a4d75f73`。**状态：fixed（待验证；aionrs 提交 `4ed7829`/`96c9315`/`11afc5f`/`9e0fe77`/`36f0fd7`/`ca7f4c2`/`96786fd`，tag `v0.2.26`=`96786fd` 已推；AionCore `81185c87`/`752c7631`/`a4d75f73` 已 push（`945ecda1..a4d75f73`，全量门禁 10910 passed / 53 skipped），`Cargo.lock` 已钉 `v0.2.26#96786fd`；`2.2.2-fork.71` 起包含/可验；未真机，MT-202 pending；**fork.72 追加子代理审批 A+小修（§5）：AionCore `fd0f2d98`/`bf6a3694`/`89f21049` + aionrs v0.2.27（`759bdec`）+ AionUi `6a1180b5f`/`f0a00fd8d`/`34fdf4c1c`，`2.2.2-fork.72` 起包含，MT-203 pending）**）。
+关联：REQ-055（Phase 2 2A solo Goal 同期批次）、[team-autonomy.md](./team-autonomy.md)、MT-202、P5-1187/1188/1196/1197/1207/1212、P5-1180/1184（来源报告，上游侦察 P5-1210 清查改写）；aionrs v0.2.26（`96786fd`，tag `v0.2.26`）；AionCore `81185c87`、`752c7631`、`a4d75f73`。**状态：fixed（待验证；aionrs 提交 `4ed7829`/`96c9315`/`11afc5f`/`9e0fe77`/`36f0fd7`/`ca7f4c2`/`96786fd`，tag `v0.2.26`=`96786fd` 已推；AionCore `81185c87`/`752c7631`/`a4d75f73` 已 push（`945ecda1..a4d75f73`，全量门禁 10910 passed / 53 skipped），`Cargo.lock` 已钉 `v0.2.26#96786fd`；`2.2.2-fork.71` 起包含/可验；未真机，MT-202 pending；**fork.72 追加子代理审批 A+小修（§5）：AionCore `fd0f2d98`/`bf6a3694`/`89f21049` + aionrs v0.2.27（`759bdec`）+ AionUi `6a1180b5f`/`f0a00fd8d`/`34fdf4c1c`，`2.2.2-fork.72` 起包含，MT-203 pending；fork.73 追加子代理审批残留修复（§6）：AionCore `f55130ab`/`6e96bb17`（P5-1260）+ `01265f8b`（P5-1264），`2.2.2-fork.73` 起包含，fork.72 及更早仍含 BUG-200/BUG-201，MT-206 pending）**。另：子代理类型与 `[agents]` 见 [subagent-types.md](./subagent-types.md)（`2.2.2-fork.73` 起包含）。
 
 ## 1. 机制与默认值
 
@@ -112,11 +112,53 @@
 
 ### 5.6 已知限制与残留（如实）
 
-- **`PermissionResolved{Unknown}` no-op 残留**：取消/停止普通 permission 时只发 `ConfirmationRemoved`（广播 remove），不发 `PermissionResolved{Unknown}`；`stream_relay.rs` 的 `apply_activity_resolution` 对 `Unknown => {}`，故 turn_activity 权限块可能停留阻塞态直到回合结束/其他事件（设计 §2.5 列为可选残留，**未修**，非阻断）。
+- ~~**`PermissionResolved{Unknown}` no-op 残留**~~（**fork.73 已修**，见 §6.2）：取消/停止普通 permission 时只发 `ConfirmationRemoved` 不发 `PermissionResolved`，turn_activity 权限块可能停留阻塞态直到回合结束。现由 `6e96bb17` 的 `cancel_permission` + 补发 `PermissionResolved{Unknown}` 闭环。
 - **两同 `call_id` 请求不能并存（方案 B backlog）**：AionCore sink 防重 + aionrs 3b 让第二请求显式失败/保留旧请求，两请求不会都成功；真正隔离（命名空间/scoped key）需方案 B（`Confirmation`/`ApprovalManager`/前端索引全链路，未做）。
-- **`service.confirm` 反向竞态观察项（P5-1249 残留，未修）**：`service.confirm` 先在 `get_confirmations()` 快照 `conf_id`，再 `agent.confirm` 移除并 resolve，最后按快照广播 `confirmation.remove`（`service.rs:3956-3973`）。若在快照后/confirm 前 `request_stop` 先清空并广播 `ConfirmationRemoved`，随后 `service.confirm` 仍按旧 `conf_id` 再广播一次 remove → 同一 `conf.id` 双 remove（窗口极窄；团队/侧栏计数可能 -2，卡片删除幂等）。与 P5-1247 P2-1 同类但方向相反（stop 已合并写锁，confirm 未在同一锁内“取 id+移除+广播”）。
+- ~~**`service.confirm` 反向竞态观察项**~~（**fork.73 已修**，见 §6.1）：原 `service.confirm` 按预读快照无条件广播 `confirmation.remove`，与 stop/并发 confirm 可双发。现由 `f55130ab` 改为按实际移除结果（`Option<Confirmation>`）广播；残余为 Session 宿主 confirm 非原子（见 §6.3）。
 - **空 `call_id` 跨仓不一致（观察项）**：AionCore sink 对空 `call_id` 返回 `InvalidInput`（不弹卡）；aionrs 3b 把空串当普通 key 占槽并等待，orchestration 忽略 emit Err → 畸形模型输出空 `tool_use.id` 时子代理可能等一个无卡审批直到取消/停止（aionrs 层仅 `error!` 日志；正常 provider 随机 id 不触发）。
 - **子代理 `always allow` 共享 category 语义**：子代理与父共享同一 `ToolApprovalManager`；在子代理卡点「always」会把该 category 加入父共享 `auto_approved`，影响父子及后续子代理同类别审批（会话级语义，非子代理隔离）。
 - `[subagent <name>]` 为 aionrs→AionCore/前端文本契约；name 前后多余空格后端标题保留原样、前端 chip trim（展示差异）；`title=None` 时 turn_activity 保留字面前缀而前端卡去前缀（两展示面均带来源信息）。
-- 未真机：跨回合卡、停止/中断清卡、并发多卡/多子代理、团队计数/侧栏、chip 视觉/深色/窄屏/13 locale 均待 MT-203；AionCore `89f21049` 待 P5-1252 门禁/push；aionrs v0.2.27 已推 tag。
-- 验收：`2.2.2-fork.72` 起可验；MT-203 pending（CUA 暂停）。
+- 未真机：跨回合卡、停止/中断清卡、并发多卡/多子代理、团队计数/侧栏、chip 视觉/深色/窄屏/13 locale 均待 MT-203；AionCore `89f21049` 已随 fork.72 门禁入包；aionrs v0.2.27 已推 tag。
+- 验收：`2.2.2-fork.72` 起可验；MT-203 pending（CUA 暂停）。BUG-200/201 修复（§6）`2.2.2-fork.73` 起可验，MT-206 pending（CUA 暂停）。
+
+## 6. 子代理审批残留修复（BUG-200 / BUG-201，fork.73 起）
+
+- 背景与复核：P5-1247 只读跨仓复核 P2-1 + §1.5 残留 → P5-1259 短设计（doc-center `2026-12-24-p1259-subagent-approval-residual-design.md`，Lead 已审通过）→ P5-1260 实现（AionCore `f55130ab` + `6e96bb17`，P5-1271 复核接受 P0=0/P1=0/P2=7，报告 `%TEMP%\p1271\report.md`）；P5-1262 只读复核确认 ask/plan/elicitation 正常作答双广播（报告 `%TEMP%\p1262\report.md`）→ P5-1264 实现（AionCore `01265f8b`，复核接受；P5-1272 回写 AionUi ISSUES BUG-200/BUG-201 fixed）。
+- 提交：AionCore `f55130ab` `fix(approval): broadcast confirmation.remove only from the removing call`（10 文件 +265/−48）+ `6e96bb17` `fix(turn-activity): close cancelled permissions as stopped`（9 文件 +432/−34）+ `01265f8b` `fix(relay): broadcast confirmation.remove only for Unknown resolutions`（3 文件 +313/−34）。**`2.2.2-fork.73` 起包含，fork.72 及更早仍含 BUG-200/BUG-201；未真机，MT-206 pending**。
+
+### 6.1 单 owner 广播（P0-1，BUG-200 ①）
+
+- `AgentInstance::confirm` 改为返回 `Result<Option<Confirmation>, AgentError>`：aionrs 在 `confirmations.write()` 内按 `call_id` 定位并移除，返回实际移除项（未命中 `None`）；ACP `PermissionRouter::confirm` 返回 `(Confirmation, ResolutionDecision)`（重复/已取消返回 `BadRequest`），`AcpAgentManager::confirm` 返回 `Some(conf)`；Session 保持派发前按 `call_id` 预读返回 `Some/None`（残余：宿主侧非原子，见 §6.3）。
+- `ConversationService::confirm` 仅在 `agent.confirm` 返回 `Some(conf)` 时广播 `confirmation.remove`；stop/并发 confirm 已移除时不再按旧快照重复广播。`request_stop`/sink 与 confirm 各自在写锁内决定「谁实际移除谁广播」，同一 `conf.id` 不再双 remove。
+
+### 6.2 取消/停止权限块收尾（P0-2 / P1-3，BUG-200 ②③）
+
+- `TurnActivityTracker::cancel_permission`：将权限块 `Blocked|Pending` → `Stopped`，清理 `pending_permissions`，必要时 `Blocked→Running`；带终态/重复调用守卫与 missing-block 容错。
+- `StreamRelay::apply_activity_resolution`：`Unknown => cancel_permission`（不再 no-op）；`AskResolved`/`PlanApprovalResolved`/`ElicitationResolved` 的 `Unknown` 同样按取消收尾。
+- 生产者补发：aionrs `request_stop` 与 sink `ToolCancelled` 对写锁内**实际移除**的普通 permission 在 `ConfirmationRemoved` 之后发 `PermissionResolved{request_id: activity_request_id(), Unknown}`；`activity_request_id` = `call_id` 去空白非空则 `call_id`，否则 `id`（与活动块块键对齐）；ask/plan/elicitation 仍只走各自 `*Resolved`。
+- ACP `cancel_all`：`PermissionRouter::cancel_all` 返回被取消的 `Vec<Confirmation>`；新增取消事件发射 helper，`AcpAgentManager::cancel`/`kill` 接线对每个被取消项广播 `ConfirmationRemoved` + `PermissionResolved{Unknown}`（原静默 drain 丢弃条目）。
+- 前端：卡片/团队计数/侧栏按 `confirmation.remove` 清理；`useTeamPendingPermissions`/`useSiderTeamBadges` 仍为 `Math.max(0, n-1)`（单 owner 后每卡仅一条 remove，正常路径不再少计）。`PermissionResolved{Unknown}` 不广播 `confirmation.remove` 以外的新 WS 事件（内部活动决议）。
+
+### 6.3 ask/plan/elicitation 作答双广播（BUG-201，`01265f8b`）
+
+- 根因：正常作答时 `service.answer_ask`/`answer_plan_approval`/`answer_elicitation` 路由已广播一次 `confirmation.remove`，relay 对 `AskResolved`/`PlanApprovalResolved`/`ElicitationResolved` 又无条件广播一次（BUG-174 `6ca5ff58` 引入，为覆盖无路由的 Unknown 路径）→ 同 id 两条。
+- 修复：relay 三个 `*Resolved` 分支仅在 `decision == Unknown` 时广播 remove；`Allow`/`Deny` 交由作答路由广播。`ConfirmationRemoved` 分支不变（仍只广播 remove）。
+- 修复前运行时复现：`%TEMP%\p1264-red.log` 断言 `left: ["ask-1","ask-1"]`；修复后单测 `unknown_ask_plan_elicitation_resolution_broadcasts_confirmation_remove_once` + elicitation Unknown/Allow 拆分 + service 三路由测试 + 组合复现 `normal_ask_answer_broadcasts_single_confirmation_remove_with_relay`；`p1264-conv-full2.log` 839 passed。
+- P5-1260 修复前红→绿：`p1260-red-ai.log` 4 失败 → `p1260-green-ai.log` 17 passed；`p1260-red-conv.log` 3 失败 → `p1260-green-conv.log` 9 passed；全量 `p1260-ai-full.log` 1407 passed、`p1260-conv-full.log` 834 passed、`p1260-app-full.log` 15 passed、`p1260-team-full.log` 31 passed、`p1260-clippy.log` EXIT=0（均为修复阶段日志，详见 `%TEMP%\p1271\report.md`）。
+
+### 6.4 代码地图（本批）
+
+| 层                | 位置                                                                                                                                                                                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AionCore 单 owner | `crates/aionui-ai-agent/src/agent_task.rs`、`manager/aionrs/agent.rs`、`manager/acp/{agent.rs,permission_router.rs}`、`session_agent.rs`、`aionui-conversation/src/service.rs`（`f55130ab`）                                                                                    |
+| AionCore 取消收尾 | `crates/aionui-ai-agent/src/capability/backend_protocol_sink.rs`、`manager/aionrs/agent.rs`、`manager/acp/{agent.rs,permission_router.rs}`、`protocol/events/mod.rs`、`aionui-conversation/src/{stream_relay.rs,turn_activity.rs}`、`aionui-session/src/event.rs`（`6e96bb17`） |
+| AionCore relay    | `crates/aionui-conversation/src/stream_relay.rs`、`service_test.rs`、`tests/stream_relay_tool_call.rs`（`01265f8b`）                                                                                                                                                            |
+
+### 6.5 已知限制与残余（如实）
+
+- **Session confirm 非原子**：Session（claude 直连）`confirm` 仍先按 `call_id` 预读再派发，宿主侧无法在同一锁内返回实际移除项（P5-1271 P2 残余）；aionrs/ACP 已原子。
+- **ACP manager 级 cancel_all 仅编译验证 + helper 单测**：`AcpAgentManager::cancel`/`kill` 的取消事件接线未见独立集成测试（P5-1271 报告）；实际 ACP 会话取消清理未真机。
+- **前端计数仍非幂等**：`Math.max(0, n-1)` 依赖「每卡恰一条 remove」的单 owner 契约；若未来再有双发仍会少计（未改为 id 去重集合）。
+- `finish(Done)` 对未收到任何取消/决议事件的遗留 `Blocked` 块仍按既有行为保留；本轮只保证取消/停止生产者补发 `Unknown` 使其走 `cancel_permission`。
+- 未真机：停止/取消清卡与活动块收尾、并发 confirm/stop、ask/plan/elicit 单条 remove、ACP 取消清卡、团队/侧栏计数均待 MT-206；AionCore 全量门禁交 fork.73 里程碑（P5-1280）。
+- 验收：`2.2.2-fork.73` 起可验；MT-206 pending（CUA 暂停）。
