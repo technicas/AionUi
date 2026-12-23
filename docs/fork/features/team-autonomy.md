@@ -1,6 +1,6 @@
 # 团队自动续跑与长程模式（REQ-055 Phase 1）
 
-关联：REQ-055（见 [ISSUES.md](../ISSUES.md#req-055)）、BUG-190（转需求来源）、REQ-024（idle 回收/重建连续性，不同）、MT-193。**状态：fixed（待验证；Phase 1 已实现：AionCore `b845e050` + AionUi `dcbccf87b`/`d8f3b8208`；`2.2.2-fork.66`（待出包）起包含，`2.2.2-fork.65` 及更早不含；Phase 2 solo 显式 Goal 下一轮；未出包/未真机/未联调）**。设计稿：doc-center `01-oa-dev/reports/2026-12-23-req055-phase1-ui-design.md`（v2.1；v2.2 修订中）；设计师验收 P5-1124b 通过（`%TEMP%\p1124b\report.md`）。
+关联：REQ-055（见 [ISSUES.md](../ISSUES.md#req-055)）、BUG-190（转需求来源）、REQ-024（idle 回收/重建连续性，不同）、MT-193。**状态：fixed（待验证；Phase 1 已实现：AionCore `b845e050` + AionUi `dcbccf87b`/`d8f3b8208`；`2.2.2-fork.66`（待出包）起包含，`2.2.2-fork.65` 及更早不含；Phase 2 solo 显式 Goal 下一轮；未出包/未真机/未联调）**。设计稿：doc-center `01-oa-dev/reports/2026-12-23-req055-phase1-ui-design.md`（v2.2 R1–R7 对齐已归档，2026-12-23）；设计师验收 P5-1124b 通过（`%TEMP%\p1124b\report.md`）。
 
 ## 1. 触发与默认行为
 
