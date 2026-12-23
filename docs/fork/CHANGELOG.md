@@ -77,8 +77,28 @@
 | 2.2.2-fork.66 | 2026-12-23 | fb79076c6 | `86fdfbf4` | AionUi `d698581d8..fb79076c6`（10 提交：代码/测试 2 + docs/台账 7 + 版本号/占位提交 1）；AionCore `80fbabf6..86fdfbf4`（3 提交：`b845e050` REQ-055 Phase 1 + `3a9de0e7` 团队工具测试断言 18→20 + `86fdfbf4` CLI 长程子命令接线；37 文件 +3093/−60）；aionrs 保持 v0.2.25（`0bd1aa7`，不变） | `f7a05478a3f890f679091627b42329b91e1aa25d091aed56e0f2e2921d485bee`（正式包，本地构建） |
 | 2.2.2-fork.67 | 2026-12-23 | dec93c764 | `793930fc` | AionUi `307adaf14..dec93c764`（8 提交：代码/前端 3 + verify 工具 1 + docs/台账 3 + 版本号/占位提交 1）；AionCore `86fdfbf4..793930fc`（2 提交：`28cee189` REQ-056 后端 + `793930fc` BUG-192；58 文件 +11610/−81；含迁移 050 与内置安全技能 2 个）；aionrs 保持 v0.2.25（`0bd1aa7`，不变） | `49798166a71a29f25eff112ddced20754cd102f398f05694491a2560f1e3194d`（正式包，本地构建） |
 | 2.2.2-fork.68 | 2026-12-23 | d43fb0141 | `947a33a7` | AionUi `0dbbc20d6..d43fb0141`（4 提交：docs/台账 3 + 版本号/占位提交 1）；AionCore `793930fc..947a33a7`（1 提交：`947a33a7` BUG-193；9 文件 +712/−3）；aionrs 保持 v0.2.25（`0bd1aa7`，不变） | `c8c430c6b2d6b4c6d74b57563ff1d56a3c6972f3c0464d226716c2db6e5d802b`（正式包，本地构建） |
+| 2.2.2-fork.69 | 2026-12-23 | <待 p1159 回填版本提交> | `945ecda1` | AionUi `003ba2292..<待 p1159 回填版本提交>`（2 提交：docs/台账 1 + 版本号/占位提交 1）；AionCore `947a33a7..945ecda1`（1 提交：`945ecda1` BUG-194；4 文件 +571/−25）；aionrs 保持 v0.2.25（`0bd1aa7`，不变） | <待 p1159 回填>（正式包，本地构建） |
 
 ## 2026-12-23
+
+### 待构建（占位待 p1159 回填）正式包 2.2.2-fork.69（BUG-194 自动续跑团队忙碌闸门 + 最小续跑间隔 30s + 墙钟兜底）
+
+- 基线：AionUi 占位 `<待 p1159 回填>`（版本提交与构建时 HEAD `<待 p1159 回填>`；代码基线 `9670452dc`，基线 `003ba2292` 为 fork.68 回填提交；本地提交未 push）+ AionCore `945ecda1`（本地 HEAD `945ecda1bd839395e2a323748b102c160f3e6a94`，已推 origin/maintain/v2.2.x `947a33a7..945ecda1`；构建时工作区无 tracked 改动（4 个既有未跟踪测试产物 provs.json/teams.json/tskillreq.json/tskills.json 未动），冻结只读；本版重编 AionCore bundle）+ aionrs `v0.2.25`（`0bd1aa7`，不变）
+- 内容（AionUi `003ba2292..<待 p1159 回填>`，2 提交 = docs/台账 1 + 版本号/占位提交 1）：
+  - docs/台账 1：`9670452dc`（BUG-194 修复回写 ISSUES/BUGFIXES/MANUAL-TESTS/bugs，4 文件 +34/−16）
+  - `<待 p1159 回填>` 版本号/占位提交：根 `package.json` → `2.2.2-fork.69`、CHANGELOG/VERSIONING 占位行与待构建条目、BUG-194 相关文档「待出包/未出包/未 push/未全量门禁」口径回写为「已 push、`2.2.2-fork.69` 起包含/可验，fork.68 及更早仍含 BUG-194」
+- 内容（AionCore `947a33a7..945ecda1`，1 提交，4 文件 +571/−25）：
+  - `945ecda1` BUG-194：`fix(team): defer auto-continue while team busy and pace reschedules (P5-1152)`（`crates/aionui-team/src/service.rs` +15、`service/autonomy.rs` +221、`session.rs` +15、`tests/session_service_integration.rs` +345；A1 `team_busy_gate` 并入 blocked 暂缓、B 最小续跑间隔 30s、墙钟兜底 `MaxWallClock`、deferred/resumed 日志）
+- 随包状态：BUG-194 fixed（待验证；`2.2.2-fork.69` 起包含，fork.68 及更早仍含 BUG-194；MT-197 pending）；无迁移/Cargo/assets 变更（迁移 50 不变）；aionrs 保持 v0.2.25
+- 版本：根 `package.json` → `2.2.2-fork.69`（提交 `<待 p1159 回填>`）
+- 变更文件：`<待 p1159 回填核对>`（AionUi `003ba2292..<待 p1159 回填版本提交>`；AionCore `947a33a7..945ecda1` 1 提交 4 文件 +571/−25）
+- AionCore bundle：本版基于 `945ecda1` 重编到 `D:\AionUi\.build\aioncore-bundle-p1159\`（保留 `aioncore-bundle-p1148`/`p1140` 等回滚点；变更集含 BUG-194）：`<待 p1159 回填>`
+- 安装包：`<待 p1159 回填>`（路径/版本/大小）
+- sha256：`<待 p1159 回填>`
+- 迁移：<待 p1159 回填核对>
+- 包内验证：`<待 p1159 回填>`
+- 构建说明：`<待 p1159 回填>`（预注：本地源码构建 AionUi `9670452dc` / AionCore `945ecda1` / aionrs v0.2.25；不推送；`pack-out-p1159-fork69`，旧 `pack-out-p1148-fork68` 保留回滚；`AIONUI_HUB_SKIP=1` 沿用既有 hub）
+- 未推送计数（占版本时实测）：`<待 p1159 回填>`
 
 ### 19:06 正式包 2.2.2-fork.68（BUG-193 团队状态同步修复 + 并发台账 BUG-194 登记）
 
