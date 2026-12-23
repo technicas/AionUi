@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import deDE from '@/renderer/services/i18n/locales/de-DE/team.json';
+import enUS from '@/renderer/services/i18n/locales/en-US/team.json';
+import esES from '@/renderer/services/i18n/locales/es-ES/team.json';
+import faIR from '@/renderer/services/i18n/locales/fa-IR/team.json';
+import frFR from '@/renderer/services/i18n/locales/fr-FR/team.json';
+import jaJP from '@/renderer/services/i18n/locales/ja-JP/team.json';
+import koKR from '@/renderer/services/i18n/locales/ko-KR/team.json';
+import ptBR from '@/renderer/services/i18n/locales/pt-BR/team.json';
+import ruRU from '@/renderer/services/i18n/locales/ru-RU/team.json';
+import trTR from '@/renderer/services/i18n/locales/tr-TR/team.json';
+import ukUA from '@/renderer/services/i18n/locales/uk-UA/team.json';
+import zhCN from '@/renderer/services/i18n/locales/zh-CN/team.json';
+import zhTW from '@/renderer/services/i18n/locales/zh-TW/team.json';
+
+type TeamMessages = { autonomy?: Record<string, string>; longRunConfirm?: Record<string, string> };
+
+const TEAM_LOCALES: Record<string, TeamMessages> = {
+  'de-DE': deDE,
+  'en-US': enUS,
+  'es-ES': esES,
+  'fa-IR': faIR,
+  'fr-FR': frFR,
+  'ja-JP': jaJP,
+  'ko-KR': koKR,
+  'pt-BR': ptBR,
+  'ru-RU': ruRU,
+  'tr-TR': trTR,
+  'uk-UA': ukUA,
+  'zh-CN': zhCN,
+  'zh-TW': zhTW,
+};
+
+const AUTONOMY_KEYS = [
+  'budgetNoProgressMax',
+  'budgetNoProgressProgress',
+  'budgetSummary',
+  'budgetTimeMax',
+  'budgetTimeRemaining',
+  'budgetTurnsMax',
+  'budgetTurnsProgress',
+  'continuedCount',
+  'dismiss',
+  'dismissGeneric',
+  'dismissToast',
+  'noProgress',
+  'paused',
+  'pausedHint',
+  'pausedReasonUserCancel',
+  'pausedReasonUserStop',
+  'remainingTime',
+  'resume',
+  'resumeFailed',
+  'running',
+  'runningIdle',
+  'stop',
+  'stopFailed',
+  'stopTooltip',
+  'stoppedCompleted',
+  'stoppedError',
+  'stoppedGeneric',
+  'stoppedMaxDuration',
+  'stoppedMaxTurns',
+  'stoppedNoProgress',
+  'unitHour',
+  'unitMinute',
+] as const;
+
+const NEW_KEYS = [
+  'budgetNoProgressMax',
+  'budgetNoProgressProgress',
+  'budgetSummary',
+  'budgetTimeMax',
+  'budgetTimeRemaining',
+  'budgetTurnsMax',
+  'budgetTurnsProgress',
+  'dismissGeneric',
+] as const;
+
+describe('team autonomy i18n keys (P5-1172)', () => {
+  it.each(Object.keys(TEAM_LOCALES))('%s defines the 32 autonomy keys as non-empty translations', (locale) => {
+    const autonomy = TEAM_LOCALES[locale].autonomy ?? {};
+    expect(Object.keys(autonomy).toSorted(), locale).toEqual([...AUTONOMY_KEYS].toSorted());
+    expect(AUTONOMY_KEYS).toHaveLength(32);
+    for (const key of AUTONOMY_KEYS) {
+      expect(autonomy[key], `${locale}.${key}`).toBeTypeOf('string');
+      expect((autonomy[key] as string).trim().length, `${locale}.${key}`).toBeGreaterThan(0);
+      expect(autonomy[key], `${locale}.${key}`).not.toBe(key);
+    }
+  });
+
+  it('has the same key set across all supported locales', () => {
+    const reference = Object.keys(enUS.autonomy).toSorted();
+    for (const [locale, messages] of Object.entries(TEAM_LOCALES)) {
+      expect(Object.keys(messages.autonomy ?? {}).toSorted(), `${locale} key set`).toEqual(reference);
+    }
+    for (const key of NEW_KEYS) {
+      expect(reference, key).toContain(key);
+      expect(reference, key).not.toContain('collapseDetails');
+    }
+  });
+
+  it('zh-CN and en-US use the design wording for the new keys', () => {
+    expect(zhCN.autonomy.dismissGeneric).toBe('关闭提示');
+    expect(enUS.autonomy.dismissGeneric).toBe('Dismiss');
+    expect(zhCN.autonomy.budgetSummary).toBe(
+      '预算：最多 {{maxTurns}} 轮 · 最长 {{duration}} · 连续无进展上限 {{maxNoProgress}} 次'
+    );
+    expect(enUS.autonomy.budgetTurnsMax).toBe('Max auto-continue turns: {{max}} (stops when reached)');
+    expect(zhCN.autonomy.budgetTimeRemaining).toBe('剩余 {{time}}（最长续跑 {{duration}}，到点自动停止）');
+    expect(enUS.autonomy.budgetNoProgressProgress).toBe(
+      'No progress {{count}} of {{max}} (stops after {{max}} in a row)'
+    );
+  });
+
+  it('updates longRunConfirm.noteStop in all locales to describe the title bar status and keeps viewConfirm', () => {
+    for (const [locale, messages] of Object.entries(TEAM_LOCALES)) {
+      const noteStop = messages.longRunConfirm?.noteStop ?? '';
+      expect(noteStop.trim().length, `${locale}.noteStop`).toBeGreaterThan(0);
+      expect(noteStop, `${locale}.noteStop`).not.toMatch(
+        /状态条|status bar|barre d'état|Statusleiste|barra de estado/i
+      );
+      expect(messages.longRunConfirm?.viewConfirm, `${locale}.viewConfirm`).toBeTruthy();
+    }
+    expect(zhCN.longRunConfirm.noteStop).toBe(
+      '运行期间团队页顶部标题栏会显示「自动续跑中」状态，点击可查看预算或停止。'
+    );
+  });
+});

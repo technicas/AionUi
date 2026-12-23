@@ -35,11 +35,10 @@ import SkillRequestsButton from './skills/SkillRequestsButton';
 import SkillRequestsPanel from './skills/SkillRequestsPanel';
 import { useTeamMemberSkills, useTeamSkillCatalog, useTeamSkillRequests } from './skills/useTeamSkills';
 import TeamWarmupOverlay from './components/TeamWarmupOverlay';
-import TeamAutonomyBar from './components/TeamAutonomyBar';
-import MessageTeamLongRunConfirm from '@/renderer/pages/conversation/Messages/MessageTeamLongRunConfirm';
+import TeamAutonomyStatus from './components/TeamAutonomyStatus';
 import { useTeamAutonomy } from './hooks/useTeamAutonomy';
 import { useTeamLongRunConfirm } from './hooks/useTeamLongRunConfirm';
-import { deriveTeamAutonomyView } from './hooks/teamAutonomyView';
+import { deriveTeamAutonomyBarState, deriveTeamAutonomyView } from './hooks/teamAutonomyView';
 import { useTeamViewMode } from './hooks/useTeamViewMode';
 import { teamColumnStyle, useTeamParallelColumns } from './hooks/useTeamParallelColumns';
 import { computeColumnScrollDelta } from './utils/teamViewScroll';
@@ -391,8 +390,6 @@ const AssistantChatSlot: React.FC<{
   fallbackAvailability: TeamContextResetAvailability;
   /** 整队 warming 期间为 true —— 此时不下发手动触发器。 */
   warmupDisabled?: boolean;
-  /** REQ-055: long-running mode confirmation card, rendered in the Leader slot only. */
-  longRunConfirm?: React.ReactNode;
 }> = ({
   assistant,
   team_id,
@@ -407,7 +404,6 @@ const AssistantChatSlot: React.FC<{
   warmupStatus,
   fallbackAvailability,
   warmupDisabled,
-  longRunConfirm,
 }) => {
   const { t } = useTranslation();
   const layout = useLayoutContext();
@@ -538,7 +534,6 @@ const AssistantChatSlot: React.FC<{
             onTeamRunAck={onTeamRunAck}
             onTeamSlotPaused={onTeamSlotPaused}
             onRunStateStale={() => onRunStateStale('pause.result')}
-            longRunConfirm={longRunConfirm}
           />
         ) : (
           <div className='flex flex-1 items-center justify-center'>
@@ -602,19 +597,10 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     sessionStopped: teamRun.state.sessionStopped,
     decide: autonomy.decide,
   });
-  const longRunConfirmNode = longRunConfirm.card ? (
-    <MessageTeamLongRunConfirm
-      requestId={longRunConfirm.card.requestId}
-      reason={longRunConfirm.card.reason}
-      requestedAt={longRunConfirm.card.requestedAt}
-      budget={longRunConfirm.card.budget}
-      status={longRunConfirm.card.status}
-      submitting={longRunConfirm.card.submitting}
-      error={longRunConfirm.card.error}
-      onDecision={longRunConfirm.onDecision}
-      onRetry={longRunConfirm.onRetry}
-    />
-  ) : undefined;
+  const autonomyBarState = useMemo(
+    () => deriveTeamAutonomyBarState(autonomyView, longRunConfirm.card),
+    [autonomyView, longRunConfirm.card]
+  );
 
   // REQ-036: skill requests (approval), optional catalog, and member skills snapshot.
   const skillRequests = useTeamSkillRequests(team.id, () => {
@@ -806,29 +792,6 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     [switchTab, setViewMode]
   );
 
-  // REQ-055 §3.4: the status bar's "Review" switches to the Leader column and
-  // focuses the confirmation card's approve button once it is rendered.
-  const handleViewLongRunConfirm = useCallback(() => {
-    const leaderSlotId = leadAssistant?.slot_id;
-    if (!leaderSlotId) return;
-    switchTab(leaderSlotId);
-    if (viewMode === 'board') setViewMode('single');
-    const focusApprove = (attempt: number) => {
-      const button = document.querySelector<HTMLElement>('[data-testid="team-long-run-confirm-approve"]');
-      if (button) {
-        const reducedMotion =
-          typeof window !== 'undefined' &&
-          typeof window.matchMedia === 'function' &&
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        button.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
-        button.focus();
-        return;
-      }
-      if (attempt < 2) requestAnimationFrame(() => focusApprove(attempt + 1));
-    };
-    requestAnimationFrame(() => focusApprove(0));
-  }, [leadAssistant?.slot_id, switchTab, viewMode, setViewMode]);
-
   const closeSkillPanel = useCallback((restoreFocus: boolean) => {
     setSkillPanelOpen(false);
     if (restoreFocus) {
@@ -991,10 +954,17 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
           workspacePreferenceKey={team.id}
           onRenameTitle={onRenameTeam}
           headerExtra={
+            autonomyBarState.kind !== 'hidden' ||
             assistants.length > 1 ||
             skillRequests.pendingCount > 0 ||
             (activeAssistant ? skillsBySlot.get(activeAssistant.slot_id) !== undefined : false) ? (
               <div className='flex items-center gap-8px'>
+                <TeamAutonomyStatus
+                  view={autonomyView}
+                  confirm={longRunConfirm}
+                  onStop={autonomy.stop}
+                  onResume={autonomy.resume}
+                />
                 {activeAssistant && skillsBySlot.get(activeAssistant.slot_id) !== undefined && (
                   <MemberSkillsChip
                     memberName={activeAssistant.assistant_name}
@@ -1028,12 +998,6 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
               runtimeStatus={warmupRuntimeStatus}
               colorOf={colorOf}
               onRetry={onRetryWarmup}
-            />
-            <TeamAutonomyBar
-              view={autonomyView}
-              onStop={autonomy.stop}
-              onResume={autonomy.resume}
-              onViewConfirm={handleViewLongRunConfirm}
             />
             <div className='relative flex flex-1 min-h-0 min-w-0'>
               {viewMode === 'board' ? (
@@ -1073,7 +1037,6 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                           isLeaderSlot ? teamWarmupPhaseAvailability(warmupPhase) : assistant.context_reset.availability
                         }
                         warmupDisabled={isWarmingUp}
-                        longRunConfirm={isLeaderSlot ? longRunConfirmNode : undefined}
                       />
                     </div>
                   );
@@ -1142,7 +1105,6 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                                 : assistant.context_reset.availability
                             }
                             warmupDisabled={isWarmingUp}
-                            longRunConfirm={isLeaderSlot ? longRunConfirmNode : undefined}
                           />
                         </div>
                       );

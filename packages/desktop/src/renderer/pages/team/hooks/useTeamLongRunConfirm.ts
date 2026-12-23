@@ -8,7 +8,7 @@ import type { TeamAutonomyBudget, TeamAutonomyStateResponse } from '@/common/typ
 import type {
   TeamLongRunConfirmStatus,
   TeamLongRunConfirmSubmitting,
-} from '@/renderer/pages/conversation/Messages/MessageTeamLongRunConfirm';
+} from '@/renderer/pages/team/hooks/teamAutonomyView';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TeamLongRunDecisionResult } from './useTeamAutonomy';
 

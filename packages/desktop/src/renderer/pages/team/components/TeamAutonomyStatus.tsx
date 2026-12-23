@@ -1,0 +1,907 @@
+/**
+ * @license
+ * Copyright 2025 AionUi (aionui.com)
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import type { TeamAutonomyBudget } from '@/common/types/team/teamTypes';
+import { Button, Message } from '@arco-design/web-react';
+import {
+  Attention,
+  Caution,
+  CheckOne,
+  Close,
+  Down,
+  Info,
+  Pause,
+  Play,
+  Refresh,
+  SquareSmall,
+  Time,
+  Timer,
+} from '@icon-park/react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
+import { computePanelPosition } from '../skills/panelAnchor';
+import type { TeamLongRunConfirmCard } from '../hooks/useTeamLongRunConfirm';
+import {
+  deriveTeamAutonomyBarState,
+  formatAutonomyHours,
+  formatAutonomyRemainingMs,
+  type TeamAutonomyBarState,
+  type TeamAutonomyTimeUnits,
+  type TeamAutonomyView,
+} from '../hooks/teamAutonomyView';
+import styles from './TeamAutonomyStatus.module.css';
+
+export type TeamAutonomyStatusProps = {
+  /** Output of `deriveTeamAutonomyView(state, { sessionStopped })`. */
+  view: TeamAutonomyView;
+  /** Confirm-card snapshot from `useTeamLongRunConfirm` (state machine lives in the hook). */
+  confirm?: {
+    card: TeamLongRunConfirmCard | null;
+    onDecision: (approve: boolean) => void;
+    onRetry: () => void;
+  };
+  /** Stop auto-continue: POST /api/teams/{id}/autonomy/stop. */
+  onStop: () => Promise<unknown>;
+  /** Resume auto-continue: PATCH /api/teams/{id}/autonomy { paused: false }. */
+  onResume: () => Promise<unknown>;
+};
+
+type Density = 'wide' | 'compact' | 'icon';
+type Tone = 'primary' | 'warning' | 'danger' | 'success' | 'tertiary';
+
+// Matches P5-1172 design §4.1; changing thresholds requires re-checking de-DE / ru-RU widths.
+export const DENSITY_WIDE_MIN = 920;
+export const DENSITY_COMPACT_MIN = 760;
+
+export const densityForWidth = (width: number): Density => {
+  if (!Number.isFinite(width) || width < DENSITY_COMPACT_MIN) return 'icon';
+  return width >= DENSITY_WIDE_MIN ? 'wide' : 'compact';
+};
+
+const REMAINING_REFRESH_MS = 30_000;
+const POPOVER_WIDTH = 340;
+const POPOVER_MAX_HEIGHT = 440;
+
+const TONE_CLASS: Record<Tone, string> = {
+  primary: styles.tonePrimary,
+  warning: styles.toneWarning,
+  danger: styles.toneDanger,
+  success: styles.toneSuccess,
+  tertiary: styles.toneTertiary,
+};
+
+type StateVisual = { Icon: typeof CheckOne; tone: Tone };
+
+const stateVisual = (state: TeamAutonomyBarState): StateVisual => {
+  switch (state.kind) {
+    case 'pending':
+      return { Icon: Timer, tone: 'warning' };
+    case 'approved':
+      return { Icon: CheckOne, tone: 'success' };
+    case 'running':
+      return { Icon: Refresh, tone: 'primary' };
+    case 'paused':
+      return { Icon: Pause, tone: 'warning' };
+    case 'stopped':
+      if (state.reason === 'goal_complete') return { Icon: CheckOne, tone: 'success' };
+      if (state.reason === 'error_terminal') return { Icon: Attention, tone: 'danger' };
+      if (state.reason === 'unknown') return { Icon: Info, tone: 'tertiary' };
+      return { Icon: Info, tone: 'warning' };
+    default:
+      return { Icon: Info, tone: 'tertiary' };
+  }
+};
+
+const chipIcon = (Icon: typeof Time) => (
+  <Icon size={12} theme='outline' strokeWidth={4} fill='currentColor' aria-hidden='true' />
+);
+
+const pillToneClass = (kind: TeamAutonomyBarState['kind']): string => {
+  switch (kind) {
+    case 'pending':
+      return styles.pillPending;
+    case 'running':
+      return styles.pillRunning;
+    case 'paused':
+      return styles.pillPaused;
+    case 'approved':
+      return styles.pillApproved;
+    default:
+      return styles.pillNeutral;
+  }
+};
+
+/**
+ * P5-1172: team auto-continue / long-running status pill mounted in the team
+ * page title bar (`headerExtra`, first item). A 26px pill (28px icon-pill under
+ * `icon` density) opens an anchored non-modal dialog with budget chips, pending
+ * details, error + retry, and the remaining actions. Pure presentation: state
+ * is derived by `deriveTeamAutonomyBarState`; the confirm state machine stays in
+ * `useTeamLongRunConfirm`.
+ */
+const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, onStop, onResume }) => {
+  const { t } = useTranslation();
+  const idPrefix = useId();
+  const popoverId = `${idPrefix}-popover`;
+  const popTitleId = `${idPrefix}-title`;
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popRef = useRef<HTMLDivElement | null>(null);
+  const errorRef = useRef<HTMLDivElement | null>(null);
+  const stoppingRef = useRef(false);
+  const resumingRef = useRef(false);
+
+  const [dismissedKeys, setDismissedKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const [density, setDensity] = useState<Density>('icon');
+  const [stopping, setStopping] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const [position, setPosition] = useState<{ left: number; top: number }>({ left: 8, top: 60 });
+  const [deadlineAt, setDeadlineAt] = useState<number | null>(() =>
+    view.kind === 'running' && view.remainingMin !== null ? Date.now() + view.remainingMin * 60_000 : null
+  );
+
+  const state = useMemo(() => deriveTeamAutonomyBarState(view, confirm?.card ?? null), [view, confirm?.card]);
+  const dismissKey =
+    state.kind === 'stopped' || state.kind === 'rejected' || state.kind === 'expired' ? state.dismissKey : null;
+  const visible = state.kind !== 'hidden' && !(dismissKey !== null && dismissedKeys.has(dismissKey));
+  const effectiveKind: TeamAutonomyBarState['kind'] = visible ? state.kind : 'hidden';
+
+  const units: TeamAutonomyTimeUnits = useMemo(
+    () => ({ hour: t('team.autonomy.unitHour'), minute: t('team.autonomy.unitMinute') }),
+    [t]
+  );
+
+  // Density follows the measured title bar width (mobile Portal has no `.chat-layout-header` → icon).
+  useEffect(() => {
+    if (!visible) return;
+    const root = rootRef.current;
+    const header = root?.closest('.chat-layout-header') as HTMLElement | null;
+    if (!header) {
+      setDensity('icon');
+      return;
+    }
+    const measure = (width?: number) => {
+      const measured =
+        typeof width === 'number' && Number.isFinite(width) && width > 0 ? width : header.getBoundingClientRect().width;
+      setDensity(densityForWidth(measured));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver((entries) => {
+      const rectWidth = entries[0]?.contentRect?.width;
+      if (typeof rectWidth === 'number' && Number.isFinite(rectWidth)) measure(rectWidth);
+    });
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  const runningRemainingMin = view.kind === 'running' ? view.remainingMin : null;
+
+  // Re-anchor the countdown whenever a fresh derived view arrives.
+  useEffect(() => {
+    if (view.kind === 'running' && runningRemainingMin !== null) {
+      const anchorNow = Date.now();
+      setDeadlineAt(anchorNow + runningRemainingMin * 60_000);
+      setNow(anchorNow);
+    } else {
+      setDeadlineAt(null);
+    }
+  }, [view, runningRemainingMin]);
+
+  // 30s refresh only while running with a visible countdown; paused while the
+  // document is hidden and recomputed immediately when it becomes visible again.
+  useEffect(() => {
+    if (view.kind !== 'running' || deadlineAt === null) return;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const stop = () => {
+      if (timer !== null) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+    const start = () => {
+      if (timer === null) timer = setInterval(() => setNow(Date.now()), REMAINING_REFRESH_MS);
+    };
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        stop();
+      } else {
+        setNow(Date.now());
+        start();
+      }
+    };
+    if (typeof document === 'undefined' || !document.hidden) start();
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      stop();
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [deadlineAt, view.kind]);
+
+  const closePopover = useCallback((restoreFocus: boolean) => {
+    setPopoverOpen(false);
+    if (restoreFocus) triggerRef.current?.focus();
+  }, []);
+
+  // Auto-close on transitions whose popover content no longer applies (§5.5).
+  const prevKindRef = useRef<TeamAutonomyBarState['kind']>(effectiveKind);
+  useEffect(() => {
+    const previous = prevKindRef.current;
+    prevKindRef.current = effectiveKind;
+    if (!popoverOpen) return;
+    const focusInPopover = popRef.current?.contains(document.activeElement) ?? false;
+    if (effectiveKind === 'hidden' || effectiveKind === 'approved') {
+      setPopoverOpen(false);
+      if (focusInPopover && effectiveKind !== 'hidden') triggerRef.current?.focus();
+      return;
+    }
+    if (previous === 'pending' && effectiveKind !== 'pending') {
+      setPopoverOpen(false);
+      if (focusInPopover) triggerRef.current?.focus();
+      return;
+    }
+    if ((effectiveKind === 'rejected' || effectiveKind === 'expired') && previous !== effectiveKind) {
+      setPopoverOpen(false);
+      if (focusInPopover) triggerRef.current?.focus();
+      return;
+    }
+    if (previous !== effectiveKind && popRef.current && !popRef.current.contains(document.activeElement)) {
+      popRef.current.focus();
+    }
+  }, [effectiveKind, popoverOpen]);
+
+  const pendingError = state.kind === 'pending' && state.error;
+
+  // Error row receives focus as soon as it mounts (same as the old card).
+  useEffect(() => {
+    if (popoverOpen && pendingError) errorRef.current?.focus();
+  }, [pendingError, popoverOpen]);
+
+  // Focus the popover container on open (the error row keeps focus when present).
+  useEffect(() => {
+    if (!popoverOpen) return;
+    const raf = requestAnimationFrame(() => {
+      if (popRef.current?.contains(document.activeElement)) return;
+      popRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [popoverOpen]);
+
+  // Esc closes and returns focus to the pill (§5.4).
+  useEffect(() => {
+    if (!popoverOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      closePopover(true);
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [closePopover, popoverOpen]);
+
+  // Outside pointerdown closes without stealing focus (§5.4).
+  useEffect(() => {
+    if (!popoverOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!(event.target instanceof Node)) return;
+      if (popRef.current?.contains(event.target)) return;
+      if (triggerRef.current?.contains(event.target)) return;
+      setPopoverOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    return () => document.removeEventListener('pointerdown', handlePointerDown, true);
+  }, [popoverOpen]);
+
+  const updatePosition = useCallback(() => {
+    const anchor = triggerRef.current ?? rootRef.current;
+    const vw = window.innerWidth || 1024;
+    const vh = window.innerHeight || 768;
+    const measuredHeight = popRef.current?.getBoundingClientRect().height ?? 0;
+    const panel = {
+      width: Math.min(POPOVER_WIDTH, vw - 16),
+      height: measuredHeight > 0 ? measuredHeight : Math.min(POPOVER_MAX_HEIGHT, vh * 0.6),
+    };
+    const rect = anchor?.getBoundingClientRect() ?? null;
+    const rtl = anchor ? getComputedStyle(anchor).direction === 'rtl' : false;
+    setPosition(computePanelPosition(rect, panel, { width: vw, height: vh }, rtl));
+  }, []);
+
+  useEffect(() => {
+    if (!popoverOpen) return;
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    return () => window.removeEventListener('resize', updatePosition);
+  }, [popoverOpen, updatePosition]);
+
+  const handleStop = useCallback(async () => {
+    if (stoppingRef.current) return;
+    stoppingRef.current = true;
+    setStopping(true);
+    try {
+      await onStop();
+    } catch {
+      // The caller (useTeamAutonomy.stop) already toasted + reconciled; just release loading.
+    } finally {
+      stoppingRef.current = false;
+      setStopping(false);
+    }
+  }, [onStop]);
+
+  const handleResume = useCallback(async () => {
+    if (resumingRef.current) return;
+    resumingRef.current = true;
+    setResuming(true);
+    try {
+      await onResume();
+    } catch {
+      // The caller (useTeamAutonomy.resume) already toasted; stay paused.
+    } finally {
+      resumingRef.current = false;
+      setResuming(false);
+    }
+  }, [onResume]);
+
+  const handleDismiss = useCallback(
+    (kind: 'stopped' | 'rejected' | 'expired', key: string) => {
+      setDismissedKeys((prev) => new Set(prev).add(key));
+      setPopoverOpen(false);
+      if (kind === 'stopped') Message.info(t('team.autonomy.dismissToast'));
+    },
+    [t]
+  );
+
+  if (!visible) return null;
+
+  // ── Derived texts ────────────────────────────────────────────────────────
+  const formatDuration = (hours: number): string | null => (hours > 0 ? formatAutonomyHours(hours, units) : null);
+
+  const buildBudgetSummary = (budget: TeamAutonomyBudget | null): string | null => {
+    if (!budget) return null;
+    const duration = formatDuration(budget.max_wall_clock_hours);
+    if (!duration || budget.max_turns <= 0 || budget.max_no_progress <= 0) return null;
+    return t('team.autonomy.budgetSummary', {
+      maxTurns: budget.max_turns,
+      duration,
+      maxNoProgress: budget.max_no_progress,
+    });
+  };
+
+  let label = '';
+  let fullText = '';
+  let detailText: string | null = null;
+  let popTitle = '';
+  let budgetSummary: string | null = null;
+  const iconNode = (size: number) => {
+    const { Icon, tone } = stateVisual(state);
+    return (
+      <span className={`${styles.pillIcon} ${TONE_CLASS[tone]}`} aria-hidden='true'>
+        <Icon size={size} theme='outline' strokeWidth={4} fill='currentColor' aria-hidden='true' />
+      </span>
+    );
+  };
+
+  if (state.kind === 'pending') {
+    label = t('team.longRunConfirm.waitingConfirm');
+    fullText = label;
+    popTitle = label;
+    budgetSummary = buildBudgetSummary(state.budget);
+  } else if (state.kind === 'approved') {
+    label = t('team.longRunConfirm.approved');
+    fullText = label;
+    popTitle = label;
+  } else if (state.kind === 'running') {
+    label =
+      state.current === 0 || state.max <= 0
+        ? t('team.autonomy.runningIdle')
+        : t('team.autonomy.running', { current: state.current, max: state.max });
+    fullText = label;
+    popTitle = label;
+    budgetSummary = buildBudgetSummary(state.budget);
+  } else if (state.kind === 'paused') {
+    label = t('team.autonomy.paused');
+    const reasonText =
+      state.reason === 'user_stop'
+        ? t('team.autonomy.pausedReasonUserStop')
+        : state.reason === 'user_cancel'
+          ? t('team.autonomy.pausedReasonUserCancel')
+          : null;
+    detailText = [reasonText, t('team.autonomy.pausedHint')].filter(Boolean).join(' · ');
+    fullText = detailText ? `${label} · ${detailText}` : label;
+    popTitle = label;
+    budgetSummary = buildBudgetSummary(state.budget);
+  } else if (state.kind === 'stopped') {
+    label = t('team.autonomy.stoppedGeneric');
+    let reasonText: string;
+    switch (state.reason) {
+      case 'goal_complete':
+        reasonText = t('team.autonomy.stoppedCompleted');
+        break;
+      case 'max_turns':
+        reasonText = t('team.autonomy.stoppedMaxTurns', { max: state.budget.max_turns });
+        break;
+      case 'max_wall_clock':
+        reasonText = t('team.autonomy.stoppedMaxDuration', {
+          duration: formatAutonomyHours(state.budget.max_wall_clock_hours, units) ?? '',
+        });
+        break;
+      case 'no_progress':
+        reasonText = t('team.autonomy.stoppedNoProgress', { max: state.budget.max_no_progress });
+        break;
+      case 'error_terminal':
+        reasonText = t('team.autonomy.stoppedError');
+        break;
+      default:
+        reasonText = t('team.autonomy.stoppedGeneric');
+    }
+    fullText = reasonText;
+    popTitle = reasonText;
+  } else if (state.kind === 'rejected') {
+    label = t('team.longRunConfirm.rejected');
+    fullText = label;
+    popTitle = label;
+  } else {
+    // expired
+    label = t('team.longRunConfirm.expired');
+    fullText = label;
+    popTitle = label;
+  }
+
+  const announceText = [fullText, budgetSummary].filter(Boolean).join(' · ');
+  const pillTitle = budgetSummary ? `${fullText} · ${budgetSummary}` : fullText;
+
+  const interactive = state.kind !== 'approved';
+  const isIconDensity = density === 'icon';
+  const showInline = !isIconDensity;
+  const showInlinePrimary = density === 'wide';
+
+  // ── Budget chips (popover only) ──────────────────────────────────────────
+  const chipNodes: React.ReactNode[] = [];
+  const pushChip = (key: string, testId: string, icon: React.ReactNode, value: string, title: string) => {
+    chipNodes.push(
+      <span key={key} className={styles.budgetItem} title={title} data-testid={testId}>
+        {icon}
+        <span>{value}</span>
+      </span>
+    );
+  };
+  if (state.kind === 'pending' && state.budget) {
+    const budget = state.budget;
+    const durationText = formatDuration(budget.max_wall_clock_hours);
+    if (budget.max_turns > 0) {
+      pushChip(
+        'turns',
+        'team-autonomy-budget-turns',
+        chipIcon(Refresh),
+        `${budget.max_turns}`,
+        t('team.autonomy.budgetTurnsMax', { max: budget.max_turns })
+      );
+    }
+    if (durationText) {
+      pushChip(
+        'time',
+        'team-autonomy-budget-time',
+        chipIcon(Time),
+        durationText,
+        t('team.autonomy.budgetTimeMax', { duration: durationText })
+      );
+    }
+    if (budget.max_no_progress > 0) {
+      pushChip(
+        'no-progress',
+        'team-autonomy-budget-no-progress',
+        chipIcon(Attention),
+        `${budget.max_no_progress}`,
+        t('team.autonomy.budgetNoProgressMax', { max: budget.max_no_progress })
+      );
+    }
+  } else if (state.kind === 'running') {
+    const durationText = formatAutonomyHours(state.budget.max_wall_clock_hours, units) ?? '';
+    const remainingText = deadlineAt !== null ? formatAutonomyRemainingMs(deadlineAt - now, units) : null;
+    if (remainingText) {
+      pushChip(
+        'time',
+        'team-autonomy-budget-time',
+        chipIcon(Time),
+        remainingText,
+        t('team.autonomy.budgetTimeRemaining', { time: remainingText, duration: durationText })
+      );
+    }
+    if (state.noProgress >= 1) {
+      pushChip(
+        'no-progress',
+        'team-autonomy-budget-no-progress',
+        chipIcon(Attention),
+        `${state.noProgress}/${state.maxNoProgress}`,
+        t('team.autonomy.budgetNoProgressProgress', { count: state.noProgress, max: state.maxNoProgress })
+      );
+    }
+  } else if (state.kind === 'paused') {
+    const durationText = formatDuration(state.budget.max_wall_clock_hours);
+    if (state.maxTurns > 0) {
+      pushChip(
+        'turns',
+        'team-autonomy-budget-turns',
+        chipIcon(Refresh),
+        `${state.turnsUsed}/${state.maxTurns}`,
+        t('team.autonomy.budgetTurnsProgress', { count: state.turnsUsed, max: state.maxTurns })
+      );
+    }
+    if (durationText) {
+      pushChip(
+        'time',
+        'team-autonomy-budget-time',
+        chipIcon(Time),
+        durationText,
+        t('team.autonomy.budgetTimeMax', { duration: durationText })
+      );
+    }
+    if (state.budget.max_no_progress > 0) {
+      pushChip(
+        'no-progress',
+        'team-autonomy-budget-no-progress',
+        chipIcon(Attention),
+        `${state.budget.max_no_progress}`,
+        t('team.autonomy.budgetNoProgressMax', { max: state.budget.max_no_progress })
+      );
+    }
+  }
+
+  // ── Pill trigger ─────────────────────────────────────────────────────────
+  const pillClassName = `${styles.pill} ${pillToneClass(state.kind)} ${isIconDensity ? styles.iconPill : ''}`;
+  const triggerContent = (
+    <>
+      {iconNode(isIconDensity ? 16 : 14)}
+      {!isIconDensity ? <span className={styles.pillLabel}>{label}</span> : null}
+      {!isIconDensity && interactive ? (
+        <span className={styles.chev} aria-hidden='true'>
+          <Down size={12} theme='outline' strokeWidth={4} />
+        </span>
+      ) : null}
+    </>
+  );
+
+  const trigger = interactive ? (
+    <button
+      ref={triggerRef}
+      type='button'
+      className={pillClassName}
+      data-testid='team-autonomy-trigger'
+      aria-haspopup='dialog'
+      aria-expanded={popoverOpen}
+      aria-controls={popoverOpen ? popoverId : undefined}
+      aria-label={fullText}
+      title={pillTitle}
+      onClick={() => setPopoverOpen((open) => !open)}
+    >
+      {triggerContent}
+    </button>
+  ) : (
+    <span
+      className={pillClassName}
+      data-testid='team-autonomy-trigger'
+      role='status'
+      aria-label={fullText}
+      title={pillTitle}
+    >
+      {triggerContent}
+    </span>
+  );
+
+  // ── Inline action (at most one) ──────────────────────────────────────────
+  const pendingSubmitting = state.kind === 'pending' ? state.submitting : null;
+  const pendingLocked = pendingSubmitting !== null;
+  let inlineAction: React.ReactNode = null;
+  if (showInline) {
+    if (state.kind === 'pending' && showInlinePrimary) {
+      inlineAction = (
+        <Button
+          size='mini'
+          type='primary'
+          className={styles.primaryMini}
+          disabled={pendingLocked}
+          loading={pendingSubmitting === 'approve'}
+          onClick={() => confirm?.onDecision(true)}
+          data-testid='team-autonomy-approve'
+        >
+          {pendingSubmitting === 'approve' ? t('messages.askSubmitting') : t('team.longRunConfirm.approve')}
+        </Button>
+      );
+    } else if (state.kind === 'running') {
+      inlineAction = (
+        <button
+          type='button'
+          className={`${styles.iconBtn} ${styles.iconBtnStop}`}
+          aria-label={t('team.autonomy.stop')}
+          title={t('team.autonomy.stopTooltip')}
+          disabled={stopping}
+          data-loading={stopping ? 'true' : undefined}
+          onClick={() => void handleStop()}
+          data-testid='team-autonomy-stop'
+        >
+          {stopping ? (
+            <span className={styles.spinner} aria-hidden='true' />
+          ) : (
+            <SquareSmall size={14} theme='outline' strokeWidth={4} fill='currentColor' aria-hidden='true' />
+          )}
+        </button>
+      );
+    } else if (state.kind === 'paused') {
+      inlineAction = (
+        <button
+          type='button'
+          className={`${styles.iconBtn} ${styles.iconBtnResume}`}
+          aria-label={t('team.autonomy.resume')}
+          title={t('team.autonomy.resume')}
+          disabled={resuming}
+          data-loading={resuming ? 'true' : undefined}
+          onClick={() => void handleResume()}
+          data-testid='team-autonomy-resume'
+        >
+          {resuming ? (
+            <span className={styles.spinner} aria-hidden='true' />
+          ) : (
+            <Play size={12} fill='currentColor' aria-hidden='true' />
+          )}
+        </button>
+      );
+    } else if (state.kind === 'stopped') {
+      inlineAction = (
+        <button
+          type='button'
+          className={styles.iconBtn}
+          aria-label={t('team.autonomy.dismiss')}
+          title={t('team.autonomy.dismiss')}
+          onClick={() => handleDismiss('stopped', state.dismissKey)}
+          data-testid='team-autonomy-dismiss'
+        >
+          <Close size={14} theme='outline' strokeWidth={4} fill='currentColor' aria-hidden='true' />
+        </button>
+      );
+    } else if (state.kind === 'rejected' || state.kind === 'expired') {
+      const dismissLabel = t('team.autonomy.dismissGeneric');
+      inlineAction = (
+        <button
+          type='button'
+          className={styles.iconBtn}
+          aria-label={dismissLabel}
+          title={dismissLabel}
+          onClick={() => handleDismiss(state.kind, state.dismissKey)}
+          data-testid='team-autonomy-dismiss'
+        >
+          <Close size={14} theme='outline' strokeWidth={4} fill='currentColor' aria-hidden='true' />
+        </button>
+      );
+    }
+  }
+
+  const busy = stopping || resuming || pendingLocked;
+
+  // ── Popover body ─────────────────────────────────────────────────────────
+  const renderPopover = () => {
+    let actions: React.ReactNode = null;
+    let errorRow: React.ReactNode = null;
+    let pendingBlock: React.ReactNode = null;
+    let hintNode: React.ReactNode = null;
+
+    if (state.kind === 'pending') {
+      const budget = state.budget;
+      const durationText = budget ? (formatAutonomyHours(budget.max_wall_clock_hours, units) ?? '') : '';
+      pendingBlock = (
+        <div className={styles.popSection} data-testid='team-autonomy-details'>
+          <span className={styles.popSectionTitle}>{t('team.longRunConfirm.title')}</span>
+          <span className={styles.popDesc}>{t('team.longRunConfirm.desc')}</span>
+          {budget ? (
+            <div className={styles.budgetRows} data-testid='team-autonomy-details-budget'>
+              <span className={styles.budgetRowsTitle}>{t('team.longRunConfirm.budgetTitle')}</span>
+              <div className={styles.budgetRow}>
+                <span className={styles.budgetRowLabel}>{t('settings.teamAutoContinueMaxTurns')}</span>
+                <span className={styles.budgetRowValue}>
+                  {`${budget.max_turns} ${t('settings.teamAutoContinueUnitTurns')}`}
+                </span>
+              </div>
+              <div className={styles.budgetRow}>
+                <span className={styles.budgetRowLabel}>{t('settings.teamAutoContinueMaxDuration')}</span>
+                <span className={styles.budgetRowValue}>{durationText}</span>
+              </div>
+              <div className={styles.budgetRow}>
+                <span className={styles.budgetRowLabel}>{t('settings.teamAutoContinueMaxNoProgress')}</span>
+                <span className={styles.budgetRowValue}>
+                  {`${budget.max_no_progress} ${t('settings.teamAutoContinueUnitTimes')}`}
+                </span>
+              </div>
+            </div>
+          ) : null}
+          <div className={styles.notes}>
+            <span className={styles.note}>· {t('team.longRunConfirm.noteStop')}</span>
+            <span className={styles.note}>· {t('team.longRunConfirm.noteNoNotification')}</span>
+          </div>
+        </div>
+      );
+      if (state.error) {
+        errorRow = (
+          <div
+            ref={errorRef}
+            className={styles.errorRow}
+            role='alert'
+            aria-live='assertive'
+            tabIndex={-1}
+            data-testid='team-autonomy-error'
+          >
+            <Caution theme='outline' size={14} fill='currentColor' aria-hidden='true' />
+            <span className={styles.errorText}>{t('messages.askSubmitError')}</span>
+            <Button
+              size='mini'
+              type='text'
+              disabled={pendingLocked}
+              onClick={() => confirm?.onRetry()}
+              data-testid='team-autonomy-retry'
+            >
+              {t('messages.askRetry')}
+            </Button>
+          </div>
+        );
+      }
+      actions = (
+        <div className={styles.popActions}>
+          <Button
+            size='small'
+            disabled={pendingLocked}
+            loading={pendingSubmitting === 'reject'}
+            onClick={() => confirm?.onDecision(false)}
+            data-testid='team-autonomy-popover-reject'
+          >
+            {pendingSubmitting === 'reject' ? t('messages.askSubmitting') : t('team.longRunConfirm.reject')}
+          </Button>
+          <Button
+            type='primary'
+            size='small'
+            className={styles.primaryMini}
+            disabled={pendingLocked}
+            loading={pendingSubmitting === 'approve'}
+            onClick={() => confirm?.onDecision(true)}
+            data-testid='team-autonomy-popover-approve'
+          >
+            {pendingSubmitting === 'approve' ? t('messages.askSubmitting') : t('team.longRunConfirm.approve')}
+          </Button>
+        </div>
+      );
+    } else if (state.kind === 'running') {
+      actions = (
+        <div className={styles.popActions}>
+          <Button
+            size='small'
+            type='text'
+            status='danger'
+            className={styles.popStopButton}
+            loading={stopping}
+            disabled={stopping}
+            aria-label={t('team.autonomy.stop')}
+            title={t('team.autonomy.stopTooltip')}
+            onClick={() => void handleStop()}
+            data-testid='team-autonomy-popover-stop'
+          >
+            <SquareSmall size={12} fill='currentColor' aria-hidden='true' />
+            <span>{t('team.autonomy.stop')}</span>
+          </Button>
+        </div>
+      );
+    } else if (state.kind === 'paused') {
+      actions = (
+        <div className={styles.popActions}>
+          <Button
+            type='primary'
+            size='small'
+            className={styles.primaryMini}
+            loading={resuming}
+            disabled={resuming}
+            onClick={() => void handleResume()}
+            data-testid='team-autonomy-popover-resume'
+          >
+            <Play size={12} fill='currentColor' aria-hidden='true' />
+            {t('team.autonomy.resume')}
+          </Button>
+        </div>
+      );
+    } else if (state.kind === 'stopped') {
+      hintNode = <span className={styles.popHint}>{t('team.autonomy.dismiss')}</span>;
+      actions = (
+        <div className={styles.popActions}>
+          <Button
+            size='small'
+            onClick={() => handleDismiss('stopped', state.dismissKey)}
+            data-testid='team-autonomy-popover-dismiss'
+          >
+            {t('common.close')}
+          </Button>
+        </div>
+      );
+    } else if (state.kind === 'rejected' || state.kind === 'expired') {
+      actions = (
+        <div className={styles.popActions}>
+          <Button
+            size='small'
+            onClick={() => handleDismiss(state.kind, state.dismissKey)}
+            data-testid='team-autonomy-popover-dismiss'
+          >
+            {t('common.close')}
+          </Button>
+        </div>
+      );
+    }
+
+    return createPortal(
+      <div
+        ref={popRef}
+        id={popoverId}
+        role='dialog'
+        aria-modal='false'
+        aria-labelledby={popTitleId}
+        tabIndex={-1}
+        className={styles.pop}
+        style={{ left: position.left, top: position.top }}
+        data-testid='team-autonomy-popover'
+        data-state={state.kind}
+        aria-busy={state.kind === 'pending' && pendingLocked ? 'true' : undefined}
+      >
+        <div className={styles.popHead}>
+          {iconNode(16)}
+          <span className={styles.popTitle} id={popTitleId} data-testid='team-autonomy-popover-title'>
+            {popTitle}
+          </span>
+          <button
+            type='button'
+            className={styles.popClose}
+            aria-label={t('common.close')}
+            title={t('common.close')}
+            onClick={() => closePopover(true)}
+            data-testid='team-autonomy-popover-close'
+          >
+            <Close size={14} theme='outline' strokeWidth={4} fill='currentColor' aria-hidden='true' />
+          </button>
+        </div>
+        {detailText ? (
+          <div className={styles.popDetail} data-testid='team-autonomy-popover-detail'>
+            {detailText}
+          </div>
+        ) : null}
+        {chipNodes.length > 0 ? (
+          <div className={styles.budget} aria-hidden='true' data-testid='team-autonomy-budget'>
+            {chipNodes}
+          </div>
+        ) : null}
+        {pendingBlock}
+        {errorRow}
+        {hintNode}
+        {actions}
+      </div>,
+      document.body
+    );
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      className={styles.st}
+      data-testid='team-autonomy-status'
+      data-kind={state.kind}
+      data-density={density}
+      aria-busy={busy ? 'true' : undefined}
+    >
+      <div className='sr-only' role='status' aria-live='polite' aria-atomic='true' data-testid='team-autonomy-live'>
+        {announceText}
+      </div>
+      {trigger}
+      {inlineAction}
+      {popoverOpen ? renderPopover() : null}
+    </div>
+  );
+};
+
+export default TeamAutonomyStatus;

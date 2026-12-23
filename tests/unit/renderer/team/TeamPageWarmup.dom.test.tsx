@@ -70,6 +70,7 @@ vi.mock('@arco-design/web-react', async () => {
       success: messageSuccessMock,
       warning: messageWarningMock,
       error: messageErrorMock,
+      info: vi.fn(),
       useMessage: () => [null, null],
     },
     Modal: Object.assign(actual.Modal, { confirm: modalConfirmMock }),
@@ -144,8 +145,17 @@ vi.mock('@/renderer/pages/conversation/utils/conversationCache', () => ({
 
 vi.mock('@/renderer/pages/conversation/components/ChatLayout', () => ({
   __esModule: true,
-  default: ({ children, tabsSlot }: { children: React.ReactNode; tabsSlot?: React.ReactNode }) => (
+  default: ({
+    children,
+    tabsSlot,
+    headerExtra,
+  }: {
+    children: React.ReactNode;
+    tabsSlot?: React.ReactNode;
+    headerExtra?: React.ReactNode;
+  }) => (
     <div>
+      <div data-testid='team-header-slot'>{headerExtra}</div>
       <div data-testid='team-tabs-slot'>{tabsSlot}</div>
       <div data-testid='team-chat-layout'>{children}</div>
     </div>
@@ -188,17 +198,7 @@ vi.mock('@/renderer/pages/conversation/platforms/aionrs/AionrsModelSelector', ()
 
 vi.mock('@/renderer/pages/team/components/TeamChatView', () => ({
   __esModule: true,
-  default: ({
-    conversation: c,
-    longRunConfirm,
-  }: {
-    conversation: TChatConversation;
-    longRunConfirm?: React.ReactNode;
-  }) => (
-    <div data-testid={`team-chat-view-${c.id}`}>
-      {longRunConfirm ? <div data-testid={`team-chat-view-confirm-${c.id}`}>{longRunConfirm}</div> : null}
-    </div>
-  ),
+  default: ({ conversation: c }: { conversation: TChatConversation }) => <div data-testid={`team-chat-view-${c.id}`} />,
 }));
 
 // Isolate TeamPage from the workspace sider: the real ChatSlider subtree pulls
@@ -507,7 +507,7 @@ describe('TeamPage teammate warmup wiring', () => {
     expect(screen.queryByTestId('acp-model-selector-member-conv')).not.toBeInTheDocument();
   });
 
-  it('renders one TeamAutonomyBar under the tabs and stops auto-continue through the stop endpoint', async () => {
+  it('renders one TeamAutonomyStatus in headerExtra and stops auto-continue through the stop endpoint', async () => {
     const user = userEvent.setup();
     ensureSessionMock.mockResolvedValue(undefined);
     const running = {
@@ -536,18 +536,34 @@ describe('TeamPage teammate warmup wiring', () => {
       </MemoryRouter>
     );
 
-    const bar = await screen.findByTestId('team-autonomy-bar');
-    expect(screen.getAllByTestId('team-autonomy-bar')).toHaveLength(1);
-    expect(bar).toHaveTextContent('team.autonomy.running');
-    expect(screen.getByTestId('team-autonomy-stop')).toBeInTheDocument();
+    const status = await screen.findByTestId('team-autonomy-status');
+    expect(screen.getAllByTestId('team-autonomy-status')).toHaveLength(1);
+    expect(status).toHaveTextContent('team.autonomy.running');
+    expect(status.parentElement?.firstElementChild).toBe(status);
+    const viewToggle = screen.queryByTestId('team-view-toggle');
+    if (viewToggle) {
+      expect(status.compareDocumentPosition(viewToggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
 
-    await user.click(screen.getByTestId('team-autonomy-stop'));
+    await user.click(screen.getByTestId('team-autonomy-trigger'));
+    await user.click(await screen.findByTestId('team-autonomy-popover-stop'));
     await waitFor(() => expect(stopAutonomyMock).toHaveBeenCalledWith({ team_id: 'team-1' }));
-    await waitFor(() => expect(screen.getByTestId('team-autonomy-bar')).toHaveAttribute('data-kind', 'paused'));
-    expect(screen.getByTestId('team-autonomy-resume')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-kind', 'paused'));
+    expect(screen.getByTestId('team-autonomy-popover-resume')).toBeInTheDocument();
   });
 
-  it('drives the long-running confirm card from the snapshot in the Leader slot only', async () => {
+  it('hides the autonomy status when no snapshot is active', async () => {
+    ensureSessionMock.mockResolvedValue(undefined);
+    render(
+      <MemoryRouter>
+        <TeamPage team={team()} />
+      </MemoryRouter>
+    );
+    expect(await screen.findByTestId('team-chat-view-leader-conv')).toBeInTheDocument();
+    expect(screen.queryByTestId('team-autonomy-status')).toBeNull();
+  });
+
+  it('drives the long-running confirm flow from the snapshot through the title bar popover', async () => {
     const user = userEvent.setup();
     ensureSessionMock.mockResolvedValue(undefined);
     const pending = {
@@ -576,22 +592,22 @@ describe('TeamPage teammate warmup wiring', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByTestId('team-chat-view-confirm-leader-conv')).toBeInTheDocument();
-    expect(screen.queryByTestId('team-chat-view-confirm-member-conv')).not.toBeInTheDocument();
-    expect(screen.getByTestId('team-long-run-confirm-budget')).toHaveTextContent('50');
-    await waitFor(() =>
-      expect(screen.getByTestId('team-autonomy-bar')).toHaveAttribute('data-kind', 'pending_confirm')
+    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-kind', 'pending'));
+    expect(screen.getByTestId('team-autonomy-trigger')).toHaveAttribute(
+      'aria-label',
+      'team.longRunConfirm.waitingConfirm'
     );
 
-    await user.click(screen.getByTestId('team-autonomy-view-confirm'));
-    await waitFor(() => expect(screen.getByTestId('team-long-run-confirm-approve')).toHaveFocus());
+    await user.click(screen.getByTestId('team-autonomy-trigger'));
+    const popover = await screen.findByTestId('team-autonomy-popover');
+    expect(popover).toHaveAttribute('role', 'dialog');
+    expect(screen.getByTestId('team-autonomy-details-budget')).toHaveTextContent('50');
 
-    await user.click(screen.getByTestId('team-long-run-confirm-approve'));
+    await user.click(screen.getByTestId('team-autonomy-popover-approve'));
     await waitFor(() =>
       expect(decideLongRunningMock).toHaveBeenCalledWith({ team_id: 'team-1', request_id: 'req-1', approve: true })
     );
-    expect(await screen.findByTestId('team-long-run-confirm-status')).toHaveTextContent('team.longRunConfirm.approved');
-    await waitFor(() => expect(screen.getByTestId('team-autonomy-bar')).toHaveAttribute('data-kind', 'running'));
+    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-kind', 'running'));
   });
 });
 

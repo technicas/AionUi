@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TeamAutonomyStateResponse } from '@/common/types/team/teamTypes';
 import {
+  confirmDismissKey,
+  deriveTeamAutonomyBarState,
   deriveTeamAutonomyView,
   formatAutonomyHours,
   formatAutonomyRemainingMs,
@@ -63,6 +65,7 @@ describe('deriveTeamAutonomyView (design §7.1.6 matrix)', () => {
       remainingMin: null,
       noProgress: 0,
       maxNoProgress: 3,
+      budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
     });
   });
 
@@ -82,6 +85,7 @@ describe('deriveTeamAutonomyView (design §7.1.6 matrix)', () => {
       remainingMin: 240 - 8,
       noProgress: 1,
       maxNoProgress: 3,
+      budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
     });
   });
 
@@ -108,7 +112,13 @@ describe('deriveTeamAutonomyView (design §7.1.6 matrix)', () => {
           no_progress_count: 1,
         })
       )
-    ).toEqual({ kind: 'paused', reason: 'user_stop', turnsUsed: 4, maxTurns: 50 });
+    ).toEqual({
+      kind: 'paused',
+      reason: 'user_stop',
+      turnsUsed: 4,
+      maxTurns: 50,
+      budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
+    });
   });
 
   it('paused: user_cancel with long_running_mode still set', () => {
@@ -122,7 +132,13 @@ describe('deriveTeamAutonomyView (design §7.1.6 matrix)', () => {
           turns_used: 2,
         })
       )
-    ).toEqual({ kind: 'paused', reason: 'user_cancel', turnsUsed: 2, maxTurns: 50 });
+    ).toEqual({
+      kind: 'paused',
+      reason: 'user_cancel',
+      turnsUsed: 2,
+      maxTurns: 50,
+      budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
+    });
   });
 
   it('paused: pause_reason user_stop without paused flag still counts as paused', () => {
@@ -131,6 +147,7 @@ describe('deriveTeamAutonomyView (design §7.1.6 matrix)', () => {
       reason: 'user_stop',
       turnsUsed: 1,
       maxTurns: 50,
+      budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
     });
   });
 
@@ -140,6 +157,7 @@ describe('deriveTeamAutonomyView (design §7.1.6 matrix)', () => {
       reason: undefined,
       turnsUsed: 2,
       maxTurns: 50,
+      budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
     });
   });
 
@@ -222,7 +240,13 @@ describe('deriveTeamAutonomyView (design §7.1.6 matrix)', () => {
   it('paused beats a terminal stop reason written alongside it', () => {
     expect(
       deriveTeamAutonomyView(baseState({ paused: true, pause_reason: 'user_stop', last_stop_reason: 'max_turns' }))
-    ).toEqual({ kind: 'paused', reason: 'user_stop', turnsUsed: 0, maxTurns: 50 });
+    ).toEqual({
+      kind: 'paused',
+      reason: 'user_stop',
+      turnsUsed: 0,
+      maxTurns: 50,
+      budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
+    });
   });
 });
 
@@ -248,5 +272,121 @@ describe('autonomy duration formatters', () => {
     expect(formatAutonomyHours(4, en)).toBe('4h');
     expect(formatAutonomyHours(Number.NaN, zh)).toBeNull();
     expect(formatAutonomyHours(null, zh)).toBeNull();
+  });
+});
+
+describe('deriveTeamAutonomyBarState (P5-1172 §2.2 matrix)', () => {
+  const cardBudget = { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 };
+  const card = (overrides: Record<string, unknown> = {}) => ({
+    requestId: 'req-1',
+    budget: cardBudget,
+    status: 'pending' as const,
+    submitting: null,
+    error: false,
+    ...overrides,
+  });
+  const runningView = {
+    kind: 'running' as const,
+    current: 2,
+    max: 50,
+    remainingMin: 60,
+    noProgress: 0,
+    maxNoProgress: 3,
+    budget: cardBudget,
+  };
+  const pausedView = { kind: 'paused' as const, reason: 'user_stop', turnsUsed: 2, maxTurns: 50, budget: cardBudget };
+  const stoppedView = {
+    kind: 'stopped' as const,
+    reason: 'max_turns' as const,
+    budget: cardBudget,
+    dismissKey: 'team-1:max_turns:9',
+  };
+
+  it('returns hidden without a view state or confirm card', () => {
+    expect(deriveTeamAutonomyBarState({ kind: 'hidden' }, null)).toEqual({ kind: 'hidden' });
+  });
+
+  it('pending card maps to pending with its snapshot fields and beats every view state', () => {
+    const pendingCard = card({ reason: 'long task', submitting: 'approve', error: true });
+    for (const view of [runningView, pausedView, stoppedView]) {
+      expect(deriveTeamAutonomyBarState(view, pendingCard)).toEqual({
+        kind: 'pending',
+        requestId: 'req-1',
+        reason: 'long task',
+        budget: cardBudget,
+        submitting: 'approve',
+        error: true,
+      });
+    }
+  });
+
+  it('pending_confirm view without a card falls back to pending with a null budget', () => {
+    expect(deriveTeamAutonomyBarState({ kind: 'pending_confirm', requestId: 'r2', reason: 'long' }, null)).toEqual({
+      kind: 'pending',
+      requestId: 'r2',
+      reason: 'long',
+      budget: null,
+      submitting: null,
+      error: false,
+    });
+  });
+
+  it('pending view wins over an approved card (pending has top priority)', () => {
+    expect(
+      deriveTeamAutonomyBarState({ kind: 'pending_confirm', requestId: 'r3' }, card({ status: 'approved' }))
+    ).toMatchObject({ kind: 'pending', requestId: 'r3' });
+  });
+
+  it('approved card is a transition state until running arrives', () => {
+    const approved = card({ status: 'approved' });
+    expect(deriveTeamAutonomyBarState({ kind: 'hidden' }, approved)).toEqual({ kind: 'approved' });
+    expect(deriveTeamAutonomyBarState(pausedView, approved)).toEqual({ kind: 'approved' });
+    expect(deriveTeamAutonomyBarState(stoppedView, approved)).toEqual({ kind: 'approved' });
+    expect(deriveTeamAutonomyBarState(runningView, approved)).toEqual(runningView);
+  });
+
+  it('returns running and paused views directly (budget included)', () => {
+    expect(deriveTeamAutonomyBarState(runningView, null)).toEqual(runningView);
+    expect(deriveTeamAutonomyBarState(pausedView, null)).toEqual(pausedView);
+  });
+
+  it('rejected card yields a rejected receipt with confirm dismiss key unless a higher state wins', () => {
+    const rejected = card({ status: 'rejected' });
+    expect(deriveTeamAutonomyBarState({ kind: 'hidden' }, rejected)).toEqual({
+      kind: 'rejected',
+      requestId: 'req-1',
+      dismissKey: 'confirm:req-1:rejected',
+    });
+    expect(deriveTeamAutonomyBarState(runningView, rejected)).toEqual(runningView);
+    expect(deriveTeamAutonomyBarState(pausedView, rejected)).toEqual(pausedView);
+    expect(deriveTeamAutonomyBarState(stoppedView, rejected)).toEqual({
+      kind: 'rejected',
+      requestId: 'req-1',
+      dismissKey: 'confirm:req-1:rejected',
+    });
+  });
+
+  it('expired card yields an expired receipt and beats stopped', () => {
+    const expired = card({ status: 'expired' });
+    expect(deriveTeamAutonomyBarState({ kind: 'hidden' }, expired)).toEqual({
+      kind: 'expired',
+      requestId: 'req-1',
+      dismissKey: 'confirm:req-1:expired',
+    });
+    expect(deriveTeamAutonomyBarState(stoppedView, expired)).toEqual({
+      kind: 'expired',
+      requestId: 'req-1',
+      dismissKey: 'confirm:req-1:expired',
+    });
+  });
+
+  it('stopped view yields stopped when no higher card state applies', () => {
+    expect(deriveTeamAutonomyBarState(stoppedView, null)).toEqual(stoppedView);
+    expect(deriveTeamAutonomyBarState(stoppedView, card({ status: 'approved' }))).toEqual({ kind: 'approved' });
+  });
+
+  it('builds confirm dismiss keys from requestId and status', () => {
+    expect(confirmDismissKey('abc', 'rejected')).toBe('confirm:abc:rejected');
+    expect(confirmDismissKey('abc', 'expired')).toBe('confirm:abc:expired');
   });
 });

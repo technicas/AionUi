@@ -12,10 +12,23 @@ import type {
 
 export type TeamAutonomyUiState = 'hidden' | 'pending_confirm' | 'paused' | 'stopped' | 'running';
 
+export type TeamLongRunConfirmStatus = 'pending' | 'approved' | 'rejected' | 'expired';
+export type TeamLongRunConfirmSubmitting = 'approve' | 'reject' | null;
+
+/** Structural view of the confirm-card snapshot consumed by `deriveTeamAutonomyBarState`. */
+export type TeamAutonomyConfirmSnapshot = {
+  requestId: string;
+  reason?: string;
+  budget: TeamAutonomyBudget;
+  status: TeamLongRunConfirmStatus;
+  submitting: TeamLongRunConfirmSubmitting;
+  error: boolean;
+};
+
 export type TeamAutonomyView =
   | { kind: 'hidden' }
   | { kind: 'pending_confirm'; requestId: string; reason?: string }
-  | { kind: 'paused'; reason?: string; turnsUsed: number; maxTurns: number }
+  | { kind: 'paused'; reason?: string; turnsUsed: number; maxTurns: number; budget: TeamAutonomyBudget }
   | { kind: 'stopped'; reason: TeamAutonomyStopReason | 'unknown'; budget: TeamAutonomyBudget; dismissKey: string }
   | {
       kind: 'running';
@@ -24,7 +37,72 @@ export type TeamAutonomyView =
       remainingMin: number | null;
       noProgress: number;
       maxNoProgress: number;
+      budget: TeamAutonomyBudget;
     };
+
+/** Merged top status bar states (design P5-1168 §2.2): one entry for the whole long-running lifecycle. */
+export type TeamAutonomyBarState =
+  | { kind: 'hidden' }
+  | {
+      kind: 'pending';
+      requestId: string;
+      reason?: string;
+      budget: TeamAutonomyBudget | null;
+      submitting: TeamLongRunConfirmSubmitting;
+      error: boolean;
+    }
+  | { kind: 'approved' }
+  | { kind: 'rejected'; requestId: string; dismissKey: string }
+  | { kind: 'expired'; requestId: string; dismissKey: string }
+  | Extract<TeamAutonomyView, { kind: 'running' }>
+  | Extract<TeamAutonomyView, { kind: 'paused' }>
+  | Extract<TeamAutonomyView, { kind: 'stopped' }>;
+
+/** In-memory dismiss key for the rejected / expired receipt bars. */
+export const confirmDismissKey = (requestId: string, status: 'rejected' | 'expired'): string =>
+  `confirm:${requestId}:${status}`;
+
+/**
+ * P5-1168 §2.2: derive the eight bar states from the autonomy view and the
+ * confirm-card snapshot. Priority: pending → approved transition → running →
+ * paused → rejected → expired → stopped → hidden. Pure.
+ */
+export function deriveTeamAutonomyBarState(
+  view: TeamAutonomyView,
+  card: TeamAutonomyConfirmSnapshot | null | undefined
+): TeamAutonomyBarState {
+  if (card?.status === 'pending') {
+    return {
+      kind: 'pending',
+      requestId: card.requestId,
+      ...(card.reason !== undefined ? { reason: card.reason } : {}),
+      budget: card.budget,
+      submitting: card.submitting,
+      error: card.error,
+    };
+  }
+  if (view.kind === 'pending_confirm') {
+    return {
+      kind: 'pending',
+      requestId: view.requestId,
+      ...(view.reason !== undefined ? { reason: view.reason } : {}),
+      budget: null,
+      submitting: null,
+      error: false,
+    };
+  }
+  if (card?.status === 'approved' && view.kind !== 'running') return { kind: 'approved' };
+  if (view.kind === 'running') return view;
+  if (view.kind === 'paused') return view;
+  if (card?.status === 'rejected') {
+    return { kind: 'rejected', requestId: card.requestId, dismissKey: confirmDismissKey(card.requestId, 'rejected') };
+  }
+  if (card?.status === 'expired') {
+    return { kind: 'expired', requestId: card.requestId, dismissKey: confirmDismissKey(card.requestId, 'expired') };
+  }
+  if (view.kind === 'stopped') return view;
+  return { kind: 'hidden' };
+}
 
 const TERMINAL_STOP_REASONS = [
   'goal_complete',
@@ -75,9 +153,10 @@ export function deriveTeamAutonomyView(
       reason: pauseReason,
       turnsUsed: state.turns_used,
       maxTurns: state.budget.max_turns,
+      budget: state.budget,
     };
   }
-  // 4) terminal notice: terminal stop reasons → stopped; long_running_declined → hidden (feedback is on the card)
+  // 4) terminal notice: terminal stop reasons → stopped; long_running_declined → hidden (feedback is on the bar receipt)
   if (state.last_stop_reason === 'long_running_declined') return { kind: 'hidden' };
   if (state.last_stop_reason) {
     const known = (TERMINAL_STOP_REASONS as readonly string[]).includes(state.last_stop_reason);
@@ -104,6 +183,7 @@ export function deriveTeamAutonomyView(
       remainingMin,
       noProgress: state.no_progress_count,
       maxNoProgress: state.budget.max_no_progress,
+      budget: state.budget,
     };
   }
   // 6) otherwise idle & not armed → hidden
