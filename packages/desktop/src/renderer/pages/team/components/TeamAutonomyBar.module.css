@@ -2,6 +2,7 @@
  * properties only so light/dark/custom themes and RTL (fa-IR) follow. */
 
 .bar {
+  box-sizing: border-box;
   display: flex;
   width: 100%;
   min-width: 0;
@@ -18,6 +19,7 @@
 }
 
 .row {
+  box-sizing: border-box;
   display: flex;
   width: 100%;
   min-width: 0;
@@ -87,9 +89,14 @@
 }
 
 .stopButton:global(.arco-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   height: 24px;
   padding: 0 8px;
   border-radius: 6px;
+  line-height: 1;
   transition:
     background-color 120ms ease,
     color 120ms ease;
@@ -104,16 +111,52 @@
 }
 
 .primaryButton:global(.arco-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   height: 26px;
+  line-height: 1;
+  border-radius: 6px;
 }
 
 .iconButton:global(.arco-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 24px;
   height: 24px;
   min-width: 24px;
   padding: 0;
+  border: 1px solid transparent;
   border-radius: 6px;
-  justify-content: center;
+  line-height: 1;
+  color: var(--color-text-2);
+  background-color: transparent;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.iconButton:global(.arco-btn):not(:disabled):hover {
+  background-color: var(--color-fill-2);
+  color: var(--color-text-1);
+}
+
+.iconButton:global(.arco-btn):not(:disabled):active {
+  background-color: var(--color-fill-3);
+  color: var(--color-text-1);
+}
+
+.iconButton:global(.arco-btn):focus-visible {
+  outline: 2px solid rgb(var(--primary-6));
+  outline-offset: 1px;
+}
+
+.iconButton:global(.arco-btn) :global(.i-icon) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  line-height: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -325,7 +325,8 @@
     "stoppedNoProgress": "Poursuite automatique arrêtée : aucun progrès pendant {{max}} tours consécutifs",
     "stoppedError": "Poursuite automatique arrêtée : le tour précédent a échoué",
     "stoppedCompleted": "Poursuite automatique terminée : toutes les tâches sont accomplies",
-    "dismiss": "Fermer",
+    "dismiss": "Fermer cet avis (il réapparaîtra la prochaine fois que la poursuite automatique s'arrêtera)",
+    "dismissToast": "Avis fermé ; il réapparaîtra la prochaine fois que la poursuite automatique s'arrêtera.",
     "unitHour": "h",
     "unitMinute": "min"
   },

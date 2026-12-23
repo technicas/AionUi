@@ -3419,6 +3419,7 @@ export type I18nKey =
   | 'team.agentNotConfigured'
   | 'team.autonomy.continuedCount'
   | 'team.autonomy.dismiss'
+  | 'team.autonomy.dismissToast'
   | 'team.autonomy.noProgress'
   | 'team.autonomy.paused'
   | 'team.autonomy.pausedHint'

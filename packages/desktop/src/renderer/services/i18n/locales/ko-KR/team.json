@@ -325,7 +325,8 @@
     "stoppedNoProgress": "자동 계속 실행 중지됨: {{max}}회 연속 진행 없음",
     "stoppedError": "자동 계속 실행 중지됨: 이전 턴에서 오류 발생",
     "stoppedCompleted": "자동 계속 실행 종료됨: 모든 작업 완료",
-    "dismiss": "닫기",
+    "dismiss": "이 알림 닫기(다음에 자동 계속 실행이 중지되면 다시 표시됩니다)",
+    "dismissToast": "알림을 닫았습니다. 다음에 자동 계속 실행이 중지되면 다시 표시됩니다.",
     "unitHour": "시간",
     "unitMinute": "분"
   },

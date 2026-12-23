@@ -325,7 +325,8 @@
     "stoppedNoProgress": "自動續跑已停止：連續 {{max}} 輪沒有進展",
     "stoppedError": "自動續跑已停止：上一輪執行出錯",
     "stoppedCompleted": "自動續跑已結束：任務已全部完成",
-    "dismiss": "關閉提示",
+    "dismiss": "關閉此提示（下次自動續跑停止時會再次出現）",
+    "dismissToast": "已關閉此提示；下次自動續跑停止時會再次提示",
     "unitHour": "小時",
     "unitMinute": "分"
   },

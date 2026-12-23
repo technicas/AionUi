@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Button } from '@arco-design/web-react';
+import { Button, Message } from '@arco-design/web-react';
 import { Attention, CheckOne, Close, Info, Pause, Play, Refresh, SquareSmall, Timer } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -289,6 +289,7 @@ const TeamAutonomyBar: React.FC<TeamAutonomyBarProps> = ({ view, onStop, onResum
         onClick={() => {
           const key = view.dismissKey;
           setDismissedStopKeys((prev) => new Set(prev).add(key));
+          Message.info(t('team.autonomy.dismissToast'));
         }}
         data-testid='team-autonomy-dismiss'
       >

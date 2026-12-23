@@ -333,7 +333,8 @@
     "stoppedNoProgress": "自动续跑已停止：连续 {{max}} 轮没有进展",
     "stoppedError": "自动续跑已停止：上一轮执行出错",
     "stoppedCompleted": "自动续跑已结束：任务已全部完成",
-    "dismiss": "关闭提示",
+    "dismiss": "关闭此提示（下次自动续跑停止时会再次出现）",
+    "dismissToast": "已关闭此提示；下次自动续跑停止时会再次提示",
     "unitHour": "小时",
     "unitMinute": "分"
   },

@@ -325,7 +325,8 @@
     "stoppedNoProgress": "Otomatik devam durduruldu: {{max}} ardışık turda ilerleme yok",
     "stoppedError": "Otomatik devam durduruldu: önceki tur başarısız oldu",
     "stoppedCompleted": "Otomatik devam bitti: tüm görevler tamamlandı",
-    "dismiss": "Kapat",
+    "dismiss": "Bu bildirimi kapat (otomatik devam bir sonraki durduğunda tekrar görünecek)",
+    "dismissToast": "Bildirim kapatıldı; otomatik devam bir sonraki durduğunda tekrar görünecek.",
     "unitHour": "sa",
     "unitMinute": "dk"
   },

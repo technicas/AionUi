@@ -333,7 +333,8 @@
     "stoppedNoProgress": "Auto-continue stopped: no progress for {{max}} consecutive turns",
     "stoppedError": "Auto-continue stopped: the previous turn failed",
     "stoppedCompleted": "Auto-continue finished: all tasks are complete",
-    "dismiss": "Dismiss",
+    "dismiss": "Dismiss this notice (it will reappear next time auto-continue stops)",
+    "dismissToast": "Notice dismissed; it will reappear next time auto-continue stops.",
     "unitHour": "h",
     "unitMinute": "m"
   },

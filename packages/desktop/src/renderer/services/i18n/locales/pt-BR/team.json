@@ -325,7 +325,8 @@
     "stoppedNoProgress": "Continuação automática parada: sem progresso por {{max}} turnos consecutivos",
     "stoppedError": "Continuação automática parada: o turno anterior falhou",
     "stoppedCompleted": "Continuação automática concluída: todas as tarefas foram finalizadas",
-    "dismiss": "Fechar",
+    "dismiss": "Fechar este aviso (ele reaparecerá na próxima vez que a continuação automática parar)",
+    "dismissToast": "Aviso fechado; ele reaparecerá na próxima vez que a continuação automática parar.",
     "unitHour": "h",
     "unitMinute": "min"
   },

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Message } from '@arco-design/web-react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -47,7 +48,9 @@ vi.mock('react-i18next', () => ({
         case 'team.autonomy.stoppedCompleted':
           return '自动续跑已结束：任务已全部完成';
         case 'team.autonomy.dismiss':
-          return '关闭提示';
+          return '关闭此提示（下次自动续跑停止时会再次出现）';
+        case 'team.autonomy.dismissToast':
+          return '已关闭此提示；下次自动续跑停止时会再次提示';
         case 'team.longRunConfirm.waitingConfirm':
           return '长程模式等待确认';
         case 'team.longRunConfirm.viewConfirm':
@@ -74,10 +77,12 @@ describe('TeamAutonomyBar', () => {
   beforeEach(() => {
     noopStop.mockClear();
     noopResume.mockClear();
+    vi.spyOn(Message, 'info').mockImplementation(() => ({}) as never);
   });
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -224,7 +229,22 @@ describe('TeamAutonomyBar', () => {
     expect(screen.getByTestId('team-autonomy-main')).toHaveTextContent(expectedText);
     expect(screen.queryByTestId('team-autonomy-stop')).toBeNull();
     expect(screen.queryByTestId('team-autonomy-resume')).toBeNull();
-    expect(screen.getByTestId('team-autonomy-dismiss')).toHaveAttribute('aria-label', '关闭提示');
+    expect(screen.getByTestId('team-autonomy-dismiss')).toHaveAttribute(
+      'aria-label',
+      '关闭此提示（下次自动续跑停止时会再次出现）'
+    );
+    expect(screen.getByTestId('team-autonomy-dismiss')).toHaveAttribute(
+      'title',
+      '关闭此提示（下次自动续跑停止时会再次出现）'
+    );
+  });
+
+  it('stopped: dismissing hides the bar and shows the dismissToast info message', () => {
+    renderBar({ kind: 'stopped', reason: 'max_turns', budget, dismissKey: 'team-1:max_turns:100' });
+    fireEvent.click(screen.getByTestId('team-autonomy-dismiss'));
+    expect(screen.queryByTestId('team-autonomy-bar')).toBeNull();
+    expect(Message.info).toHaveBeenCalledTimes(1);
+    expect(Message.info).toHaveBeenCalledWith('已关闭此提示；下次自动续跑停止时会再次提示');
   });
 
   it('stopped: dismiss hides the bar for the same dismissKey, a new key shows it again', () => {

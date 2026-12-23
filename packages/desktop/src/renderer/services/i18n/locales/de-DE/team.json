@@ -325,7 +325,8 @@
     "stoppedNoProgress": "Automatische Fortsetzung gestoppt: {{max}} Runden in Folge ohne Fortschritt",
     "stoppedError": "Automatische Fortsetzung gestoppt: vorherige Runde fehlgeschlagen",
     "stoppedCompleted": "Automatische Fortsetzung beendet: alle Aufgaben erledigt",
-    "dismiss": "Schließen",
+    "dismiss": "Diesen Hinweis schließen (er erscheint erneut, wenn die automatische Fortsetzung das nächste Mal stoppt)",
+    "dismissToast": "Hinweis geschlossen; er erscheint erneut, wenn die automatische Fortsetzung das nächste Mal stoppt.",
     "unitHour": "Std.",
     "unitMinute": "Min."
   },
