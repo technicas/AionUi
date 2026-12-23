@@ -430,17 +430,24 @@ export const useAionrsMessage = (
           }
           break;
         case 'permission':
-        case 'acp_permission':
-          turnFinishedRef.current = false;
-          if (!streamRunningRef.current) {
-            setStreamRunning(true);
-            streamRunningRef.current = true;
+        case 'acp_permission': {
+          // A background watcher forwards subagent approvals while the parent
+          // turn is idle or draining with msg_id="": there is no turn to mark
+          // running, so only merge the card. In-turn frames keep their state.
+          const outOfTurn = !message.msg_id;
+          if (!outOfTurn) {
+            turnFinishedRef.current = false;
+            if (!streamRunningRef.current) {
+              setStreamRunning(true);
+              streamRunningRef.current = true;
+            }
           }
           // Backend aionrs emits wire type 'acp_permission' but the payload is
           // Confirmation-shaped (legacy), which matches MessagePermission, not
           // MessageAcpPermission. Re-tag so transformMessage routes it correctly.
           mergeLiveMessage(transformMessage({ ...message, type: 'permission' }));
           break;
+        }
         case 'config_changed':
           onConfigChangedRef.current?.(message.data as Record<string, unknown>);
           break;

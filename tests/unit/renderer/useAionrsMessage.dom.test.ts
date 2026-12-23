@@ -577,3 +577,68 @@ describe('useAionrsMessage stale running recovery (BUG-188)', () => {
     expect(result.current.running).toBe(true);
   });
 });
+
+describe('useAionrsMessage out-of-turn permission frames (P5-1238)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetConversationTurnClockForTests();
+    conversationUpdateInvokeMock.mockResolvedValue(undefined);
+    responseStreamHandlerRef.current = undefined;
+  });
+
+  it('merges an out-of-turn acp_permission card without starting running', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+    const { result } = renderHook(() => useAionrsMessage('conv-1'));
+    await waitFor(() => expect(result.current.hasHydratedRunningState).toBe(true));
+    expect(result.current.running).toBe(false);
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'acp_permission',
+        msg_id: '',
+        turn_id: '',
+        data: {
+          id: 'conf-1',
+          call_id: 'call-1',
+          title: 'Allow subagent tool',
+          description: '[subagent] run bash',
+          options: [{ label: 'Allow', value: 'allow' }],
+        },
+      } as unknown as IResponseMessage);
+    });
+
+    expect(result.current.running).toBe(false);
+    expect(addOrUpdateMessageMock).toHaveBeenCalledTimes(1);
+    const merged = addOrUpdateMessageMock.mock.calls.at(-1)?.[0] as
+      | { type?: string; msg_id?: string; content?: { id?: string; call_id?: string } }
+      | undefined;
+    expect(merged?.type).toBe('permission');
+    expect(merged?.msg_id).toBe('');
+    expect(merged?.content?.id).toBe('conf-1');
+    expect(merged?.content?.call_id).toBe('call-1');
+  });
+
+  it('keeps starting running for an in-turn acp_permission frame', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+    const { result } = renderHook(() => useAionrsMessage('conv-1'));
+    await waitFor(() => expect(result.current.hasHydratedRunningState).toBe(true));
+    expect(result.current.running).toBe(false);
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        conversation_id: 'conv-1',
+        type: 'acp_permission',
+        msg_id: 'm1',
+        turn_id: 'turn-1',
+        data: { id: 'conf-2', call_id: 'call-2', title: 'Allow', options: [{ label: 'Allow', value: 'allow' }] },
+      } as unknown as IResponseMessage);
+    });
+
+    expect(result.current.running).toBe(true);
+    expect(addOrUpdateMessageMock).toHaveBeenCalledTimes(1);
+    const merged = addOrUpdateMessageMock.mock.calls.at(-1)?.[0] as { type?: string; msg_id?: string } | undefined;
+    expect(merged?.type).toBe('permission');
+    expect(merged?.msg_id).toBe('m1');
+  });
+});

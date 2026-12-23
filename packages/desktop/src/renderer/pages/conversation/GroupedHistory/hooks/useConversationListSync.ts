@@ -609,7 +609,13 @@ const initializeConversationListSyncStore = () => {
     if (!event?.conversation_id || !event.id) {
       return;
     }
+    // `permission` frames mark waiting by call_id while the remove payload
+    // carries the confirmation id; unmark both so the sidebar icon clears as
+    // soon as the confirmation resolves (legacy payloads only have `id`).
     clearWaitingConfirmationById(event.conversation_id, event.id);
+    if (event.call_id && event.call_id !== event.id) {
+      clearWaitingConfirmationById(event.conversation_id, event.call_id);
+    }
   });
   ipcBridge.conversation.responseStream.on((message) => {
     const conversation_id = message.conversation_id;
