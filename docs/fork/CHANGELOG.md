@@ -79,6 +79,34 @@
 | 2.2.2-fork.68 | 2026-12-23 | d43fb0141 | `947a33a7` | AionUi `0dbbc20d6..d43fb0141`（4 提交：docs/台账 3 + 版本号/占位提交 1）；AionCore `793930fc..947a33a7`（1 提交：`947a33a7` BUG-193；9 文件 +712/−3）；aionrs 保持 v0.2.25（`0bd1aa7`，不变） | `c8c430c6b2d6b4c6d74b57563ff1d56a3c6972f3c0464d226716c2db6e5d802b`（正式包，本地构建） |
 | 2.2.2-fork.69 | 2026-12-23 | 5b66f047f | `945ecda1` | AionUi `003ba2292..5b66f047f`（2 提交：docs/台账 1 + 版本号/占位提交 1）；AionCore `947a33a7..945ecda1`（1 提交：`945ecda1` BUG-194；4 文件 +571/−25）；aionrs 保持 v0.2.25（`0bd1aa7`，不变） | `f9fa1dc82f6c5724de2a3ba6ede3e4527a9afd09985d83bf1c10d5c6f07aee6a`（正式包，本地构建） |
 | 2.2.2-fork.70 | 2026-12-23 | 5b13deb8e | `db2b0388` | AionUi `8a73de99f..5b13deb8e`（1 提交：版本号/占位提交 1；回填提交另计；代码基线 `8a73de99f` 已含 fork.69 后 21 提交）；AionCore `945ecda1..db2b0388`（3 提交：`73457586` BUG-182 + `0e39fb17` BUG-196 + `db2b0388` BUG-197；12 文件 +1413/−44）；aionrs 保持 v0.2.25（`0bd1aa7`，不变） | `36b40640a03a32d65b8f5fc73a84f0176bb85788b3a9a93887639cdfda511c75`（正式包，本地构建） |
+| 2.2.2-fork.71 | 2026-12-24 | <待 p1231 回填版本提交> | `a4d75f73` | AionUi `5760a6314..<待 p1231 回填版本提交>`（1 提交：版本号/占位提交 1；回填提交另计；代码基线 `5760a6314` 已含 fork.70 后 4 提交）；AionCore `945ecda1..a4d75f73`（5 提交：`752c7631` 红线 AGENTS + `81185c87` role_prompt + `2e8e85a7` db 夹具 + `f4b1e3c9` REQ-055 2A solo Goal + `a4d75f73` aionrs v0.2.26；34 文件 +3748/−74）；aionrs 升级至 v0.2.26（`96786fd`，tag v0.2.26） | <待 p1231 回填>（正式包，本地构建） |
+
+## 2026-12-24
+
+### 待构建（占位待 p1231 回填）正式包 2.2.2-fork.71（REQ-055 2A solo Goal + aionrs v0.2.26 编排改进 + 角色提示/红线）
+
+- 基线：AionUi 占位 `<待 p1231 回填>`（版本提交与构建时 HEAD `<待 p1231 回填>`；代码基线 `5760a6314`，基线 `d8ea046e5` 为 fork.70 回填提交；本地提交未 push）+ AionCore `a4d75f73`（本地 HEAD `a4d75f735bf5388dfbcd0d47023e016f34dbd478`，已推 origin/maintain/v2.2.x `945ecda1..a4d75f73`；**构建自 `git archive a4d75f73` 解包到独立目录 `D:\AionUi\.build\aioncore-src-p1231`**，不使用 AionCore 工作区（工作区仅 4 个既有未跟踪 JSON，未触碰）；本版重编 AionCore bundle）+ aionrs `v0.2.26`（`96786fd`，tag `v0.2.26` 已推，`Cargo.lock` 钉 `v0.2.26#96786fd`；较 fork.70 由 v0.2.25 升级）
+- 内容（AionUi `5760a6314..<待 p1231 回填>`，1 提交 = 版本号/占位提交 1；回填提交另计；代码基线 `5760a6314` 已含 fork.70 后 4 提交 `27dbc319d`/`20f2f2bb9`/`820e0fd11`/`5760a6314`）：
+  - `27dbc319d` + `20f2f2bb9` REQ-055 Phase 2 2A 前端：solo 会话 Goal 标题栏 pill/弹层/Modal + client state + 13 locale
+  - `820e0fd11` fork.71 台账回写（FEATURES/ISSUES/MANUAL-TESTS MT-201/MT-202/solo-goal/agent-orchestration/BUG-197 夹具备注/README 红线）
+  - `5760a6314` P5-1232：ConversationGoalStatus.dom.test.tsx ResizeObserver 注册竞态测试侧确定化（仅测试 1 文件 +38/−8）
+  - `<待 p1231 回填>` 版本号/占位提交：根 `package.json` → `2.2.2-fork.71`、CHANGELOG/VERSIONING 占位行与待构建条目、相关文档「待出包/本地未 push/aionrs 升级进行中」口径回写为「已 push、`2.2.2-fork.71` 起包含/可验」
+- 内容（AionCore `945ecda1..a4d75f73`，5 提交，34 文件 +3748/−74）：
+  - `752c7631` docs(agents): add proprietary and leaked source red line rule（AGENTS.md +1）
+  - `81185c87` feat(team): align lead and teammate prompts with synthesis, self-claim, and verification gates（`crates/aionui-team-prompts/src/role_prompt.rs`）
+  - `2e8e85a7` test(db): corrupt a known data page after checkpointing the startup-check fixture（`crates/aionui-db/src/database.rs` +32/−4，仅测试夹具）
+  - `f4b1e3c9` feat(conversation): add solo conversation-scoped Goal with auto-continue watchdog (REQ-055 2A)（29 文件 +3583/−30；迁移 `051_add_conversation_goals.sql`、5 端点/3 WS 事件/看门狗/idle 保护）
+  - `a4d75f73` chore(deps): bump aionrs crates to v0.2.26（`Cargo.toml`/`Cargo.lock`，aionrs `v0.2.26#96786fd`）
+- 随包状态：REQ-055 Phase 2 2A fixed（待验证；`2.2.2-fork.71` 起包含，fork.70 及更早不含；MT-201 pending）；aionrs v0.2.26 编排改进 A/B/C/B2（`2.2.2-fork.71` 起包含/可验；MT-202 pending）；AGENTS 红线与角色提示随包；迁移 51（fork.70 为 50，+1 `051_add_conversation_goals.sql`）
+- 版本：根 `package.json` → `2.2.2-fork.71`（提交 `<待 p1231 回填>`）
+- 变更文件：`<待 p1231 回填核对>`（AionUi `5760a6314..<待 p1231 回填版本提交>`；AionCore `945ecda1..a4d75f73` 5 提交 34 文件 +3748/−74）
+- AionCore bundle：本版基于 `a4d75f73` 重编到 `D:\AionUi\.build\aioncore-bundle-p1231\`（保留 `aioncore-bundle-p1193`/`p1159` 等回滚点；变更集含 REQ-055 2A + aionrs v0.2.26 + 角色提示 + db 夹具）：`<待 p1231 回填>`
+- 安装包：`<待 p1231 回填>`（路径/版本/大小）
+- sha256：`<待 p1231 回填>`
+- 迁移：<待 p1231 回填核对>
+- 包内验证：`<待 p1231 回填>`
+- 构建说明：`<待 p1231 回填>`（预注：本地源码构建 AionUi `5760a6314` / AionCore `a4d75f73`（git archive 独立目录构建）/ aionrs v0.2.26；不推送；`pack-out-p1231-fork71`，旧 `pack-out-p1193-fork70` 保留回滚；`AIONUI_HUB_SKIP=1` 沿用既有 hub）
+- 未推送计数（占版本时实测）：`<待 p1231 回填>`
 
 ## 2026-12-23
 

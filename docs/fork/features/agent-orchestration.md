@@ -1,6 +1,6 @@
 # 子代理任务编排改进（aionrs A/B/C/B2）与团队角色提示（AionCore）
 
-关联：REQ-055（Phase 2 2A solo Goal 同期批次）、[team-autonomy.md](./team-autonomy.md)、MT-202、P5-1187/1188/1196/1197/1207/1212、P5-1180/1184（来源报告，上游侦察 P5-1210 清查改写）；aionrs v0.2.26（`ca7f4c2`）；AionCore `81185c87`、`752c7631`。**状态：fixed（待验证；aionrs 本地提交 `4ed7829`/`96c9315`/`11afc5f`/`9e0fe77`/`36f0fd7` + 版本 `0.2.26` `ca7f4c2`；AionCore 本地 `81185c87`/`752c7631`；AionCore 当前依赖 aionrs `v0.2.25`（`Cargo.toml`），升级 v0.2.26 进行中（P5-1219/P5-1220，未入库），随升级+出包后生效；未真机，MT-202 pending）**。
+关联：REQ-055（Phase 2 2A solo Goal 同期批次）、[team-autonomy.md](./team-autonomy.md)、MT-202、P5-1187/1188/1196/1197/1207/1212、P5-1180/1184（来源报告，上游侦察 P5-1210 清查改写）；aionrs v0.2.26（`96786fd`，tag `v0.2.26`）；AionCore `81185c87`、`752c7631`、`a4d75f73`。**状态：fixed（待验证；aionrs 提交 `4ed7829`/`96c9315`/`11afc5f`/`9e0fe77`/`36f0fd7`/`ca7f4c2`/`96786fd`，tag `v0.2.26`=`96786fd` 已推；AionCore `81185c87`/`752c7631`/`a4d75f73` 已 push（`945ecda1..a4d75f73`，全量门禁 10910 passed / 53 skipped），`Cargo.lock` 已钉 `v0.2.26#96786fd`；`2.2.2-fork.71` 起包含/可验；未真机，MT-202 pending）**。
 
 ## 1. 机制与默认值
 
@@ -58,14 +58,14 @@
 | aionrs 后台通知（B）    | `crates/aion-agent/src/output/background_observer.rs`（Fanout）、`subagent/notifier.rs`、`bootstrap.rs`、`engine.rs`；`aion-tools/src/{exec_command.rs,background_tools.rs}`；`aion-config/src/{subagent.rs,config.rs}`；`docs/advanced.md` |
 | aionrs 审批通道（C）    | `crates/aion-agent/src/subagent/approval.rs`、`spawner.rs`、`engine.rs`、`orchestration.rs`、`bootstrap.rs`；`aion-config/src/subagent.rs`                                                                                                  |
 | aionrs 可取消等待（B2） | `crates/aion-tools/src/{background.rs,background_tools.rs,tool.rs}`、`crates/aion-agent/src/{cancel.rs,orchestration.rs,engine.rs}`                                                                                                         |
-| aionrs 版本/红线        | `ca7f4c2`（0.2.26）、`36f0fd7`（AGENTS.md 红线 17 行）                                                                                                                                                                                      |
+| aionrs 版本/红线        | `96786fd`（v0.2.26 tag，含 `ca7f4c2` 版本提交）、`36f0fd7`（AGENTS.md 红线 17 行）                                                                                                                                                          |
 | AionCore 提示/红线      | `crates/aionui-team-prompts/src/role_prompt.rs`（`81185c87`）、`AGENTS.md`（`752c7631`）                                                                                                                                                    |
-| 依赖现状                | AionCore `Cargo.toml` 仍锁 aionrs `v0.2.25`（`0bd1aa7`）；`v0.2.26` 升级任务 P5-1219/P5-1220 进行中                                                                                                                                         |
+| 依赖现状                | AionCore `Cargo.toml`/`Cargo.lock` 已锁 aionrs `v0.2.26`（`96786fd`），`a4d75f73` 已 push（`945ecda1..a4d75f73`）                                                                                                                           |
 
 ## 4. 已知限制与未验证
 
-- **未随包生效**：AionCore 当前依赖 aionrs `v0.2.25`，本批 aionrs 能力（B/B2/C 及 A 的 prompt 段落）需 P5-1219/P5-1220 升级到 v0.2.26 并重新出包后才在 AionUi 中生效；AionCore `81185c87` 提示改动与 aionrs 升级相互独立，随 AionCore 下个包生效。
-- aionrs v0.2.26 `ca7f4c2` 为本地版本提交（HEAD 未见 tag 指向）；未 push/未出包。
+- **已随包生效（`2.2.2-fork.71` 起）**：AionCore `a4d75f73` 已升级 aionrs 至 `v0.2.26`（`Cargo.lock` 钉 `v0.2.26#96786fd`，已 push `945ecda1..a4d75f73`），本批 aionrs 能力（B/B2/C 及 A 的 prompt 段落）随 `2.2.2-fork.71` 生效；AionCore `81185c87` 提示改动同包生效。
+- aionrs v0.2.26 tag = `96786fd`（含 `ca7f4c2` 版本提交 + `96786fd` 测试修复）；tag 与 `maintain/v2.2.x` 已推 origin（ls-remote 一致）；AionCore `a4d75f73` 已升级并 push。
 - 未真机：后台命令完成通知的实际注入（run start / turn boundary）、`notify_background_tasks=false` 行为、ack 去重、子代理审批冒泡（含 host 确认 UI 显示 `[subagent <name>]`）、无通道 fallback auto_approve/deny、取消清理 `ToolCancelled`、BashOutput 600s 长等待与取消唤醒、Lead/Teammate 提示在真实任务中的效果（自认领/验证门/综合）均未验证。
 - 未复跑 aionrs/AionCore 测试（本回写仅核对 `git show --stat`/diff 与配置/测试名）。
-- 验收：见 [MANUAL-TESTS.md](../MANUAL-TESTS.md) MT-202（待 aionrs 升级 + 出包后可验；pending）。
+- 验收：见 [MANUAL-TESTS.md](../MANUAL-TESTS.md) MT-202（`2.2.2-fork.71` 起可验；pending）。

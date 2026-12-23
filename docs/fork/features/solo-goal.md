@@ -1,6 +1,6 @@
 # Solo 会话显式 Goal（REQ-055 Phase 2 2A）
 
-关联：REQ-055（见 [ISSUES.md](../ISSUES.md#req-055)）、[team-autonomy.md](./team-autonomy.md)（Phase 1 团队自动续跑）、MT-201、BUG-190、P5-1174/1176/1215/1218、P5-1189（前端 2A-2）。**状态：fixed（待验证；AionCore 本地 `f4b1e3c9` + `2e8e85a7`，AionUi 本地 `27dbc319d` + `20f2f2bb9`，均未 push；`2.2.2-fork.71` 起包含，fork.70 及更早不含；未真机，MT-201 pending）**。设计：P5-1176 后端 doc-center `01-oa-dev/reports/2026-12-23-p1176-req055-phase2-solo-goal-design.md`（`de4c000`）；P5-1215 UI `2026-12-23-p1215-solo-goal-ui-design.md`（`0b5edfb`）；P5-1174 预研 `2026-12-23-p1174-req055-phase2-preresearch.md`（`1ab4451`）；跨仓契约复核 P5-1218 报告 `%TEMP%\p1218\report.md`（一致、0 阻断、4 非阻断观察）。
+关联：REQ-055（见 [ISSUES.md](../ISSUES.md#req-055)）、[team-autonomy.md](./team-autonomy.md)（Phase 1 团队自动续跑）、MT-201、BUG-190、P5-1174/1176/1215/1218、P5-1189（前端 2A-2）。**状态：fixed（待验证；AionCore `f4b1e3c9` + `2e8e85a7`，AionUi `27dbc319d` + `20f2f2bb9`，已 push（AionCore `945ecda1..a4d75f73`、AionUi `8a73de99f..5760a6314`）；`2.2.2-fork.71` 起包含，fork.70 及更早不含；未真机，MT-201 pending）**。设计：P5-1176 后端 doc-center `01-oa-dev/reports/2026-12-23-p1176-req055-phase2-solo-goal-design.md`（`de4c000`）；P5-1215 UI `2026-12-23-p1215-solo-goal-ui-design.md`（`0b5edfb`）；P5-1174 预研 `2026-12-23-p1174-req055-phase2-preresearch.md`（`1ab4451`）；跨仓契约复核 P5-1218 报告 `%TEMP%\p1218\report.md`（一致、0 阻断、4 非阻断观察）。
 
 ## 1. 触发与默认行为
 
@@ -74,5 +74,5 @@
 - 完成标记依赖模型遵守提示且仅匹配最后一个非空行；标记在聊天消息渲染中是否不可见未验证。
 - 重启恢复、idle 清理保护、真实 30s watchdog、跨进程/慢客户端事件延迟、真实模型触发完成标记均未真机验证。
 - **P5-1218 非阻断观察 backlog（4 条）**：① `goal.continued.turn_id` 为 None 时后端省略字段（非 `null`；前端 `turn_id?: string | null` 兼容，文档/测试按缺省口径）；② `goal.continued`/`goal.stopped` payload 无 `epoch`，极端跨 epoch 延迟事件可能使前端 `turns_used` 单调取大（建议后续加 epoch 字段或前端 epoch 守卫）；③ 输入上限计数口径：后端 `chars().count()` vs 前端 `maxLength`（UTF-16 code unit，emoji 前端更严，无越界）；④ 畸形 JSON body 的 `JsonRejection` 不走 `GOAL_INVALID_INPUT`（前端恒发合法 JSON；可统一映射加固）。
-- **未验证**：未真机（MT-201 pending）；测试/构建未复跑（仅 P5-1218 只读源码契约复核，0 阻断）；未抓真实 HTTP/WS 帧；fork.71 出包基线尚未生成（`f4b1e3c9`/`27dbc319d`/`20f2f2bb9` 均本地未 push）。
+- **未验证**：未真机（MT-201 pending）；测试/构建未复跑（仅 P5-1218 只读源码契约复核，0 阻断）；未抓真实 HTTP/WS 帧；代码已 push（AionCore `f4b1e3c9`/`2e8e85a7`、AionUi `27dbc319d`/`20f2f2bb9`/`5760a6314`），`2.2.2-fork.71` 起可验。
 - 验收：见 [MANUAL-TESTS.md](../MANUAL-TESTS.md) MT-201（`2.2.2-fork.71` 起可验；pending）。
