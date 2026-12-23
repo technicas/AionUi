@@ -19,7 +19,8 @@ import {
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, params?: Record<string, unknown>) =>
+      key === 'messages.permission.subagent' ? `Subagent · ${String(params?.name ?? '')}` : key,
   }),
 }));
 
@@ -269,6 +270,57 @@ describe('PermissionRequestPanel', () => {
       expect(card.querySelector('svg')).toBeNull();
     }
   );
+
+  it('renders a read-only subagent origin chip before the operation badge', () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    renderPanel({ subagentName: 'worker-a', onConfirm });
+
+    const card = screen.getByTestId('message-permission-card');
+    const chip = screen.getByTestId('message-permission-subagent-chip');
+    expect(chip).toHaveAttribute('role', 'note');
+    expect(chip).toHaveAttribute('title', 'Subagent · worker-a');
+    expect(chip).toHaveAttribute('aria-label', 'Subagent · worker-a');
+    expect(chip).toHaveTextContent('Subagent · worker-a');
+    expect(chip.tagName).toBe('SPAN');
+    expect(chip).not.toHaveAttribute('tabindex');
+    expect(chip).not.toHaveAttribute('role', 'button');
+    expect(chip.querySelector('svg')).not.toBeNull();
+    expect(chip.querySelector('[aria-hidden="true"]')).not.toBeNull();
+
+    const title = within(card).getByText('Permission request');
+    const badge = within(card).getByText('execute');
+    expect(title.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(chip.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.click(chip);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(getOptionButton('message-permission-option-once')).not.toHaveFocus();
+  });
+
+  it('keeps the plain title row unchanged without a subagent name', () => {
+    renderPanel();
+    const card = screen.getByTestId('message-permission-card');
+    expect(screen.queryByTestId('message-permission-subagent-chip')).toBeNull();
+    expect(card.querySelector('svg')).toBeNull();
+    const titleRow = within(card).getByText('Permission request').parentElement as HTMLElement;
+    expect(titleRow.children).toHaveLength(2);
+    expect(titleRow.children[0]).toHaveTextContent('Permission request');
+    expect(titleRow.children[1]).toHaveTextContent('execute');
+  });
+
+  it('treats a blank subagent name as absent and keeps the full long name in text and attributes', () => {
+    const { unmount } = renderPanel({ subagentName: '   ' });
+    expect(screen.queryByTestId('message-permission-subagent-chip')).toBeNull();
+    unmount();
+
+    const longName = 'worker-'.repeat(20);
+    renderPanel({ subagentName: longName });
+    const chip = screen.getByTestId('message-permission-subagent-chip');
+    const expected = `Subagent · ${longName}`;
+    expect(chip).toHaveAttribute('title', expected);
+    expect(chip).toHaveAttribute('aria-label', expected);
+    expect(chip).toHaveTextContent(expected);
+  });
 
   it('ignores a stale submission result after the request identity changes', async () => {
     let resolveRequest: (() => void) | undefined;

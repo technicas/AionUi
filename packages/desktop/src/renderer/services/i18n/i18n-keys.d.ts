@@ -1666,6 +1666,7 @@ export type I18nKey =
   | 'messages.noOptionsAvailable'
   | 'messages.openLinkFailed'
   | 'messages.option'
+  | 'messages.permission.subagent'
   | 'messages.permissionRequest'
   | 'messages.permissionResponseFailed'
   | 'messages.planApprovalTitle'

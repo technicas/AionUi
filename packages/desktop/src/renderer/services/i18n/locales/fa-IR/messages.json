@@ -190,5 +190,8 @@
   "requestDetails": "جزئیات درخواست:",
   "delivery": {
     "pending": "خوانده‌نشده"
+  },
+  "permission": {
+    "subagent": "زیرعامل · {{name}}"
   }
 }

@@ -5,7 +5,7 @@
  */
 
 import { Button, Card, Typography } from '@arco-design/web-react';
-import { Attention, CheckOne } from '@icon-park/react';
+import { Attention, CheckOne, Robot } from '@icon-park/react';
 import classNames from 'classnames';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +23,8 @@ type PermissionRequestPanelProps = {
   testIdPrefix: 'message-permission' | 'message-acp-permission';
   title: string;
   description?: string;
+  /** Subagent origin name parsed from the confirmation description, if any. */
+  subagentName?: string;
   operationKind: PermissionOperationKind;
   detail?: string;
   /** i18n key for the detail block label; defaults to messages.command. Lets a
@@ -37,6 +39,7 @@ export const PermissionRequestPanel: React.FC<PermissionRequestPanelProps> = ({
   testIdPrefix,
   title,
   description,
+  subagentName,
   operationKind,
   detail,
   detailLabelKey,
@@ -44,6 +47,7 @@ export const PermissionRequestPanel: React.FC<PermissionRequestPanelProps> = ({
   onConfirm,
 }) => {
   const { t } = useTranslation();
+  const subagentLabel = subagentName?.trim() ? t('messages.permission.subagent', { name: subagentName.trim() }) : null;
   const optionsIdentity = getPermissionOptionsIdentity(options);
   const [isResponding, setIsResponding] = useState(false);
   const [hasResponded, setHasResponded] = useState(false);
@@ -109,9 +113,27 @@ export const PermissionRequestPanel: React.FC<PermissionRequestPanelProps> = ({
     <Card className={styles.card} bordered={false} data-testid={`${testIdPrefix}-card`}>
       <div className={styles.panel} aria-busy={isResponding}>
         <div className={styles.heading}>
-          <div className={styles.titleRow}>
+          <div className={classNames(styles.titleRow, subagentLabel && styles.titleRowWithSubagent)}>
             <Text className={styles.title}>{title}</Text>
-            <Text className={styles.operationBadge}>{operationKind}</Text>
+            {subagentLabel ? (
+              <span className={styles.titleTrail}>
+                <span
+                  className={styles.subagentChip}
+                  role='note'
+                  title={subagentLabel}
+                  aria-label={subagentLabel}
+                  data-testid={`${testIdPrefix}-subagent-chip`}
+                >
+                  <Robot theme='outline' size={12} strokeWidth={4} aria-hidden='true' className={styles.subagentIcon} />
+                  <span className={styles.subagentText} dir='auto'>
+                    {subagentLabel}
+                  </span>
+                </span>
+                <Text className={styles.operationBadge}>{operationKind}</Text>
+              </span>
+            ) : (
+              <Text className={styles.operationBadge}>{operationKind}</Text>
+            )}
           </div>
           {description && <Text className={styles.description}>{description}</Text>}
         </div>

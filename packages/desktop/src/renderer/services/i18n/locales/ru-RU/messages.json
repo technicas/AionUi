@@ -194,5 +194,8 @@
   "requestDetails": "Детали запроса:",
   "delivery": {
     "pending": "Непрочитано"
+  },
+  "permission": {
+    "subagent": "Субагент · {{name}}"
   }
 }

@@ -190,5 +190,8 @@
   "requestDetails": "İstek ayrıntıları:",
   "delivery": {
     "pending": "Okunmadı"
+  },
+  "permission": {
+    "subagent": "Alt ajan · {{name}}"
   }
 }

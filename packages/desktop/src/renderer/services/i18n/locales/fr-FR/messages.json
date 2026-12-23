@@ -190,5 +190,8 @@
   "requestDetails": "Détails de la demande :",
   "delivery": {
     "pending": "Non lu"
+  },
+  "permission": {
+    "subagent": "Sous-agent · {{name}}"
   }
 }

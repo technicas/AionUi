@@ -190,5 +190,8 @@
   "requestDetails": "요청 내용:",
   "delivery": {
     "pending": "읽지 않음"
+  },
+  "permission": {
+    "subagent": "서브 에이전트 · {{name}}"
   }
 }

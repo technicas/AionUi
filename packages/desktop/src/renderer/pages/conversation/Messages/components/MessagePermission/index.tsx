@@ -14,6 +14,7 @@ import {
   normalizePermissionOperationKind,
   type PermissionPanelOption,
 } from './permissionOptions';
+import { parseSubagentLabel } from './subagentLabel';
 
 type MessagePermissionProps = {
   message: IMessagePermission;
@@ -24,7 +25,9 @@ const MessagePermission: React.FC<MessagePermissionProps> = React.memo(({ messag
   const content = message.content || ({} as IMessagePermission['content']);
   const { description, title, action, call_id, command_type } = content;
   const options = Array.isArray(content.options) ? content.options : [];
-  const displayTitle = title || description || t('messages.permissionRequest');
+  const subagent = parseSubagentLabel(description);
+  const cleanDescription = subagent ? subagent.body : description;
+  const displayTitle = title || cleanDescription || t('messages.permissionRequest');
 
   const panelOptions = useMemo<PermissionPanelOption[]>(
     () =>
@@ -61,7 +64,8 @@ const MessagePermission: React.FC<MessagePermissionProps> = React.memo(({ messag
       requestKey={`${message.id}:${call_id}`}
       testIdPrefix='message-permission'
       title={displayTitle}
-      description={description && description !== displayTitle ? description : undefined}
+      description={cleanDescription && cleanDescription !== displayTitle ? cleanDescription : undefined}
+      subagentName={subagent?.name}
       operationKind={normalizePermissionOperationKind(action)}
       detail={command_type}
       options={panelOptions}
@@ -79,4 +83,6 @@ export {
   normalizePermissionOperationKind,
 } from './permissionOptions';
 export type { PermissionIntent, PermissionOperationKind, PermissionPanelOption } from './permissionOptions';
+export { parseSubagentLabel } from './subagentLabel';
+export type { ParsedSubagentLabel } from './subagentLabel';
 export default MessagePermission;

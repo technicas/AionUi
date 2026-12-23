@@ -38,7 +38,10 @@ vi.mock('@/common/adapter/ipcBridge', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key,
+    t: (key: string, options?: { defaultValue?: string; name?: string }) =>
+      key === 'messages.permission.subagent'
+        ? `子代理 · ${String(options?.name ?? '')}`
+        : (options?.defaultValue ?? key),
   }),
 }));
 
@@ -350,5 +353,69 @@ describe('permission message adapters', () => {
 
     expect(screen.getByText('messages.option 1')).toBeInTheDocument();
     expect(screen.getByTestId('message-acp-permission-option-option_0')).toBeInTheDocument();
+  });
+
+  it('parses a subagent prefix from the description and keeps the confirm payload unchanged', async () => {
+    const message = makeGenericMessage('subagent-message-1');
+    message.content.title = 'edit wants to use: Edit';
+    message.content.description = '[subagent worker-a] Edit file x';
+    render(<MessagePermission message={message} />);
+
+    const card = screen.getByTestId('message-permission-card');
+    const chip = screen.getByTestId('message-permission-subagent-chip');
+    expect(chip).toHaveTextContent('子代理 · worker-a');
+    expect(within(card).getByText('edit wants to use: Edit')).toBeInTheDocument();
+    expect(within(card).getByText('Edit file x')).toBeInTheDocument();
+    expect(card.textContent).not.toContain('[subagent');
+
+    fireEvent.click(screen.getByTestId('message-permission-option-proceed_once'));
+    expect(genericInvoke).toHaveBeenCalledTimes(1);
+    expect(genericInvoke).toHaveBeenCalledWith({
+      conversation_id: 'conversation-1',
+      call_id: 'call-subagent-message-1',
+      msg_id: 'db-subagent-message-1',
+      data: { value: 'proceed_once' },
+      always_allow: false,
+    });
+    expect(await screen.findByTestId('message-permission-status')).toBeInTheDocument();
+  });
+
+  it('leaves a plain generic card without prefix unchanged (no chip, raw description)', () => {
+    render(<MessagePermission message={makeGenericMessage('plain-message-1')} />);
+    expect(screen.queryByTestId('message-permission-subagent-chip')).toBeNull();
+    expect(screen.getByText('Permission required')).toBeInTheDocument();
+    expect(screen.getByTestId('message-permission-card').textContent).not.toContain('[subagent');
+  });
+
+  it('uses the stripped description as the fallback title when the card has no explicit title', () => {
+    const message = makeGenericMessage();
+    message.content.title = undefined;
+    message.content.description = '[subagent worker-a] Run command';
+    render(<MessagePermission message={message} />);
+
+    expect(screen.getByTestId('message-permission-subagent-chip')).toHaveTextContent('子代理 · worker-a');
+    expect(screen.getByText('Run command')).toBeInTheDocument();
+    expect(screen.queryByText('Run command', { selector: '[class*="description"]' })).toBeNull();
+  });
+
+  it('renders the chip without a description row when the prefix carries no body', () => {
+    const message = makeGenericMessage();
+    message.content.title = 'edit wants to use: Edit';
+    message.content.description = '[subagent worker-a] ';
+    const { container } = render(<MessagePermission message={message} />);
+
+    expect(screen.getByTestId('message-permission-subagent-chip')).toBeInTheDocument();
+    expect(screen.getByText('edit wants to use: Edit')).toBeInTheDocument();
+    expect(container.textContent).not.toContain('[subagent');
+  });
+
+  it('falls back to a plain card for a malformed prefix', () => {
+    const message = makeGenericMessage();
+    message.content.title = 'edit wants to use: Edit';
+    message.content.description = '[subagent a Edit file x';
+    render(<MessagePermission message={message} />);
+
+    expect(screen.queryByTestId('message-permission-subagent-chip')).toBeNull();
+    expect(screen.getByText('[subagent a Edit file x')).toBeInTheDocument();
   });
 });

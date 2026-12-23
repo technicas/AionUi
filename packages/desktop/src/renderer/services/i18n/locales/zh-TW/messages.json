@@ -190,5 +190,8 @@
   "requestDetails": "請求內容：",
   "delivery": {
     "pending": "未讀"
+  },
+  "permission": {
+    "subagent": "子代理 · {{name}}"
   }
 }
