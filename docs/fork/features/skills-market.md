@@ -1,6 +1,6 @@
 # 技能市场与远程技能导入（REQ-056）
 
-关联：REQ-056（见 [ISSUES.md](../ISSUES.md#req-056)）、REQ-036（团队技能申请/审批/分配）、REQ-038（内置技能）；MT-194。**状态：fixed（待验证；AionCore `28cee189` + AionUi `bb5844d09`/`54b123073`/`78530872f`，均本地未 push；`2.2.2-fork.67` 起包含，fork.66 及更早不含；未出包未真机；MT-194 pending）**。设计稿：doc-center `01-oa-dev/reports/2026-12-23-req056-backend-design.md`（commit `b017bb5`）、`01-oa-dev/reports/2026-12-23-req056-ui-design.md` v1.1 + `01-oa-dev/reports/2026-12-23-req056-ui-mockup.html`（commit `81fffff`）；设计师验收 P5-1133b 有条件通过（P0=0/P1=1/P2=8，P1-1 已由 `78530872f` 修复）→ P5-1133 通过。
+关联：REQ-056（见 [ISSUES.md](../ISSUES.md#req-056)）、REQ-036（团队技能申请/审批/分配）、REQ-038（内置技能）；MT-194。**状态：fixed（待验证；AionCore `28cee189`+`793930fc` + AionUi `bb5844d09`/`54b123073`/`78530872f`，已 push（AionCore `86fdfbf4..793930fc`、AionUi `c3076b28b..d8f81a5d4`）；`2.2.2-fork.67` 起包含，fork.66 及更早不含；未真机；MT-194 pending）**。设计稿：doc-center `01-oa-dev/reports/2026-12-23-req056-backend-design.md`（commit `b017bb5`）、`01-oa-dev/reports/2026-12-23-req056-ui-design.md` v1.1 + `01-oa-dev/reports/2026-12-23-req056-ui-mockup.html`（commit `81fffff`）；设计师验收 P5-1133b 有条件通过（P0=0/P1=1/P2=8，P1-1 已由 `78530872f` 修复）→ P5-1133 通过。
 
 ## 1. 触发与默认行为
 
@@ -75,7 +75,7 @@
 - P2 八项（可选/后续清理）：① Arco `Select` 不透传 `aria-label`（两筛选无障碍标签未落 DOM）② 更新行同显「已安装」+「可更新」chip（mockup 仅「可更新」）③ `getSkillAvatarColorClass` 与既有头像色数组三处重复 ④ 失败后改 URL 不清 `submitError` ⑤ 导入历史 URL 记录分组头文本与右侧外链重复显示 URL ⑥ `reloadMarket(false)` 失败且已有列表时无提示 ⑦ 前端校验尾点 host（`localhost.`/`foo.local.`）未判私有 ⑧ 设置页 tabs 容器无 `overflow-x-auto`（长 locale 360px 可能溢出，推断）。
 - 设计稿 §8 五条措辞澄清（本次不升 v1.2）。
 - 兼容：旧 `skillsMarket.enabled` 键与后端 `enable|disable` 路由、`conversation.welcome.skillsMarket*` 键保留（本期不删）。
-- 未验证：未出包未真机（`2.2.2-fork.67` 起可验）；真实 GitHub/codeload 下载与代理（127.0.0.1:17895）、真实 DNS 内网解析、真实上游 zip 解析、Electron/Arco 渲染（4 源实拉耗时/warnings/错误响应体字段）、WebUI 代理读超时均未验证；360px 长 locale tabs 宽度与 Select aria-label 为推断。
+- 未验证：未真机（`2.2.2-fork.67` 起可验，MT-194 pending）；真实 GitHub/codeload 下载与代理（127.0.0.1:17895）、真实 DNS 内网解析、真实上游 zip 解析、Electron/Arco 渲染（4 源实拉耗时/warnings/错误响应体字段）、WebUI 代理读超时均未验证；360px 长 locale tabs 宽度与 Select aria-label 为推断。
 
 ## 7. 验收
 

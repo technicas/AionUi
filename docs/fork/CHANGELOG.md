@@ -75,8 +75,31 @@
 | 2.2.2-fork.64 | 2026-12-22 | 3abc27d77 | `2c0750e4` | AionUi `b3b186f23..3abc27d77`（61 提交：代码/测试/脚本 19 + docs/台账 41 + 版本号/占位提交 1）；AionCore `1d1f5138..2c0750e4`（33 提交；235 文件 +608224/−1143，含 vendor libsqlite3-sys 与迁移 047/048）；aionrs 升至 v0.2.24（`4a2c515`，22 提交，`Cargo.toml`/`Cargo.lock` 升 tag `v0.2.24`） | `0b9d509d7e777796a4a89b51178c690e060244666a868f25ad80cb6853303563`（正式包，本地构建） |
 | 2.2.2-fork.65 | 2026-12-22 | a12691665 | `80fbabf6` | AionUi `11ad0d01d..a12691665`（43 提交：代码/测试 5 + docs/台账 37 + 版本号/占位提交 1）；AionCore `2c0750e4..80fbabf6`（2 提交：`8d7fece1` BUG-189 + `80fbabf6` 升 aionrs v0.2.25；16 文件 +1855/−59）；aionrs 升至 v0.2.25（`0bd1aa7`，2 提交：`ffe7d70` BUG-187 + `0bd1aa7` release 0.2.25） | `bdd66b55b2814b6951c0f5f2a55bf933f325487d7bdf4f135c8c7adf9bf27710`（正式包，本地构建） |
 | 2.2.2-fork.66 | 2026-12-23 | fb79076c6 | `86fdfbf4` | AionUi `d698581d8..fb79076c6`（10 提交：代码/测试 2 + docs/台账 7 + 版本号/占位提交 1）；AionCore `80fbabf6..86fdfbf4`（3 提交：`b845e050` REQ-055 Phase 1 + `3a9de0e7` 团队工具测试断言 18→20 + `86fdfbf4` CLI 长程子命令接线；37 文件 +3093/−60）；aionrs 保持 v0.2.25（`0bd1aa7`，不变） | `f7a05478a3f890f679091627b42329b91e1aa25d091aed56e0f2e2921d485bee`（正式包，本地构建） |
+| 2.2.2-fork.67 | 2026-12-23 | <待 p1140 回填版本提交> | `793930fc` | AionUi `307adaf14..<待 p1140 回填版本提交>`（8 提交：代码/前端 3 + verify 工具 1 + docs/台账 3 + 版本号/占位提交 1）；AionCore `86fdfbf4..793930fc`（2 提交：`28cee189` REQ-056 后端 + `793930fc` BUG-192；58 文件 +11610/−81；含迁移 050 与内置安全技能 2 个）；aionrs 保持 v0.2.25（`0bd1aa7`，不变） | <待 p1140 回填>（正式包，本地构建） |
 
 ## 2026-12-23
+
+### 待构建（占位待 p1140 回填）正式包 2.2.2-fork.67（REQ-056 技能市场与 URL 导入 + BUG-192 accept watchdog 忙碌态误报修复）
+
+- 基线：AionUi 占位 `<待 p1140 回填>`（版本提交与构建时 HEAD `<待 p1140 回填>`；代码基线 `d8f81a5d4`，基线 `307adaf14` 为 fork.66 回填提交；本地提交未 push）+ AionCore `793930fc`（本地 HEAD `793930fc1652a02f41b1879008bd6be03427592a`，已推 origin/maintain/v2.2.x `86fdfbf4..793930fc`；构建时工作区无 tracked 改动（4 个既有未跟踪测试产物 provs.json/teams.json/tskillreq.json/tskills.json 未动），冻结只读；本版重编 AionCore bundle）+ aionrs `v0.2.25`（`0bd1aa7`，不变）
+- 内容（AionUi `307adaf14..<待 p1140 回填>`，8 提交 = 代码/前端 3 + verify 工具 1 + docs/台账 3 + 版本号/占位提交 1）：
+  - 代码/前端 3：`bb5844d09`（REQ-056 技能市场/URL 导入/来源 UI，38 文件 +5174/−161）、`54b123073`（外部来源链接 noopener noreferrer，3 文件 +3）、`78530872f`（市场加载失败重试按钮 loading，2 文件 +35/−1）
+  - verify 工具 1：`d8f81a5d4`（verify `turn-activity-tail` 行数容差 1–2，3 文件 +9/−3；不改产品代码，包内不含）
+  - docs/台账 3：`d1cb45769`（REQ-055 Phase 1 门禁修复与 AionCore 推送范围记录，2 文件 +15/−4）、`dd5e2bf36`（BUG-192 登记，2 文件 +112）、`880627a07`（REQ-056/BUG-192 实现回写，6 文件 +154/−16）
+  - `<待 p1140 回填>` 版本号/占位提交：根 `package.json` → `2.2.2-fork.67`、CHANGELOG/VERSIONING 占位行与待构建条目、REQ-056/BUG-192 相关文档「待出包/未出包/未 push」口径回写为「已 push、`2.2.2-fork.67` 起包含/可验，fork.66 及更早不含（BUG-192：仍含）」
+- 内容（AionCore `86fdfbf4..793930fc`，2 提交，58 文件 +11610/−81）：
+  - `28cee189` REQ-056：`feat(skills): add skills market, URL import and builtin security skills (REQ-056)`（53 文件 +10552/−28；新增迁移 `050_add_skill_provenance.sql`、`skill_market` 模块、内置技能 `security-and-hardening`/`sharp-edges`（内置 28→30）、`Cargo.lock`）
+  - `793930fc` BUG-192：`fix(team): make REQ-026 accept watchdog busy-aware (BUG-192)`（5 文件 +1058/−53）
+- 随包状态：REQ-056 fixed（待验证；`2.2.2-fork.67` 起包含，fork.66 及更早不含；MT-194 pending）；BUG-192 fixed（待验证；`2.2.2-fork.67` 起包含，fork.66 及更早仍含 BUG-192；MT-195 pending）；新增迁移 050；AionCore diff 含 `builtin-skills` 资产变更（2 个新技能）→ 编译前 clean `aionui-extension --release` 确保 include_dir 重新嵌入；aionrs 保持 v0.2.25
+- 版本：根 `package.json` → `2.2.2-fork.67`（提交 `<待 p1140 回填>`）
+- 变更文件：`<待 p1140 回填核对>`（AionUi `307adaf14..<待 p1140 回填版本提交>`；AionCore `86fdfbf4..793930fc` 2 提交 58 文件 +11610/−81）
+- AionCore bundle：本版基于 `793930fc` 重编到 `D:\AionUi\.build\aioncore-bundle-p1140\`（保留 `aioncore-bundle-p1130`/`p1120` 等回滚点；变更集含 REQ-056 + BUG-192 + 迁移 050）：`<待 p1140 回填>`
+- 安装包：`<待 p1140 回填>`（路径/版本/大小）
+- sha256：`<待 p1140 回填>`
+- 迁移：<待 p1140 回填核对>
+- 包内验证：`<待 p1140 回填>`
+- 构建说明：`<待 p1140 回填>`（预注：本地源码构建 AionUi `d8f81a5d4` / AionCore `793930fc` / aionrs v0.2.25；不推送；`pack-out-p1140-fork67`，旧 `pack-out-p1130-fork66` 保留回滚；`AIONUI_HUB_SKIP=1` 沿用既有 hub）
+- 未推送计数（占版本时实测）：`<待 p1140 回填>`
 
 ### 13:17 正式包 2.2.2-fork.66（REQ-055 Phase 1 团队自动续跑与长程模式 + REQ-056 台账）
 
