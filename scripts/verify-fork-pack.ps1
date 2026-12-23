@@ -35,6 +35,10 @@
   Note: the built-in exact counts (sessionDisplayMode=146, contextWindow=174, etc.) are
   release-coupled. When a release legitimately changes them, update the default list in
   this script (or pass -Strings / use -LenientStrings) and record it in the release report.
+  Checks with `req = 'range'` accept an inclusive line-count range (min..max): the
+  `turn-activity-tail` literal occurs 8 times byte-wise but rolldown alternates between
+  merging and splitting its CSS/JS hits onto 1 or 2 lines (fork.63–66: 1/2/1/2), so it is
+  asserted as 1–2 lines instead of a fixed count.
 #>
 [CmdletBinding()]
 param(
@@ -475,7 +479,7 @@ $asarChecks = @(
   @{ s = 'teammate-fold-body'; req = 'eq' ; n = 1 },
   @{ s = 'teammate-fold-toolbar'; req = 'eq' ; n = 1 },
   @{ s = 'teammate-fold-all'; req = 'eq' ; n = 1 },
-  @{ s = 'turn-activity-tail'; req = 'eq' ; n = 2 },
+  @{ s = 'turn-activity-tail'; req = 'range'; min = 1; max = 2 },
   @{ s = 'turn-activity-truncated-chip'; req = 'eq' ; n = 1 },
   @{ s = 'truncatedTail'; req = 'eq' ; n = 27 },
   @{ s = 'sessionDisplayMode'; req = 'eq' ; n = 80 },
@@ -549,6 +553,8 @@ if ($asarIndex) {
       Add-StringCheck ($new -gt 0 -or $coreNew -gt 0) ("string present (asar or aioncore): {0}" -f $c.s) "asar=$new core=$coreNew"
     } elseif ($c.req -eq 'gt0') {
       Add-StringCheck ($new -gt 0) ("string present: {0}" -f $c.s) "count=$new"
+    } elseif ($c.req -eq 'range') {
+      Add-StringCheck ($new -ge [int]$c.min -and $new -le [int]$c.max) ("string line count in [{0}..{1}]: {2}" -f $c.min, $c.max, $c.s) "count=$new"
     } else {
       Add-StringCheck ($new -eq [int]$c.n) ("string count == {0}: {1}" -f $c.n, $c.s) "count=$new"
     }
