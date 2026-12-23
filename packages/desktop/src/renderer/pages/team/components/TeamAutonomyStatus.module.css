@@ -420,27 +420,6 @@
   overflow-wrap: anywhere;
 }
 
-.errorRow {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-danger-light-3);
-  border-radius: 8px;
-  background: var(--color-danger-light-1);
-  color: rgb(var(--danger-6));
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.errorText {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .popActions {
   display: flex;
   flex-wrap: wrap;

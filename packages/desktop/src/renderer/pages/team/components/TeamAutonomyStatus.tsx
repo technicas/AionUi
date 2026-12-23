@@ -37,11 +37,9 @@ import styles from './TeamAutonomyStatus.module.css';
 export type TeamAutonomyStatusProps = {
   /** Output of `deriveTeamAutonomyView(state, { sessionStopped })`. */
   view: TeamAutonomyView;
-  /** Confirm-card snapshot from `useTeamLongRunConfirm` (state machine lives in the hook). */
+  /** Confirm-card snapshot from `useTeamLongRunConfirm` (only `card` drives the derived state). */
   confirm?: {
     card: TeamLongRunConfirmCard | null;
-    onDecision: (approve: boolean) => void;
-    onRetry: () => void;
   };
   /** Stop auto-continue: POST /api/teams/{id}/autonomy/stop. */
   onStop: () => Promise<unknown>;

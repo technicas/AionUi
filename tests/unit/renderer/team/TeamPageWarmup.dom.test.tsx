@@ -644,6 +644,41 @@ describe('TeamPage teammate warmup wiring', () => {
     await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveFocus());
   });
 
+  it('hands focus to the status root when a pending request expires externally', async () => {
+    ensureSessionMock.mockResolvedValue(undefined);
+    getAutonomyMock.mockResolvedValueOnce(pendingAutonomy());
+
+    render(
+      <MemoryRouter>
+        <TeamPage team={team()} />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('team-long-run-confirm-approve')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-kind', 'pending'));
+
+    act(() => {
+      for (const handler of teamEventHandlers.autonomyStateChanged ?? []) {
+        handler({
+          user_id: 'user-1',
+          team_id: 'team-1',
+          state: {
+            ...pendingAutonomy(),
+            long_running_mode: false,
+            paused: false,
+            pending_request_id: undefined,
+            pending_long_running_request: undefined,
+            updated_at: 21,
+          },
+        });
+      }
+    });
+
+    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-kind', 'expired'));
+    expect(screen.queryByTestId('team-long-run-confirm-card')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveFocus());
+  });
+
   it('reviews from the popover: switches to the Leader tab and focuses the conversation approve button', async () => {
     const user = userEvent.setup();
     ensureSessionMock.mockResolvedValue(undefined);
