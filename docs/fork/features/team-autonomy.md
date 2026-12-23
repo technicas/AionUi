@@ -1,6 +1,6 @@
 # 团队自动续跑与长程模式（REQ-055 Phase 1）
 
-关联：REQ-055（见 [ISSUES.md](../ISSUES.md#req-055)）、BUG-190（转需求来源）、REQ-024（idle 回收/重建连续性，不同）、MT-193。**状态：fixed（待验证；Phase 1 已实现：AionCore `b845e050` + AionUi `dcbccf87b`/`d8f3b8208`；`2.2.2-fork.66`（待出包）起包含，`2.2.2-fork.65` 及更早不含；Phase 2 solo 显式 Goal 下一轮；未出包/未真机/未联调）**。设计稿：doc-center `01-oa-dev/reports/2026-12-23-req055-phase1-ui-design.md`（v2.2 R1–R7 对齐已归档，2026-12-23）；设计师验收 P5-1124b 通过（`%TEMP%\p1124b\report.md`）。
+关联：REQ-055（见 [ISSUES.md](../ISSUES.md#req-055)）、BUG-190（转需求来源）、REQ-024（idle 回收/重建连续性，不同）、MT-193。**状态：fixed（待验证；Phase 1 已实现：AionCore `b845e050` + AionUi `dcbccf87b`/`d8f3b8208`；`2.2.2-fork.66`起包含，`2.2.2-fork.65` 及更早不含；Phase 2 solo 显式 Goal 下一轮；未真机，MT-193 pending）**。设计稿：doc-center `01-oa-dev/reports/2026-12-23-req055-phase1-ui-design.md`（v2.2 R1–R7 对齐已归档，2026-12-23）；设计师验收 P5-1124b 通过（`%TEMP%\p1124b\report.md`）。
 
 ## 1. 触发与默认行为
 
@@ -49,11 +49,11 @@
 ## 5. 已知限制与未验证
 
 - 范围：本轮仅 Phase 1（团队调度闭环 + 长程模式）；**solo 显式 Goal（Phase 2）未做**，下一轮。
-- 未出包（`2.2.2-fork.66` 待出包）、未联调（AionCore `b845e050` 本地未 push）、未真机（MT-193 pending）。
+- `2.2.2-fork.66` 起可验（AionCore `b845e050`/`3a9de0e7`/`86fdfbf4` 已 push `80fbabf6..86fdfbf4`）；未真机（MT-193 pending）。
 - 未验证：跨进程重启后的状态恢复、挂起长程确认卡/过期处理、真实 watchdog tick（30s）、idle cleanup 真进程保护、真实模型触发 `team_request_long_running`、桌面通知过滤真机、13 locale/窄屏/RTL 真机表现。
 - 自动续跑仅由任务板（pending/in_progress）与长程模式驱动，不对任务板为空且未开长程模式的团队续跑；桌面通知仅过滤 `team_mailbox || auto_continue`，其它回合不变。
 - 长程模式确认卡状态驱动（`pending_long_running_request` 持久化），decline 不写 `last_stop_reason`（只发事件 + 本地 resolved）。
 
 ## 6. 验收
 
-见 `docs/fork/MANUAL-TESTS.md` MT-193（`2.2.2-fork.66`（待出包）起可验；pending）：团队自动续跑、预算停止、Stop→paused→用户消息恢复、idle 保护/通知、长程模式确认卡/同意/拒绝/停止工具、预算设置 4 行、状态条与两类文案、窄屏/深色/RTL/13 locale。
+见 `docs/fork/MANUAL-TESTS.md` MT-193（`2.2.2-fork.66`起可验；pending）：团队自动续跑、预算停止、Stop→paused→用户消息恢复、idle 保护/通知、长程模式确认卡/同意/拒绝/停止工具、预算设置 4 行、状态条与两类文案、窄屏/深色/RTL/13 locale。

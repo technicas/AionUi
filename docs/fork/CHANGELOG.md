@@ -74,6 +74,31 @@
 | 2.2.2-fork.63 | 2026-12-21 | bd6028495 | `1d1f5138` | AionUi `3f142ffdf..bd6028495`（21 提交：代码/行为 1（`e30e48091` P5-1007 REQ-052 阶段 A 内置 CUA MCP wrapper/种子/设置开关/默认挂载/13 locale）+ docs/台账 19（P5-985~1009：MT-158~165 真机局部回写、BUG-174 登记与回写 + `bugs/BUG-174.md`、BUG-175/176 登记与回写、REQ-052 登记/设计/回写 + MT-166）+ 版本号/占位提交 1）；AionCore `e9a5d2b9..1d1f5138`（3 提交：`6ca5ff58` BUG-174 广播 confirmation.remove + `0da01b94` BUG-176 out-of-turn card refresh + `1d1f5138` REQ-052 阶段 A 渠道拒绝/去 always；10 文件 +679/−51）；aionrs 保持 v0.2.23（`6b28450`，Cargo.toml/Cargo.lock 未改；本地 `a821a4d` BUG-175 未打 tag、不进本包） | `3513afea7238426cee5281012205b0ac6defed03549421e373ea4e89cc65e965`（正式包，本地构建） |
 | 2.2.2-fork.64 | 2026-12-22 | 3abc27d77 | `2c0750e4` | AionUi `b3b186f23..3abc27d77`（61 提交：代码/测试/脚本 19 + docs/台账 41 + 版本号/占位提交 1）；AionCore `1d1f5138..2c0750e4`（33 提交；235 文件 +608224/−1143，含 vendor libsqlite3-sys 与迁移 047/048）；aionrs 升至 v0.2.24（`4a2c515`，22 提交，`Cargo.toml`/`Cargo.lock` 升 tag `v0.2.24`） | `0b9d509d7e777796a4a89b51178c690e060244666a868f25ad80cb6853303563`（正式包，本地构建） |
 | 2.2.2-fork.65 | 2026-12-22 | a12691665 | `80fbabf6` | AionUi `11ad0d01d..a12691665`（43 提交：代码/测试 5 + docs/台账 37 + 版本号/占位提交 1）；AionCore `2c0750e4..80fbabf6`（2 提交：`8d7fece1` BUG-189 + `80fbabf6` 升 aionrs v0.2.25；16 文件 +1855/−59）；aionrs 升至 v0.2.25（`0bd1aa7`，2 提交：`ffe7d70` BUG-187 + `0bd1aa7` release 0.2.25） | `bdd66b55b2814b6951c0f5f2a55bf933f325487d7bdf4f135c8c7adf9bf27710`（正式包，本地构建） |
+| 2.2.2-fork.66 | 2026-12-23 | <待 p1130 回填版本提交> | `86fdfbf4` | AionUi `d698581d8..<待 p1130 回填版本提交>`（10 提交：代码/测试 2 + docs/台账 7 + 版本号/占位提交 1）；AionCore `80fbabf6..86fdfbf4`（3 提交：`b845e050` REQ-055 Phase 1 + `3a9de0e7` 团队工具测试断言 18→20 + `86fdfbf4` CLI 长程子命令接线；37 文件 +3093/−60）；aionrs 保持 v0.2.25（`0bd1aa7`，不变） | <待 p1130 回填>（正式包，本地构建） |
+
+## 2026-12-23
+
+### 待构建（占位待 p1130 回填）正式包 2.2.2-fork.66（REQ-055 Phase 1 团队自动续跑与长程模式 + REQ-056 台账）
+
+- 基线：AionUi 占位 `<待 p1130 回填>`（版本提交与构建时 HEAD `<待 p1130 回填>`；代码基线 `c3076b28b`，基线 `d698581d8` 为 fork.65 回填提交；本地提交未 push）+ AionCore `86fdfbf4`（本地 HEAD `86fdfbf4d16c340238ac24a8bbb6639f16821171`，已推 origin/maintain/v2.2.x `80fbabf6..86fdfbf4`；构建时工作区无 tracked 改动（4 个既有未跟踪测试产物 provs.json/teams.json/tskillreq.json/tskills.json 未动），冻结只读；本版重编 AionCore bundle）+ aionrs `v0.2.25`（`0bd1aa7`，不变）
+- 内容（AionUi `d698581d8..<待 p1130 回填>`，10 提交 = 代码/测试 2 + docs/台账 7 + 版本号/占位提交 1）：
+  - 代码/测试 2：`dcbccf87b`（REQ-055 Phase 1 团队自动续跑与长程模式 UI，56 文件 +4362/−140）、`d8f3b8208`（长程确认卡拒绝不改本地 stop reason，2 文件 +38/−1）
+  - docs/台账 7：`54c584db5`（fork.65 真机验证回写 BUG-186/187/188/191 与 CUA dsh）、`a6d3aeeb1`（BUG-189 口径对齐）、`d5232bee3`（REQ-055 拍板记录）、`57682c2b1`（REQ-055 Phase 1 实现回写 ISSUES/FEATURES/MT-193）、`5bbff997f`（REQ-055 UI 设计 v2.2 归档）、`6c69c00de`（REQ-056 登记）、`c3076b28b`（REQ-056 拍板记录）
+  - `<待 p1130 回填>` 版本号/占位提交：根 `package.json` → `2.2.2-fork.66`、CHANGELOG/VERSIONING 占位行与待构建条目、REQ-055 相关文档「（待出包）/未出包/未联调」口径回写为「`2.2.2-fork.66` 起包含/可验，`2.2.2-fork.65` 及更早不含」
+- 内容（AionCore `80fbabf6..86fdfbf4`，3 提交，37 文件 +3093/−60）：
+  - `b845e050` REQ-055 Phase 1：`feat(team): autonomous continuation and long-running mode (REQ-055 Phase 1)`（34 文件 +3086/−57；新增迁移 `049_add_team_autonomy_state.sql`）
+  - `3a9de0e7`：`fix(test): sync team tool registry assertions and stdio descriptions to 20 tools`（3 文件 +5/−5）
+  - `86fdfbf4`：`fix(cli): wire team long-running subcommands into TeamCommand`（2 文件 +4）
+- 随包状态：REQ-055 Phase 1 fixed（待真机验证；`2.2.2-fork.66` 起包含，`2.2.2-fork.65` 及更早不含；Phase 2 solo 显式 Goal 下一轮）；REQ-056 仅台账/拍板文档（open，无实现代码）；本版新增迁移 049；无 assets/Cargo 依赖变更（aionrs 保持 v0.2.25）
+- 版本：根 `package.json` → `2.2.2-fork.66`（提交 `<待 p1130 回填>`）
+- 变更文件：`<待 p1130 回填核对>`（AionUi `d698581d8..<待 p1130 回填版本提交>`；AionCore `80fbabf6..86fdfbf4` 37 文件 +3093/−60）
+- AionCore bundle：本版基于 `86fdfbf4` 重编到 `D:\AionUi\.build\aioncore-bundle-p1130\`（保留 `aioncore-bundle-p1120`/`p1050` 等回滚点；变更集含 REQ-055 Phase 1 + 迁移 049）：`<待 p1130 回填>`
+- 安装包：`<待 p1130 回填>`（路径/版本/大小）
+- sha256：`<待 p1130 回填>`
+- 迁移：<待 p1130 回填核对>
+- 包内验证：`<待 p1130 回填>`
+- 构建说明：`<待 p1130 回填>`（预注：本地源码构建 AionUi `c3076b28b` / AionCore `86fdfbf4` / aionrs v0.2.25；不推送；`pack-out-p1130-fork66`，旧 `pack-out-p1120-fork65` 保留回滚；`AIONUI_HUB_SKIP=1` 沿用既有 hub）
+- 未推送计数（占版本时实测）：`<待 p1130 回填>`
 
 ## 2026-12-22
 
