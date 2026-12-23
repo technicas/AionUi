@@ -198,7 +198,17 @@ vi.mock('@/renderer/pages/conversation/platforms/aionrs/AionrsModelSelector', ()
 
 vi.mock('@/renderer/pages/team/components/TeamChatView', () => ({
   __esModule: true,
-  default: ({ conversation: c }: { conversation: TChatConversation }) => <div data-testid={`team-chat-view-${c.id}`} />,
+  default: ({
+    conversation: c,
+    longRunConfirm,
+  }: {
+    conversation: TChatConversation;
+    longRunConfirm?: React.ReactNode;
+  }) => (
+    <div data-testid={`team-chat-view-${c.id}`}>
+      {longRunConfirm ? <div data-testid={`team-chat-view-confirm-${c.id}`}>{longRunConfirm}</div> : null}
+    </div>
+  ),
 }));
 
 // Isolate TeamPage from the workspace sider: the real ChatSlider subtree pulls
@@ -563,21 +573,10 @@ describe('TeamPage teammate warmup wiring', () => {
     expect(screen.queryByTestId('team-autonomy-status')).toBeNull();
   });
 
-  it('drives the long-running confirm flow from the snapshot through the title bar popover', async () => {
+  it('renders the pending confirm card in the Leader conversation, approves there and hands focus to the status root', async () => {
     const user = userEvent.setup();
     ensureSessionMock.mockResolvedValue(undefined);
-    const pending = {
-      team_id: 'team-1',
-      enabled: true,
-      paused: false,
-      long_running_mode: true,
-      turns_used: 0,
-      no_progress_count: 0,
-      budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
-      pending_request_id: 'req-1',
-      pending_long_running_request: { request_id: 'req-1', reason: 'long task', requested_at: 900 },
-      updated_at: 20,
-    };
+    const pending = pendingAutonomy();
     getAutonomyMock.mockResolvedValueOnce(pending);
     decideLongRunningMock.mockResolvedValueOnce({
       ...pending,
@@ -597,19 +596,99 @@ describe('TeamPage teammate warmup wiring', () => {
       'aria-label',
       'team.longRunConfirm.waitingConfirm'
     );
+    // Title bar pending is read-only; the conversation card is the only decision surface.
+    expect(screen.queryByTestId('team-autonomy-approve')).toBeNull();
+    expect(screen.getByTestId('team-chat-view-confirm-leader-conv')).toBeInTheDocument();
+    expect(screen.queryByTestId('team-chat-view-confirm-member-conv')).not.toBeInTheDocument();
+    expect(screen.getByTestId('team-long-run-confirm-budget')).toHaveTextContent('50');
+
+    await user.click(screen.getByTestId('team-long-run-confirm-approve'));
+    await waitFor(() =>
+      expect(decideLongRunningMock).toHaveBeenCalledWith({ team_id: 'team-1', request_id: 'req-1', approve: true })
+    );
+    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-kind', 'running'));
+    expect(screen.queryByTestId('team-long-run-confirm-card')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveFocus());
+  });
+
+  it('rejects from the conversation card, unmounts it and keeps the rejected receipt in the title bar', async () => {
+    const user = userEvent.setup();
+    ensureSessionMock.mockResolvedValue(undefined);
+    const pending = pendingAutonomy();
+    getAutonomyMock.mockResolvedValueOnce(pending);
+    decideLongRunningMock.mockResolvedValueOnce({
+      ...pending,
+      long_running_mode: false,
+      paused: false,
+      last_stop_reason: 'long_running_declined',
+      pending_request_id: undefined,
+      pending_long_running_request: undefined,
+      updated_at: 21,
+    });
+
+    render(
+      <MemoryRouter>
+        <TeamPage team={team()} />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('team-long-run-confirm-reject')).toBeInTheDocument());
+    await user.click(screen.getByTestId('team-long-run-confirm-reject'));
+    await waitFor(() =>
+      expect(decideLongRunningMock).toHaveBeenCalledWith({ team_id: 'team-1', request_id: 'req-1', approve: false })
+    );
+    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-kind', 'rejected'));
+    expect(screen.queryByTestId('team-long-run-confirm-card')).toBeNull();
+    expect(messageSuccessMock).not.toHaveBeenCalled();
+    expect(messageWarningMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveFocus());
+  });
+
+  it('reviews from the popover: switches to the Leader tab and focuses the conversation approve button', async () => {
+    const user = userEvent.setup();
+    ensureSessionMock.mockResolvedValue(undefined);
+    localStorage.setItem('team-view-mode-team-1', 'single');
+    localStorage.setItem('team-active-slot-team-1', 'member-slot');
+    getAutonomyMock.mockResolvedValueOnce(pendingAutonomy());
+
+    render(
+      <MemoryRouter>
+        <TeamPage team={team()} />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-kind', 'pending'));
+    expect(screen.getByTestId('team-chat-view-member-conv')).toBeInTheDocument();
+    expect(screen.queryByTestId('team-chat-view-leader-conv')).not.toBeInTheDocument();
 
     await user.click(screen.getByTestId('team-autonomy-trigger'));
     const popover = await screen.findByTestId('team-autonomy-popover');
     expect(popover).toHaveAttribute('role', 'dialog');
     expect(screen.getByTestId('team-autonomy-details-budget')).toHaveTextContent('50');
+    expect(screen.queryByTestId('team-autonomy-popover-approve')).toBeNull();
+    expect(screen.queryByTestId('team-autonomy-popover-reject')).toBeNull();
 
-    await user.click(screen.getByTestId('team-autonomy-popover-approve'));
-    await waitFor(() =>
-      expect(decideLongRunningMock).toHaveBeenCalledWith({ team_id: 'team-1', request_id: 'req-1', approve: true })
-    );
-    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-kind', 'running'));
+    await user.click(screen.getByTestId('team-autonomy-popover-review'));
+    await waitFor(() => expect(screen.getByTestId('team-chat-view-leader-conv')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('team-long-run-confirm-approve')).toHaveFocus());
+    expect(screen.queryByTestId('team-autonomy-popover')).toBeNull();
   });
 });
+
+function pendingAutonomy() {
+  return {
+    team_id: 'team-1',
+    enabled: true,
+    paused: false,
+    long_running_mode: true,
+    turns_used: 0,
+    no_progress_count: 0,
+    budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
+    pending_request_id: 'req-1',
+    pending_long_running_request: { request_id: 'req-1', reason: 'long task', requested_at: 900 },
+    updated_at: 20,
+  };
+}
 
 function conversation(overrides?: Partial<TChatConversation>): TChatConversation {
   return {

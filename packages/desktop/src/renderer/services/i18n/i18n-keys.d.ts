@@ -3548,6 +3548,7 @@ export type I18nKey =
   | 'team.longRunConfirm.approve'
   | 'team.longRunConfirm.approved'
   | 'team.longRunConfirm.budgetTitle'
+  | 'team.longRunConfirm.confirmInConversation'
   | 'team.longRunConfirm.desc'
   | 'team.longRunConfirm.expired'
   | 'team.longRunConfirm.noteNoNotification'

@@ -350,6 +350,7 @@
     "rejected": "Ahora no: el equipo no continuará automáticamente",
     "expired": "Esta solicitud ha caducado",
     "waitingConfirm": "Modo de larga duración esperando confirmación",
-    "viewConfirm": "Ver"
+    "viewConfirm": "Ver",
+    "confirmInConversation": "Confirma en la tarjeta de la conversación: «Iniciar modo de larga duración» o «Ahora no»."
   }
 }

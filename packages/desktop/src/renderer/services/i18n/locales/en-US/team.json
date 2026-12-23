@@ -358,6 +358,7 @@
     "rejected": "Not now — the team won't continue automatically",
     "expired": "This request has expired",
     "waitingConfirm": "Long-running mode awaiting confirmation",
-    "viewConfirm": "Review"
+    "viewConfirm": "Review",
+    "confirmInConversation": "Confirm in the conversation card: start long-running mode or not now."
   }
 }

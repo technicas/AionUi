@@ -350,6 +350,7 @@
     "rejected": "Pas maintenant — l'équipe ne continuera pas automatiquement",
     "expired": "Cette demande a expiré",
     "waitingConfirm": "Mode longue durée en attente de confirmation",
-    "viewConfirm": "Voir"
+    "viewConfirm": "Voir",
+    "confirmInConversation": "Confirmez dans la carte de la conversation : « Activer le mode longue durée » ou « Pas maintenant »."
   }
 }

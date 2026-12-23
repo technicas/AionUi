@@ -350,6 +350,7 @@
     "rejected": "Jetzt nicht – das Team wird nicht automatisch fortfahren",
     "expired": "Diese Anfrage ist abgelaufen",
     "waitingConfirm": "Langzeitmodus wartet auf Bestätigung",
-    "viewConfirm": "Ansehen"
+    "viewConfirm": "Ansehen",
+    "confirmInConversation": "Bitte in der Bestätigungskarte im Gespräch wählen: „Langzeitmodus starten“ oder „Jetzt nicht“."
   }
 }

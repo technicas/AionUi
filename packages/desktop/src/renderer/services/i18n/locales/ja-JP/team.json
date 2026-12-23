@@ -350,6 +350,7 @@
     "rejected": "今は続行しません。チームは自動で続行しません",
     "expired": "この確認は無効になりました",
     "waitingConfirm": "長時間実行モードの確認待ち",
-    "viewConfirm": "表示"
+    "viewConfirm": "表示",
+    "confirmInConversation": "会話内の確認カードで「長時間実行モードを開始」または「今はしない」を選択してください。"
   }
 }

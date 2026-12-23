@@ -350,6 +350,7 @@
     "rejected": "已暫不續跑，團隊不會自動繼續",
     "expired": "此確認已失效",
     "waitingConfirm": "長程模式等待確認",
-    "viewConfirm": "檢視"
+    "viewConfirm": "檢視",
+    "confirmInConversation": "請在會話中的確認卡裡選擇「開啟長程模式」或「暫不續跑」。"
   }
 }

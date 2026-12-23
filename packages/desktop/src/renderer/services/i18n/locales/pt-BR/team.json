@@ -350,6 +350,7 @@
     "rejected": "Agora não — a equipe não continuará automaticamente",
     "expired": "Esta solicitação expirou",
     "waitingConfirm": "Modo de longa execução aguardando confirmação",
-    "viewConfirm": "Ver"
+    "viewConfirm": "Ver",
+    "confirmInConversation": "Confirme no cartão da conversa: “Ativar modo de longa execução” ou “Agora não”."
   }
 }

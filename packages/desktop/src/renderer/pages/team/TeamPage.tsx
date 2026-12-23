@@ -36,6 +36,7 @@ import SkillRequestsPanel from './skills/SkillRequestsPanel';
 import { useTeamMemberSkills, useTeamSkillCatalog, useTeamSkillRequests } from './skills/useTeamSkills';
 import TeamWarmupOverlay from './components/TeamWarmupOverlay';
 import TeamAutonomyStatus from './components/TeamAutonomyStatus';
+import MessageTeamLongRunConfirm from '@/renderer/pages/conversation/Messages/MessageTeamLongRunConfirm';
 import { useTeamAutonomy } from './hooks/useTeamAutonomy';
 import { useTeamLongRunConfirm } from './hooks/useTeamLongRunConfirm';
 import { deriveTeamAutonomyBarState, deriveTeamAutonomyView } from './hooks/teamAutonomyView';
@@ -390,6 +391,8 @@ const AssistantChatSlot: React.FC<{
   fallbackAvailability: TeamContextResetAvailability;
   /** 整队 warming 期间为 true —— 此时不下发手动触发器。 */
   warmupDisabled?: boolean;
+  /** REQ-055: long-running mode confirmation card, rendered in the Leader slot only. */
+  longRunConfirm?: React.ReactNode;
 }> = ({
   assistant,
   team_id,
@@ -404,6 +407,7 @@ const AssistantChatSlot: React.FC<{
   warmupStatus,
   fallbackAvailability,
   warmupDisabled,
+  longRunConfirm,
 }) => {
   const { t } = useTranslation();
   const layout = useLayoutContext();
@@ -534,6 +538,7 @@ const AssistantChatSlot: React.FC<{
             onTeamRunAck={onTeamRunAck}
             onTeamSlotPaused={onTeamSlotPaused}
             onRunStateStale={() => onRunStateStale('pause.result')}
+            longRunConfirm={longRunConfirm}
           />
         ) : (
           <div className='flex flex-1 items-center justify-center'>
@@ -597,6 +602,43 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     sessionStopped: teamRun.state.sessionStopped,
     decide: autonomy.decide,
   });
+  // BUG-198: the in-conversation card only exists while pending; once resolved
+  // it unmounts and the title bar pill carries the receipt. Hand focus to the
+  // status root so it never drops to <body> when the focused card button goes.
+  const longRunConfirmNode =
+    longRunConfirm.card?.status === 'pending' ? (
+      <MessageTeamLongRunConfirm
+        requestId={longRunConfirm.card.requestId}
+        budget={longRunConfirm.card.budget}
+        submitting={longRunConfirm.card.submitting}
+        error={longRunConfirm.card.error}
+        onDecision={longRunConfirm.onDecision}
+        onRetry={longRunConfirm.onRetry}
+      />
+    ) : undefined;
+  const prevConfirmStatusRef = useRef<string | null>(longRunConfirm.card?.status ?? null);
+  useEffect(() => {
+    const status = longRunConfirm.card?.status ?? null;
+    const previous = prevConfirmStatusRef.current;
+    prevConfirmStatusRef.current = status;
+    if (previous !== 'pending' || status === null || status === 'pending') return;
+    let cancelled = false;
+    let frame = 0;
+    const focusStatus = (attempt: number) => {
+      if (cancelled) return;
+      const root = document.querySelector<HTMLElement>('[data-testid="team-autonomy-status"]');
+      if (root) {
+        root.focus();
+        return;
+      }
+      if (attempt < 1) frame = requestAnimationFrame(() => focusStatus(attempt + 1));
+    };
+    frame = requestAnimationFrame(() => focusStatus(0));
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [longRunConfirm.card?.status]);
   const autonomyBarState = useMemo(
     () => deriveTeamAutonomyBarState(autonomyView, longRunConfirm.card),
     [autonomyView, longRunConfirm.card]
@@ -792,6 +834,30 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     [switchTab, setViewMode]
   );
 
+  // REQ-055 §3.4 / BUG-198: the popover's "Review" closes itself, switches to
+  // the Leader column and focuses the in-conversation confirmation card's
+  // approve button once it is rendered.
+  const handleViewLongRunConfirm = useCallback(() => {
+    const leaderSlotId = leadAssistant?.slot_id;
+    if (!leaderSlotId) return;
+    switchTab(leaderSlotId);
+    if (viewMode === 'board') setViewMode('single');
+    const focusApprove = (attempt: number) => {
+      const button = document.querySelector<HTMLElement>('[data-testid="team-long-run-confirm-approve"]');
+      if (button) {
+        const reducedMotion =
+          typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        button.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
+        button.focus();
+        return;
+      }
+      if (attempt < 2) requestAnimationFrame(() => focusApprove(attempt + 1));
+    };
+    requestAnimationFrame(() => focusApprove(0));
+  }, [leadAssistant?.slot_id, switchTab, viewMode, setViewMode]);
+
   const closeSkillPanel = useCallback((restoreFocus: boolean) => {
     setSkillPanelOpen(false);
     if (restoreFocus) {
@@ -964,6 +1030,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                   confirm={longRunConfirm}
                   onStop={autonomy.stop}
                   onResume={autonomy.resume}
+                  onViewConfirm={handleViewLongRunConfirm}
                 />
                 {activeAssistant && skillsBySlot.get(activeAssistant.slot_id) !== undefined && (
                   <MemberSkillsChip
@@ -1037,6 +1104,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                           isLeaderSlot ? teamWarmupPhaseAvailability(warmupPhase) : assistant.context_reset.availability
                         }
                         warmupDisabled={isWarmingUp}
+                        longRunConfirm={isLeaderSlot ? longRunConfirmNode : undefined}
                       />
                     </div>
                   );
@@ -1105,6 +1173,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                                 : assistant.context_reset.availability
                             }
                             warmupDisabled={isWarmingUp}
+                            longRunConfirm={isLeaderSlot ? longRunConfirmNode : undefined}
                           />
                         </div>
                       );

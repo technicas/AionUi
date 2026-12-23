@@ -350,6 +350,7 @@
     "rejected": "Şimdi değil — ekip otomatik olarak devam etmeyecek",
     "expired": "Bu isteğin süresi doldu",
     "waitingConfirm": "Uzun süreli mod onay bekliyor",
-    "viewConfirm": "Görüntüle"
+    "viewConfirm": "Görüntüle",
+    "confirmInConversation": "Konuşmadaki onay kartından seçin: \"Uzun süreli modu başlat\" veya \"Şimdi değil\"."
   }
 }

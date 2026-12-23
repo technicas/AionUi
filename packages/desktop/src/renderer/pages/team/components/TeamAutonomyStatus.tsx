@@ -8,7 +8,6 @@ import type { TeamAutonomyBudget } from '@/common/types/team/teamTypes';
 import { Button, Message } from '@arco-design/web-react';
 import {
   Attention,
-  Caution,
   CheckOne,
   Close,
   Down,
@@ -48,6 +47,8 @@ export type TeamAutonomyStatusProps = {
   onStop: () => Promise<unknown>;
   /** Resume auto-continue: PATCH /api/teams/{id}/autonomy { paused: false }. */
   onResume: () => Promise<unknown>;
+  /** Navigate from the pending popover to the in-conversation confirmation card. */
+  onViewConfirm?: () => void;
 };
 
 type Density = 'wide' | 'compact' | 'icon';
@@ -118,12 +119,13 @@ const pillToneClass = (kind: TeamAutonomyBarState['kind']): string => {
 /**
  * P5-1172: team auto-continue / long-running status pill mounted in the team
  * page title bar (`headerExtra`, first item). A 26px pill (28px icon-pill under
- * `icon` density) opens an anchored non-modal dialog with budget chips, pending
- * details, error + retry, and the remaining actions. Pure presentation: state
- * is derived by `deriveTeamAutonomyBarState`; the confirm state machine stays in
+ * `icon` density) opens an anchored non-modal dialog with budget chips and
+ * state details; pending is status-only and links to the in-conversation
+ * confirmation card. Pure presentation: state is derived by
+ * `deriveTeamAutonomyBarState`; the confirm state machine stays in
  * `useTeamLongRunConfirm`.
  */
-const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, onStop, onResume }) => {
+const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, onStop, onResume, onViewConfirm }) => {
   const { t } = useTranslation();
   const idPrefix = useId();
   const popoverId = `${idPrefix}-popover`;
@@ -131,7 +133,6 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const popRef = useRef<HTMLDivElement | null>(null);
-  const errorRef = useRef<HTMLDivElement | null>(null);
   const stoppingRef = useRef(false);
   const resumingRef = useRef(false);
 
@@ -261,14 +262,7 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
     }
   }, [effectiveKind, popoverOpen]);
 
-  const pendingError = state.kind === 'pending' && state.error;
-
-  // Error row receives focus as soon as it mounts (same as the old card).
-  useEffect(() => {
-    if (popoverOpen && pendingError) errorRef.current?.focus();
-  }, [pendingError, popoverOpen]);
-
-  // Focus the popover container on open (the error row keeps focus when present).
+  // Focus the popover container on open.
   useEffect(() => {
     if (!popoverOpen) return;
     const raf = requestAnimationFrame(() => {
@@ -465,7 +459,6 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
   const interactive = state.kind !== 'approved';
   const isIconDensity = density === 'icon';
   const showInline = !isIconDensity;
-  const showInlinePrimary = density === 'wide';
 
   // ── Budget chips (popover only) ──────────────────────────────────────────
   const chipNodes: React.ReactNode[] = [];
@@ -595,26 +588,10 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
     </span>
   );
 
-  // ── Inline action (at most one) ──────────────────────────────────────────
-  const pendingSubmitting = state.kind === 'pending' ? state.submitting : null;
-  const pendingLocked = pendingSubmitting !== null;
+  // ── Inline action (at most one; pending has none) ────────────────────────
   let inlineAction: React.ReactNode = null;
   if (showInline) {
-    if (state.kind === 'pending' && showInlinePrimary) {
-      inlineAction = (
-        <Button
-          size='mini'
-          type='primary'
-          className={styles.primaryMini}
-          disabled={pendingLocked}
-          loading={pendingSubmitting === 'approve'}
-          onClick={() => confirm?.onDecision(true)}
-          data-testid='team-autonomy-approve'
-        >
-          {pendingSubmitting === 'approve' ? t('messages.askSubmitting') : t('team.longRunConfirm.approve')}
-        </Button>
-      );
-    } else if (state.kind === 'running') {
+    if (state.kind === 'running') {
       inlineAction = (
         <button
           type='button'
@@ -682,12 +659,11 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
     }
   }
 
-  const busy = stopping || resuming || pendingLocked;
+  const busy = stopping || resuming;
 
   // ── Popover body ─────────────────────────────────────────────────────────
   const renderPopover = () => {
     let actions: React.ReactNode = null;
-    let errorRow: React.ReactNode = null;
     let pendingBlock: React.ReactNode = null;
     let hintNode: React.ReactNode = null;
 
@@ -725,51 +701,20 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
           </div>
         </div>
       );
-      if (state.error) {
-        errorRow = (
-          <div
-            ref={errorRef}
-            className={styles.errorRow}
-            role='alert'
-            aria-live='assertive'
-            tabIndex={-1}
-            data-testid='team-autonomy-error'
-          >
-            <Caution theme='outline' size={14} fill='currentColor' aria-hidden='true' />
-            <span className={styles.errorText}>{t('messages.askSubmitError')}</span>
-            <Button
-              size='mini'
-              type='text'
-              disabled={pendingLocked}
-              onClick={() => confirm?.onRetry()}
-              data-testid='team-autonomy-retry'
-            >
-              {t('messages.askRetry')}
-            </Button>
-          </div>
-        );
-      }
+      hintNode = <span className={styles.popHint}>{t('team.longRunConfirm.confirmInConversation')}</span>;
       actions = (
         <div className={styles.popActions}>
-          <Button
-            size='small'
-            disabled={pendingLocked}
-            loading={pendingSubmitting === 'reject'}
-            onClick={() => confirm?.onDecision(false)}
-            data-testid='team-autonomy-popover-reject'
-          >
-            {pendingSubmitting === 'reject' ? t('messages.askSubmitting') : t('team.longRunConfirm.reject')}
-          </Button>
           <Button
             type='primary'
             size='small'
             className={styles.primaryMini}
-            disabled={pendingLocked}
-            loading={pendingSubmitting === 'approve'}
-            onClick={() => confirm?.onDecision(true)}
-            data-testid='team-autonomy-popover-approve'
+            onClick={() => {
+              closePopover(false);
+              onViewConfirm?.();
+            }}
+            data-testid='team-autonomy-popover-review'
           >
-            {pendingSubmitting === 'approve' ? t('messages.askSubmitting') : t('team.longRunConfirm.approve')}
+            {t('team.longRunConfirm.viewConfirm')}
           </Button>
         </div>
       );
@@ -849,7 +794,6 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
         style={{ left: position.left, top: position.top }}
         data-testid='team-autonomy-popover'
         data-state={state.kind}
-        aria-busy={state.kind === 'pending' && pendingLocked ? 'true' : undefined}
       >
         <div className={styles.popHead}>
           {iconNode(16)}
@@ -878,7 +822,6 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
           </div>
         ) : null}
         {pendingBlock}
-        {errorRow}
         {hintNode}
         {actions}
       </div>,
@@ -893,6 +836,7 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
       data-testid='team-autonomy-status'
       data-kind={state.kind}
       data-density={density}
+      tabIndex={-1}
       aria-busy={busy ? 'true' : undefined}
     >
       <div className='sr-only' role='status' aria-live='polite' aria-atomic='true' data-testid='team-autonomy-live'>

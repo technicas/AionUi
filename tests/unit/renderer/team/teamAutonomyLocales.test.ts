@@ -126,4 +126,17 @@ describe('team autonomy i18n keys (P5-1172)', () => {
       '运行期间团队页顶部标题栏会显示「自动续跑中」状态，点击可查看预算或停止。'
     );
   });
+
+  it('defines longRunConfirm.confirmInConversation in all locales and keeps viewConfirm (BUG-198)', () => {
+    for (const [locale, messages] of Object.entries(TEAM_LOCALES)) {
+      const value = messages.longRunConfirm?.confirmInConversation ?? '';
+      expect(value.trim().length, `${locale}.confirmInConversation`).toBeGreaterThan(0);
+      expect(value, `${locale}.confirmInConversation`).not.toBe('confirmInConversation');
+      expect(messages.longRunConfirm?.viewConfirm, `${locale}.viewConfirm`).toBeTruthy();
+    }
+    expect(zhCN.longRunConfirm?.confirmInConversation).toBe('请在会话中的确认卡里选择「开启长程模式」或「暂不续跑」。');
+    expect(enUS.longRunConfirm?.confirmInConversation).toBe(
+      'Confirm in the conversation card: start long-running mode or not now.'
+    );
+  });
 });

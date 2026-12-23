@@ -89,6 +89,10 @@ vi.mock('react-i18next', () => ({
           return '已暂不续跑，团队不会自动继续';
         case 'team.longRunConfirm.expired':
           return '此确认已失效';
+        case 'team.longRunConfirm.viewConfirm':
+          return '查看';
+        case 'team.longRunConfirm.confirmInConversation':
+          return '请在会话中的确认卡里选择「开启长程模式」或「暂不续跑」。';
         case 'settings.teamAutoContinueMaxTurns':
           return '最大续跑轮数';
         case 'settings.teamAutoContinueMaxDuration':
@@ -231,6 +235,7 @@ const renderStatus = (
     confirm?: TeamAutonomyStatusProps['confirm'];
     onStop?: TeamAutonomyStatusProps['onStop'];
     onResume?: TeamAutonomyStatusProps['onResume'];
+    onViewConfirm?: TeamAutonomyStatusProps['onViewConfirm'];
     densityWidth?: number | null;
   } = {}
 ) => {
@@ -240,6 +245,7 @@ const renderStatus = (
       confirm={options.confirm}
       onStop={options.onStop ?? noopStop}
       onResume={options.onResume ?? noopResume}
+      onViewConfirm={options.onViewConfirm}
     />
   );
   const width = options.densityWidth === undefined ? 1000 : options.densityWidth;
@@ -321,7 +327,7 @@ describe('TeamAutonomyStatus', () => {
     expect(css).toMatch(/\.pillPaused:hover\s*\{[^}]*background:\s*rgba\(var\(--warning-6\),\s*0\.18\)/);
   });
 
-  it('pending: pill, wide inline primary action, dismissible popover with budget rows and notes', async () => {
+  it('pending: pill and read-only popover with details, hint and only the review action', async () => {
     const confirm = confirmValue(pendingCard());
     renderStatus({ kind: 'pending_confirm', requestId: 'req-1', reason: 'long task' }, { confirm });
     const status = screen.getByTestId('team-autonomy-status');
@@ -335,7 +341,8 @@ describe('TeamAutonomyStatus', () => {
     expect(trigger).toHaveAttribute('aria-label', '长程模式等待确认');
     expect(trigger).toHaveTextContent('长程模式等待确认');
     expect(trigger.getAttribute('title')).toContain('预算：最多 50 轮 · 最长 4小时 · 连续无进展上限 3 次');
-    expect(screen.getByTestId('team-autonomy-approve')).toHaveTextContent('开启长程模式');
+    // Pending is status-only in the title bar at every density (BUG-198).
+    expect(screen.queryByTestId('team-autonomy-approve')).toBeNull();
 
     const popover = await openPopover();
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -369,53 +376,58 @@ describe('TeamAutonomyStatus', () => {
       'title',
       '连续无进展上限：3 次（连续达到会自动停止）'
     );
-    expect(screen.getByTestId('team-autonomy-popover-reject')).toHaveTextContent('暂不续跑');
-    expect(screen.getByTestId('team-autonomy-popover-approve')).toHaveTextContent('开启长程模式');
+    expect(screen.getByText('请在会话中的确认卡里选择「开启长程模式」或「暂不续跑」。')).toBeInTheDocument();
+    expect(screen.getByTestId('team-autonomy-popover-review')).toHaveTextContent('查看');
+    expect(screen.queryByTestId('team-autonomy-popover-approve')).toBeNull();
+    expect(screen.queryByTestId('team-autonomy-popover-reject')).toBeNull();
+    expect(screen.queryByTestId('team-autonomy-error')).toBeNull();
+    expect(screen.queryByTestId('team-autonomy-retry')).toBeNull();
 
     expect(screen.getByTestId('team-autonomy-live')).toHaveTextContent(
       '长程模式等待确认 · 预算：最多 50 轮 · 最长 4小时 · 连续无进展上限 3 次'
     );
   });
 
-  it('pending: wide approve button and popover actions call onDecision', async () => {
+  it('pending: review closes the popover and invokes onViewConfirm', async () => {
+    const onViewConfirm = vi.fn();
     const confirm = confirmValue(pendingCard());
-    renderStatus({ kind: 'pending_confirm', requestId: 'req-1' }, { confirm });
-    fireEvent.click(screen.getByTestId('team-autonomy-approve'));
-    expect(confirm.onDecision).toHaveBeenCalledWith(true);
+    renderStatus({ kind: 'pending_confirm', requestId: 'req-1' }, { confirm, onViewConfirm });
+    expect(screen.queryByTestId('team-autonomy-approve')).toBeNull();
     await openPopover();
-    fireEvent.click(screen.getByTestId('team-autonomy-popover-reject'));
-    expect(confirm.onDecision).toHaveBeenCalledWith(false);
+    fireEvent.click(screen.getByTestId('team-autonomy-popover-review'));
+    expect(onViewConfirm).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('team-autonomy-popover')).toBeNull();
+    expect(confirm.onDecision).not.toHaveBeenCalled();
   });
 
-  it('pending submitting: loading label, both buttons disabled, aria-busy on popover and root', async () => {
+  it('pending submitting: popover stays read-only and neither root nor popover is aria-busy', async () => {
     const confirm = confirmValue(pendingCard({ submitting: 'approve' }));
     renderStatus({ kind: 'pending_confirm', requestId: 'req-1' }, { confirm });
-    const inlineApprove = screen.getByTestId('team-autonomy-approve');
-    expect(inlineApprove).toBeDisabled();
-    expect(inlineApprove).toHaveClass('arco-btn-loading');
+    const status = screen.getByTestId('team-autonomy-status');
+    expect(status).not.toHaveAttribute('aria-busy');
+    expect(status).toHaveAttribute('data-kind', 'pending');
+    expect(screen.queryByTestId('team-autonomy-approve')).toBeNull();
     const popover = await openPopover();
-    const approve = screen.getByTestId('team-autonomy-popover-approve');
-    const reject = screen.getByTestId('team-autonomy-popover-reject');
-    expect(approve).toHaveTextContent('提交中…');
-    expect(approve).toHaveClass('arco-btn-loading');
-    expect(approve).toBeDisabled();
-    expect(reject).toBeDisabled();
-    expect(popover).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('aria-busy', 'true');
+    expect(popover).not.toHaveAttribute('aria-busy');
+    expect(screen.getByTestId('team-autonomy-details-budget')).toHaveTextContent('50 轮');
+    expect(screen.getByTestId('team-autonomy-popover-review')).toBeInTheDocument();
+    expect(screen.queryByTestId('team-autonomy-popover-approve')).toBeNull();
+    expect(screen.queryByTestId('team-autonomy-popover-reject')).toBeNull();
+    expect(screen.queryByTestId('team-autonomy-error')).toBeNull();
+    expect(screen.queryByTestId('team-autonomy-retry')).toBeNull();
   });
 
-  it('pending error: inline alert receives focus, retry reuses onRetry', async () => {
+  it('pending error: popover shows no error or retry controls and root is not aria-busy', async () => {
     const confirm = confirmValue(pendingCard({ error: true }));
     renderStatus({ kind: 'pending_confirm', requestId: 'req-1' }, { confirm });
+    expect(screen.getByTestId('team-autonomy-status')).not.toHaveAttribute('aria-busy');
     await openPopover();
-    const error = screen.getByTestId('team-autonomy-error');
-    expect(error).toHaveAttribute('role', 'alert');
-    expect(error).toHaveAttribute('aria-live', 'assertive');
-    expect(error).toHaveTextContent('提交失败，请重试');
-    await waitFor(() => expect(error).toHaveFocus());
-    fireEvent.click(screen.getByTestId('team-autonomy-retry'));
-    expect(confirm.onRetry).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('team-autonomy-popover-approve')).toBeInTheDocument();
+    expect(screen.queryByTestId('team-autonomy-error')).toBeNull();
+    expect(screen.queryByTestId('team-autonomy-retry')).toBeNull();
+    expect(screen.queryByTestId('team-autonomy-popover-approve')).toBeNull();
+    expect(screen.queryByTestId('team-autonomy-popover-reject')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByTestId('team-autonomy-popover-review')).toBeInTheDocument();
   });
 
   it('approved: non-interactive status pill with a single live-region announcement', () => {
@@ -626,10 +638,10 @@ describe('TeamAutonomyStatus', () => {
     expect(Message.info).not.toHaveBeenCalled();
   });
 
-  it('density wide/compact/icon controls inline actions and the visible label', async () => {
+  it('density wide/compact/icon keeps pending status-only with no inline action', async () => {
     const { rerender } = renderStatus({ kind: 'pending_confirm', requestId: 'req-1' }, { densityWidth: 1000 });
     expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-density', 'wide');
-    expect(screen.getByTestId('team-autonomy-approve')).toBeInTheDocument();
+    expect(screen.queryByTestId('team-autonomy-approve')).toBeNull();
     expect(screen.getByTestId('team-autonomy-trigger')).toHaveTextContent('长程模式等待确认');
 
     emitWidth(840);
@@ -646,9 +658,10 @@ describe('TeamAutonomyStatus', () => {
     expect(screen.queryByTestId('team-autonomy-approve')).toBeNull();
 
     const popover = await openPopover();
-    expect(screen.getByTestId('team-autonomy-popover-approve')).toBeInTheDocument();
-    expect(screen.getByTestId('team-autonomy-popover-reject')).toBeInTheDocument();
     expect(popover).toBeInTheDocument();
+    expect(screen.getByTestId('team-autonomy-popover-review')).toBeInTheDocument();
+    expect(screen.queryByTestId('team-autonomy-popover-approve')).toBeNull();
+    expect(screen.queryByTestId('team-autonomy-popover-reject')).toBeNull();
 
     rerender(
       <div className='chat-layout-header'>
@@ -797,6 +810,20 @@ describe('TeamAutonomyStatus', () => {
     });
     expect(screen.getByTestId('team-autonomy-budget-time')).toHaveTextContent('59分');
     expect(screen.getByTestId('team-autonomy-live').textContent).toBe(liveText);
+  });
+
+  it('status root is programmatically focusable and has a focus-visible ring for receipt handoff', () => {
+    renderStatus({ kind: 'hidden' }, { confirm: confirmValue(pendingCard({ status: 'rejected' })) });
+    const status = screen.getByTestId('team-autonomy-status');
+    expect(status).toHaveAttribute('tabindex', '-1');
+    status.focus();
+    expect(status).toHaveFocus();
+    const cssPath = path.resolve(
+      process.cwd(),
+      'packages/desktop/src/renderer/pages/team/components/TeamAutonomyStatus.module.css'
+    );
+    const css = fs.readFileSync(cssPath, 'utf-8');
+    expect(css).toMatch(/\.st:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--brand\)/);
   });
 
   it('pending to running auto-closes the popover; running to paused keeps it open and updates content', async () => {

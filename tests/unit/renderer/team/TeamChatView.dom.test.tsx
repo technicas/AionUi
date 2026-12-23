@@ -586,7 +586,7 @@ describe('TeamChatView', () => {
     expect(props.teamRuntime?.isActive).toBe(false);
   });
 
-  it('renders the chat flow directly without a long-running confirm slot', async () => {
+  it('renders the long-running confirm node above the chat in the Leader slot only', async () => {
     usePresetAssistantInfoMock.mockReturnValue({ info: null });
     const conversation = {
       id: 'conv-leader',
@@ -596,7 +596,28 @@ describe('TeamChatView', () => {
       updated_at: Date.now(),
       extra: { workspace: '/tmp' },
     };
-    render(<TeamChatView team_id='team-1' slot_id='slot-leader' isLeader conversation={conversation} />);
+    const { rerender } = render(
+      <TeamChatView
+        team_id='team-1'
+        slot_id='slot-leader'
+        isLeader
+        conversation={conversation}
+        longRunConfirm={<div data-testid='confirm-card'>card</div>}
+      />
+    );
     expect(await screen.findByTestId('mock-acp-chat')).toBeInTheDocument();
+    expect(screen.getByTestId('team-long-run-confirm-slot')).toContainElement(screen.getByTestId('confirm-card'));
+
+    rerender(
+      <TeamChatView
+        team_id='team-1'
+        slot_id='slot-member'
+        conversation={conversation}
+        longRunConfirm={<div data-testid='confirm-card'>card</div>}
+      />
+    );
+    expect(screen.getByTestId('mock-acp-chat')).toBeInTheDocument();
+    expect(screen.queryByTestId('team-long-run-confirm-slot')).toBeNull();
+    expect(screen.queryByTestId('confirm-card')).toBeNull();
   });
 });
