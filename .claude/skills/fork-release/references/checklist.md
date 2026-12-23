@@ -76,7 +76,7 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] Script exit code 0; output archived in report/backfill.
 - [ ] New release strings included via `-Strings` (asar OR aioncore), `-AsarStrings`, `-AionCoreStrings` when built-in defaults miss them; array `@('a','b')` and comma string `"a,b"` / `'a','b'` are normalized identically (split, trim, strip quotes, drop empty, dedupe) — in-session `& .\scripts\verify-fork-pack.ps1 ... -AsarStrings @('a','b')` avoids quoting pitfalls.
 - [ ] Built-in exact counts are **release-coupled**: when a release legitimately changes `sessionDisplayMode` / `contextWindow` / key counts, update the default list in the script (and SKILL reference) or record use of `-LenientStrings`; never silently ignore a red result.
-- [ ] Optional lighter checks (default remains full): `-SkipPrev` (no previous-pack scan), `-SkipStrings` (skip string counts), `-OnlyGit` (repos only, no PackPath needed), `-LenientStrings` (string failures → WARN); every Summary (including `-OnlyGit`) prints `checks, failed, warned`.
+- [ ] Optional lighter checks (default remains full): `-SkipPrev` (no previous-pack scan), `-SkipStrings` (skip string counts), `-OnlyGit` (repos only, no PackPath needed), `-LenientStrings` (string failures → WARN), `-AionCoreCommit <sha>` (replace the AionCore clean check with a build-commit-exists check when the AionCore worktree is concurrently dirty), `-SkipAionCoreClean` (skip only the AionCore clean check); every Summary (including `-OnlyGit`) prints `checks, failed, warned`.
 
 ## G. Version-selective checks (按版本选查)
 
