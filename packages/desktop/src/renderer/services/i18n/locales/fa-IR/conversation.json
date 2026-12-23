@@ -1047,7 +1047,8 @@
     "subagentStepsMore_other": "نمایش {{count}} مرحله بیشتر",
     "subagentStepsOmitted": "{{count}} مرحله دیگر شامل نشده",
     "subagentStepsOmitted_one": "{{count}} مرحله دیگر شامل نشده",
-    "subagentStepsOmitted_other": "{{count}} مرحله دیگر شامل نشده"
+    "subagentStepsOmitted_other": "{{count}} مرحله دیگر شامل نشده",
+    "noStepsYet": "هنوز مرحله‌ای وجود ندارد (با شروع اولین مرحله نمایش داده می‌شود)"
   },
   "todo": {
     "title": "فهرست کارها",

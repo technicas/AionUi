@@ -5,7 +5,7 @@
  */
 
 import type { TurnActivity } from '@/common/chat/turnActivity';
-import { formatElapsedDuration, headerView, isTerminalStatus } from '@/common/chat/turnActivity';
+import { countRenderableBlocks, formatElapsedDuration, headerView, isTerminalStatus } from '@/common/chat/turnActivity';
 import { shouldShowTurnElapsed, useTurnActivityElapsed } from '@/renderer/pages/conversation/utils/turnActivityClock';
 import { Button } from '@arco-design/web-react';
 import { CheckOne, Close, Forbid, Info, Lock, Right, Round, Square, Time } from '@icon-park/react';
@@ -87,25 +87,29 @@ const TurnActivityHeader: React.FC<TurnActivityHeaderProps> = ({ activity, heade
   const running = activity.status === 'running';
   const statusIcon = running ? null : resolveStatusIcon(activity.status);
   const headerTone = running ? 'running' : statusIcon?.tone;
+  // BUG-185: only blocks the panel can render count; `task_plan` rows live in the TurnTodo card.
+  const renderableCount = useMemo(() => countRenderableBlocks(activity), [activity.blocks]);
+  const hasRenderable = renderableCount > 0;
   // BUG-162 §4.14: persistent step-count chip on collapsed and expanded headers.
   const showStepsChip =
-    activity.blocks.length > 0 &&
-    view.stepCount > 0 &&
-    view.counts.steps == null &&
-    view.titleKind !== 'CompletedSteps';
+    hasRenderable && view.stepCount > 0 && view.counts.steps == null && view.titleKind !== 'CompletedSteps';
 
   return (
     <div
       className={styles.headerRow}
       data-testid='turn-activity-header'
       data-tone={headerTone}
+      data-empty={hasRenderable ? undefined : 'true'}
       data-blocked={view.waitingApproval ? 'true' : undefined}
     >
       <Button
         type='text'
-        className={styles.toggle}
+        className={`${styles.toggle} ${hasRenderable ? '' : styles.toggleEmpty}`}
+        disabled={!hasRenderable}
+        aria-disabled={!hasRenderable || undefined}
         aria-expanded={expanded}
         aria-controls={panelId}
+        data-empty={hasRenderable ? undefined : 'true'}
         onClick={(event) => onToggle(event.currentTarget instanceof HTMLElement ? event.currentTarget : null)}
         data-testid='turn-activity-toggle'
       >
@@ -183,13 +187,15 @@ const TurnActivityHeader: React.FC<TurnActivityHeaderProps> = ({ activity, heade
             </span>
           )}
         </span>
-        <span
-          className={`${styles.arrow} ${expanded ? styles.arrowExpanded : ''}`}
-          aria-hidden='true'
-          data-testid='turn-activity-arrow'
-        >
-          <Right size={16} theme='outline' strokeWidth={4} />
-        </span>
+        {hasRenderable ? (
+          <span
+            className={`${styles.arrow} ${expanded ? styles.arrowExpanded : ''}`}
+            aria-hidden='true'
+            data-testid='turn-activity-arrow'
+          >
+            <Right size={16} theme='outline' strokeWidth={4} />
+          </span>
+        ) : null}
       </Button>
       {view.waitingApproval && (
         <span className={styles.blockedHint} data-testid='turn-activity-blocked-hint'>

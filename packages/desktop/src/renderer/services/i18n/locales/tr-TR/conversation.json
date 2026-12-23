@@ -1049,7 +1049,8 @@
     "subagentStepsMore_other": "{{count}} adım daha göster",
     "subagentStepsOmitted": "{{count}} adım dahil edilmedi",
     "subagentStepsOmitted_one": "{{count}} adım dahil edilmedi",
-    "subagentStepsOmitted_other": "{{count}} adım dahil edilmedi"
+    "subagentStepsOmitted_other": "{{count}} adım dahil edilmedi",
+    "noStepsYet": "Henüz adım yok (ilk adım başladığında görünecek)"
   },
   "todo": {
     "title": "Görev listesi",

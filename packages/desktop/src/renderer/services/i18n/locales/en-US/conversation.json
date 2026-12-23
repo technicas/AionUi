@@ -1052,7 +1052,8 @@
     "subagentStepsMore_other": "Show {{count}} more steps",
     "subagentStepsOmitted": "{{count}} more steps not included",
     "subagentStepsOmitted_one": "{{count}} more step not included",
-    "subagentStepsOmitted_other": "{{count}} more steps not included"
+    "subagentStepsOmitted_other": "{{count}} more steps not included",
+    "noStepsYet": "No steps yet — steps will appear once the first step starts"
   },
   "todo": {
     "title": "Task list",

@@ -1052,7 +1052,8 @@
     "subagentStepsMore_other": "显示其余 {{count}} 步",
     "subagentStepsOmitted": "另有 {{count}} 步未包含",
     "subagentStepsOmitted_one": "另有 {{count}} 步未包含",
-    "subagentStepsOmitted_other": "另有 {{count}} 步未包含"
+    "subagentStepsOmitted_other": "另有 {{count}} 步未包含",
+    "noStepsYet": "尚无步骤，首个步骤开始后显示"
   },
   "todo": {
     "title": "任务清单",

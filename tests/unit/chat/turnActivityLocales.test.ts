@@ -70,6 +70,7 @@ describe('turnActivity i18n keys', () => {
       'stopped',
       'denied',
       'blocked',
+      'noStepsYet',
     ];
     for (const key of required) expect(referenceKeys).toContain(key);
   });

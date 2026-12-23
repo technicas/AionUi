@@ -158,6 +158,13 @@ export type TurnActivityPage = {
 /** Legacy stream row types hidden in activity-summary mode once covered. */
 export const COVERED_LEGACY_MESSAGE_TYPES = new Set(['thinking', 'tool_call', 'tool_group', 'plan', 'acp_tool_call']);
 
+/** Blocks the panel can actually render: `task_plan` rows live in the TurnTodo card (REQ-043). */
+export const isRenderableTurnActivityBlock = (block: TurnActivityBlock): boolean => block.kind !== 'task_plan';
+
+/** Number of blocks the TurnActivity panel renders for this snapshot (excludes `task_plan`). */
+export const countRenderableBlocks = (activity: Pick<TurnActivity, 'blocks'>): number =>
+  activity.blocks.reduce((count, block) => count + (isRenderableTurnActivityBlock(block) ? 1 : 0), 0);
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 

@@ -1405,3 +1405,33 @@
     animation: none;
   }
 }
+
+/* BUG-185: zero renderable blocks (empty or task_plan-only) disables expansion
+   and drops the chevron column; an already-expanded panel shows an empty state. */
+.toggleEmpty {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-areas: 'mark title meta';
+}
+
+.headerRow[data-empty='true'] .toggle:hover {
+  background: transparent;
+  color: var(--color-text-2);
+}
+
+.headerRow[data-empty='true'] .toggle:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.headerRow[data-empty='true'] .toggle:focus-visible {
+  outline: none;
+}
+
+.empty {
+  color: var(--color-text-3);
+  font-size: 12px;
+  line-height: 18px;
+  padding-inline: 42px 10px;
+  padding-block: 4px 10px;
+  overflow-wrap: anywhere;
+}

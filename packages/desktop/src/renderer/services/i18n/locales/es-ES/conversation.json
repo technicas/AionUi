@@ -1048,7 +1048,8 @@
     "subagentStepsMore_other": "Mostrar {{count}} pasos más",
     "subagentStepsOmitted": "{{count}} pasos más no incluidos",
     "subagentStepsOmitted_one": "{{count}} paso más no incluido",
-    "subagentStepsOmitted_other": "{{count}} pasos más no incluidos"
+    "subagentStepsOmitted_other": "{{count}} pasos más no incluidos",
+    "noStepsYet": "Aún no hay pasos (aparecerán cuando empiece el primer paso)"
   },
   "todo": {
     "title": "Lista de tareas",

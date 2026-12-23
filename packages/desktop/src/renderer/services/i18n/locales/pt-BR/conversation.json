@@ -1053,7 +1053,8 @@
     "subagentStepsMore_other": "Mostrar mais {{count}} etapas",
     "subagentStepsOmitted": "Mais {{count}} etapas não incluídas",
     "subagentStepsOmitted_one": "Mais {{count}} etapa não incluída",
-    "subagentStepsOmitted_other": "Mais {{count}} etapas não incluídas"
+    "subagentStepsOmitted_other": "Mais {{count}} etapas não incluídas",
+    "noStepsYet": "Nenhuma etapa ainda (as etapas aparecerão quando a primeira começar)"
   },
   "todo": {
     "title": "Lista de tarefas",

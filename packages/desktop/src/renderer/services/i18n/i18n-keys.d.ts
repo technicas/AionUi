@@ -1041,6 +1041,7 @@ export type I18nKey =
   | 'conversation.turnActivity.loadingDetails'
   | 'conversation.turnActivity.newSteps'
   | 'conversation.turnActivity.noDetails'
+  | 'conversation.turnActivity.noStepsYet'
   | 'conversation.turnActivity.parallelTasks'
   | 'conversation.turnActivity.permission'
   | 'conversation.turnActivity.plan'

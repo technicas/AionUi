@@ -1069,7 +1069,8 @@
     "subagentStepsOmitted_one": "Ещё {{count}} шаг не включён",
     "subagentStepsOmitted_few": "Ещё {{count}} шага не включено",
     "subagentStepsOmitted_many": "Ещё {{count}} шагов не включено",
-    "subagentStepsOmitted_other": "Ещё {{count}} шагов не включено"
+    "subagentStepsOmitted_other": "Ещё {{count}} шагов не включено",
+    "noStepsYet": "Шагов пока нет (они появятся после начала первого шага)"
   },
   "todo": {
     "title": "Список задач",

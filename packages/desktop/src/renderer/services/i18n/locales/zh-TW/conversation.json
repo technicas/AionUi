@@ -1047,7 +1047,8 @@
     "subagentStepsMore_other": "顯示其餘 {{count}} 步",
     "subagentStepsOmitted": "另有 {{count}} 步未包含",
     "subagentStepsOmitted_one": "另有 {{count}} 步未包含",
-    "subagentStepsOmitted_other": "另有 {{count}} 步未包含"
+    "subagentStepsOmitted_other": "另有 {{count}} 步未包含",
+    "noStepsYet": "尚無步驟，首個步驟開始後顯示"
   },
   "todo": {
     "title": "任務清單",

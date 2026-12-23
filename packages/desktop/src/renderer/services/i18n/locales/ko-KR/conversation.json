@@ -1047,7 +1047,8 @@
     "subagentStepsMore_other": "{{count}}개 단계 더 보기",
     "subagentStepsOmitted": "{{count}}개 단계는 포함되지 않음",
     "subagentStepsOmitted_one": "{{count}}개 단계는 포함되지 않음",
-    "subagentStepsOmitted_other": "{{count}}개 단계는 포함되지 않음"
+    "subagentStepsOmitted_other": "{{count}}개 단계는 포함되지 않음",
+    "noStepsYet": "아직 단계가 없습니다(첫 단계가 시작되면 표시됩니다)"
   },
   "todo": {
     "title": "작업 목록",

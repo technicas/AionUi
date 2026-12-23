@@ -1047,7 +1047,8 @@
     "subagentStepsMore_other": "Afficher {{count}} étapes de plus",
     "subagentStepsOmitted": "{{count}} étapes supplémentaires non incluses",
     "subagentStepsOmitted_one": "{{count}} étape supplémentaire non incluse",
-    "subagentStepsOmitted_other": "{{count}} étapes supplémentaires non incluses"
+    "subagentStepsOmitted_other": "{{count}} étapes supplémentaires non incluses",
+    "noStepsYet": "Aucune étape pour l'instant (elles apparaîtront dès le début de la première étape)"
   },
   "todo": {
     "title": "Liste des tâches",

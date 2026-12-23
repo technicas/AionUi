@@ -1047,7 +1047,8 @@
     "subagentStepsMore_other": "残り {{count}} ステップを表示",
     "subagentStepsOmitted": "{{count}} ステップは含まれていません",
     "subagentStepsOmitted_one": "{{count}} ステップは含まれていません",
-    "subagentStepsOmitted_other": "{{count}} ステップは含まれていません"
+    "subagentStepsOmitted_other": "{{count}} ステップは含まれていません",
+    "noStepsYet": "まだステップはありません（最初のステップが始まると表示されます）"
   },
   "todo": {
     "title": "タスクリスト",

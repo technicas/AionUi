@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
 import {
   collectTruncatedActivityTails,
+  countRenderableBlocks,
   coveredLegacyMessageIds,
   elapsedMs,
   formatCountsSuffix,
@@ -15,6 +16,7 @@ import {
   headerView,
   isNewerRevision,
   isPlanCoveredByActivity,
+  isRenderableTurnActivityBlock,
   isTerminalStatus,
   normalizeTurnActivity,
   upsertTurnActivity,
@@ -517,5 +519,31 @@ describe('R1 blocked is non-terminal and never shows a frozen 0s clock', () => {
     expect(staleWorkedFor.text).toBe('Waiting for approval');
     // Non-blocked statuses keep the completed title kinds.
     expect(headerView({ title_kind: 'CompletedSteps', step_count: 2 }, t, { status: 'done' }).text).toBe('2 steps');
+  });
+});
+
+describe('BUG-185 renderable block helpers', () => {
+  it('isRenderableTurnActivityBlock excludes task_plan only', () => {
+    expect(isRenderableTurnActivityBlock({ id: 'p', seq: 1, kind: 'task_plan' })).toBe(false);
+    expect(isRenderableTurnActivityBlock({ id: 't', seq: 1, kind: 'thinking' })).toBe(true);
+    expect(isRenderableTurnActivityBlock({ id: 's', seq: 1, kind: 'status' })).toBe(true);
+    expect(isRenderableTurnActivityBlock({ id: 'u', seq: 1, kind: 'future_kind' })).toBe(true);
+  });
+
+  it('countRenderableBlocks counts only non-task_plan blocks', () => {
+    expect(countRenderableBlocks(makeActivity({ blocks: [] }))).toBe(0);
+    expect(countRenderableBlocks(makeActivity({ blocks: [{ id: 'p1', seq: 1, kind: 'task_plan' }] }))).toBe(0);
+    expect(
+      countRenderableBlocks(
+        makeActivity({
+          blocks: [
+            { id: 'p1', seq: 1, kind: 'task_plan' },
+            { id: 't1', seq: 2, kind: 'thinking' },
+            { id: 's1', seq: 3, kind: 'status' },
+            { id: 'p2', seq: 4, kind: 'task_plan' },
+          ],
+        })
+      )
+    ).toBe(2);
   });
 });

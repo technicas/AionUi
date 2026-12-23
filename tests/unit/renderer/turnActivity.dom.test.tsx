@@ -1697,3 +1697,124 @@ describe('BUG-160 panel header scroll anchoring', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 });
+
+describe('BUG-185 zero renderable blocks: disabled toggle and empty panel state', () => {
+  it('0 blocks: disables the toggle, drops the arrow and steps chip, and clicking does not open a panel', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-20T10:00:00.000Z'));
+    const now = Date.now();
+    render(
+      <TurnActivityView
+        activity={makeActivity({
+          started_at_ms: now - 8000,
+          header: { title_kind: 'Working', title_source: 'Fallback', step_count: 0 },
+          blocks: [],
+        })}
+      />
+    );
+    const toggle = screen.getByTestId('turn-activity-toggle');
+    expect(toggle).toBeDisabled();
+    expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('data-empty', 'true');
+    expect(toggle.getAttribute('aria-controls')).toBeTruthy();
+    expect(screen.getByTestId('turn-activity-header')).toHaveAttribute('data-empty', 'true');
+    expect(screen.queryByTestId('turn-activity-arrow')).toBeNull();
+    expect(screen.queryByTestId('turn-activity-steps-chip')).toBeNull();
+    expect(screen.getByTestId('turn-activity-title')).toHaveTextContent('Working');
+    expect(screen.getByTestId('turn-activity-elapsed')).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId('turn-activity-panel')).toBeNull();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('task_plan-only blocks: same disabled/no-arrow/no-fake-chip behavior', () => {
+    render(
+      <TurnActivityView
+        activity={makeActivity({
+          header: { title_kind: 'Working', title_source: 'Fallback', step_count: 1 },
+          blocks: [makeBlock({ id: 'plan:1', seq: 1, kind: 'task_plan', title_text: 'plan' })],
+        })}
+      />
+    );
+    const toggle = screen.getByTestId('turn-activity-toggle');
+    expect(toggle).toBeDisabled();
+    expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByTestId('turn-activity-header')).toHaveAttribute('data-empty', 'true');
+    expect(screen.queryByTestId('turn-activity-arrow')).toBeNull();
+    expect(screen.queryByTestId('turn-activity-steps-chip')).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId('turn-activity-panel')).toBeNull();
+  });
+
+  it('blocks present: toggle is enabled, shows the arrow and opens the panel list', () => {
+    render(<TurnActivityView activity={makeActivity()} />);
+    const toggle = screen.getByTestId('turn-activity-toggle');
+    expect(toggle).not.toBeDisabled();
+    expect(toggle).not.toHaveAttribute('aria-disabled');
+    expect(toggle).not.toHaveAttribute('data-empty');
+    expect(screen.getByTestId('turn-activity-arrow')).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('turn-activity-panel')).toBeInTheDocument();
+    expect(screen.getByRole('list')).toBeInTheDocument();
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(1);
+  });
+
+  it('expanded panel that loses all renderable blocks shows the empty state instead of an empty list', () => {
+    const { rerender } = render(<TurnActivityView activity={makeActivity()} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    expect(screen.getByTestId('turn-activity-panel')).toBeInTheDocument();
+    expect(screen.getByRole('list')).toBeInTheDocument();
+
+    rerender(
+      <TurnActivityView
+        activity={makeActivity({
+          header: { title_kind: 'Working', title_source: 'Fallback', step_count: 0 },
+          blocks: [],
+        })}
+      />
+    );
+    expect(screen.getByTestId('turn-activity-panel')).toBeInTheDocument();
+    const empty = screen.getByTestId('turn-activity-empty');
+    expect(empty).toHaveAttribute('role', 'status');
+    expect(empty).toHaveTextContent('conversation.turnActivity.noStepsYet');
+    expect(screen.queryByTestId('turn-activity-row')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.queryByTestId('turn-activity-arrow')).toBeNull();
+    expect(screen.getByTestId('turn-activity-toggle')).toBeDisabled();
+    expect(screen.getByTestId('turn-activity-toggle')).toHaveAttribute('aria-expanded', 'true');
+
+    rerender(
+      <TurnActivityView
+        activity={makeActivity({
+          header: { title_kind: 'Working', title_source: 'Fallback', step_count: 1 },
+          blocks: [makeBlock({ id: 'plan:1', seq: 1, kind: 'task_plan', title_text: 'plan' })],
+        })}
+      />
+    );
+    expect(screen.getByTestId('turn-activity-empty')).toHaveTextContent('conversation.turnActivity.noStepsYet');
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.queryByTestId('turn-activity-arrow')).toBeNull();
+  });
+
+  it('BUG-160: clicking a disabled zero-block toggle does not capture a scroll anchor', () => {
+    const capture = vi.fn();
+    render(
+      <TurnActivityScrollAnchorContext.Provider value={capture}>
+        <TurnActivityView
+          activity={makeActivity({
+            header: { title_kind: 'Working', title_source: 'Fallback', step_count: 0 },
+            blocks: [],
+          })}
+        />
+      </TurnActivityScrollAnchorContext.Provider>
+    );
+    const toggle = screen.getByTestId('turn-activity-toggle');
+    fireEvent.click(toggle);
+    expect(capture).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('turn-activity-panel')).toBeNull();
+  });
+});

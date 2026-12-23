@@ -5,6 +5,7 @@
  */
 
 import type { TurnActivity, TurnActivityBlock } from '@/common/chat/turnActivity';
+import { isRenderableTurnActivityBlock } from '@/common/chat/turnActivity';
 import { Button } from '@arco-design/web-react';
 import { Down, Info } from '@icon-park/react';
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -68,7 +69,7 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
   const pinnedRef = useRef(true);
   const previousSignatureRef = useRef<string>('');
   const [showNewSteps, setShowNewSteps] = useState(false);
-  const blocks = useMemo(() => activity.blocks.filter((block) => block.kind !== 'task_plan'), [activity.blocks]);
+  const blocks = useMemo(() => activity.blocks.filter(isRenderableTurnActivityBlock), [activity.blocks]);
   // L6: >200-block panels open at the latest steps instead of the top.
   const [scrollTop, setScrollTop] = useState(() => initialWindowTop(blocks.length));
   const [viewportHeight, setViewportHeight] = useState(DEFAULT_VIEWPORT_HEIGHT);
@@ -222,33 +223,39 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
       data-turn-id={activity.turn_id}
     >
       <TurnActivityScrollAnchorContext.Provider value={captureScrollAnchor}>
-        <div
-          ref={scrollRef}
-          className={`${styles.list} ${windowed ? styles.listWindowed : ''}`}
-          role='list'
-          aria-label={listLabel}
-          onScroll={handleScroll}
-          data-testid='turn-activity-list'
-          data-scroll-mode={windowed ? 'windowed' : 'natural'}
-          data-window-start={windowed ? start : undefined}
-          data-window-end={windowed ? end : undefined}
-        >
-          {topSpacer > 0 && (
-            <div
-              aria-hidden='true'
-              style={{ height: topSpacer, flex: 'none' }}
-              data-testid='turn-activity-window-top'
-            />
-          )}
-          {renderedRows}
-          {bottomSpacer > 0 && (
-            <div
-              aria-hidden='true'
-              style={{ height: bottomSpacer, flex: 'none' }}
-              data-testid='turn-activity-window-bottom'
-            />
-          )}
-        </div>
+        {blocks.length === 0 ? (
+          <div className={styles.empty} role='status' data-testid='turn-activity-empty'>
+            {t('conversation.turnActivity.noStepsYet')}
+          </div>
+        ) : (
+          <div
+            ref={scrollRef}
+            className={`${styles.list} ${windowed ? styles.listWindowed : ''}`}
+            role='list'
+            aria-label={listLabel}
+            onScroll={handleScroll}
+            data-testid='turn-activity-list'
+            data-scroll-mode={windowed ? 'windowed' : 'natural'}
+            data-window-start={windowed ? start : undefined}
+            data-window-end={windowed ? end : undefined}
+          >
+            {topSpacer > 0 && (
+              <div
+                aria-hidden='true'
+                style={{ height: topSpacer, flex: 'none' }}
+                data-testid='turn-activity-window-top'
+              />
+            )}
+            {renderedRows}
+            {bottomSpacer > 0 && (
+              <div
+                aria-hidden='true'
+                style={{ height: bottomSpacer, flex: 'none' }}
+                data-testid='turn-activity-window-bottom'
+              />
+            )}
+          </div>
+        )}
       </TurnActivityScrollAnchorContext.Provider>
       {(showNewSteps || activity.truncated) && (
         <div className={styles.footer}>
