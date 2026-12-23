@@ -128,6 +128,9 @@ const emitWidth = (width: number, contentWidth = width - 32) => {
   });
 };
 
+const headerRect = (width: number): DOMRect =>
+  ({ width, height: 48, top: 0, left: 0, right: width, bottom: 48, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+
 const statusEl = () => screen.getByTestId('goal-status');
 const triggerEl = () => screen.getByTestId('goal-trigger');
 
@@ -141,11 +144,25 @@ const renderGoal = async (
 ) => {
   if (options.initialGoal !== undefined) mocks.get.mockResolvedValueOnce(response(options.initialGoal));
   const ui = <ConversationGoalStatus conversation={options.conversation ?? conv()} />;
-  const result =
-    options.raw || options.width === null ? render(ui) : render(<div className='chat-layout-header'>{ui}</div>);
-  if (options.raw || options.width === null) return result;
+  if (options.raw || options.width === null) return render(ui);
+  const width = options.width ?? 1000;
+  const headerRef: { current: HTMLDivElement | null } = { current: null };
+  const result = render(
+    <div
+      className='chat-layout-header'
+      ref={(el) => {
+        headerRef.current = el;
+      }}
+    >
+      {ui}
+    </div>
+  );
+  // Deterministic initial measure: the first density effect reads getBoundingClientRect().width.
+  if (headerRef.current) headerRef.current.getBoundingClientRect = () => headerRect(width);
   await screen.findByTestId('goal-status');
-  emitWidth(options.width ?? 1000);
+  // Only emit a ResizeObserver entry once the effect has actually registered the observer.
+  await waitFor(() => expect(resizeCallback).not.toBeNull());
+  emitWidth(width);
   return result;
 };
 
@@ -192,17 +209,24 @@ describe('ConversationGoalStatus', () => {
           resolveGet = resolve;
         })
     );
+    const headerRef: { current: HTMLDivElement | null } = { current: null };
     render(
-      <div className='chat-layout-header'>
+      <div
+        className='chat-layout-header'
+        ref={(el) => {
+          headerRef.current = el;
+        }}
+      >
         <ConversationGoalStatus conversation={conv()} />
       </div>
     );
+    if (headerRef.current) headerRef.current.getBoundingClientRect = () => headerRect(1000);
     expect(screen.queryByTestId('goal-status')).toBeNull();
     await act(async () => {
       resolveGet(response(null));
     });
     await screen.findByTestId('goal-status');
-    emitWidth(1000);
+    await waitFor(() => expect(resizeCallback).not.toBeNull());
     expect(statusEl()).toHaveAttribute('data-kind', 'empty');
     const trigger = triggerEl();
     expect(trigger).toHaveTextContent('conversation.goal.entry');
@@ -741,16 +765,22 @@ describe('ConversationGoalStatus', () => {
         })
       )
     );
+    const headerRef: { current: HTMLDivElement | null } = { current: null };
     render(
-      <div className='chat-layout-header'>
+      <div
+        className='chat-layout-header'
+        ref={(el) => {
+          headerRef.current = el;
+        }}
+      >
         <ConversationGoalStatus conversation={conv()} />
       </div>
     );
+    if (headerRef.current) headerRef.current.getBoundingClientRect = () => headerRect(1000);
     await act(async () => {
       await Promise.resolve();
     });
     const status = screen.getByTestId('goal-status');
-    emitWidth(1000);
     expect(status).toHaveAttribute('data-density', 'wide');
     fireEvent.click(triggerEl());
     expect(screen.getByTestId('goal-budget-time')).toHaveTextContent('4小时');
