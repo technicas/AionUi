@@ -31,6 +31,17 @@
     -OnlyGit         only report git HEAD/branch/clean/unpushed for both repos
     -LenientStrings  string-count failures are reported as [WARN] and do not fail the run
     -SkipGit         skip the git state section
+    -AionCoreRepo    git repo inspected for AionCore (default D:\AionUi\AionCore)
+    -AionCoreCommit  expected AionCore build commit (sha, 4-40 hex): replaces the AionCore
+                     "working tree clean (tracked)" assertion with a "build commit exists"
+                     check (HEAD == commit is reported as info only). Use it when the
+                     package was built from an archive of a pushed commit while the
+                     AionCore worktree is concurrently dirty or on another commit.
+    -SkipAionCoreClean
+                     skip only the AionCore working-tree-clean assertion (e.g. the repo is
+                     being edited by someone else, or -AionCoreRepo has no .git checkout);
+                     the AionUi clean check and every other check stay unchanged.
+                     Default (neither option): both repos must be clean, same as before.
 
   Note: the built-in exact counts (sessionDisplayMode=146, contextWindow=174, etc.) are
   release-coupled. When a release legitimately changes them, update the default list in
@@ -49,10 +60,12 @@ param(
   [string]$UpdateAppCmd = 'D:\AionUi\update-app.cmd',
   [string]$AionUiRepo = 'D:\AionUi\AionUi',
   [string]$AionCoreRepo = 'D:\AionUi\AionCore',
+  [string]$AionCoreCommit = '',
   [string[]]$Strings = @(),
   [string[]]$AsarStrings = @(),
   [string[]]$AionCoreStrings = @(),
   [switch]$SkipGit,
+  [switch]$SkipAionCoreClean,
   [switch]$SkipPrev,
   [switch]$SkipStrings,
   [switch]$OnlyGit,
@@ -210,11 +223,17 @@ function Get-AsarFileBytes {
 }
 
 function Get-GitState {
-  param([string]$Repo, [string]$Label)
+  param([string]$Repo, [string]$Label, [string]$ExpectedCommit = '', [bool]$SkipClean = $false)
   Write-Host ''
   Write-Host "== Git: $Label ($Repo) =="
   if (-not (Test-Path -LiteralPath (Join-Path $Repo '.git'))) {
-    Add-Check $false "git:$Label repo exists" $Repo
+    if ($ExpectedCommit) {
+      Add-Check $false "git:$Label repo exists" "$Repo (cannot verify -AionCoreCommit without a git checkout)"
+    } elseif ($SkipClean) {
+      Write-Info "$Label repo has no .git at $Repo; skipped (-SkipAionCoreClean)"
+    } else {
+      Add-Check $false "git:$Label repo exists" $Repo
+    }
     return
   }
   $head = (& git -C $Repo rev-parse HEAD 2>&1 | Out-String).Trim()
@@ -227,7 +246,16 @@ function Get-GitState {
   Write-Info "$Label HEAD=$head branch=$branch unpushed=$unpushed"
   if ($untracked.Count -gt 0) { Write-Info ("$Label untracked (info only, not part of the clean check): " + (($untracked | ForEach-Object { $_.Substring(2).Trim() }) -join ', ')) }
   Add-Check ($branch -eq 'maintain/v2.2.x') "git:$Label branch maintain/v2.2.x" $branch
-  Add-Check ([string]::IsNullOrEmpty($tracked)) "git:$Label working tree clean (tracked)" $(if ($tracked) { $tracked -replace "`r?`n", '; ' } else { 'clean' })
+  if ($ExpectedCommit) {
+    $commitSpec = if ($ExpectedCommit -match '^[0-9a-fA-F]{4,40}$') { "$ExpectedCommit^{commit}" } else { $null }
+    $resolved = if ($commitSpec) { (& git -C $Repo rev-parse --verify --quiet $commitSpec 2>$null | Out-String).Trim() } else { '' }
+    Add-Check (-not [string]::IsNullOrEmpty($resolved)) "git:$Label build commit exists" $(if ($resolved) { $resolved } else { $ExpectedCommit })
+    if ($resolved) { Write-Info ("$Label HEAD matches build commit: " + $(if ($head -eq $resolved) { 'True' } else { 'False' }) + " (expected=$ExpectedCommit)") }
+  } elseif ($SkipClean) {
+    Write-Info "$Label working tree clean check skipped (-SkipAionCoreClean)"
+  } else {
+    Add-Check ([string]::IsNullOrEmpty($tracked)) "git:$Label working tree clean (tracked)" $(if ($tracked) { $tracked -replace "`r?`n", '; ' } else { 'clean' })
+  }
 }
 
 # ---------------------------------------------------------------------------
@@ -237,7 +265,7 @@ $failBefore = $script:Failures.Count
 if ($OnlyGit) {
   Write-Host 'Mode: -OnlyGit (skip installer/asar/strings/update-app)'
   Get-GitState $AionUiRepo 'AionUi'
-  Get-GitState $AionCoreRepo 'AionCore'
+  Get-GitState $AionCoreRepo 'AionCore' -ExpectedCommit $AionCoreCommit -SkipClean ([bool]$SkipAionCoreClean)
   Write-Host ''
   Write-Host ("== Summary: {0} checks, {1} failed, {2} warned ==" -f $script:Checks, ($script:Failures.Count - $failBefore), $script:Warns)
   if ($script:Failures.Count - $failBefore -gt 0) {
@@ -616,7 +644,7 @@ if (-not (Test-Path -LiteralPath $UpdateAppCmd)) {
 # 8. Git state
 if (-not $SkipGit) {
   Get-GitState $AionUiRepo 'AionUi'
-  Get-GitState $AionCoreRepo 'AionCore'
+  Get-GitState $AionCoreRepo 'AionCore' -ExpectedCommit $AionCoreCommit -SkipClean ([bool]$SkipAionCoreClean)
 }
 
 # Summary
