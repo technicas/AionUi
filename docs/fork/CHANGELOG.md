@@ -78,8 +78,34 @@
 | 2.2.2-fork.67 | 2026-12-23 | dec93c764 | `793930fc` | AionUi `307adaf14..dec93c764`（8 提交：代码/前端 3 + verify 工具 1 + docs/台账 3 + 版本号/占位提交 1）；AionCore `86fdfbf4..793930fc`（2 提交：`28cee189` REQ-056 后端 + `793930fc` BUG-192；58 文件 +11610/−81；含迁移 050 与内置安全技能 2 个）；aionrs 保持 v0.2.25（`0bd1aa7`，不变） | `49798166a71a29f25eff112ddced20754cd102f398f05694491a2560f1e3194d`（正式包，本地构建） |
 | 2.2.2-fork.68 | 2026-12-23 | d43fb0141 | `947a33a7` | AionUi `0dbbc20d6..d43fb0141`（4 提交：docs/台账 3 + 版本号/占位提交 1）；AionCore `793930fc..947a33a7`（1 提交：`947a33a7` BUG-193；9 文件 +712/−3）；aionrs 保持 v0.2.25（`0bd1aa7`，不变） | `c8c430c6b2d6b4c6d74b57563ff1d56a3c6972f3c0464d226716c2db6e5d802b`（正式包，本地构建） |
 | 2.2.2-fork.69 | 2026-12-23 | 5b66f047f | `945ecda1` | AionUi `003ba2292..5b66f047f`（2 提交：docs/台账 1 + 版本号/占位提交 1）；AionCore `947a33a7..945ecda1`（1 提交：`945ecda1` BUG-194；4 文件 +571/−25）；aionrs 保持 v0.2.25（`0bd1aa7`，不变） | `f9fa1dc82f6c5724de2a3ba6ede3e4527a9afd09985d83bf1c10d5c6f07aee6a`（正式包，本地构建） |
+| 2.2.2-fork.70 | 2026-12-23 | <待 p1193 回填版本提交> | `db2b0388` | AionUi `8a73de99f..<待 p1193 回填版本提交>`（2 提交：版本号/占位提交 1 + 回填提交 1）；AionCore `945ecda1..db2b0388`（3 提交：`73457586` BUG-182 + `0e39fb17` BUG-196 + `db2b0388` BUG-197；12 文件 +1413/−44）；aionrs 保持 v0.2.25（`0bd1aa7`，不变） | <待 p1193 回填>（正式包，本地构建） |
 
 ## 2026-12-23
+
+### 待构建（占位待 p1193 回填）正式包 2.2.2-fork.70（BUG-195/185/182/196/197 修复 + REQ-055 状态入口并入团队标题栏）
+
+- 基线：AionUi 占位 `<待 p1193 回填>`（版本提交与构建时 HEAD `<待 p1193 回填>`；代码基线 `8a73de99f`，基线 `b2af2d845` 为 fork.69 回填提交；本地提交未 push）+ AionCore `db2b0388`（本地 HEAD `db2b0388df9370758f8222f8c899316c9c6b76d8`，已推 origin/maintain/v2.2.x `945ecda1..db2b0388`；**构建自 `git archive db2b0388` 的独立干净目录** `D:\AionUi\.build\aioncore-src-p1193`，不使用 AionCore 工作区（工作区 HEAD 已为 `752c7631` 且有后端进行中未提交改动，未触碰）；本版重编 AionCore bundle）+ aionrs `v0.2.25`（`0bd1aa7`，不变）
+- 内容（AionUi `8a73de99f..<待 p1193 回填>`，2 提交 = 版本号/占位提交 1 + 回填提交 1；代码基线 `8a73de99f` 已含 fork.69 后 21 提交）：
+  - `d102ced11` BUG-195：自动续跑状态条关闭按钮错位/半显示、dismiss 无说明（`TeamAutonomyBar` 样式修正 + dismiss toast + 13 locale）
+  - `b6e5efbe2` BUG-185：TurnActivity 0 个可渲染块时禁用展开 + 空态文案（`noStepsYet`）
+  - `d1491ca55` P5-1175：BUG-185 P2 两项（`.toggleEmpty` 对齐、禁用态文字中性色）
+  - `6ab0320e4` + `8a79b3263` P5-1172：自动续跑状态入口并入团队标题栏 pill + 锚定弹层（删除旧 `TeamAutonomyBar`/`MessageTeamLongRunConfirm` 大卡）
+  - `9e7268037` P5-1179：弹层首帧 `useLayoutEffect`、`approved` 单播报、icon 档 sr-only
+  - `<待 p1193 回填>` 版本号/占位提交：根 `package.json` → `2.2.2-fork.70`、CHANGELOG/VERSIONING 占位行与待构建条目、相关文档「待出包/未 push/未全量门禁」口径回写为「已 push、`2.2.2-fork.70` 起包含/可验，fork.69 及更早仍含 BUG-xxx」
+- 内容（AionCore `945ecda1..db2b0388`，3 提交，12 文件 +1413/−44）：
+  - `73457586` BUG-182 阶段 2：`fix(channel): fail closed when channel shell deny is unenforceable (BUG-182)`（渠道 shell deny 不可强制时 fail-closed：Codex / generic ACP 创建期拒绝、构建期拒启动；Antigravity 无 hook 拒）
+  - `0e39fb17` BUG-196：`fix(team): preserve long-running budget epoch across user messages (BUG-196)`（活动长程中用户消息不重置墙钟/轮次预算；批准即锚定）
+  - `db2b0388` BUG-197：`test(db): wait longer for delayed external handle release after failed startup check (BUG-197)`（测试 rename 退避窗口 1s → 15s 有界指数退避，仅测试代码）
+- 随包状态：BUG-195 fixed（待验证；`2.2.2-fork.70` 起包含，fork.69 及更早仍含 BUG-195）；BUG-185 fixed（待验证；`2.2.2-fork.70` 起包含，fork.69 及更早仍含 BUG-185）；BUG-182 fixed（待验证；阶段 2 `2.2.2-fork.70` 起包含，fork.69 及更早仍含 ACP full-auto/Codex 残余；MT-199）；BUG-196 fixed（待验证；`2.2.2-fork.70` 起包含，fork.69 及更早仍含 BUG-196；MT-200）；BUG-197 fixed（待验证；`2.2.2-fork.70` 起包含；测试稳定性）；新增 MT-198/199/200（均 pending）
+- 版本：根 `package.json` → `2.2.2-fork.70`（提交 `<待 p1193 回填>`）
+- 变更文件：`<待 p1193 回填核对>`（AionUi `8a73de99f..<待 p1193 回填版本提交>`；AionCore `945ecda1..db2b0388` 3 提交 12 文件 +1413/−44）
+- AionCore bundle：本版基于 `db2b0388` 重编到 `D:\AionUi\.build\aioncore-bundle-p1193\`（保留 `aioncore-bundle-p1159`/`p1148` 等回滚点；变更集含 BUG-182/196/197）：`<待 p1193 回填>`
+- 安装包：`<待 p1193 回填>`（路径/版本/大小）
+- sha256：`<待 p1193 回填>`
+- 迁移：<待 p1193 回填核对>
+- 包内验证：`<待 p1193 回填>`
+- 构建说明：`<待 p1193 回填>`（预注：本地源码构建 AionUi `8a73de99f` / AionCore `db2b0388`（git archive 独立目录构建）/ aionrs v0.2.25；不推送；`pack-out-p1193-fork70`，旧 `pack-out-p1159-fork69` 保留回滚；`AIONUI_HUB_SKIP=1` 沿用既有 hub）
+- 未推送计数（占版本时实测）：`<待 p1193 回填>`
 
 ### 19:52 正式包 2.2.2-fork.69（BUG-194 自动续跑团队忙碌闸门 + 最小续跑间隔 30s + 墙钟兜底）
 
