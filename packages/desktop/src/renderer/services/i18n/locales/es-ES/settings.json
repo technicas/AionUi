@@ -1509,5 +1509,18 @@
   "extraHeadersCount_one": "{{count}} encabezado personalizado",
   "extraHeadersCount_other": "{{count}} encabezados personalizados",
   "extraHeadersUnsupported": "El backend actual todavía no admite guardar encabezados personalizados; estos encabezados no se guardaron.",
-  "extraHeadersCount": "{{count}} encabezados personalizados"
+  "extraHeadersCount": "{{count}} encabezados personalizados",
+  "teamAutoContinueEnabled": "Continuación automática",
+  "teamAutoContinueEnabledDesc": "En las sesiones de equipo, continúa automáticamente al siguiente turno mientras el tablero tenga tareas inacabadas, hasta terminar o agotar el presupuesto. Sin notificaciones de escritorio.",
+  "teamAutoContinueMaxTurns": "Máximo de turnos de continuación automática",
+  "teamAutoContinueMaxTurnsDesc": "La continuación automática se detiene al alcanzar este valor. Rango 1–500, predeterminado 50.",
+  "teamAutoContinueMaxDuration": "Duración máxima de la continuación automática",
+  "teamAutoContinueMaxDurationDesc": "La continuación automática se detiene tras este tiempo. Rango 1–72 horas, predeterminado 4 horas.",
+  "teamAutoContinueMaxNoProgress": "Detener tras turnos sin progreso",
+  "teamAutoContinueMaxNoProgressDesc": "Se detiene tras este número de turnos consecutivos sin cambios en las tareas. Rango 1–20, predeterminado 3.",
+  "teamAutoContinueUnitTurns": "turnos",
+  "teamAutoContinueUnitHours": "h",
+  "teamAutoContinueUnitTimes": "veces",
+  "teamAutoContinueSaveFailed": "No se pudo guardar la configuración de continuación automática. Inténtalo de nuevo.",
+  "teamAutoContinueClamped": "Ajustado a {{min}}–{{max}}"
 }

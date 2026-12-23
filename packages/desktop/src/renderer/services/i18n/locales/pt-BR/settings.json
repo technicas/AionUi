@@ -1512,5 +1512,18 @@
   "extraHeadersCount_one": "{{count}} cabeçalho personalizado",
   "extraHeadersCount_other": "{{count}} cabeçalhos personalizados",
   "extraHeadersUnsupported": "O back-end atual ainda não suporta salvar cabeçalhos personalizados; estes cabeçalhos não foram salvos.",
-  "extraHeadersCount": "{{count}} cabeçalhos personalizados"
+  "extraHeadersCount": "{{count}} cabeçalhos personalizados",
+  "teamAutoContinueEnabled": "Continuação automática",
+  "teamAutoContinueEnabledDesc": "Nas sessões de equipe, continua automaticamente para o próximo turno enquanto o quadro de tarefas tiver tarefas inacabadas, até terminar ou o orçamento acabar. Sem notificações na área de trabalho.",
+  "teamAutoContinueMaxTurns": "Máximo de turnos de continuação automática",
+  "teamAutoContinueMaxTurnsDesc": "A continuação automática para ao atingir esse valor. Intervalo 1–500, padrão 50.",
+  "teamAutoContinueMaxDuration": "Duração máxima da continuação automática",
+  "teamAutoContinueMaxDurationDesc": "A continuação automática para após esse tempo. Intervalo 1–72 horas, padrão 4 horas.",
+  "teamAutoContinueMaxNoProgress": "Parar após turnos sem progresso",
+  "teamAutoContinueMaxNoProgressDesc": "Para após esse número de turnos consecutivos sem mudanças nas tarefas. Intervalo 1–20, padrão 3.",
+  "teamAutoContinueUnitTurns": "turnos",
+  "teamAutoContinueUnitHours": "h",
+  "teamAutoContinueUnitTimes": "vezes",
+  "teamAutoContinueSaveFailed": "Falha ao salvar as configurações de continuação automática. Tente novamente.",
+  "teamAutoContinueClamped": "Ajustado para {{min}}–{{max}}"
 }

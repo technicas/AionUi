@@ -1511,5 +1511,18 @@
   "extraHeadersCount_one": "{{count}} 個のカスタムヘッダー",
   "extraHeadersCount_other": "{{count}} 個のカスタムヘッダー",
   "extraHeadersUnsupported": "現在のバックエンドはカスタムヘッダーの保存に対応していないため、これらのヘッダーは保存されませんでした。",
-  "extraHeadersCount": "{{count}} 個のカスタムヘッダー"
+  "extraHeadersCount": "{{count}} 個のカスタムヘッダー",
+  "teamAutoContinueEnabled": "自動継続",
+  "teamAutoContinueEnabledDesc": "チーム会話で、タスクボードに未完了のタスクがある場合に次のターンを自動で続行します。完了するか予算を使い切るまで続きます。デスクトップ通知は表示されません。",
+  "teamAutoContinueMaxTurns": "最大自動継続回数",
+  "teamAutoContinueMaxTurnsDesc": "この回数に達すると自動継続を停止します。範囲 1–500、既定 50。",
+  "teamAutoContinueMaxDuration": "最大自動継続時間",
+  "teamAutoContinueMaxDurationDesc": "この時間を超えると自動継続を停止します。範囲 1–72 時間、既定 4 時間。",
+  "teamAutoContinueMaxNoProgress": "進捗なしで停止する回数",
+  "teamAutoContinueMaxNoProgressDesc": "この回数だけ連続してタスクに変化がないと停止します。範囲 1–20、既定 3。",
+  "teamAutoContinueUnitTurns": "回",
+  "teamAutoContinueUnitHours": "時間",
+  "teamAutoContinueUnitTimes": "回",
+  "teamAutoContinueSaveFailed": "自動継続設定の保存に失敗しました。もう一度お試しください。",
+  "teamAutoContinueClamped": "{{min}}–{{max}} に調整しました"
 }

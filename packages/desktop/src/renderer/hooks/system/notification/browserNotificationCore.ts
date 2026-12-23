@@ -63,7 +63,7 @@ export type BrowserNotificationDeps = {
    * main process) plus per-conversation team rules: REQ-022 makes a teammate's
    * finished turn opt-in, but a teammate's permission/question still needs the
    * user, so the kind is passed through. `origin` is the backend's turn source
-   * (`rest` | `channel_inbound` | `external` | `team_mailbox`); it is undefined
+   * (`rest` | `channel_inbound` | `external` | `team_mailbox` | `auto_continue`); it is undefined
    * on older backends and must not be treated as a suppression signal by itself.
    * Injecting the predicate keeps this controller — and its turn-finish
    * detection / dedup — shared across paths.
@@ -91,8 +91,9 @@ export type StreamMessage = {
   /** Stable per-message id, used to dedup repeated confirmation frames
    *  (e.g. a reconnect replay re-delivering the same permission request). */
   msg_id?: string;
-  /** Backend turn source. `team_mailbox` marks a team wake/report turn, which
-   *  is not a reply to the user; absent on older backends. */
+  /** Backend turn source. `team_mailbox` marks a team wake/report turn and
+   *  `auto_continue` marks a REQ-055 auto-continue turn, which is not a reply
+   *  to the user; absent on older backends. */
   origin?: string;
 };
 

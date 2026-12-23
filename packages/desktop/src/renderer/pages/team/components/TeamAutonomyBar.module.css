@@ -1,0 +1,135 @@
+/* REQ-055 team-level auto-continue status bar. Uses semantic tokens and logical
+ * properties only so light/dark/custom themes and RTL (fa-IR) follow. */
+
+.bar {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  align-items: center;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--color-border-2);
+  background: var(--color-fill-1);
+  container-type: inline-size;
+}
+
+.barPaused {
+  background: rgba(var(--warning-6), 0.08);
+}
+
+.row {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  line-height: 0;
+}
+
+.iconPrimary {
+  color: rgb(var(--primary-6));
+}
+
+.iconWarning {
+  color: rgb(var(--warning-6));
+}
+
+.iconDanger {
+  color: rgb(var(--danger-6));
+}
+
+.iconSuccess {
+  color: rgb(var(--success-6));
+}
+
+.iconTertiary {
+  color: var(--color-text-3);
+}
+
+.texts {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.mainText {
+  color: var(--color-text-1);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  color: var(--color-text-2);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.stopButton:global(.arco-btn) {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.stopButton:global(.arco-btn):not(:disabled):hover {
+  background: rgba(var(--danger-6), 0.08);
+}
+
+.stopLabel {
+  display: inline;
+}
+
+.primaryButton:global(.arco-btn) {
+  height: 26px;
+}
+
+.iconButton:global(.arco-btn) {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+  border-radius: 6px;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stopButton:global(.arco-btn) {
+    transition: none;
+  }
+}
+
+@container (max-width: 480px) {
+  .stopButton:global(.arco-btn) {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+  }
+
+  .stopLabel {
+    display: none;
+  }
+}

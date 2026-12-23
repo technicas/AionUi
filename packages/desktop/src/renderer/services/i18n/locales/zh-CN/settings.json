@@ -1525,5 +1525,18 @@
   "extraHeadersCount": "{{count}} 个请求头",
   "extraHeadersUnsupported": "当前后端暂不支持保存自定义请求头，这些请求头未被保存。",
   "extraHeadersCount_one": "{{count}} 个请求头",
-  "extraHeadersCount_other": "{{count}} 个请求头"
+  "extraHeadersCount_other": "{{count}} 个请求头",
+  "teamAutoContinueEnabled": "自动续跑",
+  "teamAutoContinueEnabledDesc": "团队会话中，任务板还有未完成任务时自动继续下一轮，直到完成或用完预算。不弹桌面通知。",
+  "teamAutoContinueMaxTurns": "最大续跑轮数",
+  "teamAutoContinueMaxTurnsDesc": "达到后停止自动续跑。范围 1–500，默认 50。",
+  "teamAutoContinueMaxDuration": "最长续跑时长",
+  "teamAutoContinueMaxDurationDesc": "超过后停止自动续跑。范围 1–72 小时，默认 4 小时。",
+  "teamAutoContinueMaxNoProgress": "连续无进展停止次数",
+  "teamAutoContinueMaxNoProgressDesc": "连续这么多轮任务没有变化时停止。范围 1–20，默认 3。",
+  "teamAutoContinueUnitTurns": "轮",
+  "teamAutoContinueUnitHours": "小时",
+  "teamAutoContinueUnitTimes": "次",
+  "teamAutoContinueSaveFailed": "保存自动续跑设置失败，请重试",
+  "teamAutoContinueClamped": "已调整为 {{min}}–{{max}}"
 }

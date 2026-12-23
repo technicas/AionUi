@@ -1511,5 +1511,18 @@
   "extraHeadersCount_one": "{{count}} 個請求標頭",
   "extraHeadersCount_other": "{{count}} 個請求標頭",
   "extraHeadersUnsupported": "目前後端暫不支援儲存自訂請求標頭，這些請求標頭未被儲存。",
-  "extraHeadersCount": "{{count}} 個請求標頭"
+  "extraHeadersCount": "{{count}} 個請求標頭",
+  "teamAutoContinueEnabled": "自動續跑",
+  "teamAutoContinueEnabledDesc": "團隊會話中，任務板還有未完成任務時自動繼續下一輪，直到完成或用完預算。不彈桌面通知。",
+  "teamAutoContinueMaxTurns": "最大續跑輪數",
+  "teamAutoContinueMaxTurnsDesc": "達到後停止自動續跑。範圍 1–500，預設 50。",
+  "teamAutoContinueMaxDuration": "最長續跑時長",
+  "teamAutoContinueMaxDurationDesc": "超過後停止自動續跑。範圍 1–72 小時，預設 4 小時。",
+  "teamAutoContinueMaxNoProgress": "連續無進展停止次數",
+  "teamAutoContinueMaxNoProgressDesc": "連續這麼多輪任務沒有變化時停止。範圍 1–20，預設 3。",
+  "teamAutoContinueUnitTurns": "輪",
+  "teamAutoContinueUnitHours": "小時",
+  "teamAutoContinueUnitTimes": "次",
+  "teamAutoContinueSaveFailed": "儲存自動續跑設定失敗，請重試",
+  "teamAutoContinueClamped": "已調整為 {{min}}–{{max}}"
 }

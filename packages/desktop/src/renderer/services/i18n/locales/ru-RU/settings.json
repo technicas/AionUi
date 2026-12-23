@@ -1525,5 +1525,18 @@
   "extraHeadersCount_few": "{{count}} пользовательских заголовка",
   "extraHeadersCount_many": "{{count}} пользовательских заголовков",
   "extraHeadersCount_other": "{{count}} пользовательского заголовка",
-  "extraHeadersUnsupported": "Текущий бэкенд пока не поддерживает сохранение пользовательских заголовков; эти заголовки не были сохранены."
+  "extraHeadersUnsupported": "Текущий бэкенд пока не поддерживает сохранение пользовательских заголовков; эти заголовки не были сохранены.",
+  "teamAutoContinueEnabled": "Автопродолжение",
+  "teamAutoContinueEnabledDesc": "В командных сессиях автоматически продолжает следующий раунд, пока на доске задач есть незавершённые задачи, до завершения или исчерпания бюджета. Уведомления на рабочем столе не показываются.",
+  "teamAutoContinueMaxTurns": "Максимум раундов автопродолжения",
+  "teamAutoContinueMaxTurnsDesc": "По достижении автопродолжение останавливается. Диапазон 1–500, по умолчанию 50.",
+  "teamAutoContinueMaxDuration": "Максимальная длительность автопродолжения",
+  "teamAutoContinueMaxDurationDesc": "При превышении автопродолжение останавливается. Диапазон 1–72 ч, по умолчанию 4 ч.",
+  "teamAutoContinueMaxNoProgress": "Остановка после раундов без прогресса",
+  "teamAutoContinueMaxNoProgressDesc": "Останавливается, если задачи не менялись указанное число раундов подряд. Диапазон 1–20, по умолчанию 3.",
+  "teamAutoContinueUnitTurns": "раунд",
+  "teamAutoContinueUnitHours": "ч",
+  "teamAutoContinueUnitTimes": "раз",
+  "teamAutoContinueSaveFailed": "Не удалось сохранить настройки автопродолжения. Попробуйте ещё раз.",
+  "teamAutoContinueClamped": "Скорректировано до {{min}}–{{max}}"
 }

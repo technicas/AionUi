@@ -1509,5 +1509,18 @@
   "extraHeadersCount_one": "{{count}} en-tête personnalisé",
   "extraHeadersCount_other": "{{count}} en-têtes personnalisés",
   "extraHeadersUnsupported": "Le backend actuel ne prend pas encore en charge l'enregistrement des en-têtes personnalisés ; ces en-têtes n'ont pas été enregistrés.",
-  "extraHeadersCount": "{{count}} en-têtes personnalisés"
+  "extraHeadersCount": "{{count}} en-têtes personnalisés",
+  "teamAutoContinueEnabled": "Poursuite automatique",
+  "teamAutoContinueEnabledDesc": "Dans les sessions d'équipe, passe automatiquement au tour suivant tant que le tableau contient des tâches inachevées, jusqu'à la fin ou l'épuisement du budget. Aucune notification sur le bureau.",
+  "teamAutoContinueMaxTurns": "Nombre maximal de tours de poursuite automatique",
+  "teamAutoContinueMaxTurnsDesc": "La poursuite automatique s’arrête lorsque ce nombre est atteint. Plage 1–500, par défaut 50.",
+  "teamAutoContinueMaxDuration": "Durée maximale de la poursuite automatique",
+  "teamAutoContinueMaxDurationDesc": "La poursuite automatique s’arrête au-delà de cette durée. Plage 1–72 heures, par défaut 4 heures.",
+  "teamAutoContinueMaxNoProgress": "Arrêt après des tours sans progrès",
+  "teamAutoContinueMaxNoProgressDesc": "S’arrête après ce nombre de tours consécutifs sans changement des tâches. Plage 1–20, par défaut 3.",
+  "teamAutoContinueUnitTurns": "tours",
+  "teamAutoContinueUnitHours": "h",
+  "teamAutoContinueUnitTimes": "fois",
+  "teamAutoContinueSaveFailed": "Échec de l’enregistrement des paramètres de poursuite automatique. Veuillez réessayer.",
+  "teamAutoContinueClamped": "Ajusté à {{min}}–{{max}}"
 }

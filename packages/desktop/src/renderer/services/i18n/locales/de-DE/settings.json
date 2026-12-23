@@ -1509,5 +1509,18 @@
   "extraHeadersCount_one": "{{count}} benutzerdefinierter Header",
   "extraHeadersCount_other": "{{count}} benutzerdefinierte Header",
   "extraHeadersUnsupported": "Das aktuelle Backend kann benutzerdefinierte Header noch nicht speichern; diese Header wurden nicht gespeichert.",
-  "extraHeadersCount": "{{count}} benutzerdefinierte Header"
+  "extraHeadersCount": "{{count}} benutzerdefinierte Header",
+  "teamAutoContinueEnabled": "Automatische Fortsetzung",
+  "teamAutoContinueEnabledDesc": "In Teamsitzungen automatisch mit der nächsten Runde fortfahren, solange das Aufgabenboard unerledigte Aufgaben enthält, bis alles erledigt oder das Budget aufgebraucht ist. Keine Desktop-Benachrichtigungen.",
+  "teamAutoContinueMaxTurns": "Maximale Fortsetzungsrunden",
+  "teamAutoContinueMaxTurnsDesc": "Die automatische Fortsetzung stoppt, wenn dieser Wert erreicht ist. Bereich 1–500, Standard 50.",
+  "teamAutoContinueMaxDuration": "Maximale Fortsetzungsdauer",
+  "teamAutoContinueMaxDurationDesc": "Die automatische Fortsetzung stoppt nach dieser Zeit. Bereich 1–72 Stunden, Standard 4 Stunden.",
+  "teamAutoContinueMaxNoProgress": "Stopp nach Runden ohne Fortschritt",
+  "teamAutoContinueMaxNoProgressDesc": "Stoppt, wenn sich die Aufgaben so viele Runden in Folge nicht geändert haben. Bereich 1–20, Standard 3.",
+  "teamAutoContinueUnitTurns": "Runden",
+  "teamAutoContinueUnitHours": "Std.",
+  "teamAutoContinueUnitTimes": "Mal",
+  "teamAutoContinueSaveFailed": "Einstellungen für die automatische Fortsetzung konnten nicht gespeichert werden. Bitte erneut versuchen.",
+  "teamAutoContinueClamped": "Angepasst auf {{min}}–{{max}}"
 }

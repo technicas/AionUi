@@ -292,6 +292,34 @@ describe('SystemModalContent directory settings', () => {
     expect(configServiceMock.get).not.toHaveBeenCalledWith('acp.agentIdleTimeout');
   });
 
+  it('renders the REQ-055 auto-continue rows with defaults and persists the master switch', async () => {
+    const user = userEvent.setup();
+    renderContent();
+
+    expect(await screen.findByDisplayValue('50')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('4')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('3')).toBeInTheDocument();
+
+    const sw = screen.getByRole('switch', { name: 'settings.teamAutoContinueEnabled' });
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    await user.click(sw);
+    await waitFor(() => {
+      expect(configServiceMock.set).toHaveBeenCalledWith('team.autoContinue.enabled', false);
+    });
+  });
+
+  it('disables the three budget inputs while the auto-continue switch is off', async () => {
+    configServiceMock.get.mockImplementation((key: string) =>
+      key === 'team.autoContinue.enabled' ? false : undefined
+    );
+    renderContent();
+
+    expect(await screen.findByDisplayValue('50')).toBeInTheDocument();
+    expect(screen.getByRole('spinbutton', { name: 'settings.teamAutoContinueMaxTurns' })).toBeDisabled();
+    expect(screen.getByRole('spinbutton', { name: 'settings.teamAutoContinueMaxDuration' })).toBeDisabled();
+    expect(screen.getByRole('spinbutton', { name: 'settings.teamAutoContinueMaxNoProgress' })).toBeDisabled();
+  });
+
   it('persists ACP timeout changes through backend client settings', async () => {
     const user = userEvent.setup();
     renderContent();

@@ -1509,5 +1509,18 @@
   "extraHeadersCount_one": "{{count}} سربرگ سفارشی",
   "extraHeadersCount_other": "{{count}} سربرگ سفارشی",
   "extraHeadersUnsupported": "بک‌اند فعلی هنوز از ذخیره سربرگ‌های سفارشی پشتیبانی نمی‌کند؛ این سربرگ‌ها ذخیره نشدند.",
-  "extraHeadersCount": "{{count}} سربرگ سفارشی"
+  "extraHeadersCount": "{{count}} سربرگ سفارشی",
+  "teamAutoContinueEnabled": "ادامه خودکار",
+  "teamAutoContinueEnabledDesc": "در جلسات تیمی، تا وقتی تابلوی وظایف وظیفه ناتمام دارد نوبت بعدی را به‌طور خودکار ادامه می‌دهد تا کار تمام شود یا بودجه تمام شود. اعلان دسکتاپ نمایش داده نمی‌شود.",
+  "teamAutoContinueMaxTurns": "حداکثر نوبت‌های ادامه خودکار",
+  "teamAutoContinueMaxTurnsDesc": "با رسیدن به این مقدار ادامه خودکار متوقف می‌شود. بازه ۱–۵۰۰، پیش‌فرض ۵۰.",
+  "teamAutoContinueMaxDuration": "حداکثر مدت ادامه خودکار",
+  "teamAutoContinueMaxDurationDesc": "پس از این مدت ادامه خودکار متوقف می‌شود. بازه ۱–۷۲ ساعت، پیش‌فرض ۴ ساعت.",
+  "teamAutoContinueMaxNoProgress": "توقف پس از نوبت‌های بدون پیشرفت",
+  "teamAutoContinueMaxNoProgressDesc": "پس از این تعداد نوبت متوالی بدون تغییر در وظایف متوقف می‌شود. بازه ۱–۲۰، پیش‌فرض ۳.",
+  "teamAutoContinueUnitTurns": "نوبت",
+  "teamAutoContinueUnitHours": "ساعت",
+  "teamAutoContinueUnitTimes": "بار",
+  "teamAutoContinueSaveFailed": "ذخیره تنظیمات ادامه خودکار ناموفق بود. دوباره تلاش کنید.",
+  "teamAutoContinueClamped": "به {{min}}–{{max}} تنظیم شد"
 }

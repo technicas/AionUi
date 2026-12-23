@@ -1526,5 +1526,18 @@
   "extraHeadersCount_few": "{{count}} користувацькі заголовки",
   "extraHeadersCount_many": "{{count}} користувацьких заголовків",
   "extraHeadersCount_other": "{{count}} користувацького заголовка",
-  "extraHeadersUnsupported": "Поточний бекенд ще не підтримує збереження користувацьких заголовків; ці заголовки не збережено."
+  "extraHeadersUnsupported": "Поточний бекенд ще не підтримує збереження користувацьких заголовків; ці заголовки не збережено.",
+  "teamAutoContinueEnabled": "Автопродовження",
+  "teamAutoContinueEnabledDesc": "У командних сесіях автоматично продовжує наступний раунд, доки на дошці завдань є незавершені завдання, до завершення або вичерпання бюджету. Сповіщення на робочому столі не показуються.",
+  "teamAutoContinueMaxTurns": "Максимум раундів автопродовження",
+  "teamAutoContinueMaxTurnsDesc": "Після досягнення автопродовження зупиняється. Діапазон 1–500, типово 50.",
+  "teamAutoContinueMaxDuration": "Максимальна тривалість автопродовження",
+  "teamAutoContinueMaxDurationDesc": "Після перевищення автопродовження зупиняється. Діапазон 1–72 год, типово 4 год.",
+  "teamAutoContinueMaxNoProgress": "Зупинка після раундів без прогресу",
+  "teamAutoContinueMaxNoProgressDesc": "Зупиняється, якщо завдання не змінювалися вказану кількість раундів поспіль. Діапазон 1–20, типово 3.",
+  "teamAutoContinueUnitTurns": "раунд",
+  "teamAutoContinueUnitHours": "год",
+  "teamAutoContinueUnitTimes": "разів",
+  "teamAutoContinueSaveFailed": "Не вдалося зберегти налаштування автопродовження. Спробуйте ще раз.",
+  "teamAutoContinueClamped": "Скориговано до {{min}}–{{max}}"
 }

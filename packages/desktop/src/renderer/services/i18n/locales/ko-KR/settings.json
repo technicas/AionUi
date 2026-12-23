@@ -1511,5 +1511,18 @@
   "extraHeadersCount_one": "사용자 지정 헤더 {{count}}개",
   "extraHeadersCount_other": "사용자 지정 헤더 {{count}}개",
   "extraHeadersUnsupported": "현재 백엔드는 사용자 지정 헤더 저장을 지원하지 않아 이 헤더들이 저장되지 않았습니다.",
-  "extraHeadersCount": "사용자 지정 헤더 {{count}}개"
+  "extraHeadersCount": "사용자 지정 헤더 {{count}}개",
+  "teamAutoContinueEnabled": "자동 계속 실행",
+  "teamAutoContinueEnabledDesc": "팀 대화에서 작업 보드에 미완료 작업이 있으면 다음 턴을 자동으로 계속 실행합니다. 완료되거나 예산을 다 쓸 때까지 계속됩니다. 데스크톱 알림은 표시되지 않습니다.",
+  "teamAutoContinueMaxTurns": "최대 자동 계속 실행 횟수",
+  "teamAutoContinueMaxTurnsDesc": "도달하면 자동 계속 실행을 중지합니다. 범위 1–500, 기본값 50.",
+  "teamAutoContinueMaxDuration": "최대 자동 계속 실행 시간",
+  "teamAutoContinueMaxDurationDesc": "초과하면 자동 계속 실행을 중지합니다. 범위 1–72시간, 기본값 4시간.",
+  "teamAutoContinueMaxNoProgress": "진행 없음 시 중지 횟수",
+  "teamAutoContinueMaxNoProgressDesc": "이 횟수만큼 연속으로 작업에 변화가 없으면 중지합니다. 범위 1–20, 기본값 3.",
+  "teamAutoContinueUnitTurns": "회",
+  "teamAutoContinueUnitHours": "시간",
+  "teamAutoContinueUnitTimes": "번",
+  "teamAutoContinueSaveFailed": "자동 계속 실행 설정 저장에 실패했습니다. 다시 시도하세요.",
+  "teamAutoContinueClamped": "{{min}}–{{max}}(으)로 조정됨"
 }

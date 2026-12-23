@@ -1509,5 +1509,18 @@
   "extraHeadersCount_one": "{{count}} özel başlık",
   "extraHeadersCount_other": "{{count}} özel başlık",
   "extraHeadersUnsupported": "Mevcut arka uç özel başlıkları kaydetmeyi desteklemiyor; bu başlıklar kaydedilmedi.",
-  "extraHeadersCount": "{{count}} özel başlık"
+  "extraHeadersCount": "{{count}} özel başlık",
+  "teamAutoContinueEnabled": "Otomatik devam",
+  "teamAutoContinueEnabledDesc": "Ekip oturumlarında görev panosunda tamamlanmamış görevler varken otomatik olarak sonraki tura devam eder; bitene veya bütçe tükenene kadar sürer. Masaüstü bildirimi gösterilmez.",
+  "teamAutoContinueMaxTurns": "En fazla otomatik devam turu",
+  "teamAutoContinueMaxTurnsDesc": "Bu değere ulaşıldığında otomatik devam durur. Aralık 1–500, varsayılan 50.",
+  "teamAutoContinueMaxDuration": "En fazla otomatik devam süresi",
+  "teamAutoContinueMaxDurationDesc": "Bu süre aşıldığında otomatik devam durur. Aralık 1–72 saat, varsayılan 4 saat.",
+  "teamAutoContinueMaxNoProgress": "İlerlemesiz durma sayısı",
+  "teamAutoContinueMaxNoProgressDesc": "Görevler bu kadar ardışık turda değişmezse durur. Aralık 1–20, varsayılan 3.",
+  "teamAutoContinueUnitTurns": "tur",
+  "teamAutoContinueUnitHours": "saat",
+  "teamAutoContinueUnitTimes": "kez",
+  "teamAutoContinueSaveFailed": "Otomatik devam ayarları kaydedilemedi. Lütfen tekrar deneyin.",
+  "teamAutoContinueClamped": "{{min}}–{{max}} aralığına ayarlandı"
 }

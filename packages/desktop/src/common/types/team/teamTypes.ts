@@ -482,3 +482,86 @@ export type ITeamSessionChangedEvent = {
   status?: string;
   error?: string;
 };
+
+// ---------------------------------------------------------------------------
+// REQ-055 team auto-continue (autonomy) contract
+// ---------------------------------------------------------------------------
+
+/** Stop reasons returned by the backend (`AutonomyStopReason`). */
+export type TeamAutonomyStopReason =
+  | 'goal_complete'
+  | 'max_turns'
+  | 'max_wall_clock'
+  | 'no_progress'
+  | 'error_terminal'
+  | 'user_stop'
+  | 'user_cancel'
+  | 'long_running_declined';
+
+export type TeamAutonomyBudget = {
+  max_turns: number;
+  max_wall_clock_hours: number;
+  max_no_progress: number;
+};
+
+export type TeamLongRunningRequest = {
+  request_id: string;
+  reason?: string;
+  requested_at: number;
+};
+
+/** Effective team autonomy snapshot (`GET /api/teams/{id}/autonomy`). */
+export type TeamAutonomyStateResponse = {
+  team_id: string;
+  enabled: boolean;
+  paused: boolean;
+  pause_reason?: string;
+  long_running_mode: boolean;
+  last_stop_reason?: TeamAutonomyStopReason;
+  turns_used: number;
+  wall_clock_started_at?: number;
+  no_progress_count: number;
+  last_continue_at?: number;
+  budget: TeamAutonomyBudget;
+  pending_request_id?: string;
+  pending_long_running_request?: TeamLongRunningRequest;
+  updated_at: number;
+};
+
+export type ITeamAutonomyContinuedEvent = {
+  user_id: string;
+  team_id: string;
+  conversation_id: string;
+  slot_id: string;
+  turn_id?: string | null;
+  turns_used: number;
+  max_turns: number;
+  long_running_mode: boolean;
+  continued_at: number;
+};
+
+export type ITeamAutonomyStoppedEvent = {
+  user_id: string;
+  team_id: string;
+  conversation_id?: string;
+  reason: TeamAutonomyStopReason;
+  turns_used: number;
+  max_turns: number;
+  long_running_mode: boolean;
+  stopped_at: number;
+};
+
+export type ITeamAutonomyLongRunningRequestedEvent = {
+  user_id: string;
+  team_id: string;
+  conversation_id: string;
+  request_id: string;
+  reason?: string;
+  requested_at: number;
+};
+
+export type ITeamAutonomyStateChangedEvent = {
+  user_id: string;
+  team_id: string;
+  state: TeamAutonomyStateResponse;
+};

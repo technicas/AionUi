@@ -24,6 +24,13 @@ import {
   TEAM_PARALLEL_COLUMN_OPTIONS,
   useTeamParallelColumns,
 } from '@/renderer/pages/team/hooks/useTeamParallelColumns';
+import {
+  normalizeTeamAutoContinueMaxNoProgress,
+  normalizeTeamAutoContinueMaxTurns,
+  normalizeTeamAutoContinueMaxWallClockHours,
+  TEAM_AUTO_CONTINUE_RANGES,
+  useTeamAutoContinueConfig,
+} from '@/renderer/pages/team/hooks/useTeamAutoContinueConfig';
 import { getClientBusinessSetting, setClientBusinessSetting } from '@/renderer/services/clientBusinessSettings';
 import {
   DEFAULT_TEXT_PREVIEW_LIMIT_MB,
@@ -44,6 +51,7 @@ import BrowserDataSection from './BrowserDataSection';
 import DirInputItem from './DirInputItem';
 import PreferenceRow from './PreferenceRow';
 import SessionDisplayModeSelect from './SessionDisplayModeSelect';
+import TeamAutoContinueNumberRow from './TeamAutoContinueNumberRow';
 import VoiceInputSection from './VoiceInputSection';
 
 /**
@@ -70,6 +78,7 @@ const SystemModalContent: React.FC = () => {
   });
   const [closeToTray, setCloseToTray] = useState(false);
   const [teamParallelColumns, setTeamParallelColumns] = useTeamParallelColumns();
+  const teamAutoContinue = useTeamAutoContinueConfig();
   const [chatSendMode, setChatSendMode] = useChatSendMode();
   const [chatSendKey, setChatSendKey] = useChatSendKey();
   const [sessionDisplayMode, setSessionDisplayMode] = useSessionDisplayMode();
@@ -488,6 +497,75 @@ const SystemModalContent: React.FC = () => {
           onChange={(value) => setTeamParallelColumns(normalizeTeamParallelColumns(value))}
           style={{ width: 120 }}
           options={TEAM_PARALLEL_COLUMN_OPTIONS.map((count) => ({ label: String(count), value: count }))}
+        />
+      ),
+    },
+    {
+      key: 'teamAutoContinueEnabled',
+      label: t('settings.teamAutoContinueEnabled'),
+      description: t('settings.teamAutoContinueEnabledDesc'),
+      component: (
+        <Switch
+          checked={teamAutoContinue.config.enabled}
+          onChange={(checked) => teamAutoContinue.setEnabled(checked)}
+          aria-label={t('settings.teamAutoContinueEnabled')}
+        />
+      ),
+    },
+    {
+      key: 'teamAutoContinueMaxTurns',
+      label: t('settings.teamAutoContinueMaxTurns'),
+      description: t('settings.teamAutoContinueMaxTurnsDesc'),
+      component: (
+        <TeamAutoContinueNumberRow
+          label={t('settings.teamAutoContinueMaxTurns')}
+          value={teamAutoContinue.config.maxTurns}
+          min={TEAM_AUTO_CONTINUE_RANGES.maxTurns.min}
+          max={TEAM_AUTO_CONTINUE_RANGES.maxTurns.max}
+          step={TEAM_AUTO_CONTINUE_RANGES.maxTurns.step}
+          suffix={t('settings.teamAutoContinueUnitTurns')}
+          normalize={normalizeTeamAutoContinueMaxTurns}
+          onCommit={teamAutoContinue.setMaxTurns}
+          disabled={!teamAutoContinue.config.enabled}
+          testId='team-auto-continue-max-turns'
+        />
+      ),
+    },
+    {
+      key: 'teamAutoContinueMaxDuration',
+      label: t('settings.teamAutoContinueMaxDuration'),
+      description: t('settings.teamAutoContinueMaxDurationDesc'),
+      component: (
+        <TeamAutoContinueNumberRow
+          label={t('settings.teamAutoContinueMaxDuration')}
+          value={teamAutoContinue.config.maxWallClockHours}
+          min={TEAM_AUTO_CONTINUE_RANGES.maxWallClockHours.min}
+          max={TEAM_AUTO_CONTINUE_RANGES.maxWallClockHours.max}
+          step={TEAM_AUTO_CONTINUE_RANGES.maxWallClockHours.step}
+          suffix={t('settings.teamAutoContinueUnitHours')}
+          normalize={normalizeTeamAutoContinueMaxWallClockHours}
+          onCommit={teamAutoContinue.setMaxWallClockHours}
+          disabled={!teamAutoContinue.config.enabled}
+          testId='team-auto-continue-max-wall-clock-hours'
+        />
+      ),
+    },
+    {
+      key: 'teamAutoContinueMaxNoProgress',
+      label: t('settings.teamAutoContinueMaxNoProgress'),
+      description: t('settings.teamAutoContinueMaxNoProgressDesc'),
+      component: (
+        <TeamAutoContinueNumberRow
+          label={t('settings.teamAutoContinueMaxNoProgress')}
+          value={teamAutoContinue.config.maxNoProgress}
+          min={TEAM_AUTO_CONTINUE_RANGES.maxNoProgress.min}
+          max={TEAM_AUTO_CONTINUE_RANGES.maxNoProgress.max}
+          step={TEAM_AUTO_CONTINUE_RANGES.maxNoProgress.step}
+          suffix={t('settings.teamAutoContinueUnitTimes')}
+          normalize={normalizeTeamAutoContinueMaxNoProgress}
+          onCommit={teamAutoContinue.setMaxNoProgress}
+          disabled={!teamAutoContinue.config.enabled}
+          testId='team-auto-continue-max-no-progress'
         />
       ),
     },

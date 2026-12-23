@@ -34,6 +34,11 @@ export type ConfigKeyMap = {
   'system.keepAwake': boolean | undefined;
   /** Team parallel view: how many member columns share the viewport (2–5). */
   'team.parallelColumns': number | undefined;
+  /** Team auto-continue (REQ-055): master switch + budget (validated server-side). */
+  'team.autoContinue.enabled': boolean | undefined;
+  'team.autoContinue.maxTurns': number | undefined;
+  'team.autoContinue.maxWallClockHours': number | undefined;
+  'team.autoContinue.maxNoProgress': number | undefined;
   /** Sending while the agent is busy: queue after the turn, or interject now. */
   'chat.sendMode': 'queue' | 'immediate' | undefined;
   /**

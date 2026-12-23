@@ -59,6 +59,10 @@ import type {
   ITeamAgentSpawnedEvent,
   ITeamAgentStatusEvent,
   ITeamActivityPage,
+  ITeamAutonomyContinuedEvent,
+  ITeamAutonomyLongRunningRequestedEvent,
+  ITeamAutonomyStateChangedEvent,
+  ITeamAutonomyStoppedEvent,
   ITeamChildTurnEvent,
   ITeamCreatedEvent,
   ITeamListChangedEvent,
@@ -88,6 +92,7 @@ import type {
   ITeamInterruptAgentResponse,
   TTeam,
   TeamAssistant,
+  TeamAutonomyStateResponse,
   TeamContextResetResponse,
 } from '../types/team/teamTypes';
 import type {
@@ -2117,7 +2122,7 @@ export interface IResponseMessage {
   status?: 'finish' | 'pending' | 'error' | 'work';
   /** Replace accumulated text for the same msg_id instead of appending. */
   replace?: boolean;
-  /** Who started the turn (`rest` | `channel_inbound` | `external` | `team_mailbox`).
+  /** Who started the turn (`rest` | `channel_inbound` | `external` | `team_mailbox` | `auto_continue`).
    * Absent on older backends — callers must treat a missing value as unknown. */
   origin?: string;
 }
@@ -2194,7 +2199,7 @@ export interface IConversationTurnCompletedEvent {
     name: string;
     use_model: string;
   };
-  /** Who started the turn (`rest` | `channel_inbound` | `external` | `team_mailbox`).
+  /** Who started the turn (`rest` | `channel_inbound` | `external` | `team_mailbox` | `auto_continue`).
    * Absent on older backends — callers must treat a missing value as unknown. */
   origin?: string;
   last_message: {
@@ -2638,6 +2643,29 @@ export const team = {
       reason: p.reason,
     })
   ),
+  /** REQ-055: current team auto-continue snapshot. */
+  getAutonomy: httpGet<TeamAutonomyStateResponse, { team_id: string }>((p) => `/api/teams/${p.team_id}/autonomy`),
+  /** REQ-055: PATCH enabled/paused. `paused: true` only pauses; `paused: false` starts a new budget epoch. */
+  updateAutonomy: httpPatch<TeamAutonomyStateResponse, { team_id: string; enabled?: boolean; paused?: boolean }>(
+    (p) => `/api/teams/${p.team_id}/autonomy`,
+    (p) => ({
+      ...(p.enabled !== undefined ? { enabled: p.enabled } : {}),
+      ...(p.paused !== undefined ? { paused: p.paused } : {}),
+    })
+  ),
+  /** REQ-055: explicit Stop — pauses (user_stop), clears long-running mode and cancels the active run. */
+  stopAutonomy: httpPost<TeamAutonomyStateResponse, { team_id: string }>(
+    (p) => `/api/teams/${p.team_id}/autonomy/stop`,
+    () => undefined
+  ),
+  /** REQ-055: approve or decline a pending long-running mode request. */
+  decideLongRunning: httpPost<TeamAutonomyStateResponse, { team_id: string; request_id: string; approve: boolean }>(
+    (p) => `/api/teams/${p.team_id}/autonomy/long-running/decision`,
+    (p) => ({
+      request_id: p.request_id,
+      approve: p.approve,
+    })
+  ),
   /** REQ-036 (P5-1064 §9.5): list skill requests for a team (`status` defaults to `pending` on the backend). */
   listSkillRequests: withResponseMap(
     httpGet<
@@ -2752,6 +2780,11 @@ export const team = {
    *  turn keeps running and will NOT send a `childTurnCompleted`. */
   childTurnSteered: wsEmitter<ITeamChildTurnEvent>('team.childTurnSteered'),
   slotWorkChanged: wsEmitter<ITeamSlotWorkChangedEvent>('team.slotWorkChanged'),
+  /** REQ-055: user-scoped autonomy events (payload carries `user_id`). */
+  autonomyContinued: wsEmitter<ITeamAutonomyContinuedEvent>('autonomy.continued'),
+  autonomyStopped: wsEmitter<ITeamAutonomyStoppedEvent>('autonomy.stopped'),
+  autonomyLongRunningRequested: wsEmitter<ITeamAutonomyLongRunningRequestedEvent>('autonomy.longRunningRequested'),
+  autonomyStateChanged: wsEmitter<ITeamAutonomyStateChangedEvent>('autonomy.stateChanged'),
 };
 
 export const sidebar = {

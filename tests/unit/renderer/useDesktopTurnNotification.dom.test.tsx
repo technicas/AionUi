@@ -75,6 +75,22 @@ describe('useDesktopTurnNotification', () => {
     expect(showInvoke).not.toHaveBeenCalled();
   });
 
+  it('suppresses an auto_continue turn-completed notification (REQ-055)', () => {
+    renderHook(() => useDesktopTurnNotification());
+    emitStream({ type: 'finish', conversation_id: 's1', turn_id: 't1', origin: 'auto_continue' });
+    expect(showInvoke).not.toHaveBeenCalled();
+  });
+
+  it('still notifies a confirmation carrying origin=auto_continue', () => {
+    renderHook(() => useDesktopTurnNotification());
+    emitStream({ type: 'acp_permission', conversation_id: 's1', msg_id: 'm1', origin: 'auto_continue' });
+    expect(showInvoke).toHaveBeenCalledWith({
+      title: 'AionUi',
+      body: 'settings.browserNotification.bodyConfirmation',
+      conversation_id: 's1',
+    });
+  });
+
   it('notifies for a rest-origin turn-completed notification', () => {
     renderHook(() => useDesktopTurnNotification());
     emitStream({ type: 'finish', conversation_id: 's1', turn_id: 't1', origin: 'rest' });

@@ -1524,5 +1524,18 @@
   "extraHeadersCount_one": "{{count}} custom header",
   "extraHeadersCount_other": "{{count}} custom headers",
   "extraHeadersUnsupported": "This backend cannot store custom headers yet; the headers were not saved.",
-  "extraHeadersCount": "{{count}} custom headers"
+  "extraHeadersCount": "{{count}} custom headers",
+  "teamAutoContinueEnabled": "Auto-continue",
+  "teamAutoContinueEnabledDesc": "In team sessions, automatically continue to the next turn while the task board still has unfinished tasks, until done or the budget runs out. No desktop notifications.",
+  "teamAutoContinueMaxTurns": "Maximum auto-continue turns",
+  "teamAutoContinueMaxTurnsDesc": "Auto-continue stops when this is reached. Range 1–500, default 50.",
+  "teamAutoContinueMaxDuration": "Maximum auto-continue duration",
+  "teamAutoContinueMaxDurationDesc": "Auto-continue stops after this time. Range 1–72 hours, default 4 hours.",
+  "teamAutoContinueMaxNoProgress": "Stop after turns without progress",
+  "teamAutoContinueMaxNoProgressDesc": "Auto-continue stops after this many turns without task changes. Range 1–20, default 3.",
+  "teamAutoContinueUnitTurns": "turns",
+  "teamAutoContinueUnitHours": "h",
+  "teamAutoContinueUnitTimes": "times",
+  "teamAutoContinueSaveFailed": "Failed to save auto-continue settings. Please try again.",
+  "teamAutoContinueClamped": "Adjusted to {{min}}–{{max}}"
 }

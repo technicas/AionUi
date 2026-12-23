@@ -118,6 +118,8 @@ type TeamChatViewProps = {
   onTeamRunAck?: (ack: ITeamRunAck) => void;
   onRunStateStale?: () => Promise<TeamRunReconcileResult>;
   onTeamSlotPaused?: (slot_id: string) => void;
+  /** REQ-055: long-running mode confirmation card (Leader slot only; state-driven). */
+  longRunConfirm?: React.ReactNode;
 };
 
 /**
@@ -137,6 +139,7 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
   onTeamRunAck,
   onRunStateStale,
   onTeamSlotPaused,
+  longRunConfirm,
 }) => {
   const { t } = useTranslation();
   const { activeSlotId, switchTab } = useTeamTabs();
@@ -315,7 +318,23 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
     }
   })();
 
-  return <Suspense fallback={<Spin loading className='flex flex-1 items-center justify-center' />}>{content}</Suspense>;
+  const confirmCard = isLeader && longRunConfirm ? longRunConfirm : null;
+  if (!confirmCard) {
+    return (
+      <Suspense fallback={<Spin loading className='flex flex-1 items-center justify-center' />}>{content}</Suspense>
+    );
+  }
+
+  return (
+    <Suspense fallback={<Spin loading className='flex flex-1 items-center justify-center' />}>
+      <div className='flex h-full min-h-0 min-w-0 flex-col'>
+        <div className='shrink-0 px-20px pt-12px' data-testid='team-long-run-confirm-slot'>
+          {confirmCard}
+        </div>
+        <div className='flex min-h-0 min-w-0 flex-1 flex-col'>{content}</div>
+      </div>
+    </Suspense>
+  );
 };
 
 export default TeamChatView;
