@@ -1,6 +1,6 @@
 # 团队自动续跑与长程模式（REQ-055 Phase 1）
 
-关联：REQ-055（见 [ISSUES.md](../ISSUES.md#req-055)）、BUG-190（转需求来源）、REQ-024（idle 回收/重建连续性，不同）、MT-193、MT-198。**状态：fixed（待验证；Phase 1 已实现：AionCore `b845e050`/`3a9de0e7`/`86fdfbf4` + AionUi `dcbccf87b`/`d8f3b8208`；`2.2.2-fork.66`起包含，`2.2.2-fork.65` 及更早不含；Phase 2 solo 显式 Goal 下一轮；状态入口自 `2.2.2-fork.70` 起并入团队标题栏：AionUi `6ab0320e4`/`8a79b3263`，见 §8，fork.69 及更早仍为旧横条 + 大卡；未真机，MT-193/MT-198 pending）**。设计稿：doc-center `01-oa-dev/reports/2026-12-23-req055-phase1-ui-design.md`（v2.2 R1–R7 对齐已归档，2026-12-23）；设计师验收 P5-1124b 通过（`%TEMP%\p1124b\report.md`）；标题栏状态改版设计 doc-center `01-oa-dev/reports/2026-12-23-p1172-autonomy-in-header-design.md`（`c2f3845`），验收 P5-1172c/P5-1172e 通过（`%TEMP%\p1172e\report.md`）。
+关联：REQ-055（见 [ISSUES.md](../ISSUES.md#req-055)）、BUG-190（转需求来源）、REQ-024（idle 回收/重建连续性，不同）、MT-193、MT-198。**状态：fixed（待验证；Phase 1 已实现：AionCore `b845e050`/`3a9de0e7`/`86fdfbf4` + AionUi `dcbccf87b`/`d8f3b8208`；`2.2.2-fork.66`起包含，`2.2.2-fork.65` 及更早不含；Phase 2 solo 显式 Goal 下一轮；状态入口自 `2.2.2-fork.70` 起并入团队标题栏：AionUi `6ab0320e4`/`8a79b3263`/`9e7268037`，见 §8，fork.69 及更早仍为旧横条 + 大卡；未真机，MT-193/MT-198 pending）**。设计稿：doc-center `01-oa-dev/reports/2026-12-23-req055-phase1-ui-design.md`（v2.2 R1–R7 对齐已归档，2026-12-23）；设计师验收 P5-1124b 通过（`%TEMP%\p1124b\report.md`）；标题栏状态改版设计 doc-center `01-oa-dev/reports/2026-12-23-p1172-autonomy-in-header-design.md`（`c2f3845`），验收 P5-1172c/P5-1172e 通过（`%TEMP%\p1172e\report.md`）。
 
 ## 1. 触发与默认行为
 
@@ -54,7 +54,7 @@
 - 未验证：跨进程重启后的状态恢复、挂起长程确认卡/过期处理、真实 watchdog tick（30s）、idle cleanup 真进程保护、真实模型触发 `team_request_long_running`、桌面通知过滤真机、13 locale/窄屏/RTL 真机表现。
 - 自动续跑仅由任务板（pending/in_progress）与长程模式驱动，不对任务板为空且未开长程模式的团队续跑；桌面通知仅过滤 `team_mailbox || auto_continue`，其它回合不变。
 - 长程模式确认卡状态驱动（`pending_long_running_request` 持久化），decline 不写 `last_stop_reason`（只发事件 + 本地 resolved）。
-- P5-1172 标题栏状态改版（`2.2.2-fork.70` 起）：未真机 Electron 目验（920/919/760/759 实测 `data-density` 与拖动不翻档、hover 状态色、深色、RTL、窄屏/移动端 Portal icon 档、弹层锚定/上翻、键盘/读屏）；P2/观察 backlog：弹层首帧 `{left:8, top:60}` 再跳锚点（可选 `useLayoutEffect`）、`approved` 可能双播报（可见 pill `role='status'` + sr-only）、stopped dismiss 后空 `headerExtra` wrapper（无视觉影响）。旧 `TeamAutonomyBar`/`MessageTeamLongRunConfirm` 已删除，不再存在旧 UI。
+- P5-1172 标题栏状态改版（`2.2.2-fork.70` 起）：未真机 Electron 目验（920/919/760/759 实测 `data-density` 与拖动不翻档、hover 状态色、深色、RTL、窄屏/移动端 Portal icon 档、弹层锚定/上翻、键盘/读屏、resize 重算）；P2/观察 backlog：弹层首帧已由 P5-1179 `9e7268037` 改 `useLayoutEffect` 修复、`approved` 双播报已由同提交改单播报（icon 档 sr-only）修复；仍余 backlog：① 观察 2 stopped dismiss 后空 `headerExtra` wrapper（可选 `empty:hidden`，无视觉影响）；② `.popStopButton:global(.arco-btn)` 补 `prefers-reduced-motion`。旧 `TeamAutonomyBar`/`MessageTeamLongRunConfirm` 已删除，不再存在旧 UI。
 
 ## 6. 验收
 
@@ -69,7 +69,7 @@
 
 ## 8. 状态入口并入团队标题栏（P5-1172 系列，fork.70 起）
 
-- 范围：P5-1172（设计 v2，doc-center `2026-12-23-p1172-autonomy-in-header-design.md`，`c2f3845`）把自动续跑状态从 tabs 下的独立横条改为团队标题栏 pill + 锚定弹层；实现 AionUi 本地 `6ab0320e4`（31 文件 +2651/−1349）+ `8a79b3263`（3 文件 +72/−4：P1-1 边框盒密度阈值、P1-1 回退、P2-1 hover 状态色），未 push；`2.2.2-fork.70` 起包含，fork.69 及更早仍为旧横条 + 大卡。
-- 变更要点：新增 `TeamAutonomyStatus.tsx`（+`.module.css`）挂 `TeamPage.headerExtra` 首项、无状态 `return null`；删除 `TeamAutonomyBar.{tsx,module.css}`、`MessageTeamLongRunConfirm.{tsx,module.css}` 与旧测试；`TeamChatView` 去掉大卡/确认卡分支；`useTeamLongRunConfirm.ts` 类型迁至 `teamAutonomyView.ts`；`teamAutonomyView.ts` 八态；三档密度按 `.chat-layout-header` 边框盒宽（wide ≥920 / compact 760–919 / icon <760）；弹层 Portal + `computePanelPosition`（RTL/上翻/夹紧）；dismiss 键与 toast 沿用；13 locale `team.autonomy` 32 键（+8）、`team.longRunConfirm.noteStop` 改文案；`i18n-keys.d.ts` +8。
-- 验收：P5-1172c 有条件通过（P0=0/P1=1/P2=2/观察 3）；P5-1172e 复核通过（P0=0/P1=0/P2=1 未做可选 + 观察 2 未变）：headless 17 宽度 17/17 与设计一致（920→wide、919→compact、760→compact、759→icon），4 文件 97 passed（与实现方自报 34/97 一致）。
-- 未验证：未真机 Electron 目验（宽度边界 `data-density`、拖动不翻档、hover、深色、RTL、窄屏/移动端 Portal、弹层锚定/首帧、键盘/读屏、对比度）；未跑 tsc/oxlint/oxfmt（P5-1172e 依实现方自报 + 静态核对）。
+- 范围：P5-1172（设计 v2，doc-center `2026-12-23-p1172-autonomy-in-header-design.md`，`c2f3845`）把自动续跑状态从 tabs 下的独立横条改为团队标题栏 pill + 锚定弹层；实现 AionUi 本地 `6ab0320e4`（31 文件 +2651/−1349）+ `8a79b3263`（3 文件 +72/−4：P1-1 边框盒密度阈值、P1-1 回退、P2-1 hover 状态色）+ `9e7268037`（2 文件 +68/−11：P5-1179 P2 #1 弹层首帧 `useLayoutEffect`、#2 `approved` 单播报 + icon 档 sr-only；P5-1178 短设计 `D:\AionUi\design-drafts\p1178\design.md`），未 push；`2.2.2-fork.70` 起包含，fork.69 及更早仍为旧横条 + 大卡。
+- 变更要点：新增 `TeamAutonomyStatus.tsx`（+`.module.css`）挂 `TeamPage.headerExtra` 首项、无状态 `return null`；删除 `TeamAutonomyBar.{tsx,module.css}`、`MessageTeamLongRunConfirm.{tsx,module.css}` 与旧测试；`TeamChatView` 去掉大卡/确认卡分支；`useTeamLongRunConfirm.ts` 类型迁至 `teamAutonomyView.ts`；`teamAutonomyView.ts` 八态；三档密度按 `.chat-layout-header` 边框盒宽（wide ≥920 / compact 760–919 / icon <760）；弹层 Portal + `computePanelPosition`（RTL/上翻/夹紧）；dismiss 键与 toast 沿用；13 locale `team.autonomy` 32 键（+8）、`team.longRunConfirm.noteStop` 改文案；`i18n-keys.d.ts` +8；P5-1179：弹层定位 `useLayoutEffect`、`approved` 可见 span 去 `role`/`aria-label` + icon 档 `sr-only`、唯一 live region（`team-autonomy-live`）。
+- 验收：P5-1172c 有条件通过（P0=0/P1=1/P2=2/观察 3）；P5-1172e 复核通过（P0=0/P1=0/P2=1 未做可选 + 观察 2 未变）：headless 17 宽度 17/17 与设计一致（920→wide、919→compact、760→compact、759→icon），4 文件 97 passed（与实现方自报 34/97 一致）；P5-1179b 复核通过（P0=0/P1=0/P2=1 注释级：新定位测试未注明 jsdom/`act` 不证 paint 时机）：5 文件 **115 passed**（`TeamAutonomyStatus.dom.test.tsx` 36 passed），范围仅 2 文件无 i18n/状态机/API 变更。
+- 未验证：未真机 Electron 目验（宽度边界 `data-density`、拖动不翻档、hover、深色、RTL、窄屏/移动端 Portal、弹层锚定/上翻/首帧无 (8,60) 闪帧、键盘/读屏 approved 单播报与 icon 档 sr-only 可读、resize 重算、对比度）；未跑 tsc/oxlint/oxfmt（P5-1172e/P5-1179b 依实现方自报 + 静态核对）。可选 backlog：#3 `empty:hidden`、#4 `.popStopButton` reduced-motion。
