@@ -20,7 +20,7 @@ import {
   Time,
   Timer,
 } from '@icon-park/react';
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { computePanelPosition } from '../skills/panelAnchor';
@@ -318,7 +318,8 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
     setPosition(computePanelPosition(rect, panel, { width: vw, height: vh }, rtl));
   }, []);
 
-  useEffect(() => {
+  // Layout effect so the first painted frame already uses the anchored position.
+  useLayoutEffect(() => {
     if (!popoverOpen) return;
     updatePosition();
     window.addEventListener('resize', updatePosition);
@@ -588,14 +589,9 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
       {triggerContent}
     </button>
   ) : (
-    <span
-      className={pillClassName}
-      data-testid='team-autonomy-trigger'
-      role='status'
-      aria-label={fullText}
-      title={pillTitle}
-    >
+    <span className={pillClassName} data-testid='team-autonomy-trigger' title={pillTitle}>
       {triggerContent}
+      {isIconDensity ? <span className='sr-only'>{fullText}</span> : null}
     </span>
   );
 

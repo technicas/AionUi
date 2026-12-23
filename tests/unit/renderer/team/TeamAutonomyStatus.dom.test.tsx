@@ -207,6 +207,24 @@ const emitWidth = (width: number, options: { contentWidth?: number; withBorderBo
 
 const statusEl = () => screen.getByTestId('team-autonomy-status');
 
+const setViewport = (width: number, height: number) => {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+};
+
+const anchorRect = (left: number, top: number) =>
+  ({
+    left,
+    top,
+    right: left + 160,
+    bottom: top + 26,
+    width: 160,
+    height: 26,
+    x: left,
+    y: top,
+    toJSON: () => ({}),
+  }) as DOMRect;
+
 const renderStatus = (
   view: TeamAutonomyView,
   options: {
@@ -400,18 +418,33 @@ describe('TeamAutonomyStatus', () => {
     expect(screen.getByTestId('team-autonomy-popover-approve')).toBeInTheDocument();
   });
 
-  it('approved: non-interactive status pill with no chevron and no popover', () => {
+  it('approved: non-interactive status pill with a single live-region announcement', () => {
     renderStatus({ kind: 'hidden' }, { confirm: confirmValue(pendingCard({ status: 'approved' })) });
     const status = screen.getByTestId('team-autonomy-status');
     expect(status).toHaveAttribute('data-kind', 'approved');
     const trigger = screen.getByTestId('team-autonomy-trigger');
     expect(trigger.tagName).toBe('SPAN');
-    expect(trigger).toHaveAttribute('role', 'status');
+    expect(trigger).not.toHaveAttribute('role');
+    expect(trigger).not.toHaveAttribute('aria-label');
     expect(trigger).not.toHaveAttribute('aria-haspopup');
     expect(trigger).toHaveTextContent('已开启长程模式');
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByTestId('team-autonomy-live')).toHaveTextContent('已开启长程模式');
     fireEvent.click(trigger);
     expect(screen.queryByTestId('team-autonomy-popover')).toBeNull();
     expect(screen.queryByTestId('team-autonomy-stop')).toBeNull();
+  });
+
+  it('approved: icon density keeps the label readable through sr-only text', () => {
+    renderStatus({ kind: 'hidden' }, { confirm: confirmValue(pendingCard({ status: 'approved' })), densityWidth: 740 });
+    expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-density', 'icon');
+    const trigger = screen.getByTestId('team-autonomy-trigger');
+    expect(trigger).not.toHaveAttribute('role');
+    expect(trigger).not.toHaveAttribute('aria-label');
+    expect(trigger.textContent).toBe('已开启长程模式');
+    expect(trigger.querySelector('.sr-only')?.textContent).toBe('已开启长程模式');
+    expect(trigger).toHaveAccessibleName('已开启长程模式');
+    expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 
   it('running: pill label, inline stop icon button, budget chips and tooltips in the popover', async () => {
@@ -674,6 +707,34 @@ describe('TeamAutonomyStatus', () => {
     expect(screen.queryByTestId('team-autonomy-popover')).toBeNull();
     expect(trigger).toHaveFocus();
     expect(screen.getByTestId('team-autonomy-status')).toBeInTheDocument();
+  });
+
+  it('positions the popover at the anchor on open and recomputes on resize', () => {
+    const originalWidth = window.innerWidth;
+    const originalHeight = window.innerHeight;
+    try {
+      setViewport(1024, 768);
+      renderStatus(runningView());
+      const trigger = screen.getByTestId('team-autonomy-trigger');
+      trigger.getBoundingClientRect = () => anchorRect(700, 10);
+      fireEvent.click(trigger);
+      const popover = screen.getByTestId('team-autonomy-popover');
+      expect(popover.style.left).toBe('676px');
+      expect(popover.style.top).toBe('42px');
+      expect(popover.style.left).not.toBe('8px');
+      expect(popover.style.top).not.toBe('60px');
+
+      setViewport(1400, 768);
+      trigger.getBoundingClientRect = () => anchorRect(1000, 500);
+      act(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(popover.style.left).toBe('1000px');
+      expect(popover.style.top).toBe('54px');
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: originalHeight });
+    }
   });
 
   it('clicking the trigger toggles the popover closed without dismissing', async () => {
