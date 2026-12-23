@@ -56,6 +56,7 @@ vi.mock('@/common', () => ({
 }));
 
 import { useTeamAutonomy } from '@/renderer/pages/team/hooks/useTeamAutonomy';
+import { deriveTeamAutonomyView } from '@/renderer/pages/team/hooks/teamAutonomyView';
 
 const emit = (name: string, payload: unknown) => {
   for (const handler of handlers[name] ?? []) handler(payload);
@@ -159,6 +160,38 @@ describe('useTeamAutonomy', () => {
     await wait(DEBOUNCE_MS * 3);
     expect(getAutonomyMock).toHaveBeenCalledTimes(1);
     expect(result.current.state).toEqual(authoritative);
+  });
+
+  it('autonomy.stopped long_running_declined does not write last_stop_reason locally (P3-1)', async () => {
+    const pending = makeState({
+      long_running_mode: true,
+      pending_request_id: 'req-1',
+      pending_long_running_request: { request_id: 'req-1', requested_at: 600 },
+      updated_at: 600,
+    });
+    const { result } = await setup(pending);
+    // Backend clears pending first (stateChanged), then emits the declined stop.
+    const cleared = makeState({ long_running_mode: false, updated_at: 701 });
+    act(() => emit('autonomyStateChanged', { user_id: 'user-1', team_id: 'team-1', state: cleared }));
+    expect(result.current.state).toEqual(cleared);
+    getAutonomyMock.mockResolvedValue(makeState({ long_running_mode: false, updated_at: 701 }));
+
+    act(() =>
+      emit('autonomyStopped', {
+        user_id: 'user-1',
+        team_id: 'team-1',
+        reason: 'long_running_declined',
+        turns_used: 0,
+        max_turns: 50,
+        long_running_mode: false,
+        stopped_at: 701,
+      })
+    );
+    expect(result.current.state?.last_stop_reason).toBeUndefined();
+    expect(result.current.state?.paused).toBe(false);
+    expect(deriveTeamAutonomyView(result.current.state)).toEqual({ kind: 'hidden' });
+    await wait(DEBOUNCE_MS * 3);
+    expect(getAutonomyMock).toHaveBeenCalledTimes(2);
   });
 
   it('autonomy.stopped patches user_stop as paused and other reasons as last_stop_reason', async () => {

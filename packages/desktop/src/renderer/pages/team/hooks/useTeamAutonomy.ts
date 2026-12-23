@@ -117,9 +117,13 @@ export const useTeamAutonomy = (team_id: string, options?: UseTeamAutonomyOption
         setState((prev) => {
           if (!prev) return prev;
           const pausedByUser = event.reason === 'user_stop' || event.reason === 'user_cancel';
+          // v2.1 §7.1.5: a declined long-running request is recorded only in the
+          // confirm card's local resolved memory — never as a local stop reason.
+          // Writing it here would flash hidden → running until the snapshot clears it.
+          const declined = event.reason === 'long_running_declined';
           return {
             ...prev,
-            last_stop_reason: event.reason,
+            ...(declined ? {} : { last_stop_reason: event.reason }),
             turns_used: event.turns_used,
             long_running_mode: event.long_running_mode,
             updated_at: typeof event.stopped_at === 'number' ? event.stopped_at : prev.updated_at,
