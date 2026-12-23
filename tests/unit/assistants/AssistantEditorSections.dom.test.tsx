@@ -1149,4 +1149,70 @@ describe('AssistantEditorSections', () => {
     const textarea = screen.getByPlaceholderText('Enter rules in Markdown format...');
     expect(document.activeElement).not.toBe(textarea);
   });
+
+  it('tags skill options with Built-in / Third-party / Local provenance labels (REQ-056)', async () => {
+    renderWithProviders(
+      <AssistantEditorSections
+        editor={createEditor({
+          defaults: {
+            skills: { mode: 'auto', setMode: vi.fn() },
+          },
+          skills: {
+            availableSkills: [
+              {
+                name: 'builtin-a',
+                description: '',
+                location: '',
+                is_auto_inject: false,
+                is_custom: false,
+                source: 'builtin',
+              },
+              {
+                name: 'local-a',
+                description: '',
+                location: '',
+                is_auto_inject: false,
+                is_custom: true,
+                source: 'custom',
+              },
+              {
+                name: 'third-party-a',
+                description: '',
+                location: '',
+                is_auto_inject: false,
+                is_custom: true,
+                source: 'custom',
+                third_party: true,
+              },
+              {
+                name: 'source-url-a',
+                description: '',
+                location: '',
+                is_auto_inject: false,
+                is_custom: true,
+                source: 'custom',
+                source_url: 'https://github.com/a/b',
+              },
+            ],
+            selectedSkills: [],
+            setSelectedSkills: vi.fn(),
+            pendingSkills: [],
+            setDeletePendingSkillName: vi.fn(),
+            setDeleteCustomSkillName: vi.fn(),
+            builtinAutoSkills: [],
+            disabledBuiltinSkills: [],
+            setDisabledBuiltinSkills: vi.fn(),
+          },
+        })}
+        activeAssistant={null}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('select-assistant-default-skills'));
+    const builtin = await screen.findByText('builtin-a');
+    expect(builtin.parentElement?.textContent).toContain('Built-in');
+    expect(screen.getByText('local-a').parentElement?.textContent).toContain('Local');
+    expect(screen.getByText('third-party-a').parentElement?.textContent).toContain('Third-party');
+    expect(screen.getByText('source-url-a').parentElement?.textContent).toContain('Third-party');
+  });
 });

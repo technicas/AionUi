@@ -1036,6 +1036,14 @@ export const fs = {
       is_auto_inject: boolean;
       is_custom: boolean;
       source: 'builtin' | 'custom' | 'cron' | 'extension';
+      /** REQ-056 provenance (GET /api/skills). */
+      source_url?: string;
+      source_version?: string;
+      content_sha256?: string;
+      license?: string;
+      imported_at?: number;
+      has_scripts?: boolean;
+      third_party?: boolean;
     }>,
     void
   >('/api/skills'),
@@ -1105,12 +1113,118 @@ export const fs = {
       limit_bytes?: number;
       line?: number;
       column?: number;
+      /** REQ-056 provenance fields (present for URL imports and market installs). */
+      source_url?: string;
+      source_ref?: string;
+      source_version?: string;
+      content_sha256?: string;
+      license?: string;
       created_at: number;
     }>,
     void
   >('/api/skills/import-history'),
   getSkillImportLimits: httpGet<{ max_file_bytes: number; max_total_bytes: number }, void>('/api/skills/import-limits'),
   deleteSkill: httpDelete<void, { skill_name: string }>((p) => `/api/skills/${p.skill_name}`),
+  /**
+   * REQ-056 skills market catalog (`GET /api/skills/market`). The first load
+   * omits `refresh` (backend TTL/backoff decides); the Refresh button passes
+   * `refresh: true`. No client-side timeout here: `httpRequest` only aborts
+   * when `timeoutMs` is set, so the request waits longer than the backend's
+   * sequential per-source fetch budget (4 × 60s).
+   */
+  listSkillMarket: httpGet<
+    {
+      items: Array<{
+        name: string;
+        description: string;
+        source: string;
+        source_name: string;
+        source_kind: 'official' | 'community' | 'security';
+        url: string;
+        repo_url: string;
+        path: string;
+        version: string | null;
+        license: string | null;
+        stars: number | null;
+        installed: boolean;
+        installed_version: string | null;
+        has_scripts: boolean;
+        source_ref: string | null;
+      }>;
+      sources: Array<{
+        id: string;
+        name: string;
+        kind: 'official' | 'community' | 'security';
+        repo_url: string;
+        license: string | null;
+        skill_count: number;
+        fetched_at: number | null;
+        stale: boolean;
+        warning: string | null;
+      }>;
+      fetched_at: number | null;
+      stale: boolean;
+      warnings: string[];
+    },
+    { refresh?: boolean }
+  >((p) => (p?.refresh ? '/api/skills/market?refresh=true' : '/api/skills/market')),
+  /** REQ-056 market install/update (update = install again; always sends `source`). */
+  installMarketSkill: httpPost<
+    {
+      skill_name: string;
+      skill_names?: string[];
+      failed?: Array<{
+        source_name: string;
+        code: string;
+        error_path?: string;
+        actual_bytes?: number;
+        limit_bytes?: number;
+        line?: number;
+        column?: number;
+      }>;
+      source: string;
+      source_url: string;
+      source_path: string;
+      source_ref?: string;
+      version?: string;
+      license?: string;
+      content_sha256?: string;
+      has_scripts: boolean;
+      overwritten: boolean;
+      installed_at: number;
+    },
+    { name: string; source: string }
+  >('/api/skills/market/install', (p) => ({ name: p.name, source: p.source })),
+  /** REQ-056 import skills from a GitHub repo / zip / SKILL.md URL (synchronous, atomic). */
+  importSkillFromUrl: httpPost<
+    {
+      skill_name?: string;
+      skill_names?: string[];
+      failed?: Array<{
+        source_name: string;
+        code: string;
+        error_path?: string;
+        actual_bytes?: number;
+        limit_bytes?: number;
+        line?: number;
+        column?: number;
+      }>;
+      source_url?: string;
+      source_ref?: string;
+      version?: string;
+      license?: string;
+      content_sha256?: string;
+      skills?: Array<{
+        name: string;
+        source_path?: string;
+        content_sha256?: string;
+        has_scripts: boolean;
+        version?: string;
+        license?: string;
+      }>;
+    },
+    { url: string }
+  >('/api/skills/import-url', (p) => ({ url: p.url })),
   getSkillPaths: httpGet<{ user_skills_dir: string; builtin_skills_dir: string }, void>('/api/skills/paths'),
   getCustomExternalPaths: httpGet<Array<{ name: string; path: string }>, void>('/api/skills/external-paths'),
   addCustomExternalPath: httpPost<void, { name: string; path: string }>('/api/skills/external-paths'),

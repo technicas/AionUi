@@ -2,7 +2,7 @@ import { ipcBridge } from '@/common';
 import type { Assistant } from '@/common/types/agent/assistantTypes';
 import { useLayoutContext } from '@/renderer/hooks/context/LayoutContext';
 import { Button, Checkbox, Message, Modal } from '@arco-design/web-react';
-import { Delete, Help, Lightning, Puzzle } from '@icon-park/react';
+import { Delete, Help, Lightning, Link, LinkOut, Puzzle } from '@icon-park/react';
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -13,7 +13,11 @@ import SettingsPageHeader from '../components/SettingsPageHeader';
 import TalkToButlerButton from '@/renderer/components/base/TalkToButlerButton';
 import { AionSearchInput } from '@/renderer/components/base';
 import { formatDateTime } from '@/renderer/services/i18n/format';
+import { openExternalUrl } from '@/renderer/utils/platform';
 import { buildSkillImportNotice, getSkillImportErrorMessage } from './skillImportMessages';
+import SkillMarketPane from './skillMarket/SkillMarketPane';
+import UrlImportModal from './skillMarket/UrlImportModal';
+import { stripUrlProtocol } from './skillMarket/skillMarketLogic';
 
 // Skill 信息类型 / Skill info type
 interface SkillInfo {
@@ -29,6 +33,14 @@ interface SkillInfo {
   is_auto_inject: boolean;
   is_custom: boolean;
   source?: 'builtin' | 'custom' | 'cron' | 'extension';
+  /** REQ-056 provenance fields. */
+  source_url?: string;
+  source_version?: string;
+  content_sha256?: string;
+  license?: string;
+  imported_at?: number;
+  has_scripts?: boolean;
+  third_party?: boolean;
 }
 
 const isAutoInjectedBuiltinSkill = (skill: SkillInfo) => skill.source === 'builtin' && skill.is_auto_inject;
@@ -39,6 +51,7 @@ interface SkillImportRecord {
   source_label: string;
   source_path?: string;
   source_name: string;
+  skill_id?: string;
   skill_name?: string;
   status: 'imported' | 'failed' | 'overwritten' | string;
   error_code?: string;
@@ -47,6 +60,11 @@ interface SkillImportRecord {
   limit_bytes?: number;
   line?: number;
   column?: number;
+  source_url?: string;
+  source_ref?: string;
+  source_version?: string;
+  content_sha256?: string;
+  license?: string;
   created_at: number;
 }
 
@@ -58,6 +76,8 @@ interface SkillImportLimits {
 interface SkillImportHistoryGroup {
   operationId: string;
   sourceLabel: string;
+  sourceUrl?: string;
+  sourceVersion?: string;
   createdAt: number;
   importedCount: number;
   failedCount: number;
@@ -99,6 +119,8 @@ const buildImportHistoryGroups = (records: SkillImportRecord[]): SkillImportHist
   const byOperation = new Map<string, SkillImportHistoryGroup>();
   for (const record of records) {
     const existing = byOperation.get(record.operation_id);
+    const sourceUrl =
+      record.source_url ?? (record.source_label.startsWith('https://') ? record.source_label : undefined);
     const group =
       existing ??
       ({
@@ -109,6 +131,8 @@ const buildImportHistoryGroups = (records: SkillImportRecord[]): SkillImportHist
         failedCount: 0,
         records: [],
       } satisfies SkillImportHistoryGroup);
+    if (!group.sourceUrl && sourceUrl) group.sourceUrl = sourceUrl;
+    if (!group.sourceVersion && record.source_version) group.sourceVersion = record.source_version;
     group.records.push(record);
     group.createdAt = Math.max(group.createdAt, record.created_at);
     if (record.status === 'failed') {
@@ -129,11 +153,12 @@ interface SkillsHubSettingsProps {
   withWrapper?: boolean;
 }
 
-type SkillsTab = 'custom' | 'official';
+type SkillsTab = 'custom' | 'official' | 'market';
 
 const getSkillsTabFromState = (state: unknown): SkillsTab => {
-  if (typeof state === 'object' && state !== null && 'skillsTab' in state && state.skillsTab === 'official') {
-    return 'official';
+  if (typeof state === 'object' && state !== null && 'skillsTab' in state) {
+    if (state.skillsTab === 'official') return 'official';
+    if (state.skillsTab === 'market') return 'market';
   }
   return 'custom';
 };
@@ -156,6 +181,10 @@ const SkillsHubSettings: React.FC<SkillsHubSettingsProps> = ({ withWrapper = tru
   const [importHistory, setImportHistory] = useState<SkillImportRecord[]>([]);
   const [importLimits, setImportLimits] = useState<SkillImportLimits | null>(null);
   const [activeTab, setActiveTab] = useState<SkillsTab>(() => getSkillsTabFromState(location.state));
+  // REQ-056: "Import from URL" modal (shared by the header action and market empty/error CTAs).
+  const [urlImportOpen, setUrlImportOpen] = useState(false);
+  // Bumped after a successful URL import so a mounted market pane re-reads the catalog.
+  const [marketReloadToken, setMarketReloadToken] = useState(0);
   // Batch management (Custom tab only): multi-select skills for bulk deletion.
   const [batchMode, setBatchMode] = useState(false);
   const [selectedSkillNames, setSelectedSkillNames] = useState<Set<string>>(new Set());
@@ -257,6 +286,22 @@ const SkillsHubSettings: React.FC<SkillsHubSettingsProps> = ({ withWrapper = tru
   const showSkillList = useCallback(() => {
     void navigate('/settings/skills');
   }, [navigate]);
+
+  // REQ-056: URL import succeeded — clear the search filter (so the new skill
+  // is visible), refresh skills/history/limits, and re-read the market catalog.
+  const handleUrlImported = useCallback(() => {
+    setSearchQuery('');
+    void fetchData();
+    setMarketReloadToken((count) => count + 1);
+  }, [fetchData]);
+
+  const handleViewImportedSkill = useCallback(
+    (name: string) => {
+      setUrlImportOpen(false);
+      void navigate(`/settings/skills/detail/${encodeURIComponent(name)}`, { state: { skillsTab: activeTab } });
+    },
+    [activeTab, navigate]
+  );
 
   const handleImport = async (skillPath: string) => {
     try {
@@ -612,7 +657,7 @@ const SkillsHubSettings: React.FC<SkillsHubSettingsProps> = ({ withWrapper = tru
                   >
                     <div className='flex flex-col sm:flex-row sm:items-start justify-between gap-8px'>
                       <div className='min-w-0'>
-                        <div className='flex items-center gap-8px min-w-0'>
+                        <div className='flex flex-wrap items-center gap-8px min-w-0'>
                           <span className='text-13px font-semibold text-t-primary truncate' title={group.sourceLabel}>
                             {group.sourceLabel}
                           </span>
@@ -621,6 +666,36 @@ const SkillsHubSettings: React.FC<SkillsHubSettingsProps> = ({ withWrapper = tru
                           >
                             {getImportHistoryStatusLabel(group)}
                           </span>
+                          {group.sourceUrl ? (
+                            <>
+                              <span className='shrink-0 rounded-4px border border-arco-2 bg-fill-1 px-6px py-1px text-11px text-t-secondary'>
+                                {t('settings.skillsHub.skillSourceThirdParty')}
+                              </span>
+                              {group.sourceVersion ? (
+                                <span className='shrink-0 text-11px text-t-tertiary tabular-nums'>
+                                  {`v${group.sourceVersion}`}
+                                </span>
+                              ) : null}
+                              <a
+                                href={group.sourceUrl}
+                                role='link'
+                                aria-label={t('settings.skillsHub.marketOpenSource')}
+                                title={group.sourceUrl}
+                                onClick={(event) => {
+                                  event.preventDefault();
+                                  void openExternalUrl(group.sourceUrl as string).catch((error) =>
+                                    console.error('Failed to open import history source URL:', error)
+                                  );
+                                }}
+                                className='inline-flex min-w-0 items-center gap-2px text-12px text-t-tertiary hover:text-primary-6'
+                              >
+                                <LinkOut size={12} className='shrink-0' />
+                                <bdi dir='ltr' className='max-w-260px truncate'>
+                                  {stripUrlProtocol(group.sourceUrl)}
+                                </bdi>
+                              </a>
+                            </>
+                          ) : null}
                         </div>
                         <div className='mt-5px flex flex-wrap gap-x-8px gap-y-2px text-12px text-t-tertiary'>
                           <span>{formatDateTime(group.createdAt, i18n.language)}</span>
@@ -1002,6 +1077,18 @@ const SkillsHubSettings: React.FC<SkillsHubSettingsProps> = ({ withWrapper = tru
             >
               {t('settings.skillsHub.importHistoryTitle', { defaultValue: 'Import history' })}
             </Button>
+            <Button
+              type='text'
+              size='small'
+              data-testid='btn-import-skill-url'
+              className='!text-t-secondary hover:!text-t-primary !px-8px'
+              onClick={() => setUrlImportOpen(true)}
+            >
+              <span className='inline-flex items-center gap-4px'>
+                <Link size={14} />
+                {t('settings.skillsHub.urlImportButton')}
+              </span>
+            </Button>
             <TalkToButlerButton
               label={t('settings.skillsHub.addSkill', { defaultValue: 'Add Skill' })}
               chatLabel={t('settings.talkToButler.addViaChat', { defaultValue: 'Add via chat' })}
@@ -1025,18 +1112,49 @@ const SkillsHubSettings: React.FC<SkillsHubSettingsProps> = ({ withWrapper = tru
             label: t('settings.skillsHub.tabOfficial', { defaultValue: 'Official' }),
             count: officialSkills.length + extensionSkills.length + builtinAutoSkills.length,
           },
+          {
+            key: 'market',
+            label: t('settings.skillsHub.tabMarket'),
+          },
         ]}
         activeTab={activeTab}
         onTabChange={(key) => {
-          setActiveTab(key as 'custom' | 'official');
+          const next = key === 'official' ? 'official' : key === 'market' ? 'market' : 'custom';
+          setActiveTab(next);
           exitBatchMode();
         }}
       />
-      {activeTab === 'custom' ? customPane : officialPane}
+      {activeTab === 'custom' ? (
+        customPane
+      ) : activeTab === 'official' ? (
+        officialPane
+      ) : (
+        <SkillMarketPane
+          searchQuery={search_query}
+          onOpenSkill={openSkillDetail}
+          onSkillsChanged={() => void fetchData()}
+          onImportUrl={() => setUrlImportOpen(true)}
+          reloadToken={marketReloadToken}
+        />
+      )}
     </div>
   );
 
-  return withWrapper ? <SettingsPageWrapper>{mainContent}</SettingsPageWrapper> : mainContent;
+  const contentWithUrlImport = (
+    <>
+      {mainContent}
+      {urlImportOpen ? (
+        <UrlImportModal
+          visible={urlImportOpen}
+          onCancel={() => setUrlImportOpen(false)}
+          onImported={handleUrlImported}
+          onViewSkill={handleViewImportedSkill}
+        />
+      ) : null}
+    </>
+  );
+
+  return withWrapper ? <SettingsPageWrapper>{contentWithUrlImport}</SettingsPageWrapper> : contentWithUrlImport;
 };
 
 export default SkillsHubSettings;

@@ -1,6 +1,6 @@
 import { ipcBridge } from '@/common';
 import { isBackendHttpError } from '@/common/adapter/httpBridge';
-import type { AssistantEditorViewModel, AssistantListItem } from './types';
+import type { AssistantEditorViewModel, AssistantListItem, SkillInfo } from './types';
 import { useManagedAgentRuntimeCatalog } from '@/renderer/hooks/agent/useManagedAgents';
 import { useModelProviderList } from '@/renderer/hooks/agent/useModelProviderList';
 import {
@@ -304,23 +304,49 @@ const AssistantEditorSections: React.FC<AssistantEditorSectionsProps> = ({ edito
     }
   };
   const editableSkillOptions = useMemo(() => {
-    const optionMap = new Map<string, { value: string; label: string; isAuto?: boolean; disabled?: boolean }>();
+    const optionMap = new Map<
+      string,
+      { value: string; label: React.ReactNode; dataLabel?: string; isAuto?: boolean; disabled?: boolean }
+    >();
+    const renderSkillLabel = (name: string, tag?: string) =>
+      tag ? (
+        <span className='inline-flex items-center'>
+          <span>{name}</span>
+          <span className='ms-6px rounded-4px bg-fill-1 px-4px text-11px text-t-tertiary'>{tag}</span>
+        </span>
+      ) : (
+        name
+      );
+    const sourceTag = (skill: SkillInfo): string | undefined => {
+      if (skill.source === 'builtin') {
+        return t('settings.skillsHub.skillSourceBuiltin', { defaultValue: 'Built-in' });
+      }
+      if (skill.source === 'custom') {
+        return skill.third_party === true || Boolean(skill.source_url)
+          ? t('settings.skillsHub.skillSourceThirdParty', { defaultValue: 'Third-party' })
+          : t('settings.skillsHub.skillSourceLocal', { defaultValue: 'Local' });
+      }
+      return undefined;
+    };
 
     pendingSkills.forEach((skill) => {
-      optionMap.set(skill.name, { value: skill.name, label: skill.name });
+      optionMap.set(skill.name, { value: skill.name, label: skill.name, dataLabel: skill.name });
     });
 
     availableSkills.forEach((skill) => {
+      const tag = sourceTag(skill);
       optionMap.set(skill.name, {
         value: skill.name,
-        label: skill.name,
+        label: renderSkillLabel(skill.name, tag),
+        dataLabel: skill.name,
       });
     });
 
     builtinAutoSkills.forEach((skill) => {
       optionMap.set(skill.name, {
         value: skill.name,
-        label: skill.name,
+        label: renderSkillLabel(skill.name, t('settings.skillsHub.skillSourceBuiltin', { defaultValue: 'Built-in' })),
+        dataLabel: skill.name,
         isAuto: true,
       });
     });

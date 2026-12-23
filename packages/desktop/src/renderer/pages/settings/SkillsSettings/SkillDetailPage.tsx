@@ -21,7 +21,7 @@ import { resolveLocaleKey } from '@/common/utils';
 import { useTalkToButler } from '@/renderer/hooks/assistant/useTalkToButler';
 import AssistantAvatar from '@/renderer/pages/settings/AssistantSettings/AssistantAvatar';
 import { Button, Dropdown, Menu, Message, Spin, Typography } from '@arco-design/web-react';
-import { ArrowLeft, Close, Plus, Right } from '@icon-park/react';
+import { ArrowLeft, Caution, Close, LinkOut, Plus, Right } from '@icon-park/react';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -29,13 +29,10 @@ import useSWR, { mutate as swrMutate } from 'swr';
 import SettingsPageWrapper from '../components/SettingsPageWrapper';
 import SkillFileBrowser from './SkillFileBrowser';
 import { getAssistantsUsingSkill } from './SkillUsedByStack';
+import { isThirdPartySkill, type SkillListItem } from './skillMarket/skillMarketTypes';
+import { openExternalUrl } from '@/renderer/utils/platform';
 
-interface SkillInfo {
-  name: string;
-  description: string;
-  location: string;
-  is_auto_inject: boolean;
-  is_custom: boolean;
+interface SkillInfo extends SkillListItem {
   source?: 'builtin' | 'custom' | 'cron' | 'extension';
 }
 
@@ -106,11 +103,12 @@ const SkillDetailPage: React.FC = () => {
   );
 
   const originTab =
-    typeof location.state === 'object' &&
-    location.state !== null &&
-    'skillsTab' in location.state &&
-    location.state.skillsTab === 'official'
-      ? 'official'
+    typeof location.state === 'object' && location.state !== null && 'skillsTab' in location.state
+      ? location.state.skillsTab === 'official'
+        ? 'official'
+        : location.state.skillsTab === 'market'
+          ? 'market'
+          : 'custom'
       : 'custom';
 
   const goBack = useCallback(() => {
@@ -135,7 +133,12 @@ const SkillDetailPage: React.FC = () => {
   );
 
   const sourceLabel = (s: SkillInfo): string => {
-    if (s.source === 'custom') return t('settings.skillsHub.tabCustom', { defaultValue: 'Custom' });
+    if (s.source === 'builtin') return t('settings.skillsHub.skillSourceBuiltin', { defaultValue: 'Built-in' });
+    if (s.source === 'custom') {
+      return isThirdPartySkill(s)
+        ? t('settings.skillsHub.skillSourceThirdParty', { defaultValue: 'Third-party' })
+        : t('settings.skillsHub.skillSourceLocal', { defaultValue: 'Local' });
+    }
     if (s.source === 'extension') return t('settings.extensionSkills', { defaultValue: 'Extension Skills' });
     if (s.is_auto_inject) return t('settings.autoInjectedSkills', { defaultValue: 'Auto-injected Skills' });
     return t('settings.skillsHub.tabOfficial', { defaultValue: 'Official' });
@@ -172,6 +175,9 @@ const SkillDetailPage: React.FC = () => {
   }, [editableAssistants, usingAssistants]);
 
   const loading = skillsLoading || assistantsLoading;
+  const thirdParty = skill ? isThirdPartySkill(skill) : false;
+  const sourceUrl = skill?.source_url;
+  const shaTitle = skill?.content_sha256 ? `${sourceUrl ?? ''}\n${skill.content_sha256.slice(0, 12)}` : sourceUrl;
 
   return (
     <SettingsPageWrapper>
@@ -213,16 +219,78 @@ const SkillDetailPage: React.FC = () => {
                   {skill.name.charAt(0).toUpperCase()}
                 </div>
                 <div className='min-w-0 flex flex-col gap-6px'>
-                  <div className='flex items-center gap-8px'>
+                  <div className='flex flex-wrap items-center gap-8px'>
                     <span className='text-16px font-600 text-t-primary'>{skill.name}</span>
-                    <span className='rounded-4px border border-arco-2 bg-fill-1 px-6px py-1px text-11px text-t-secondary'>
+                    {skill.source_version ? (
+                      <span className='text-11px text-t-tertiary tabular-nums' data-testid='skill-detail-version'>
+                        {`v${skill.source_version}`}
+                      </span>
+                    ) : null}
+                    <span
+                      className='rounded-4px border border-arco-2 bg-fill-1 px-6px py-1px text-11px text-t-secondary'
+                      data-testid='skill-detail-source-chip'
+                    >
                       {sourceLabel(skill)}
                     </span>
+                    {skill.has_scripts ? (
+                      <span
+                        className='inline-flex items-center rounded-4px border border-[rgba(var(--warning-6),0.3)] bg-[rgba(var(--warning-6),0.08)] px-6px py-1px text-11px text-[rgb(var(--warning-6))]'
+                        title={t('settings.skillsHub.marketScriptBadgeTitle', {
+                          defaultValue: 'This skill includes scripts or executables; nothing runs on installation.',
+                        })}
+                        data-testid='skill-detail-script-badge'
+                      >
+                        {t('settings.skillsHub.marketScriptBadge', { defaultValue: 'Includes scripts' })}
+                      </span>
+                    ) : null}
                   </div>
                   <p className='m-0 text-13px leading-relaxed text-t-secondary'>
                     {skill.description ||
                       t('settings.skillsHub.detailNoDescription', { defaultValue: 'No description.' })}
                   </p>
+                  {thirdParty && sourceUrl ? (
+                    <div
+                      className='flex flex-wrap items-center gap-6px text-12px text-t-tertiary'
+                      title={shaTitle ?? undefined}
+                      data-testid='skill-detail-source-row'
+                    >
+                      <span>{t('settings.skillsHub.skillSourceLabel', { defaultValue: 'Source' })}</span>
+                      <a
+                        href={sourceUrl}
+                        role='link'
+                        aria-label={t('settings.skillsHub.marketOpenSource', { defaultValue: 'Open source link' })}
+                        title={sourceUrl}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          void openExternalUrl(sourceUrl).catch((error) =>
+                            console.error('Failed to open skill source URL:', error)
+                          );
+                        }}
+                        className='inline-flex min-w-0 items-center gap-2px text-12px text-t-tertiary hover:text-primary-6'
+                      >
+                        <LinkOut size={12} className='shrink-0' />
+                        <bdi dir='ltr' className='break-all'>
+                          {sourceUrl}
+                        </bdi>
+                      </a>
+                      {skill.license ? <span>· {skill.license}</span> : null}
+                    </div>
+                  ) : null}
+                  {thirdParty ? (
+                    <div
+                      role='status'
+                      className='flex items-start gap-8px rounded-8px border border-[rgba(var(--warning-6),0.3)] bg-[rgba(var(--warning-6),0.08)] px-10px py-8px text-12px leading-relaxed text-t-secondary'
+                      data-testid='skill-detail-third-party-warning'
+                    >
+                      <Caution size={14} className='mt-1px shrink-0 text-[rgb(var(--warning-6))]' />
+                      <span>
+                        {t('settings.skillsHub.thirdPartyWarning', {
+                          defaultValue:
+                            'Third-party community skills may include scripts or commands. Nothing runs when you import or install them — make sure you trust the source before using it.',
+                        })}
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
               </div>
             </SectionCard>

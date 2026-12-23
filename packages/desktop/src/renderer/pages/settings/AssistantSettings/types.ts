@@ -12,6 +12,11 @@ export type SkillInfo = {
   is_auto_inject: boolean;
   is_custom: boolean;
   source: SkillSource;
+  /** REQ-056 provenance (GET /api/skills) for the source tag in the skill picker. */
+  source_url?: string;
+  source_version?: string;
+  third_party?: boolean;
+  has_scripts?: boolean;
 };
 
 // External source type

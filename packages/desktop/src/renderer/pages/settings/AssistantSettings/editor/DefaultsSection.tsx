@@ -10,7 +10,13 @@ import { ConfigRow, ReadonlySelectionField, SectionCard } from './editorSectionP
 import styles from './DefaultsSection.module.css';
 
 type SelectOption = { key: string; value: string; label: string; description?: string };
-type EditableSkillOption = { value: string; label: string; isAuto?: boolean; disabled?: boolean };
+type EditableSkillOption = {
+  value: string;
+  label: React.ReactNode;
+  dataLabel?: string;
+  isAuto?: boolean;
+  disabled?: boolean;
+};
 
 const getEditorSelectPopupContainer = (node: HTMLElement) =>
   node.closest('[data-editor-popup-root]') ?? node.parentElement ?? document.body;
@@ -359,7 +365,7 @@ const DefaultsSection: React.FC<DefaultsSectionProps> = ({
                     key={option.value}
                     value={option.value}
                     disabled={option.disabled}
-                    data-label={option.label}
+                    data-label={option.dataLabel ?? option.value}
                   >
                     {option.label}
                   </Select.Option>
