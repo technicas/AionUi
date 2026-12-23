@@ -4,9 +4,10 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const listMock = vi.fn();
-const removeOnMock = vi.fn((_handler: (event: { conversation_id: string; id: string }) => void) => () => {});
+type RemoveEvent = { conversation_id: string; id: string; call_id?: string };
+const removeOnMock = vi.fn((_handler: (event: RemoveEvent) => void) => () => {});
 let streamHandler: ((message: IResponseMessage) => void) | undefined;
-let removeHandler: ((event: { conversation_id: string; id: string }) => void) | undefined;
+let removeHandler: ((event: RemoveEvent) => void) | undefined;
 const responseStreamOnMock = vi.fn((handler: (message: IResponseMessage) => void) => {
   streamHandler = handler;
   return () => {
@@ -20,7 +21,7 @@ vi.mock('@/common', () => ({
       confirmation: {
         list: { invoke: (...args: unknown[]) => listMock(...args) },
         remove: {
-          on: (handler: (event: { conversation_id: string; id: string }) => void) => {
+          on: (handler: (event: RemoveEvent) => void) => {
             removeHandler = handler;
             return removeOnMock(handler);
           },
@@ -222,5 +223,58 @@ describe('usePendingConfirmationsRecovery live backfill', () => {
 
     await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
     expect(messages).toHaveLength(0);
+  });
+
+  it('removes a permission card by the remove event call_id when the id differs', async () => {
+    listMock.mockResolvedValue([
+      {
+        ...confirmation('conf-1'),
+        id: 'conf-1',
+        call_id: 'call-real-1',
+      },
+    ]);
+    renderHook(() => usePendingConfirmationsRecovery('conv-1'));
+    await waitFor(() => expect(messages).toHaveLength(1));
+    const card = messages[0];
+    expect(card.type === 'permission' ? card.content.id : undefined).toBe('conf-1');
+    expect(card.type === 'permission' ? card.content.call_id : undefined).toBe('call-real-1');
+
+    act(() => {
+      removeHandler?.({ conversation_id: 'conv-1', id: 'conf-other', call_id: 'call-real-1' });
+    });
+    expect(messages).toHaveLength(0);
+  });
+
+  it('still removes a card from a legacy id-only remove payload', async () => {
+    listMock.mockResolvedValue([confirmation('conf-legacy-1')]);
+    renderHook(() => usePendingConfirmationsRecovery('conv-1'));
+    await waitFor(() => expect(messages).toHaveLength(1));
+
+    act(() => {
+      removeHandler?.({ conversation_id: 'conv-1', id: 'conf-legacy-1' });
+    });
+    expect(messages).toHaveLength(0);
+  });
+
+  it('expires an elicitation by the remove event call_id when the id differs', async () => {
+    listMock.mockResolvedValue([
+      {
+        ...confirmation('conf-elicit-1'),
+        id: 'conf-elicit-1',
+        call_id: 'call-elicit-1',
+        action: 'Elicitation',
+        title: 'MCP elicitation',
+        elicitation: { server: 'aionui-cua', message: 'Allow CUA?', requested_schema: { type: 'object' } },
+      },
+    ]);
+    renderHook(() => usePendingConfirmationsRecovery('conv-1'));
+    await waitFor(() => expect(messages).toHaveLength(1));
+
+    act(() => {
+      removeHandler?.({ conversation_id: 'conv-1', id: 'conf-other', call_id: 'call-elicit-1' });
+    });
+    expect(messages).toHaveLength(1);
+    const after = messages[0];
+    expect(after.type === 'elicitation' ? after.content.expired : undefined).toBe(true);
   });
 });

@@ -194,8 +194,12 @@ export function usePendingConfirmationsRecovery(conversation_id: string) {
 
     const offRemove = ipcBridge.conversation.confirmation.remove.on((event) => {
       if (event.conversation_id !== conversation_id) return;
+      // The remove payload carries the confirmation id plus (when available)
+      // the tool call id; match cards on both, falling back to the id for
+      // legacy id-only payloads.
+      const callId = event.call_id ?? event.id;
       updateMessageList((list) =>
-        expireElicitationMessage(removePermissionMessage(list, { id: event.id, call_id: event.id }), event.id)
+        expireElicitationMessage(removePermissionMessage(list, { id: event.id, call_id: callId }), callId)
       );
     });
 
