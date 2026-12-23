@@ -6,6 +6,27 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+// These cases only assert that PreviewPanel itself loads and exports a
+// component. Its type-specific viewer/editor children pull in the heaviest
+// dependency graph in the renderer (PDF, office, code editors, markdown), which
+// made the first import take seconds under the full suite; their own modules
+// are covered by sibling tests. Stub them at the module boundary so the cold
+// import measures PreviewPanel, not every transitive viewer.
+const stubComponent = () => null;
+vi.mock('@/renderer/pages/conversation/Preview/components/viewers/DiffViewer', () => ({ default: stubComponent }));
+vi.mock('@/renderer/pages/conversation/Preview/components/viewers/ExcelViewer', () => ({ default: stubComponent }));
+vi.mock('@/renderer/pages/conversation/Preview/components/editors/HTMLEditor', () => ({ default: stubComponent }));
+vi.mock('@/renderer/pages/conversation/Preview/components/renderers/HTMLRenderer', () => ({ default: stubComponent }));
+vi.mock('@/renderer/pages/conversation/Preview/components/viewers/ImageViewer', () => ({ default: stubComponent }));
+vi.mock('@/renderer/pages/conversation/Preview/components/editors/MarkdownEditor', () => ({ default: stubComponent }));
+vi.mock('@/renderer/pages/conversation/Preview/components/viewers/MarkdownViewer', () => ({ default: stubComponent }));
+vi.mock('@/renderer/pages/conversation/Preview/components/viewers/PDFViewer', () => ({ default: stubComponent }));
+vi.mock('@/renderer/pages/conversation/Preview/components/viewers/OfficeDocViewer', () => ({ default: stubComponent }));
+vi.mock('@/renderer/pages/conversation/Preview/components/viewers/PptViewer', () => ({ default: stubComponent }));
+vi.mock('@/renderer/pages/conversation/Preview/components/editors/CodeEditor', () => ({ default: stubComponent }));
+vi.mock('@/renderer/pages/conversation/Preview/components/viewers/URLViewer', () => ({ default: stubComponent }));
+vi.mock('@/renderer/pages/conversation/Preview/browser/BrowserTabLayer', () => ({ default: stubComponent }));
+
 beforeEach(() => {
   window.__backendPort = 13400;
   vi.stubGlobal(

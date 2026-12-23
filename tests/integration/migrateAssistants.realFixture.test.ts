@@ -129,7 +129,7 @@ async function waitForHealthy(port: number, timeoutMs = 30_000): Promise<void> {
     } catch {
       // keep waiting
     }
-    await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, 50));
   }
   throw new Error(`backend did not become healthy on port ${port}`);
 }
@@ -163,10 +163,44 @@ describeIfBackend('migrateAssistantsToBackend (real fixture)', () => {
   let backend: ChildProcess | null = null;
   let dataDir = '';
   let legacyAssistantsDir = '';
+  let perTestRoot = '';
   let fixturesRoot = '';
   let port = 0;
 
-  beforeAll(() => {
+  /**
+   * Remove everything a previous test migrated into the shared backend so every
+   * case starts from the same clean state as a freshly spawned backend: no user
+   * assistants and no assistant-rule files on disk. Built-in rows stay (they
+   * are seeded by the backend itself and never asserted as migrated output).
+   */
+  async function resetBackendState(): Promise<void> {
+    const resp = await fetch(`http://127.0.0.1:${port}/api/assistants`);
+    if (!resp.ok) {
+      throw new Error(`failed to list assistants before reset: ${resp.status} ${await resp.text()}`);
+    }
+    const apiResp = (await resp.json()) as { data?: Array<{ id: string; source: string }> };
+    const list = apiResp.data ?? (apiResp as unknown as Array<{ id: string; source: string }>);
+    await Promise.all(
+      list
+        .filter((assistant) => assistant.source === 'user')
+        .map(async (assistant) => {
+          const del = await fetch(`http://127.0.0.1:${port}/api/assistants/${encodeURIComponent(assistant.id)}`, {
+            method: 'DELETE',
+          });
+          if (!del.ok) {
+            throw new Error(
+              `failed to delete assistant ${assistant.id} before reset: ${del.status} ${await del.text()}`
+            );
+          }
+          await fetch(`http://127.0.0.1:${port}/api/skills/assistant-rule/${encodeURIComponent(assistant.id)}`, {
+            method: 'DELETE',
+          }).catch(() => {});
+        })
+    );
+    await fsp.rm(path.join(dataDir, 'assistant-rules'), { recursive: true, force: true });
+  }
+
+  beforeAll(async () => {
     // Materialise the legacy fixture tree in the OS temp dir: the config file
     // is base64(encodeURIComponent(JSON)) exactly as JsonFileBuilder wrote it,
     // and the Archive/*.md files are the rule prompts.
@@ -182,32 +216,11 @@ describeIfBackend('migrateAssistantsToBackend (real fixture)', () => {
       'base64'
     );
     writeFileSync(fixtureConfigPath, encoded, 'utf8');
-  }, 20_000);
 
-  afterAll(() => {
-    if (fixturesRoot && existsSync(fixturesRoot)) {
-      rmSync(fixturesRoot, { recursive: true, force: true });
-    }
-  });
-
-  beforeEach(async () => {
+    // One real backend is shared by the whole suite: spawning it takes ~8.5s,
+    // so starting it per test doubled the runtime for no added coverage. Per
+    // test state is reset explicitly in `beforeEach` via `resetBackendState`.
     dataDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'aionui-migrate-fixture-'));
-    legacyAssistantsDir = path.join(dataDir, '__legacy_config__', 'assistants');
-    mkdirSync(legacyAssistantsDir, { recursive: true });
-
-    // Stage the four rule files exactly where the legacy Electron build
-    // wrote them (`<userData>/config/assistants/<id>.<locale>.md`).
-    for (const f of RULE_FILE_NAMES) {
-      copyFileSync(path.join(fixtureArchiveDir, f), path.join(legacyAssistantsDir, f));
-    }
-
-    // Mock `getAssistantsDir` so Phase 4 reads from the staged dir above
-    // instead of reaching for the real userData path.
-    vi.doMock('@/process/utils/initStorage', () => ({
-      getAssistantsDir: () => legacyAssistantsDir,
-    }));
-
-    // Spawn a real backend bound to dataDir.
     port = await findFreePort();
     const bin = BACKEND_BINARY;
     if (!bin) throw new Error('aioncore binary not found (set AIONUI_BACKEND_BIN or build it)');
@@ -240,12 +253,9 @@ describeIfBackend('migrateAssistantsToBackend (real fixture)', () => {
     if (!providerResp.ok) {
       throw new Error(`failed to seed test provider: ${providerResp.status} ${await providerResp.text()}`);
     }
+  }, 30_000);
 
-    (globalThis as unknown as { __backendPort?: number }).__backendPort = port;
-  }, 20_000);
-
-  afterEach(async () => {
-    delete (globalThis as unknown as { __backendPort?: number }).__backendPort;
+  afterAll(async () => {
     if (backend) {
       const p = backend;
       backend = null;
@@ -263,6 +273,38 @@ describeIfBackend('migrateAssistantsToBackend (real fixture)', () => {
     }
     if (dataDir && existsSync(dataDir)) {
       await fsp.rm(dataDir, { recursive: true, force: true });
+    }
+    if (fixturesRoot && existsSync(fixturesRoot)) {
+      rmSync(fixturesRoot, { recursive: true, force: true });
+    }
+  }, 20_000);
+
+  beforeEach(async () => {
+    perTestRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'aionui-migrate-fixture-'));
+    legacyAssistantsDir = path.join(perTestRoot, '__legacy_config__', 'assistants');
+    mkdirSync(legacyAssistantsDir, { recursive: true });
+
+    // Stage the four rule files exactly where the legacy Electron build
+    // wrote them (`<userData>/config/assistants/<id>.<locale>.md`).
+    for (const f of RULE_FILE_NAMES) {
+      copyFileSync(path.join(fixtureArchiveDir, f), path.join(legacyAssistantsDir, f));
+    }
+
+    await resetBackendState();
+
+    // Mock `getAssistantsDir` so Phase 4 reads from the staged dir above
+    // instead of reaching for the real userData path.
+    vi.doMock('@/process/utils/initStorage', () => ({
+      getAssistantsDir: () => legacyAssistantsDir,
+    }));
+
+    (globalThis as unknown as { __backendPort?: number }).__backendPort = port;
+  }, 20_000);
+
+  afterEach(async () => {
+    delete (globalThis as unknown as { __backendPort?: number }).__backendPort;
+    if (perTestRoot && existsSync(perTestRoot)) {
+      await fsp.rm(perTestRoot, { recursive: true, force: true });
     }
     vi.doUnmock('@/process/utils/initStorage');
     vi.resetModules();

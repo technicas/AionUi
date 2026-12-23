@@ -502,6 +502,15 @@ export async function startStaticServer(opts: StaticServerOptions): Promise<Stat
     connections.add(socket);
     socket.once('close', () => connections.delete(socket));
   };
+  // Per-connection count of requests whose response has not closed yet. Idle
+  // keep-alive connections have count 0 and can be torn down as soon as stop
+  // begins; in-flight ones are left to finish within the drain window.
+  const activeHttpRequests = new Map<Socket, number>();
+  // Public TCP sockets that have not been routed to the HTTP server or an
+  // upgraded tunnel yet (no complete request line seen). They carry no work
+  // and are closed immediately on stop.
+  const pendingPeekSockets = new Set<Socket>();
+  let stopRequested = false;
 
   // The HTTP server listens only on loopback — user traffic hits the outer
   // net.Server first. We route to this server for everything except WS
@@ -513,6 +522,18 @@ export async function startStaticServer(opts: StaticServerOptions): Promise<Stat
   // never reaches the browser (see #2824). Making the outer listener pure
   // TCP avoids touching that code path on both bun and node.
   const http_server: Server = http.createServer(async (req, res) => {
+    const socket = req.socket;
+    activeHttpRequests.set(socket, (activeHttpRequests.get(socket) ?? 0) + 1);
+    let released = false;
+    const releaseRequest = (): void => {
+      if (released) return;
+      released = true;
+      const remaining = (activeHttpRequests.get(socket) ?? 1) - 1;
+      activeHttpRequests.set(socket, remaining);
+      if (stopRequested && remaining === 0) socket.destroy();
+    };
+    res.once('finish', releaseRequest);
+    res.once('close', releaseRequest);
     try {
       if (!req.url || !req.method) {
         res.writeHead(400).end();
@@ -541,7 +562,11 @@ export async function startStaticServer(opts: StaticServerOptions): Promise<Stat
       }
     }
   });
-  http_server.on('connection', trackConnection);
+  http_server.on('connection', (socket: Socket) => {
+    trackConnection(socket);
+    activeHttpRequests.set(socket, 0);
+    socket.once('close', () => activeHttpRequests.delete(socket));
+  });
 
   // Internal HTTP server — 127.0.0.1 ephemeral port, never visible to the user.
   await new Promise<void>((resolve, reject) => {
@@ -562,15 +587,18 @@ export async function startStaticServer(opts: StaticServerOptions): Promise<Stat
   // on http.Server's upgrade event.
   const tcp_server = net.createServer((client: Socket) => {
     trackConnection(client);
+    pendingPeekSockets.add(client);
     let peeked = Buffer.alloc(0);
     let settled = false;
     const cleanup = (): void => {
       if (settled) return;
       settled = true;
+      pendingPeekSockets.delete(client);
       client.removeListener('data', onData);
       client.removeListener('error', onEarlyError);
       client.removeListener('end', onEarlyEnd);
     };
+    client.once('close', () => pendingPeekSockets.delete(client));
     const rejectUpgrade = (statusLine: string): void => {
       cleanup();
       client.once('error', () => {});
@@ -684,6 +712,11 @@ export async function startStaticServer(opts: StaticServerOptions): Promise<Stat
       stopping ??= (async () => {
         // Stop accepting work, allow active HTTP requests a brief drain, then
         // close idle and upgraded connections that server.close cannot end.
+        stopRequested = true;
+        for (const client of pendingPeekSockets) client.destroy();
+        for (const [socket, active] of activeHttpRequests) {
+          if (active === 0) socket.destroy();
+        }
         const deadline = setTimeout(() => {
           for (const socket of connections) socket.destroy();
         }, CONNECTION_DRAIN_TIMEOUT_MS);

@@ -17,6 +17,11 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    // Worker threads reuse one Node process, which avoids the per-file fork
+    // startup cost of the default child-process pool. Full suite measured
+    // 335.5s (forks) vs 193.2s (threads) on the same host; per-file isolation
+    // stays enabled so module mocks and globals do not leak between files.
+    pool: 'threads',
     // Heavy dom tests (large dynamic imports, release-asset scripts) routinely
     // exceed 10s when the whole suite runs in parallel — two of them measured
     // 10.3s and 19.1s locally while passing in isolation. Use the CI budget

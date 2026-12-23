@@ -893,53 +893,81 @@ describe('WebuiModalContent auth-mode QR login', () => {
   });
 
   it('ticks the countdown while valid', async () => {
-    mocks.getStatus.mockResolvedValue(authStatus);
-    mocks.generateQRTokenAuth.mockResolvedValue({ token: 'tok123', expires_at_ms: Date.now() + 5000 });
-    render(<WebuiModalContent />);
-    const modal = await openQrConfirm();
-    submitQrPassword(modal, 'OldPass1');
-    const countdown = await screen.findByTestId('webui-qr-countdown');
-    expect(countdown.textContent).toContain('00:05');
-    await waitFor(() => expect(screen.getByTestId('webui-qr-countdown').textContent).not.toContain('00:05'), {
-      timeout: 2500,
-    });
+    // The countdown reads Date.now() and ticks once a second; fake the clock so
+    // the assertion runs deterministically without a real 1.5s+ wait.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      const now = Date.now();
+      mocks.getStatus.mockResolvedValue(authStatus);
+      mocks.generateQRTokenAuth.mockResolvedValue({ token: 'tok123', expires_at_ms: now + 5000 });
+      render(<WebuiModalContent />);
+      const modal = await openQrConfirm();
+      submitQrPassword(modal, 'OldPass1');
+      const countdown = await screen.findByTestId('webui-qr-countdown');
+      expect(countdown.textContent).toContain('00:05');
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByTestId('webui-qr-countdown').textContent).toContain('00:04');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('expires: hides QR/link and offers regenerate', async () => {
-    mocks.getStatus.mockResolvedValue(authStatus);
-    mocks.generateQRTokenAuth.mockResolvedValue({ token: 'tok-exp', expires_at_ms: Date.now() + 300 });
-    render(<WebuiModalContent />);
-    const modal = await openQrConfirm();
-    submitQrPassword(modal, 'OldPass1');
-    await screen.findByRole('img', { name: 'settings.webui.qrLoginTitle' });
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      const now = Date.now();
+      mocks.getStatus.mockResolvedValue(authStatus);
+      mocks.generateQRTokenAuth.mockResolvedValue({ token: 'tok-exp', expires_at_ms: now + 300 });
+      render(<WebuiModalContent />);
+      const modal = await openQrConfirm();
+      submitQrPassword(modal, 'OldPass1');
+      await screen.findByRole('img', { name: 'settings.webui.qrLoginTitle' });
 
-    await waitFor(() => expect(screen.getByText('settings.webui.qrExpired')).toBeInTheDocument(), { timeout: 3000 });
-    expect(screen.getByText('settings.webui.qrExpiredDesc')).toBeInTheDocument();
-    expect(screen.getByText('settings.webui.qrRegenerate')).toBeInTheDocument();
-    expect(screen.queryByRole('img', { name: 'settings.webui.qrLoginTitle' })).not.toBeInTheDocument();
-    expect(screen.queryByText(/qr-login\?token=/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'settings.webui.copyQrLink' })).not.toBeInTheDocument();
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+      await waitFor(() => expect(screen.getByText('settings.webui.qrExpired')).toBeInTheDocument());
+      expect(screen.getByText('settings.webui.qrExpiredDesc')).toBeInTheDocument();
+      expect(screen.getByText('settings.webui.qrRegenerate')).toBeInTheDocument();
+      expect(screen.queryByRole('img', { name: 'settings.webui.qrLoginTitle' })).not.toBeInTheDocument();
+      expect(screen.queryByText(/qr-login\?token=/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'settings.webui.copyQrLink' })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('regenerates from the expired state only after confirming the password again', async () => {
-    mocks.getStatus.mockResolvedValue(authStatus);
-    mocks.generateQRTokenAuth
-      .mockResolvedValueOnce({ token: 'tok-first', expires_at_ms: Date.now() + 300 })
-      .mockResolvedValueOnce({ token: 'tok-second', expires_at_ms: Date.now() + 300000 });
-    render(<WebuiModalContent />);
-    const modal = await openQrConfirm();
-    submitQrPassword(modal, 'OldPass1');
-    await screen.findByText('settings.webui.qrExpired', undefined, { timeout: 3000 });
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      const now = Date.now();
+      mocks.getStatus.mockResolvedValue(authStatus);
+      mocks.generateQRTokenAuth
+        .mockResolvedValueOnce({ token: 'tok-first', expires_at_ms: now + 300 })
+        .mockResolvedValueOnce({ token: 'tok-second', expires_at_ms: now + 300000 });
+      render(<WebuiModalContent />);
+      const modal = await openQrConfirm();
+      submitQrPassword(modal, 'OldPass1');
+      await screen.findByRole('img', { name: 'settings.webui.qrLoginTitle' });
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+      await screen.findByText('settings.webui.qrExpired');
 
-    fireEvent.click(screen.getByText('settings.webui.qrRegenerate'));
-    const confirm = await screen.findByTestId('aion-modal');
-    expect(confirm).toHaveAttribute('data-title', 'settings.webui.qrConfirmPasswordTitle');
-    expect(mocks.generateQRTokenAuth).toHaveBeenCalledTimes(1);
-    submitQrPassword(confirm, 'OldPass1');
-    await waitFor(() =>
-      expect(screen.getByTitle('http://localhost:25808/qr-login?token=tok-second')).toBeInTheDocument()
-    );
-    expect(mocks.generateQRTokenAuth).toHaveBeenCalledTimes(2);
+      fireEvent.click(screen.getByText('settings.webui.qrRegenerate'));
+      const confirm = await screen.findByTestId('aion-modal');
+      expect(confirm).toHaveAttribute('data-title', 'settings.webui.qrConfirmPasswordTitle');
+      expect(mocks.generateQRTokenAuth).toHaveBeenCalledTimes(1);
+      submitQrPassword(confirm, 'OldPass1');
+      await waitFor(() =>
+        expect(screen.getByTitle('http://localhost:25808/qr-login?token=tok-second')).toBeInTheDocument()
+      );
+      expect(mocks.generateQRTokenAuth).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('refresh from generated keeps the old QR when cancelled and replaces it on success', async () => {
