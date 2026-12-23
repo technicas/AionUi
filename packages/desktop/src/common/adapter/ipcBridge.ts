@@ -96,6 +96,14 @@ import type {
   TeamContextResetResponse,
 } from '../types/team/teamTypes';
 import type {
+  ConversationGoalStateResponse,
+  CreateOrUpdateConversationGoalRequest,
+  DeleteConversationGoalResponse,
+  GoalContinuedPayload,
+  GoalStateChangedPayload,
+  GoalStoppedPayload,
+} from '../types/conversation/goalTypes';
+import type {
   AutoUpdateReadyResult,
   AutoUpdateStatus,
   InstallerLastFailureMarker,
@@ -625,6 +633,34 @@ export const conversation = {
         `/api/conversations/${p.conversation_id}/approvals/check?action=${encodeURIComponent(p.action)}${p.command_type ? `&command_type=${encodeURIComponent(p.command_type)}` : ''}`
     ),
   },
+};
+
+/** REQ-055 Phase 2: solo conversation Goal — HTTP endpoints + user-scoped WS events. */
+export const conversationGoal = {
+  get: httpGet<ConversationGoalStateResponse, { conversation_id: string }>(
+    (p) => `/api/conversations/${encodeURIComponent(p.conversation_id)}/goal`
+  ),
+  put: httpPut<ConversationGoalStateResponse, { conversation_id: string } & CreateOrUpdateConversationGoalRequest>(
+    (p) => `/api/conversations/${encodeURIComponent(p.conversation_id)}/goal`,
+    (p) => ({
+      text: p.text,
+      ...(p.done_criteria !== undefined ? { done_criteria: p.done_criteria } : {}),
+    })
+  ),
+  remove: httpDelete<DeleteConversationGoalResponse, { conversation_id: string }>(
+    (p) => `/api/conversations/${encodeURIComponent(p.conversation_id)}/goal`
+  ),
+  stop: httpPost<ConversationGoalStateResponse, { conversation_id: string }>(
+    (p) => `/api/conversations/${encodeURIComponent(p.conversation_id)}/goal/stop`,
+    () => undefined
+  ),
+  resume: httpPost<ConversationGoalStateResponse, { conversation_id: string }>(
+    (p) => `/api/conversations/${encodeURIComponent(p.conversation_id)}/goal/resume`,
+    () => undefined
+  ),
+  stateChanged: wsEmitter<GoalStateChangedPayload>('goal.stateChanged'),
+  continued: wsEmitter<GoalContinuedPayload>('goal.continued'),
+  stopped: wsEmitter<GoalStoppedPayload>('goal.stopped'),
 };
 
 export const runtime = {
