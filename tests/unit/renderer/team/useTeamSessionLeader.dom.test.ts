@@ -214,7 +214,7 @@ describe('useTeamSession agentSpawned cache upsert (P5-1550)', () => {
     });
   };
 
-  it('upserts the spawned assistant into the SWR cache without refetching', () => {
+  it('upserts spawned assistants into the SWR cache and refetches only for new slots', () => {
     renderHook(() => useTeamSession(team, 'ready'));
     const spawned = assistant({ role: 'leader', assistant_name: 'Worker (lead)' });
 
@@ -229,18 +229,97 @@ describe('useTeamSession agentSpawned cache upsert (P5-1550)', () => {
     expect(after.assistants[1]).toMatchObject(spawned);
     expect(after.assistants[0]).toBe(before.assistants[0]);
 
-    // An unknown slot is appended instead of replacing anyone.
+    // An unknown slot is appended instead of replacing anyone, then refetched once for enrichment.
     const extra = assistant({ slot_id: 'new-slot', conversation_id: 'conv-new', assistant_name: 'New' });
     emitSpawned({ team_id: 'team-1', assistant: extra });
-    expect(mocks.mutateTeam).toHaveBeenCalledTimes(2);
-    const [appendUpdater] = mocks.mutateTeam.mock.calls[1] as [MutateUpdater];
+    expect(mocks.mutateTeam).toHaveBeenCalledTimes(3);
+    const [appendUpdater, appendOptions] = mocks.mutateTeam.mock.calls[1] as [MutateUpdater, { revalidate: boolean }];
+    expect(appendOptions).toEqual({ revalidate: false });
     const appended = appendUpdater({ ...before, assistants: [before.assistants[0]] });
     expect(appended.assistants.map((item) => item.slot_id)).toEqual(['lead', 'new-slot']);
     expect(appended.assistants[1]).toMatchObject(extra);
-    // Cache patches never trigger a network refetch.
-    for (const call of mocks.mutateTeam.mock.calls) {
-      expect((call[1] as { revalidate?: boolean } | undefined)?.revalidate).toBe(false);
-    }
+    expect(mocks.mutateTeam.mock.calls[2]).toEqual([]);
+  });
+
+  it('keeps the enriched context_reset/icon when a raw event updates an existing slot (P5-1551 P2-1)', () => {
+    renderHook(() => useTeamSession(team, 'ready'));
+    const enrichedWorker = assistant({
+      icon: '/api/assets/logos/claude.svg',
+      context_reset: { supported: true, availability: 'ready' },
+      pending_confirmations: 2,
+      status: 'active',
+      status_from_backend: true,
+      skills: [{ name: 'team-skill', source: 'team' }],
+    });
+    const enrichedTeam = {
+      ...cachedTeam(),
+      assistants: [cachedTeam().assistants[0], enrichedWorker],
+    } as TTeam;
+
+    emitSpawned({
+      team_id: 'team-1',
+      assistant: {
+        slot_id: 'worker',
+        conversation_id: 'conv-worker',
+        role: 'lead',
+        assistant_backend: 'claude',
+        name: 'Worker Raw',
+        backend: 'claude',
+        model: '',
+        pending_confirmations: 0,
+        context_reset: { supported: false, availability: 'unsupported' },
+      },
+    });
+
+    const [updater, options] = mocks.mutateTeam.mock.calls[0] as [MutateUpdater, { revalidate: boolean }];
+    expect(options).toEqual({ revalidate: false });
+    const after = updater(enrichedTeam);
+    const updated = after.assistants.find((item) => item.slot_id === 'worker')!;
+    expect(updated).toMatchObject({
+      slot_id: 'worker',
+      role: 'leader',
+      assistant_name: 'Worker Raw',
+      icon: '/api/assets/logos/claude.svg',
+      context_reset: { supported: true, availability: 'ready' },
+      pending_confirmations: 2,
+      status: 'active',
+      status_from_backend: true,
+      skills: [{ name: 'team-skill', source: 'team' }],
+    });
+    // The existing slot is known, so no extra refetch is scheduled.
+    expect(mocks.mutateTeam).toHaveBeenCalledTimes(1);
+  });
+
+  it('refetches once after appending a brand-new spawned slot (enrichment) and not again for repeats', () => {
+    renderHook(() => useTeamSession(team, 'ready'));
+    const fresh = {
+      slot_id: 'new-slot',
+      conversation_id: 'conv-new',
+      role: 'teammate',
+      assistant_backend: 'claude',
+      name: 'New Member',
+      backend: 'claude',
+      model: '',
+      context_reset: { supported: false, availability: 'unsupported' },
+    };
+
+    emitSpawned({ team_id: 'team-1', assistant: fresh });
+    expect(mocks.mutateTeam).toHaveBeenCalledTimes(2);
+    const patchCalls = mocks.mutateTeam.mock.calls.filter(
+      (args) => (args[1] as { revalidate?: boolean } | undefined)?.revalidate === false
+    );
+    const refetchCalls = mocks.mutateTeam.mock.calls.filter(
+      (args) => (args[1] as { revalidate?: boolean } | undefined)?.revalidate !== false
+    );
+    expect(patchCalls).toHaveLength(1);
+    expect(refetchCalls).toEqual([[]]);
+    const [updater] = patchCalls[0] as [MutateUpdater];
+    expect(updater(cachedTeam()).assistants.map((item) => item.slot_id)).toEqual(['lead', 'worker', 'new-slot']);
+
+    // Repeating the frame for the same new slot is now a known slot: patch only.
+    emitSpawned({ team_id: 'team-1', assistant: fresh });
+    expect(mocks.mutateTeam).toHaveBeenCalledTimes(3);
+    expect(mocks.mutateTeam.mock.calls[2]).not.toEqual([]);
   });
 
   it('maps the raw backend agentSpawned shape (role "lead", omitted status) before caching', () => {
@@ -283,6 +362,10 @@ describe('useTeamSession agentSpawned cache upsert (P5-1550)', () => {
 
     emitSpawned({ team_id: 'team-1', assistant: promoted });
     emitSpawned({ team_id: 'team-1', assistant: demoted });
+    const refetchesBeforeSwap = mocks.mutateTeam.mock.calls.filter(
+      (args) => (args[1] as { revalidate?: boolean } | undefined)?.revalidate !== false
+    );
+    expect(refetchesBeforeSwap).toEqual([]);
     await act(async () => {
       await result.current.setLeader('worker');
     });

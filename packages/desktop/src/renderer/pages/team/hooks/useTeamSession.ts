@@ -68,6 +68,10 @@ const upsertAssistant = (current: TTeam | undefined, assistant: TeamAssistant): 
   const merged: TeamAssistant = {
     ...existing,
     ...assistant,
+    // The spawn frame is the raw roster row (not enriched like GET /teams):
+    // never let its placeholder capability/absent icon overwrite the live values.
+    context_reset: existing.context_reset,
+    icon: existing.icon ?? assistant.icon,
     status: assistant.status_from_backend
       ? assistant.status
       : existing.status_from_backend
@@ -94,6 +98,13 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
   });
   const [membershipMutationState, setMembershipMutationState] = useState(createTeamMembershipMutationState);
   const membershipMutationBusy = isTeamMembershipMutationBusy(membershipMutationState);
+  const knownSlotsRef = useRef<Set<string>>(new Set());
+
+  // Keep the known-slot set aligned with the current roster snapshot; the spawn
+  // handler also adds slots it patches so repeated frames do not re-refetch.
+  useEffect(() => {
+    knownSlotsRef.current = new Set(team.assistants.map((assistant) => assistant.slot_id));
+  }, [team.assistants]);
 
   useEffect(() => {
     if (warmupPhase === 'ready' || warmupPhase === 'error') {
@@ -161,7 +172,14 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
       // Patch the SWR cache from the event payload instead of refetching; a
       // leader swap emits two frames (new + old leader), which previously
       // caused two extra GETs on top of setLeader's refetch (BUG-099 L4).
+      const isNewSlot = !knownSlotsRef.current.has(assistant.slot_id);
+      knownSlotsRef.current.add(assistant.slot_id);
       void mutateTeam((current: TTeam | undefined) => upsertAssistant(current, assistant), { revalidate: false });
+      if (isNewSlot) {
+        // A dynamically spawned member only exists as its raw frame so far;
+        // refetch once so the enriched icon/context_reset/pending counts arrive.
+        void mutateTeam();
+      }
     });
 
     const unsubRemoved = ipcBridge.team.agentRemoved.on((event: ITeamAgentRemovedEvent) => {
