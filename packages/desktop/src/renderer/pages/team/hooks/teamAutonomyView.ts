@@ -167,8 +167,10 @@ export function deriveTeamAutonomyView(
       dismissKey: `${state.team_id}:${state.last_stop_reason}:${state.updated_at}`,
     };
   }
-  // 5) running: turns used in this budget epoch or long-running mode armed
-  if (state.turns_used > 0 || state.long_running_mode) {
+  // 5) running: engaged per backend is_engaged() — turns used, long-running mode armed,
+  // or a wall-clock epoch already started (e.g. busy-deferral before the first turn).
+  const wallStarted = typeof state.wall_clock_started_at === 'number' && Number.isFinite(state.wall_clock_started_at);
+  if (state.turns_used > 0 || state.long_running_mode || wallStarted) {
     const remainingMin =
       typeof state.wall_clock_started_at === 'number' && Number.isFinite(state.wall_clock_started_at)
         ? Math.max(

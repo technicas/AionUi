@@ -544,6 +544,23 @@ describe('TeamAutonomyStatus', () => {
     expect(screen.getByTestId('team-autonomy-trigger')).toHaveTextContent('自动续跑中');
   });
 
+  it('running: current=0 (wall clock started, no turn used yet) shows the running-idle pill with budget and time', async () => {
+    renderStatus(runningView({ current: 0, max: 50, remainingMin: 60, noProgress: 0 }));
+    const status = screen.getByTestId('team-autonomy-status');
+    expect(status).toHaveAttribute('data-kind', 'running');
+    const trigger = screen.getByTestId('team-autonomy-trigger');
+    expect(trigger).toHaveTextContent('自动续跑中');
+    expect(trigger).not.toHaveTextContent('第 0/50 轮');
+    expect(screen.getByTestId('team-autonomy-pill-time')).toHaveTextContent('剩余 1小时');
+    expect(trigger).toHaveAttribute('aria-label', '自动续跑中 · 剩余 1小时');
+    expect(screen.getByTestId('team-autonomy-live')).toHaveTextContent('预算：最多 50 轮 · 最长 4小时');
+    const popover = await openPopover();
+    expect(popover).toHaveAttribute('data-state', 'running');
+    expect(screen.getByTestId('team-autonomy-time-remaining')).toHaveTextContent('剩余 1小时');
+    expect(screen.getByTestId('team-autonomy-time-budget')).toHaveTextContent('本次预算 4小时');
+    expect(screen.getByTestId('team-autonomy-popover-stop')).toBeInTheDocument();
+  });
+
   it('paused: pill, inline resume, detail and three chips in the popover', async () => {
     renderStatus(pausedView());
     expect(screen.getByTestId('team-autonomy-trigger')).toHaveTextContent('自动续跑已暂停');

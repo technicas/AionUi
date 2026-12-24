@@ -73,6 +73,40 @@ describe('deriveTeamAutonomyView (design §7.1.6 matrix)', () => {
     });
   });
 
+  it('running: wall-clock epoch started with turns_used=0 and long_running_mode=false (P5-1544)', () => {
+    expect(
+      deriveTeamAutonomyView(
+        baseState({ turns_used: 0, long_running_mode: false, wall_clock_started_at: NOW - 120_000 })
+      )
+    ).toEqual({
+      kind: 'running',
+      current: 0,
+      max: 50,
+      remainingMin: 238,
+      noProgress: 0,
+      maxNoProgress: 3,
+      budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
+    });
+  });
+
+  it('stays hidden when the wall clock has not started and nothing else is engaged', () => {
+    expect(deriveTeamAutonomyView(baseState({ turns_used: 0, long_running_mode: false }))).toEqual({ kind: 'hidden' });
+    expect(
+      deriveTeamAutonomyView(baseState({ turns_used: 0, long_running_mode: false, wall_clock_started_at: Number.NaN }))
+    ).toEqual({ kind: 'hidden' });
+  });
+
+  it('treats wall_clock_started_at=0 as a started wall-clock epoch', () => {
+    const view = deriveTeamAutonomyView(
+      baseState({ turns_used: 0, long_running_mode: false, wall_clock_started_at: 0 })
+    );
+    expect(view.kind).toBe('running');
+    if (view.kind === 'running') {
+      expect(view.current).toBe(0);
+      expect(view.remainingMin).toBe(0);
+    }
+  });
+
   it('running: turns used with wall clock remaining and no-progress count', () => {
     const view = deriveTeamAutonomyView(
       baseState({
