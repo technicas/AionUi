@@ -439,6 +439,97 @@ describe('useAcpMessage', () => {
     expect(result.current.running).toBe(false);
   });
 
+  it('does not light running for an idle replace text frame (top-level replace)', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+
+    const { result } = renderHook(() => useAcpMessage('conv-1'));
+
+    await waitFor(() => {
+      expect(result.current.hasHydratedRunningState).toBe(true);
+    });
+    expect(result.current.running).toBe(false);
+
+    addOrUpdateMessageMock.mockClear();
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        type: 'text',
+        data: '用户已批准长程模式',
+        msg_id: 'team-system-1',
+        conversation_id: 'conv-1',
+        replace: true,
+      } as unknown as IResponseMessage);
+    });
+
+    expect(result.current.running).toBe(false);
+    expect(result.current.aiProcessing).toBe(false);
+    expect(addOrUpdateMessageMock).toHaveBeenCalledTimes(1);
+    expect(addOrUpdateMessageMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'text',
+        msg_id: 'team-system-1',
+        conversation_id: 'conv-1',
+        content: expect.objectContaining({ content: '用户已批准长程模式', replace: true }),
+      })
+    );
+  });
+
+  it('does not light running or clear processing for an idle replace content frame (data.replace)', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+
+    const { result } = renderHook(() => useAcpMessage('conv-1'));
+
+    await waitFor(() => {
+      expect(result.current.hasHydratedRunningState).toBe(true);
+    });
+    act(() => {
+      result.current.setAiProcessing(true);
+    });
+
+    addOrUpdateMessageMock.mockClear();
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        type: 'content',
+        data: { content: 'teammate projection', replace: true },
+        msg_id: 'teammate-1',
+        conversation_id: 'conv-1',
+      } as unknown as IResponseMessage);
+    });
+
+    expect(result.current.running).toBe(false);
+    expect(result.current.aiProcessing).toBe(true);
+    expect(addOrUpdateMessageMock).toHaveBeenCalledTimes(1);
+    expect(addOrUpdateMessageMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'text',
+        msg_id: 'teammate-1',
+        conversation_id: 'conv-1',
+        content: expect.objectContaining({ content: 'teammate projection', replace: true }),
+      })
+    );
+  });
+
+  it('still lights running for a normal idle text frame without replace', async () => {
+    vi.mocked(getConversationOrNull).mockResolvedValue(null);
+
+    const { result } = renderHook(() => useAcpMessage('conv-1'));
+
+    await waitFor(() => {
+      expect(result.current.hasHydratedRunningState).toBe(true);
+    });
+    expect(result.current.running).toBe(false);
+
+    act(() => {
+      responseStreamHandlerRef.current?.({
+        type: 'text',
+        data: 'streamed answer',
+        msg_id: 'msg-1',
+        conversation_id: 'conv-1',
+      } as unknown as IResponseMessage);
+    });
+
+    expect(result.current.running).toBe(true);
+  });
+
   it('merges an out-of-turn reply_suggestion without lighting the running timer', async () => {
     vi.mocked(getConversationOrNull).mockResolvedValue(null);
 

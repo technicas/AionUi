@@ -96,6 +96,18 @@ const slashCommandsInFlight = new Map<string, Promise<SlashCommandItem[]>>();
 /** Low-frequency backend recheck while the UI believes a turn is running (BUG-088). */
 const RUNNING_RECHECK_MS = 30_000;
 
+/**
+ * A `replace: true` content frame rewrites an existing bubble (a persisted
+ * segment override or an injected team_system / teammate message while idle).
+ * It updates content only; it never means the turn started streaming
+ * (P5-1375 D1, same semantics as BUG-069 in useAionrsMessage).
+ */
+const isContentReplacementFrame = (message: IResponseMessage): boolean => {
+  if (message.replace === true) return true;
+  const data = message.data;
+  return typeof data === 'object' && data !== null && (data as { replace?: unknown }).replace === true;
+};
+
 function fetchAcpSlashCommands(conversation_id: string): Promise<SlashCommandItem[]> {
   const existing = slashCommandsInFlight.get(conversation_id);
   if (existing) return existing;
@@ -410,6 +422,13 @@ export const useAcpMessage = (
           break;
         case 'text':
         case 'content': {
+          // Replacement frames rewrite an existing bubble (e.g. team_system
+          // guidance projected while the conversation is idle). Merge only —
+          // touching turn state would light a spurious running timer.
+          if (isContentReplacementFrame(message)) {
+            mergeLiveMessage(transformedMessage);
+            break;
+          }
           // First content token — AI has started responding, clear processing indicator
           if (!hasContentInTurnRef.current) {
             hasContentInTurnRef.current = true;
