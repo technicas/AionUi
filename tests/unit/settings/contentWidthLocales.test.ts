@@ -99,4 +99,30 @@ describe('conversation content width i18n keys (P5-1467)', () => {
     expect(enUS.contentWidthDesc).toContain('all conversations');
     expect(enUS.contentWidthDesc).toContain('Narrow 720 / Medium 960 / Wide 1200 px');
   });
+
+  it('never uses parentheses in content width descriptions across all locales', () => {
+    for (const [locale, messages] of Object.entries(LOCALES)) {
+      expect(messages.contentWidthDesc, locale).not.toMatch(/[()（）]/);
+    }
+  });
+
+  it('uses the final ru-RU and tr-TR wording', () => {
+    expect(LOCALES['ru-RU'].contentWidth).toBe('Ширина содержимого беседы');
+    expect(LOCALES['ru-RU'].contentWidthDesc).toContain('всех бесед');
+    expect(LOCALES['ru-RU'].contentWidthDesc).not.toContain('перепис');
+    expect(LOCALES['tr-TR'].contentWidth).toBe('Sohbet içerik genişliği');
+    expect(LOCALES['tr-TR'].contentWidthDesc).toContain('Tüm sohbetlerin');
+    expect(LOCALES['tr-TR'].contentWidthDesc).not.toContain('konuşma');
+  });
+
+  it('applies the final copy fixes for ko/ja/pt/de/es/uk', () => {
+    expect(LOCALES['ko-KR'].contentWidthDesc).toContain('1200 px');
+    expect(LOCALES['ja-JP'].contentWidthDesc).toContain('1画面');
+    expect(LOCALES['ja-JP'].contentWidthDesc).not.toContain('1 画面');
+    expect(LOCALES['pt-BR'].contentWidthDesc).toContain('a divide conforme');
+    expect(LOCALES['de-DE'].contentWidthDesc).toContain('aufgeteilt');
+    expect(LOCALES['de-DE'].contentWidthDesc).not.toContain('Aktivitätsboard');
+    expect(LOCALES['es-ES'].contentWidthDesc).toContain('ancho completo sin límite');
+    expect(LOCALES['uk-UA'].contentWidthDesc).toContain('на всю ширину — без обмежень');
+  });
 });

@@ -1543,7 +1543,7 @@
   "teamParallelColumns": "Funções por tela",
   "teamParallelColumnsDesc": "Visão paralela: quantos membros da equipe dividem a tela. Os demais rolam horizontalmente.",
   "contentWidth": "Largura do conteúdo das conversas",
-  "contentWidthDesc": "Largura máxima do conteúdo de todas as conversas e da página da equipe (quadro de atividades e conversas dos membros): Estreita 720 / Média 960 / Larga 1200 px, Largura total sem limite. Se a janela for mais estreita, ocupa todo o espaço automaticamente; a visão paralela da equipe divide pela quantidade de funções por tela. As alterações entram em vigor na hora e são lembradas.",
+  "contentWidthDesc": "Largura máxima do conteúdo de todas as conversas e da página da equipe: Estreita 720 / Média 960 / Larga 1200 px, largura total sem limite. Se a janela for mais estreita, ocupa todo o espaço automaticamente; a visão paralela da equipe a divide conforme a quantidade de funções por tela. As alterações entram em vigor na hora e são lembradas.",
   "contentWidthNarrow": "Estreita",
   "contentWidthMedium": "Média (padrão)",
   "contentWidthWide": "Larga",

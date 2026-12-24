@@ -40,15 +40,26 @@ const PreferenceRow: React.FC<{
   description?: string;
   /** 控件元素 / Control element */
   children: React.ReactNode;
-}> = ({ label, description, children }) => (
-  <div className='flex flex-col items-stretch gap-10px py-12px md:flex-row md:items-center md:justify-between md:gap-24px'>
-    <div className='min-w-0'>
-      <div className='text-14px text-t-primary leading-22px'>{label}</div>
-      {description && <div className='text-12px text-t-tertiary mt-4px leading-18px'>{description}</div>}
+}> = ({ label, description, children }) => {
+  // Rows with a description stack label/description above a full-width control
+  // line so long descriptions cannot squeeze the controls into one narrow column.
+  const stacked = Boolean(description);
+  return (
+    <div
+      className={
+        stacked
+          ? 'flex flex-col items-stretch gap-10px py-12px'
+          : 'flex flex-col items-stretch gap-10px py-12px md:flex-row md:items-center md:justify-between md:gap-24px'
+      }
+    >
+      <div className='min-w-0'>
+        <div className='text-14px text-t-primary leading-22px'>{label}</div>
+        {description && <div className='text-12px text-t-tertiary mt-4px leading-18px'>{description}</div>}
+      </div>
+      <div className={stacked ? 'w-full flex justify-end' : 'w-full flex md:flex-1 md:justify-end'}>{children}</div>
     </div>
-    <div className='w-full flex md:flex-1 md:justify-end'>{children}</div>
-  </div>
-);
+  );
+};
 
 /**
  * 外观设置内容组件 / Appearance settings content component
@@ -123,7 +134,7 @@ const AppearanceModalContent: React.FC = () => {
                   onChange={(value: ContentWidth) => setContentWidth(normalizeContentWidth(value))}
                   aria-label={t('settings.contentWidth')}
                   data-testid='content-width'
-                  className='flex-wrap'
+                  className='flex flex-wrap'
                 >
                   <Radio value='narrow' data-testid='content-width-narrow'>
                     {t('settings.contentWidthNarrow')}

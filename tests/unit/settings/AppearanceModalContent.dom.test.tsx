@@ -129,4 +129,33 @@ describe('AppearanceModalContent conversation content width row (P5-1467)', () =
     render(<AppearanceModalContent />);
     expect(screen.getByText('settings.contentWidthNarrow').closest('label')).toHaveClass('arco-radio-checked');
   });
+
+  it('stacks the content-width row with the controls on their own full-width line (P5-1520)', () => {
+    render(<AppearanceModalContent />);
+    const desc = screen.getByText('settings.contentWidthDesc');
+    const row = desc.parentElement?.parentElement as HTMLElement;
+    expect(row).not.toBeNull();
+    expect(row).toHaveClass('flex-col');
+    expect(row).not.toHaveClass('md:flex-row');
+    const controls = screen.getByTestId('content-width').parentElement as HTMLElement;
+    expect(controls).toHaveClass('w-full');
+    expect(controls).toHaveClass('justify-end');
+    expect(controls).not.toHaveClass('md:flex-1');
+    expect(controls.parentElement).toBe(row);
+  });
+
+  it('keeps the horizontal md layout for rows without a description', () => {
+    render(<AppearanceModalContent />);
+    for (const key of ['settings.scale', 'settings.fontRegionApp']) {
+      const row = screen.getByText(key).parentElement?.parentElement as HTMLElement;
+      expect(row, key).toHaveClass('md:flex-row');
+    }
+  });
+
+  it('makes the content-width radio group a flex-wrap container', () => {
+    render(<AppearanceModalContent />);
+    const group = screen.getByTestId('content-width');
+    expect(group).toHaveClass('flex');
+    expect(group).toHaveClass('flex-wrap');
+  });
 });

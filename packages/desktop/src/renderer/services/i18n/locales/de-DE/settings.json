@@ -1540,7 +1540,7 @@
   "teamParallelColumns": "Rollen pro Bildschirm",
   "teamParallelColumnsDesc": "Parallele Ansicht: Anzahl der gleichzeitig sichtbaren Teammitglieder. Weitere Mitglieder sind horizontal scrollbar.",
   "contentWidth": "Inhaltsbreite der Unterhaltung",
-  "contentWidthDesc": "Maximale Breite des Inhalts in allen Unterhaltungen und auf der Teamseite (Aktivitätsboard und Mitglieder-Chats): Schmal 720 / Mittel 960 / Breit 1200 px, Volle Breite unbegrenzt. Bei schmalerem Fenster wird der Platz automatisch ausgefüllt; die parallele Teamansicht teilt sie nach Rollen pro Bildschirm. Änderungen wirken sofort und werden gespeichert.",
+  "contentWidthDesc": "Maximale Breite des Inhalts in allen Unterhaltungen und auf der Teamseite: Schmal 720 / Mittel 960 / Breit 1200 px, volle Breite unbegrenzt. Bei schmalerem Fenster wird der Platz automatisch ausgefüllt; in der parallelen Teamansicht wird sie nach Rollen pro Bildschirm aufgeteilt. Änderungen wirken sofort und werden gespeichert.",
   "contentWidthNarrow": "Schmal",
   "contentWidthMedium": "Mittel (Standard)",
   "contentWidthWide": "Breit",
