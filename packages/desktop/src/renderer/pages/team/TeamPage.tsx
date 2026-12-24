@@ -577,7 +577,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   const isSingleView = viewMode === 'single';
   // 「一屏显示 N 个角色」：全局设置，桌面并行视图按视口均分；移动端保持原布局。
   const [parallelColumns] = useTeamParallelColumns();
-  // fork.80: team page middle content max width (global client preference); mobile stays full width.
+  // Global client preference for the middle content max width; mobile stays full width.
   const [contentWidthPref] = useContentWidth();
   const contentWidth: ContentWidth = isMobile ? 'full' : contentWidthPref;
   // Real scroller width, measured rather than assumed. Needed because a
