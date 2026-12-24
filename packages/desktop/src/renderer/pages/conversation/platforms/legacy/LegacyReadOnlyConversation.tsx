@@ -17,6 +17,7 @@ import {
 } from '@renderer/pages/conversation/Messages/hooks';
 import HOC from '@renderer/utils/ui/HOC';
 import React from 'react';
+import { CHAT_SURFACE_CONTAINER_CLASS } from '@/renderer/pages/conversation/utils/chatSurfaceWidth';
 
 const LegacyReadOnlyConversation: React.FC<{
   conversation: TChatConversation;
@@ -37,7 +38,7 @@ const LegacyReadOnlyConversation: React.FC<{
       }}
     >
       <ConversationArtifactProvider conversation_id={conversation.id}>
-        <div className='flex-1 flex flex-col px-20px min-h-0'>
+        <div className={`${CHAT_SURFACE_CONTAINER_CLASS} flex-1 flex flex-col px-20px min-h-0`}>
           <FlexFullContainer>
             <MessageList className='flex-1' emptySlot={emptySlot} trailingSlot={trailingSlot} />
           </FlexFullContainer>

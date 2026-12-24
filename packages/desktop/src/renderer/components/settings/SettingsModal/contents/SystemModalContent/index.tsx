@@ -25,11 +25,6 @@ import {
   useTeamParallelColumns,
 } from '@/renderer/pages/team/hooks/useTeamParallelColumns';
 import {
-  normalizeTeamContentWidth,
-  useTeamContentWidth,
-  type TeamContentWidth,
-} from '@/renderer/pages/team/hooks/useTeamContentWidth';
-import {
   normalizeTeamAutoContinueMaxNoProgress,
   normalizeTeamAutoContinueMaxTurns,
   normalizeTeamAutoContinueMaxWallClockHours,
@@ -45,7 +40,7 @@ import {
 } from '@/renderer/utils/file/previewPayload';
 import { notifyManualRestartRequired } from '@/renderer/utils/appRestart';
 import { isElectronDesktop } from '@/renderer/utils/platform';
-import { Alert, Collapse, Form, InputNumber, Message, Modal, Radio, Select, Switch } from '@arco-design/web-react';
+import { Alert, Collapse, Form, InputNumber, Message, Modal, Select, Switch } from '@arco-design/web-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import useSWR from 'swr';
@@ -83,7 +78,6 @@ const SystemModalContent: React.FC = () => {
   });
   const [closeToTray, setCloseToTray] = useState(false);
   const [teamParallelColumns, setTeamParallelColumns] = useTeamParallelColumns();
-  const [teamContentWidth, setTeamContentWidth] = useTeamContentWidth();
   const teamAutoContinue = useTeamAutoContinueConfig();
   const [chatSendMode, setChatSendMode] = useChatSendMode();
   const [chatSendKey, setChatSendKey] = useChatSendKey();
@@ -492,34 +486,6 @@ const SystemModalContent: React.FC = () => {
       label: t('settings.crossSessionMessage'),
       description: t('settings.crossSessionMessageDesc'),
       component: <Switch checked={crossSessionMessageEnabled} onChange={handleCrossSessionMessageChange} />,
-    },
-    {
-      key: 'teamContentWidth',
-      label: t('settings.teamContentWidth'),
-      description: t('settings.teamContentWidthDesc'),
-      component: (
-        <Radio.Group
-          type='button'
-          size='small'
-          value={teamContentWidth}
-          onChange={(value: TeamContentWidth) => setTeamContentWidth(normalizeTeamContentWidth(value))}
-          aria-label={t('settings.teamContentWidth')}
-          data-testid='team-content-width'
-        >
-          <Radio value='narrow' data-testid='team-content-width-narrow'>
-            {t('settings.teamContentWidthNarrow')}
-          </Radio>
-          <Radio value='medium' data-testid='team-content-width-medium'>
-            {t('settings.teamContentWidthMedium')}
-          </Radio>
-          <Radio value='wide' data-testid='team-content-width-wide'>
-            {t('settings.teamContentWidthWide')}
-          </Radio>
-          <Radio value='full' data-testid='team-content-width-full'>
-            {t('settings.teamContentWidthFull')}
-          </Radio>
-        </Radio.Group>
-      ),
     },
     {
       key: 'teamParallelColumns',

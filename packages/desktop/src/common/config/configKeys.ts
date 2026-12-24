@@ -34,7 +34,7 @@ export type ConfigKeyMap = {
   'system.keepAwake': boolean | undefined;
   /** Team parallel view: how many member columns share the viewport (2–5). */
   'team.parallelColumns': number | undefined;
-  /** Team page middle content max width tier (fork.80). */
+  /** fork.80 legacy key for team page content width: compatibility read only (see useContentWidth). */
   'team.contentWidth': 'narrow' | 'medium' | 'wide' | 'full' | undefined;
   /** Team auto-continue (REQ-055): master switch + budget (validated server-side). */
   'team.autoContinue.enabled': boolean | undefined;
@@ -53,6 +53,8 @@ export type ConfigKeyMap = {
   'chat.sendKey': 'enter' | 'ctrlEnter' | undefined;
   /** REQ-037: conversation stream presentation — classic (default) or activity summary. */
   'chat.sessionDisplayMode': 'classic' | 'activity' | undefined;
+  /** Conversation content max width tier for all chats and the team page (fork.81). */
+  'chat.contentWidth': 'narrow' | 'medium' | 'wide' | 'full' | undefined;
   'skillsMarket.enabled': boolean | undefined;
   'pet.enabled': boolean | undefined;
   'pet.size': number | undefined;

@@ -7,19 +7,19 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import TeamContentMeasure from '@/renderer/pages/team/components/TeamContentMeasure';
-import type { TeamContentWidth } from '@/renderer/pages/team/hooks/useTeamContentWidth';
+import ContentWidthFrame from '@/renderer/components/layout/ContentWidthFrame';
+import type { ContentWidth } from '@/renderer/hooks/config/useContentWidth';
 
-const renderMeasure = (width: TeamContentWidth) =>
+const renderFrame = (width: ContentWidth, testId = 'team-content-measure') =>
   render(
-    <TeamContentMeasure width={width}>
+    <ContentWidthFrame width={width} testId={testId}>
       <div data-testid='measure-child' />
-    </TeamContentMeasure>
+    </ContentWidthFrame>
   );
 
-describe('TeamContentMeasure', () => {
+describe('ContentWidthFrame', () => {
   it('caps and centers the content at 960px for medium (default)', () => {
-    renderMeasure('medium');
+    renderFrame('medium');
     const measure = screen.getByTestId('team-content-measure');
     expect(measure).toHaveAttribute('data-width-mode', 'medium');
     expect(measure).toHaveAttribute('data-max-width', '960');
@@ -29,15 +29,15 @@ describe('TeamContentMeasure', () => {
   });
 
   it('maps narrow and wide to 720 / 1200 px', () => {
-    const { rerender } = renderMeasure('narrow');
+    const { rerender } = renderFrame('narrow');
     let measure = screen.getByTestId('team-content-measure');
     expect(measure).toHaveAttribute('data-max-width', '720');
     expect(measure.style.maxWidth).toBe('720px');
 
     rerender(
-      <TeamContentMeasure width='wide'>
+      <ContentWidthFrame width='wide' testId='team-content-measure'>
         <div data-testid='measure-child' />
-      </TeamContentMeasure>
+      </ContentWidthFrame>
     );
     measure = screen.getByTestId('team-content-measure');
     expect(measure).toHaveAttribute('data-width-mode', 'wide');
@@ -46,11 +46,26 @@ describe('TeamContentMeasure', () => {
   });
 
   it('leaves full width unlimited', () => {
-    renderMeasure('full');
+    renderFrame('full');
     const measure = screen.getByTestId('team-content-measure');
     expect(measure).toHaveAttribute('data-width-mode', 'full');
     expect(measure).toHaveAttribute('data-max-width', 'none');
     expect(measure.style.maxWidth).toBe('');
     expect(measure.style.marginInline).toBe('auto');
+  });
+
+  it('passes the testId through for team and chat frames', () => {
+    const { rerender } = renderFrame('medium', 'chat-content-measure');
+    const chatFrame = screen.getByTestId('chat-content-measure');
+    expect(chatFrame).toHaveAttribute('data-width-mode', 'medium');
+    expect(chatFrame).toContainElement(screen.getByTestId('measure-child'));
+
+    rerender(
+      <ContentWidthFrame width='medium' testId='team-content-measure'>
+        <div data-testid='measure-child' />
+      </ContentWidthFrame>
+    );
+    expect(screen.getByTestId('team-content-measure')).toBeInTheDocument();
+    expect(screen.queryByTestId('chat-content-measure')).toBeNull();
   });
 });

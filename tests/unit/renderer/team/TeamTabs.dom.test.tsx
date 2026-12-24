@@ -39,7 +39,7 @@ vi.mock('@icon-park/react', () => ({
 
 import TeamTabs from '@/renderer/pages/team/components/TeamTabs';
 import type { AssistantRulesStatus } from '@/renderer/pages/team/hooks/useTeamAssistantRulesStatus';
-import type { TeamContentWidth } from '@/renderer/pages/team/hooks/useTeamContentWidth';
+import type { ContentWidth } from '@/renderer/hooks/config/useContentWidth';
 import { TeamTabsProvider } from '@/renderer/pages/team/hooks/TeamTabsContext';
 
 const renameAssistantMock = vi.fn().mockResolvedValue(undefined);
@@ -89,7 +89,7 @@ const renderTabs = (
     membershipMutationBusy?: boolean;
     assistants?: TeamAssistant[];
     failedSlotIds?: Set<string>;
-    contentWidth?: TeamContentWidth;
+    contentWidth?: ContentWidth;
   }
 ) =>
   render(

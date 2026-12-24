@@ -32,15 +32,15 @@ const LOCALES: Record<string, SettingsMessages> = {
 };
 
 const KEYS = [
-  'teamContentWidth',
-  'teamContentWidthDesc',
-  'teamContentWidthNarrow',
-  'teamContentWidthMedium',
-  'teamContentWidthWide',
-  'teamContentWidthFull',
+  'contentWidth',
+  'contentWidthDesc',
+  'contentWidthNarrow',
+  'contentWidthMedium',
+  'contentWidthWide',
+  'contentWidthFull',
 ] as const;
 
-describe('team content width i18n keys (P5-1435)', () => {
+describe('conversation content width i18n keys (P5-1467)', () => {
   it.each(Object.keys(LOCALES))('%s defines the six keys as non-empty translations', (locale) => {
     const messages = LOCALES[locale];
     for (const key of KEYS) {
@@ -51,10 +51,10 @@ describe('team content width i18n keys (P5-1435)', () => {
     }
   });
 
-  it('defines exactly the six teamContentWidth keys in the English reference and all locales', () => {
+  it('defines exactly the six contentWidth keys in the English reference and all locales', () => {
     expect(
       Object.keys(enUS)
-        .filter((key) => key.startsWith('teamContentWidth'))
+        .filter((key) => key.startsWith('contentWidth'))
         .toSorted()
     ).toEqual([...KEYS].toSorted());
     for (const [locale, messages] of Object.entries(LOCALES)) {
@@ -64,28 +64,39 @@ describe('team content width i18n keys (P5-1435)', () => {
     }
   });
 
+  it('removes every legacy teamContentWidth key from all locales', () => {
+    for (const [locale, messages] of Object.entries(LOCALES)) {
+      expect(
+        Object.keys(messages).filter((key) => key.startsWith('teamContentWidth')),
+        locale
+      ).toEqual([]);
+    }
+  });
+
   it('keeps the four option labels distinct in every locale', () => {
     for (const [locale, messages] of Object.entries(LOCALES)) {
       const options = [
-        messages.teamContentWidthNarrow,
-        messages.teamContentWidthMedium,
-        messages.teamContentWidthWide,
-        messages.teamContentWidthFull,
+        messages.contentWidthNarrow,
+        messages.contentWidthMedium,
+        messages.contentWidthWide,
+        messages.contentWidthFull,
       ];
       expect(new Set(options).size, `${locale} option labels`).toBe(4);
     }
   });
 
   it('marks medium as the default in zh-CN and en-US and keeps the design copy', () => {
-    expect(zhCN.teamContentWidth).toBe('团队页内容宽度');
-    expect(zhCN.teamContentWidthNarrow).toBe('窄');
-    expect(zhCN.teamContentWidthMedium).toContain('默认');
-    expect(zhCN.teamContentWidthWide).toBe('宽');
-    expect(zhCN.teamContentWidthFull).toBe('满宽');
-    expect(zhCN.teamContentWidthDesc).toContain('窄 720 / 中 960 / 宽 1200 px');
-    expect(enUS.teamContentWidth).toBe('Team page content width');
-    expect(enUS.teamContentWidthMedium).toContain('(default)');
-    expect(enUS.teamContentWidthFull).toBe('Full width');
-    expect(enUS.teamContentWidthDesc).toContain('Narrow 720 / Medium 960 / Wide 1200 px');
+    expect(zhCN.contentWidth).toBe('会话内容宽度');
+    expect(zhCN.contentWidthNarrow).toBe('窄');
+    expect(zhCN.contentWidthMedium).toContain('默认');
+    expect(zhCN.contentWidthWide).toBe('宽');
+    expect(zhCN.contentWidthFull).toBe('满宽');
+    expect(zhCN.contentWidthDesc).toContain('所有会话');
+    expect(zhCN.contentWidthDesc).toContain('窄 720 / 中 960 / 宽 1200 px');
+    expect(enUS.contentWidth).toBe('Conversation content width');
+    expect(enUS.contentWidthMedium).toContain('(default)');
+    expect(enUS.contentWidthFull).toBe('Full width');
+    expect(enUS.contentWidthDesc).toContain('all conversations');
+    expect(enUS.contentWidthDesc).toContain('Narrow 720 / Medium 960 / Wide 1200 px');
   });
 });

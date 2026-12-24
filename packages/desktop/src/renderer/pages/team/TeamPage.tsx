@@ -28,7 +28,7 @@ import TeamTabs from './components/TeamTabs';
 import TeamChatView from './components/TeamChatView';
 import TeamAgentIdentity from './components/TeamAgentIdentity';
 import TeamViewToggle from './components/TeamViewToggle';
-import TeamContentMeasure from './components/TeamContentMeasure';
+import ContentWidthFrame from '@/renderer/components/layout/ContentWidthFrame';
 import TeamActivityView from './activity/TeamActivityView';
 import type { ActivityIdentityResolver } from './activity/MessageCard';
 import MemberSkillsChip from './skills/MemberSkillsChip';
@@ -43,7 +43,7 @@ import { useTeamLongRunConfirm } from './hooks/useTeamLongRunConfirm';
 import { deriveTeamAutonomyBarState, deriveTeamAutonomyView } from './hooks/teamAutonomyView';
 import { useTeamViewMode } from './hooks/useTeamViewMode';
 import { teamColumnStyle, useTeamParallelColumns } from './hooks/useTeamParallelColumns';
-import { useTeamContentWidth, type TeamContentWidth } from './hooks/useTeamContentWidth';
+import { useContentWidth, type ContentWidth } from '@/renderer/hooks/config/useContentWidth';
 import { computeColumnScrollDelta } from './utils/teamViewScroll';
 import { useTeamWarmup, type TeamWarmupMemberState, type TeamWarmupPhase } from './hooks/useTeamWarmup';
 import { TeamTabsProvider, useTeamTabs } from './hooks/TeamTabsContext';
@@ -578,8 +578,8 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   // 「一屏显示 N 个角色」：全局设置，桌面并行视图按视口均分；移动端保持原布局。
   const [parallelColumns] = useTeamParallelColumns();
   // fork.80: team page middle content max width (global client preference); mobile stays full width.
-  const [contentWidthPref] = useTeamContentWidth();
-  const contentWidth: TeamContentWidth = isMobile ? 'full' : contentWidthPref;
+  const [contentWidthPref] = useContentWidth();
+  const contentWidth: ContentWidth = isMobile ? 'full' : contentWidthPref;
   // Real scroller width, measured rather than assumed. Needed because a
   // percentage basis was resolving against whatever width the nested flex chain
   // settled on, which could make N columns fill a clipped container instead of
@@ -1082,14 +1082,14 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
             >
               {viewMode === 'board' ? (
                 // 看板视图：只读展现全队 mailbox 与 task-board。
-                <TeamContentMeasure width={contentWidth}>
+                <ContentWidthFrame width={contentWidth} testId='team-content-measure'>
                   <TeamActivityView
                     team={team}
                     canManageSkills
                     onRemoveTaskSkill={handleRemoveTaskSkill}
                     skillCatalog={skillCatalog}
                   />
-                </TeamContentMeasure>
+                </ContentWidthFrame>
               ) : isSingleView ? (
                 // 单聊视图：全屏显示当前选中成员（activeSlotId），找不到时回退到 Leader。
                 (() => {
@@ -1100,7 +1100,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                   if (!assistant) return null;
                   const isLeaderSlot = assistant.slot_id === leadAssistant?.slot_id;
                   return (
-                    <TeamContentMeasure width={contentWidth}>
+                    <ContentWidthFrame width={contentWidth} testId='team-content-measure'>
                       <div className='flex-1 h-full'>
                         <AssistantChatSlot
                           assistant={assistant}
@@ -1123,11 +1123,11 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                           longRunConfirm={isLeaderSlot ? longRunConfirmNode : undefined}
                         />
                       </div>
-                    </TeamContentMeasure>
+                    </ContentWidthFrame>
                   );
                 })()
               ) : (
-                <TeamContentMeasure width={contentWidth}>
+                <ContentWidthFrame width={contentWidth} testId='team-content-measure'>
                   {showLeftArrow && (
                     <div
                       className='absolute start-0 top-0 bottom-0 w-48px z-20 flex items-center justify-center cursor-pointer opacity-80 hover:opacity-100 transition-opacity'
@@ -1210,7 +1210,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                       </div>
                     </div>
                   )}
-                </TeamContentMeasure>
+                </ContentWidthFrame>
               )}
             </div>
           </div>

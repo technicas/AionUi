@@ -4,12 +4,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { Radio } from '@arco-design/web-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import ScaleControl from '@/renderer/components/settings/ScaleControl';
 import CssThemeSettings from '@renderer/pages/settings/AppearanceSettings/CssThemeSettings';
 import AionScrollArea from '@/renderer/components/base/AionScrollArea';
 import { FONT_SIZE_KEYS, FONT_SIZE_SPECS, FONT_SIZE_STEP, type FontSizeKey } from '@/common/config/fontSizes';
+import { normalizeContentWidth, useContentWidth, type ContentWidth } from '@/renderer/hooks/config/useContentWidth';
 import { useThemeContext } from '@renderer/hooks/context/ThemeContext';
 import { useSettingsViewMode } from '../../settingsViewContext';
 import FontSizeStepper from './FontSizeStepper';
@@ -34,11 +36,16 @@ const FONT_REGION_LABEL_KEY: Record<FontSizeKey, string> = {
 const PreferenceRow: React.FC<{
   /** 标签文本 / Label text */
   label: string;
+  /** 可选说明文字（置于标签下方） / Optional description shown below the label */
+  description?: string;
   /** 控件元素 / Control element */
   children: React.ReactNode;
-}> = ({ label, children }) => (
+}> = ({ label, description, children }) => (
   <div className='flex flex-col items-stretch gap-10px py-12px md:flex-row md:items-center md:justify-between md:gap-24px'>
-    <div className='text-14px text-t-primary leading-22px'>{label}</div>
+    <div className='min-w-0'>
+      <div className='text-14px text-t-primary leading-22px'>{label}</div>
+      {description && <div className='text-12px text-t-tertiary mt-4px leading-18px'>{description}</div>}
+    </div>
     <div className='w-full flex md:flex-1 md:justify-end'>{children}</div>
   </div>
 );
@@ -62,6 +69,7 @@ const AppearanceModalContent: React.FC = () => {
   const viewMode = useSettingsViewMode();
   const isPageMode = viewMode === 'page';
   const { fontSizes, setFontSize, fontFamilies, setFontFamily, fontWeights, setFontWeight } = useThemeContext();
+  const [contentWidth, setContentWidth] = useContentWidth();
 
   return (
     <div className='flex flex-col h-full w-full'>
@@ -101,11 +109,35 @@ const AppearanceModalContent: React.FC = () => {
             </div>
           </div>
 
-          {/* 缩放控制 / Scale Control */}
+          {/* 缩放与内容宽度 / Scale and content width */}
           <div className='px-16px md:px-24px lg:px-28px py-14px md:py-16px bg-2 rd-16px'>
             <div className='w-full flex flex-col divide-y divide-border-2'>
               <PreferenceRow label={t('settings.scale')}>
                 <ScaleControl />
+              </PreferenceRow>
+              <PreferenceRow label={t('settings.contentWidth')} description={t('settings.contentWidthDesc')}>
+                <Radio.Group
+                  type='button'
+                  size='small'
+                  value={contentWidth}
+                  onChange={(value: ContentWidth) => setContentWidth(normalizeContentWidth(value))}
+                  aria-label={t('settings.contentWidth')}
+                  data-testid='content-width'
+                  className='flex-wrap'
+                >
+                  <Radio value='narrow' data-testid='content-width-narrow'>
+                    {t('settings.contentWidthNarrow')}
+                  </Radio>
+                  <Radio value='medium' data-testid='content-width-medium'>
+                    {t('settings.contentWidthMedium')}
+                  </Radio>
+                  <Radio value='wide' data-testid='content-width-wide'>
+                    {t('settings.contentWidthWide')}
+                  </Radio>
+                  <Radio value='full' data-testid='content-width-full'>
+                    {t('settings.contentWidthFull')}
+                  </Radio>
+                </Radio.Group>
               </PreferenceRow>
             </div>
           </div>

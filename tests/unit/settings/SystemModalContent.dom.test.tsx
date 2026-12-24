@@ -292,26 +292,14 @@ describe('SystemModalContent directory settings', () => {
     expect(configServiceMock.get).not.toHaveBeenCalledWith('acp.agentIdleTimeout');
   });
 
-  it('renders the team content width row before the parallel-columns row and persists changes', async () => {
-    const user = userEvent.setup();
+  it('no longer renders the content width row (moved to Appearance)', async () => {
     renderContent();
 
-    const group = await screen.findByTestId('team-content-width');
-    const radios = within(group).getAllByRole('radio');
-    expect(radios).toHaveLength(4);
-    expect(radios.filter((radio) => (radio as HTMLInputElement).checked)).toHaveLength(1);
-    expect(screen.getByText('settings.teamContentWidthMedium').closest('label')).toHaveClass('arco-radio-checked');
-    expect(screen.getByText('settings.teamContentWidthNarrow')).toBeInTheDocument();
-    expect(screen.getByText('settings.teamContentWidthMedium')).toBeInTheDocument();
-    expect(screen.getByText('settings.teamContentWidthWide')).toBeInTheDocument();
-    expect(screen.getByText('settings.teamContentWidthFull')).toBeInTheDocument();
-
-    const widthLabel = screen.getByText('settings.teamContentWidth');
-    const columnsLabel = screen.getByText('settings.teamParallelColumns');
-    expect(widthLabel.compareDocumentPosition(columnsLabel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-    await user.click(screen.getByText('settings.teamContentWidthWide'));
-    await waitFor(() => expect(configServiceMock.set).toHaveBeenCalledWith('team.contentWidth', 'wide'));
+    expect(await screen.findByText('settings.teamParallelColumns')).toBeInTheDocument();
+    expect(screen.queryByTestId('content-width')).toBeNull();
+    expect(screen.queryByTestId('team-content-width')).toBeNull();
+    expect(screen.queryByText('settings.contentWidth')).toBeNull();
+    expect(screen.queryByText('settings.teamContentWidth')).toBeNull();
   });
 
   it('renders the REQ-055 auto-continue rows with defaults and persists the master switch', async () => {

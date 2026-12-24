@@ -13,7 +13,7 @@ import { nextHorizontalScroll } from './teamTabScroll';
 import { useTeamTabs } from '../hooks/TeamTabsContext';
 import TeamAddMemberPopover from './memberPicker/TeamAddMemberPopover';
 import { teamSkillCount as countTeamSkills } from '../skills/skillModel';
-import { teamContentWidthMaxWidth, type TeamContentWidth } from '../hooks/useTeamContentWidth';
+import { contentWidthMaxWidth, type ContentWidth } from '@/renderer/hooks/config/useContentWidth';
 
 const TAB_OVERFLOW_THRESHOLD = 10;
 const LONG_PRESS_MS = 520;
@@ -324,7 +324,7 @@ type TeamTabsProps = {
   /** REQ-036: open the skill requests panel anchored to the panel-header button. */
   onOpenSkillRequests?: (anchor: HTMLButtonElement | null) => void;
   /** fork.80: align the inner row to the team content measure; absent keeps full width. */
-  contentWidth?: TeamContentWidth;
+  contentWidth?: ContentWidth;
 };
 
 type MenuState = { slot_id: string; x: number; y: number };
@@ -643,7 +643,7 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
         className='relative flex items-stretch min-h-48px'
         style={
           contentWidth
-            ? { maxWidth: teamContentWidthMaxWidth(contentWidth) ?? undefined, marginInline: 'auto', width: '100%' }
+            ? { maxWidth: contentWidthMaxWidth(contentWidth) ?? undefined, marginInline: 'auto', width: '100%' }
             : undefined
         }
       >
