@@ -130,6 +130,9 @@ const asClassicLabel = (value: unknown): ToolStepLabelDto | undefined => {
   if (typeof value.action_count === 'number' && Number.isFinite(value.action_count)) {
     label.action_count = value.action_count;
   }
+  if (typeof value.subagent_count === 'number' && Number.isFinite(value.subagent_count)) {
+    label.subagent_count = value.subagent_count;
+  }
   return label;
 };
 

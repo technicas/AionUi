@@ -942,6 +942,9 @@
       "messageTo": "Mensaje a {{to}}",
       "monitor": "Supervisar {{detail}}",
       "monitorEmpty": "Supervisar",
+      "subagent": "subagente",
+      "subagentWithLabel": "subagente: {{label}}",
+      "subagentCount": "{{n}} subagentes",
       "actionCount": "{{n}} acciones",
       "status": {
         "completed": "completado",

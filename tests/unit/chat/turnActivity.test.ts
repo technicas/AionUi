@@ -59,6 +59,26 @@ describe('normalizeTurnActivity', () => {
     expect(activity?.header.title_kind).toBe('FutureKind');
   });
 
+  it('keeps subagent_count on normalized tool labels', () => {
+    const activity = normalizeTurnActivity({
+      conversation_id: 'conv-1',
+      turn_id: 'turn-1',
+      started_at_ms: 100,
+      status: 'running',
+      revision: 1,
+      header: { title_kind: 'ToolStep', title_label: { kind: 'subagent', subagent_count: 4, detail: 'Batch' } },
+      blocks: [
+        { id: 'b1', seq: 1, kind: 'tool_call', label: { kind: 'subagent', detail: 'File Counter' } },
+        { id: 'b2', seq: 2, kind: 'tool_call', label: { kind: 'subagent', subagent_count: 2 } },
+      ],
+    });
+    expect(activity?.header.title_label?.subagent_count).toBe(4);
+    expect(activity?.header.title_label?.detail).toBe('Batch');
+    expect(activity?.blocks[0].label?.subagent_count).toBeUndefined();
+    expect(activity?.blocks[0].label?.detail).toBe('File Counter');
+    expect(activity?.blocks[1].label?.subagent_count).toBe(2);
+  });
+
   it('returns null when required identity fields are missing', () => {
     expect(normalizeTurnActivity({ turn_id: 'turn-1' })).toBeNull();
     expect(normalizeTurnActivity('nope')).toBeNull();

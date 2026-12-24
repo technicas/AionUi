@@ -941,6 +941,9 @@
       "messageTo": "پیام به {{to}}",
       "monitor": "پایش {{detail}}",
       "monitorEmpty": "پایش",
+      "subagent": "زیرعامل",
+      "subagentWithLabel": "زیرعامل: {{label}}",
+      "subagentCount": "{{n}} زیرعامل",
       "actionCount": "{{n}} اقدام",
       "status": {
         "completed": "تکمیل‌شده",

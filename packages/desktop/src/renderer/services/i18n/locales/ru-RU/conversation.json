@@ -957,6 +957,9 @@
       "messageTo": "Сообщение {{to}}",
       "monitor": "Мониторинг {{detail}}",
       "monitorEmpty": "Мониторинг",
+      "subagent": "субагент",
+      "subagentWithLabel": "субагент: {{label}}",
+      "subagentCount": "{{n}} субагентов",
       "actionCount": "{{n}} действий",
       "status": {
         "completed": "завершено",

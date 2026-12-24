@@ -73,6 +73,8 @@ const ALL_KINDS: ToolStepLabelDto[] = [
   { kind: 'stop_task', task_id: 'task-9' },
   { kind: 'message', detail: 'worker-1' },
   { kind: 'monitor', detail: 'build' },
+  { kind: 'subagent', detail: 'File Counter' },
+  { kind: 'subagent', subagent_count: 2 },
 ];
 
 describe('formatToolLabel (REQ-035 Part 2 stage A)', () => {
@@ -206,6 +208,29 @@ describe('formatToolLabel (REQ-035 Part 2 stage A)', () => {
     expect(formatToolLabel({ kind: 'run', detail: 'echo hi', action_count: 1 }, en)?.name).toBe('Run echo hi');
   });
 
+  it('renders subagent dispatch labels in all three shapes (REQ-035 G1)', () => {
+    const en = translatorFor('en-US');
+    const zh = translatorFor('zh-CN');
+    expect(formatToolLabel({ kind: 'subagent' }, en)?.name).toBe('subagent');
+    expect(formatToolLabel({ kind: 'subagent' }, zh)?.name).toBe('子代理');
+    expect(formatToolLabel({ kind: 'subagent', detail: 'File Counter' }, en)?.name).toBe('subagent: File Counter');
+    expect(formatToolLabel({ kind: 'subagent', detail: 'File Counter' }, zh)?.name).toBe('子代理：File Counter');
+    expect(formatToolLabel({ kind: 'subagent', subagent_count: 2 }, en)?.name).toBe('2 subagents');
+    expect(formatToolLabel({ kind: 'subagent', subagent_count: 2 }, zh)?.name).toBe('2 个子代理');
+
+    // A batch count (>=2) wins over detail; single/invalid counts fall back to detail or the bare word.
+    expect(formatToolLabel({ kind: 'subagent', subagent_count: 2, detail: 'File Counter' }, en)?.name).toBe(
+      '2 subagents'
+    );
+    expect(formatToolLabel({ kind: 'subagent', subagent_count: 1, detail: 'Solo' }, en)?.name).toBe('subagent: Solo');
+    expect(formatToolLabel({ kind: 'subagent', subagent_count: 1 }, en)?.name).toBe('subagent');
+    expect(formatToolLabel({ kind: 'subagent', subagent_count: Number.NaN }, en)?.name).toBe('subagent');
+    expect(formatToolLabel({ kind: 'subagent', detail: '  ' }, en)?.name).toBe('subagent');
+    expect(formatToolLabel({ kind: 'subagent', subagent_count: 2, action_count: 3 }, en)?.name).toBe(
+      '2 subagents · 3 actions'
+    );
+  });
+
   it('returns undefined for raw/unknown/missing labels so callers use legacy', () => {
     const en = translatorFor('en-US');
     expect(formatToolLabel(undefined, en)).toBeUndefined();
@@ -248,6 +273,9 @@ describe('formatToolLabel (REQ-035 Part 2 stage A)', () => {
       'label.messageTo',
       'label.monitor',
       'label.monitorEmpty',
+      'label.subagent',
+      'label.subagentWithLabel',
+      'label.subagentCount',
       'label.actionCount',
       'label.status.completed',
       'label.status.in_progress',

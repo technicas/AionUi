@@ -18,6 +18,8 @@ export interface ToolStepLabelDto {
   task_id?: string;
   status?: string;
   action_count?: number;
+  /** Subagent dispatch batch size (REQ-035 G1); single/bare dispatches omit it. */
+  subagent_count?: number;
 }
 
 /** One workflow phase entry (REQ-035 Part 2 stage B). */
@@ -195,6 +197,27 @@ export function formatToolLabel(label: ToolStepLabelDto | undefined, t: TFunctio
   const detail = nonEmptyDetail(label);
 
   if (label.kind === 'raw') return undefined;
+
+  // Subagent dispatch (REQ-035 G1): `detail` carries the single-agent role/type
+  // label, `subagent_count` (>=2) carries a batch size. The legacy English name
+  // stays "subagent" / "subagent: {label}" / "{n} subagents".
+  if (label.kind === 'subagent') {
+    const subagentCount = label.subagent_count;
+    if (typeof subagentCount === 'number' && Number.isFinite(subagentCount) && subagentCount >= 2) {
+      const name = t('conversation.toolSteps.label.subagentCount', {
+        n: subagentCount,
+        defaultValue: `${subagentCount} subagents`,
+      });
+      return { name: appendActionCount(name, label, t) };
+    }
+    const name = detail
+      ? t('conversation.toolSteps.label.subagentWithLabel', {
+          label: detail,
+          defaultValue: `subagent: ${detail}`,
+        })
+      : t('conversation.toolSteps.label.subagent', { defaultValue: 'subagent' });
+    return { name: appendActionCount(name, label, t) };
+  }
 
   if (label.kind === 'task_update') {
     const taskId = typeof label.task_id === 'string' && label.task_id.trim().length > 0 ? label.task_id : undefined;

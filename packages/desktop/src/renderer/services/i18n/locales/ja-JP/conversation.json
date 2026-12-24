@@ -941,6 +941,9 @@
       "messageTo": "{{to}} にメッセージ",
       "monitor": "監視 {{detail}}",
       "monitorEmpty": "監視",
+      "subagent": "サブエージェント",
+      "subagentWithLabel": "サブエージェント: {{label}}",
+      "subagentCount": "{{n}} 個のサブエージェント",
       "actionCount": "{{n}} 個のアクション",
       "status": {
         "completed": "完了",

@@ -421,11 +421,20 @@ describe('subagent step helpers and normalization (P5-1077c)', () => {
           elapsed_ms: 1100,
           label: { kind: 'run', detail: 'secret-cmd', detail_source: 'description' },
         },
+        {
+          step_index: 1,
+          tool_name: 'subagent',
+          status: 'running',
+          label: { kind: 'subagent', detail: 'File Counter', subagent_count: 3 },
+        },
       ],
     });
     expect(subagent?.steps?.[0].label?.detail).toBeUndefined();
     expect(subagent?.steps?.[0].label?.detail_source).toBeUndefined();
     expect(subagent?.steps?.[0].elapsed_ms).toBe(1100);
+    expect(subagent?.steps?.[1].label?.kind).toBe('subagent');
+    expect(subagent?.steps?.[1].label?.subagent_count).toBe(3);
+    expect(subagent?.steps?.[1].label?.detail).toBeUndefined();
   });
 
   it('step CSS uses logical properties and no hardcoded colors', () => {

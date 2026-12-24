@@ -941,6 +941,9 @@
       "messageTo": "傳送訊息給 {{to}}",
       "monitor": "監控 {{detail}}",
       "monitorEmpty": "監控",
+      "subagent": "子代理",
+      "subagentWithLabel": "子代理：{{label}}",
+      "subagentCount": "{{n}} 個子代理",
       "actionCount": "{{n}} 個動作",
       "status": {
         "completed": "已完成",

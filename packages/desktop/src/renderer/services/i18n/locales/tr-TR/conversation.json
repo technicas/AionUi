@@ -943,6 +943,9 @@
       "messageTo": "{{to}} kişisine mesaj",
       "monitor": "İzle {{detail}}",
       "monitorEmpty": "İzle",
+      "subagent": "alt ajan",
+      "subagentWithLabel": "alt ajan: {{label}}",
+      "subagentCount": "{{n}} alt ajan",
       "actionCount": "{{n}} eylem",
       "status": {
         "completed": "tamamlandı",

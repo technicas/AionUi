@@ -941,6 +941,9 @@
       "messageTo": "{{to}}에게 메시지",
       "monitor": "모니터링 {{detail}}",
       "monitorEmpty": "모니터링",
+      "subagent": "서브에이전트",
+      "subagentWithLabel": "서브에이전트: {{label}}",
+      "subagentCount": "서브에이전트 {{n}}개",
       "actionCount": "작업 {{n}}개",
       "status": {
         "completed": "완료됨",

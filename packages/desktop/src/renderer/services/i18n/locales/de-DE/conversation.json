@@ -942,6 +942,9 @@
       "messageTo": "Nachricht an {{to}}",
       "monitor": "Überwachen {{detail}}",
       "monitorEmpty": "Überwachen",
+      "subagent": "Subagent",
+      "subagentWithLabel": "Subagent: {{label}}",
+      "subagentCount": "{{n}} Subagenten",
       "actionCount": "{{n}} Aktionen",
       "status": {
         "completed": "abgeschlossen",

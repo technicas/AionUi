@@ -200,6 +200,7 @@ const asLabel = (value: unknown): ToolStepLabelDto | undefined => {
   const status = asString(value.status);
   if (status) label.status = status;
   if (typeof value.action_count === 'number') label.action_count = value.action_count;
+  if (typeof value.subagent_count === 'number') label.subagent_count = value.subagent_count;
   return label;
 };
 
