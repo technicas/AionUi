@@ -50,6 +50,6 @@
 - **`Skill` 未入拒绝集**：当前生产 `SkillTool` 无 spawner（`bootstrap.rs:655-656`），fork 内 inline skill 可用、fork-mode skill 返回既有错误；未来若给 `SkillTool` 挂 spawner 需把 `Skill` 加入 `FORK_DENIED_TOOLS`（设计约束，P5-1284 P2-5）。
 - **上下文规模**：fork 继承父当前完整 messages（P0 不裁剪）；父接近窗口上限时 fork 首轮可能触发压缩或超限；`publish_fork_snapshot` 每工具轮克隆父历史（O(上下文)，设计列为 P1 优化）（P5-1284 P2-1/P2-8）。
 - **共享可变工具实例**：`FileStateCache`、`TaskBoard`、`Memory` 目录、MCP/LSP/ToolSearch 与父共享（设计接受；`ExecCommand` 与 `Spawn` 已替换）；父子并发写同文件为最后写胜出。
-- **类型可见性**：`SubagentUpdateEvent`/WS 的 `agent_type` 链路已做（P5-1294 P1b：aionrs 事件→AionCore `TurnActivitySubagent`→AionUi）；AionUi P5-1306 起在 classic 子代理卡与 V2 活动行显示类型 chip（`fork` 本地化「Fork」，`explore`/`verifier` 本地化；自定义/未知原文≤32+tooltip；无字段/`general` 不显示）；`ListAgents` 第 3 列、`TaskOutput` `Agent:` 行、`Spawn` `[fork]` 文本仍保留。未真机（MT-207/MT-208 pending）。
+- **类型可见性**：AionUi 侧已就绪（P5-1306 `f499cbc`：数据层 `normalizeAgentType`/`subagentTypeLabel` + classic 子代理卡与 V2 活动行类型 chip，`fork` 本地化「Fork」，`explore`/`verifier` 本地化，自定义/未知原文≤32+tooltip，无字段/`general` 不显示）；**端到端依赖** aionrs v0.2.31 tag（含 `agent_type` 事件字段 `9787f2f`，当前不在 v0.2.30）→ AionCore P1b B（`TurnActivitySubagent`/桥接/升依赖；AionCore 当前 `6c27404d` 尚未含）→ 随 `2.2.2-fork.75` 生效；在此之前 App 实装链无 `agent_type` 数据来源（单测以 fixture 验证）。`ListAgents` 第 3 列、`TaskOutput` `Agent:` 行、`Spawn` `[fork]` 文本可见（不受影响）。
 - 自动化覆盖：fork 相关 43 条新增测试 + `ea34af6` 1 条回归；拒绝集实际执行覆盖 7/15 名字（其余由常量测试覆盖），无 fork 内前台 `ExecCommand` 自动化；P5-1284 复跑 1680 passed（5 flaky 全 TRY2 过、1 leaky）；未真机（Anthropic/OpenAI 缓存命中未观测、真实模型只读/拒绝行为未验）。
 - 验收：见 [MANUAL-TESTS.md](../MANUAL-TESTS.md) MT-207（`2.2.2-fork.74` 起可验；pending）。
