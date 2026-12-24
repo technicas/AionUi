@@ -55,7 +55,7 @@
 
 - 单测：`compact_policy.rs` 的 `consult_asks_every_terminal_by_default`、`consult_requires_no_queued_user_message_and_no_compaction_in_flight`、`consult_step_is_configurable`、`zero_consult_step_means_ask_every_terminal`、`consult_config_parses_env_values_with_defaults_and_clamps`；`session_agent.rs` 的 `consult_is_asked_on_every_terminal_at_the_same_level`。
 - `session_agent.rs` 咨询相关测试（`maybe_consult_on_terminal`，`:8223` 起）。
-- 人工验收：MT 条目待补（目前无独立 MT；真机表现为「压缩后用量下降」，见 BUG-045/BUG-052 的 MT-065）。
+- 人工验收：无独立 MT（历史遗留；真机表现为「压缩后用量下降」，见 BUG-045/BUG-052 的 MT-065）。
 
 ## 7. 代码地图
 

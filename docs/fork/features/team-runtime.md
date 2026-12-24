@@ -66,7 +66,7 @@
 ## 6. 测试与验收
 
 - 单测/集成：`crates/aionui-team` 的 session/service/work_coordinator 测试；`aionui-app` 的团队 e2e。
-- 人工验收：MT-? 待补（团队状态圆点见 BUG-050 的已验证结论；无独立团队 MT）。
+- 人工验收：无独立团队 MT（历史遗留；团队状态圆点见 BUG-050 的已验证结论）。
 - 2026-12-12 上游分析里团队类 B 级问题已入册 BUG-054–BUG-082，均未真机验证。
 
 ## 7. 代码地图

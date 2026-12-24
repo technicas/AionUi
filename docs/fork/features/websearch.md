@@ -45,7 +45,7 @@
 
 ## 5. 可观测性（日志关键字）
 
-- 搜索/抓取失败在 MCP stderr（`[websearch]` 前缀，待补：未核对具体格式）。
+- 搜索/抓取失败在 MCP stderr（`[builtin-mcp-websearch]` 前缀：`invalid JSON line` / `handler failed: …`，`websearch/protocol.ts:135,143`）。
 - 预算拒绝文案固定：`built-in web search quota exhausted: more than 50 searches/fetches per 10 minutes. This is a local tool limit, not a network failure.`
 - AionCore 侧可见 MCP 注入日志：`Injecting MCP servers into aionrs session ... mcp_names=["aionui-websearch"]`（2026-12-12 临时实例实测）。
 - 无独立 info 级搜索审计日志（查询内容不记录，符合隐私设计）。
