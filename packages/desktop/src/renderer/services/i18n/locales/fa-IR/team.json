@@ -336,7 +336,11 @@
     "budgetNoProgressMax": "سقف بدون پیشرفت: {{max}} بار متوالی (با رسیدن به آن متوقف می‌شود)",
     "budgetSummary": "بودجه: حداکثر {{maxTurns}} نوبت · حداکثر {{duration}} · {{maxNoProgress}} بار متوالی بدون پیشرفت",
     "unitHour": "ساعت",
-    "unitMinute": "دقیقه"
+    "unitMinute": "دقیقه",
+    "stopShort": "توقف",
+    "resumeShort": "از سرگیری",
+    "timeUsed": "{{time}} گذشته",
+    "nearLimitHint": "نزدیک به سقف بودجه — ادامه خودکار به‌زودی متوقف می‌شود."
   },
   "longRunConfirm": {
     "title": "حالت طولانی‌مدت فعال شود؟",

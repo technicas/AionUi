@@ -336,7 +336,11 @@
     "budgetNoProgressMax": "İlerlemesizlik sınırı: üst üste {{max}} kez (ulaşınca durur)",
     "budgetSummary": "Bütçe: en fazla {{maxTurns}} tur · en fazla {{duration}} · üst üste {{maxNoProgress}} ilerlemesiz",
     "unitHour": "sa",
-    "unitMinute": "dk"
+    "unitMinute": "dk",
+    "stopShort": "Durdur",
+    "resumeShort": "Sürdür",
+    "timeUsed": "{{time}} geçti",
+    "nearLimitHint": "Bütçe sınırına yaklaşılıyor — otomatik devam yakında duracak."
   },
   "longRunConfirm": {
     "title": "Uzun süreli mod başlatılsın mı?",

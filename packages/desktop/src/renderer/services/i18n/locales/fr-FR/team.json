@@ -336,7 +336,11 @@
     "budgetNoProgressMax": "Limite d'absence de progrès : {{max}} d'affilée (s'arrête une fois atteint)",
     "budgetSummary": "Budget : jusqu'à {{maxTurns}} tours · {{duration}} max · {{maxNoProgress}} d'affilée sans progrès",
     "unitHour": "h",
-    "unitMinute": "min"
+    "unitMinute": "min",
+    "stopShort": "Arrêter",
+    "resumeShort": "Reprendre",
+    "timeUsed": "{{time}} écoulé",
+    "nearLimitHint": "Limite du budget presque atteinte — la poursuite automatique va bientôt s'arrêter."
   },
   "longRunConfirm": {
     "title": "Activer le mode longue durée ?",

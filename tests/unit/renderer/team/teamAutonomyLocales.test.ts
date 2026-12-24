@@ -43,6 +43,7 @@ const AUTONOMY_KEYS = [
   'dismiss',
   'dismissGeneric',
   'dismissToast',
+  'nearLimitHint',
   'noProgress',
   'paused',
   'pausedHint',
@@ -51,10 +52,12 @@ const AUTONOMY_KEYS = [
   'remainingTime',
   'resume',
   'resumeFailed',
+  'resumeShort',
   'running',
   'runningIdle',
   'stop',
   'stopFailed',
+  'stopShort',
   'stopTooltip',
   'stoppedCompleted',
   'stoppedError',
@@ -62,6 +65,7 @@ const AUTONOMY_KEYS = [
   'stoppedMaxDuration',
   'stoppedMaxTurns',
   'stoppedNoProgress',
+  'timeUsed',
   'unitHour',
   'unitMinute',
 ] as const;
@@ -78,10 +82,10 @@ const NEW_KEYS = [
 ] as const;
 
 describe('team autonomy i18n keys (P5-1172)', () => {
-  it.each(Object.keys(TEAM_LOCALES))('%s defines the 32 autonomy keys as non-empty translations', (locale) => {
+  it.each(Object.keys(TEAM_LOCALES))('%s defines the 36 autonomy keys as non-empty translations', (locale) => {
     const autonomy = TEAM_LOCALES[locale].autonomy ?? {};
     expect(Object.keys(autonomy).toSorted(), locale).toEqual([...AUTONOMY_KEYS].toSorted());
-    expect(AUTONOMY_KEYS).toHaveLength(32);
+    expect(AUTONOMY_KEYS).toHaveLength(36);
     for (const key of AUTONOMY_KEYS) {
       expect(autonomy[key], `${locale}.${key}`).toBeTypeOf('string');
       expect((autonomy[key] as string).trim().length, `${locale}.${key}`).toBeGreaterThan(0);
@@ -111,6 +115,14 @@ describe('team autonomy i18n keys (P5-1172)', () => {
     expect(enUS.autonomy.budgetNoProgressProgress).toBe(
       'No progress {{count}} of {{max}} (stops after {{max}} in a row)'
     );
+    expect(zhCN.autonomy.stopShort).toBe('停止');
+    expect(enUS.autonomy.stopShort).toBe('Stop');
+    expect(zhCN.autonomy.resumeShort).toBe('继续');
+    expect(enUS.autonomy.resumeShort).toBe('Resume');
+    expect(zhCN.autonomy.timeUsed).toBe('已用 {{time}}');
+    expect(enUS.autonomy.timeUsed).toBe('{{time}} elapsed');
+    expect(zhCN.autonomy.nearLimitHint).toBe('即将达到预算上限，自动续跑很快会停止。');
+    expect(enUS.autonomy.nearLimitHint).toBe('Approaching the budget limit — auto-continue will stop soon.');
   });
 
   it('updates longRunConfirm.noteStop in all locales to describe the title bar status and keeps viewConfirm', () => {

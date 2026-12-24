@@ -190,6 +190,21 @@ export function deriveTeamAutonomyView(
   return { kind: 'hidden' };
 }
 
+/** Near-limit thresholds (P5-1297 / BUG-203): ≤10min left, ≤1 turn left (once started), or one stall away from no-progress stop. */
+export const AUTONOMY_NEAR_LIMIT_MINUTES = 10;
+export const AUTONOMY_NEAR_LIMIT_TURNS_LEFT = 1;
+
+/**
+ * Whether a running autonomy view is close to any budget limit. `remainingMin`
+ * of null (no wall-clock anchor) never triggers via time.
+ */
+export const isAutonomyNearLimit = (view: Extract<TeamAutonomyView, { kind: 'running' }>): boolean => {
+  if (view.remainingMin !== null && view.remainingMin <= AUTONOMY_NEAR_LIMIT_MINUTES) return true;
+  if (view.max > 0 && view.current > 0 && view.max - view.current <= AUTONOMY_NEAR_LIMIT_TURNS_LEFT) return true;
+  if (view.maxNoProgress > 0 && view.noProgress >= 1 && view.noProgress >= view.maxNoProgress - 1) return true;
+  return false;
+};
+
 /** Shared with the solo conversation Goal UI (re-exported for existing team imports). */
 export type { TeamAutonomyTimeUnits } from '@/common/utils/autonomyTime';
-export { formatAutonomyHours, formatAutonomyRemainingMs } from '@/common/utils/autonomyTime';
+export { formatAutonomyElapsedMs, formatAutonomyHours, formatAutonomyRemainingMs } from '@/common/utils/autonomyTime';

@@ -19,6 +19,14 @@ vi.mock('react-i18next', () => ({
           return '自动续跑中';
         case 'team.autonomy.remainingTime':
           return `剩余 ${params?.time}`;
+        case 'team.autonomy.stopShort':
+          return '停止';
+        case 'team.autonomy.resumeShort':
+          return '继续';
+        case 'team.autonomy.timeUsed':
+          return `已用 ${params?.time}`;
+        case 'team.autonomy.nearLimitHint':
+          return '即将达到预算上限，自动续跑很快会停止。';
         case 'team.autonomy.noProgress':
           return `无进展 ${params?.count}/${params?.max}`;
         case 'team.autonomy.paused':
@@ -317,14 +325,26 @@ describe('TeamAutonomyStatus', () => {
     expect(status).toHaveAttribute('data-density', 'compact');
   });
 
-  it('running/paused pills keep their state tint on hover', () => {
+  it('running pill is solid primary with a slow-spin icon and the stop button is solid danger', () => {
     const cssPath = path.resolve(
       process.cwd(),
       'packages/desktop/src/renderer/pages/team/components/TeamAutonomyStatus.module.css'
     );
     const css = fs.readFileSync(cssPath, 'utf-8');
-    expect(css).toMatch(/\.pillRunning:hover\s*\{[^}]*background:\s*rgba\(var\(--primary-6\),\s*0\.14\)/);
-    expect(css).toMatch(/\.pillPaused:hover\s*\{[^}]*background:\s*rgba\(var\(--warning-6\),\s*0\.18\)/);
+    expect(css).toMatch(/\.pillStrong\s*\{[^}]*height:\s*30px/);
+    expect(css).toMatch(/\.pillStrong\s*\{[^}]*font-size:\s*13px/);
+    expect(css).toMatch(/\.pillRunning\s*\{[^}]*background:\s*rgb\(var\(--primary-6\)\)/);
+    expect(css).toMatch(/\.pillRunning\s*\{[^}]*color:\s*#fff/);
+    expect(css).toMatch(/\.pillRunning\s*\{[^}]*box-shadow:\s*0 0 0 3px rgba\(var\(--primary-6\), 0\.16\)/);
+    expect(css).toMatch(/\.pillRunning:hover\s*\{[^}]*opacity:\s*0\.92/);
+    expect(css).toMatch(
+      /\.pillRunning \.pillIcon :global\(\.i-icon\)\s*\{[^}]*animation:\s*autonomy-spin 5s linear infinite/
+    );
+    expect(css).toMatch(/\.pillPaused\s*\{[^}]*background:\s*rgba\(var\(--warning-6\), 0\.16\)/);
+    expect(css).toMatch(/\.stopBtn\s*\{[^}]*background:\s*rgb\(var\(--danger-6\)\)/);
+    expect(css).toMatch(/\.resumeBtn\s*\{[^}]*background:\s*rgb\(var\(--primary-6\)\)/);
+    expect(css).toMatch(/\.timeBarFill\s*\{[^}]*transition:\s*width 300ms ease/);
+    expect(css).toMatch(/\.nearDot\s*\{[^}]*background:\s*rgb\(var\(--warning-6\)\)/);
   });
 
   it('pending: pill and read-only popover with details, hint and only the review action', async () => {
@@ -459,31 +479,62 @@ describe('TeamAutonomyStatus', () => {
     expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 
-  it('running: pill label, inline stop icon button, budget chips and tooltips in the popover', async () => {
+  it('running: strong pill, labelled stop button and time block in the popover', async () => {
     renderStatus(runningView());
     const status = screen.getByTestId('team-autonomy-status');
     expect(status).toHaveAttribute('data-kind', 'running');
-    expect(screen.getByTestId('team-autonomy-trigger')).toHaveTextContent('自动续跑中 · 第 4/50 轮');
+    expect(status).not.toHaveAttribute('data-near-limit');
+    const trigger = screen.getByTestId('team-autonomy-trigger');
+    expect(trigger).toHaveTextContent('自动续跑中');
+    expect(trigger).not.toHaveTextContent('第 4/50 轮');
+    expect(screen.getByTestId('team-autonomy-pill-time')).toHaveTextContent('剩余 3小时 52分');
+    expect(trigger).toHaveAttribute('aria-label', '自动续跑中 · 第 4/50 轮 · 剩余 3小时 52分');
+    expect(screen.queryByTestId('team-autonomy-near-dot')).toBeNull();
     const stop = screen.getByTestId('team-autonomy-stop');
+    expect(stop).toHaveTextContent('停止');
     expect(stop).toHaveAttribute('aria-label', '停止自动续跑');
     expect(stop).toHaveAttribute('title', '停止自动续跑；正在进行的回合会被取消');
+    expect(stop.querySelector('svg')).not.toBeNull();
     expect(screen.getByTestId('team-autonomy-live')).toHaveTextContent('预算：最多 50 轮 · 最长 4小时');
+    expect(screen.getByTestId('team-autonomy-live')).not.toHaveTextContent('剩余');
 
     const popover = await openPopover();
     expect(popover).toHaveAttribute('data-state', 'running');
     expect(screen.queryByTestId('team-autonomy-popover-approve')).toBeNull();
-    const timeChip = screen.getByTestId('team-autonomy-budget-time');
-    expect(timeChip).toHaveTextContent('3小时 52分');
-    expect(timeChip).toHaveAttribute('title', '剩余 3小时 52分（最长续跑 4小时，到点自动停止）');
+    const block = screen.getByTestId('team-autonomy-time-block');
+    expect(block).not.toHaveAttribute('data-near-limit');
+    expect(screen.getByTestId('team-autonomy-time-remaining')).toHaveTextContent('剩余 3小时 52分');
+    expect(screen.getByTestId('team-autonomy-time-remaining')).toHaveAttribute(
+      'title',
+      '剩余 3小时 52分（最长续跑 4小时，到点自动停止）'
+    );
+    expect(screen.getByTestId('team-autonomy-time-budget')).toHaveTextContent('本次预算 4小时');
+    expect(screen.getByTestId('team-autonomy-time-used')).toHaveTextContent('已用 8分');
+    const bar = screen.getByTestId('team-autonomy-time-bar');
+    expect(bar).toHaveAttribute('role', 'progressbar');
+    expect(bar).toHaveAttribute('aria-valuemin', '0');
+    expect(bar).toHaveAttribute('aria-valuemax', '100');
+    expect(bar).toHaveAttribute('aria-valuenow', '3');
+    expect(bar).toHaveAttribute('aria-valuetext', '已用 8分 · 本次预算 4小时');
+    expect(screen.queryByTestId('team-autonomy-budget-time')).toBeNull();
     const noProgressChip = screen.getByTestId('team-autonomy-budget-no-progress');
     expect(noProgressChip).toHaveTextContent('1/3');
     expect(noProgressChip).toHaveAttribute('title', '连续无进展 1 / 3 次（连续 3 次无进展会自动停止）');
-    expect(screen.getByTestId('team-autonomy-popover-stop')).toHaveTextContent('停止自动续跑');
+    const popStop = screen.getByTestId('team-autonomy-popover-stop');
+    expect(popStop).toHaveTextContent('停止自动续跑');
+    expect(popStop.className).toMatch(/stopBtn/);
+    expect(screen.queryByTestId('team-autonomy-near-limit')).toBeNull();
   });
 
-  it('running: omits time chip when remainingMin is null and no-progress chip at zero', async () => {
+  it('running: omits pill time and time block when remainingMin is null, and zero no-progress chip', async () => {
     renderStatus(runningView({ remainingMin: null, noProgress: 0 }));
+    const trigger = screen.getByTestId('team-autonomy-trigger');
+    expect(screen.queryByTestId('team-autonomy-pill-time')).toBeNull();
+    expect(trigger).not.toHaveTextContent('剩余');
+    expect(trigger).toHaveAttribute('aria-label', '自动续跑中 · 第 4/50 轮');
+    expect(screen.getByTestId('team-autonomy-stop')).toBeInTheDocument();
     await openPopover();
+    expect(screen.queryByTestId('team-autonomy-time-block')).toBeNull();
     expect(screen.queryByTestId('team-autonomy-budget-time')).toBeNull();
     expect(screen.queryByTestId('team-autonomy-budget-no-progress')).toBeNull();
   });
@@ -497,6 +548,7 @@ describe('TeamAutonomyStatus', () => {
     renderStatus(pausedView());
     expect(screen.getByTestId('team-autonomy-trigger')).toHaveTextContent('自动续跑已暂停');
     const resume = screen.getByTestId('team-autonomy-resume');
+    expect(resume).toHaveTextContent('继续');
     expect(resume).toHaveAttribute('aria-label', '继续自动续跑');
     expect(resume).toHaveAttribute('title', '继续自动续跑');
     expect(screen.getByTestId('team-autonomy-live')).toHaveTextContent(
@@ -669,24 +721,45 @@ describe('TeamAutonomyStatus', () => {
       </div>
     );
     expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-density', 'icon');
-    expect(screen.queryByTestId('team-autonomy-stop')).toBeNull();
+    const stop = screen.getByTestId('team-autonomy-stop');
+    expect(stop).toHaveTextContent('');
+    expect(stop).toHaveAttribute('aria-label', '停止自动续跑');
   });
 
-  it('running compact keeps the inline stop button; icon density moves stop into the popover', async () => {
-    const { rerender } = renderStatus(runningView(), { densityWidth: 840 });
-    expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-density', 'compact');
-    expect(screen.getByTestId('team-autonomy-stop')).toBeInTheDocument();
+  it('keeps the stop button and labels across wide, compact and icon densities', async () => {
+    renderStatus(runningView(), { densityWidth: 1000 });
+    expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-density', 'wide');
+    expect(screen.getByTestId('team-autonomy-pill-time')).toHaveTextContent('剩余 3小时 52分');
+    expect(screen.getByTestId('team-autonomy-stop')).toHaveTextContent('停止');
 
-    rerender(
-      <div className='chat-layout-header'>
-        <TeamAutonomyStatus view={runningView()} onStop={noopStop} onResume={noopResume} />
-      </div>
+    emitWidth(840);
+    expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-density', 'compact');
+    expect(screen.queryByTestId('team-autonomy-pill-time')).toBeNull();
+    expect(screen.getByTestId('team-autonomy-trigger')).toHaveAttribute(
+      'aria-label',
+      '自动续跑中 · 第 4/50 轮 · 剩余 3小时 52分'
     );
+    expect(screen.getByTestId('team-autonomy-stop')).toHaveTextContent('停止');
+
     emitWidth(740);
     expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-density', 'icon');
-    expect(screen.queryByTestId('team-autonomy-stop')).toBeNull();
+    const trigger = screen.getByTestId('team-autonomy-trigger');
+    expect(trigger.textContent).toBe('');
+    expect(trigger).toHaveAttribute('aria-label', '自动续跑中 · 第 4/50 轮 · 剩余 3小时 52分');
+    const stop = screen.getByTestId('team-autonomy-stop');
+    expect(stop).toHaveTextContent('');
+    expect(stop).toHaveAttribute('aria-label', '停止自动续跑');
     await openPopover();
     expect(screen.getByTestId('team-autonomy-popover-stop')).toBeInTheDocument();
+    expect(screen.getByTestId('team-autonomy-time-block')).toBeInTheDocument();
+  });
+
+  it('paused: keeps the labelled resume button at icon density', () => {
+    renderStatus(pausedView(), { densityWidth: 740 });
+    expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-density', 'icon');
+    const resume = screen.getByTestId('team-autonomy-resume');
+    expect(resume).toHaveTextContent('');
+    expect(resume).toHaveAttribute('aria-label', '继续自动续跑');
   });
 
   it('mobile portal (no .chat-layout-header ancestor) always falls back to icon density', () => {
@@ -694,7 +767,8 @@ describe('TeamAutonomyStatus', () => {
     expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-density', 'icon');
     const trigger = screen.getByTestId('team-autonomy-trigger');
     expect(trigger.textContent).toBe('');
-    expect(trigger).toHaveAttribute('aria-label', '自动续跑中 · 第 4/50 轮');
+    expect(trigger).toHaveAttribute('aria-label', '自动续跑中 · 第 4/50 轮 · 剩余 3小时 52分');
+    expect(screen.getByTestId('team-autonomy-stop')).toHaveAttribute('aria-label', '停止自动续跑');
   });
 
   it('popover opens focused, closes on Escape and restores focus, and closes on outside pointerdown', async () => {
@@ -773,6 +847,7 @@ describe('TeamAutonomyStatus', () => {
     fireEvent.click(stop);
     expect(onStop).toHaveBeenCalledTimes(1);
     expect(stop).toBeDisabled();
+    expect(stop).toHaveAttribute('data-loading', 'true');
     expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('aria-busy', 'true');
     await act(async () => {
       resolveStop();
@@ -789,27 +864,83 @@ describe('TeamAutonomyStatus', () => {
     expect(onResume).toHaveBeenCalledTimes(1);
   });
 
-  it('refreshes the remaining chip every 30s without re-announcing the live region', async () => {
+  it('refreshes the visible time every 30s without re-announcing the live region or aria snapshot', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     renderStatus(runningView({ current: 1, remainingMin: 60, noProgress: 0 }));
-    fireEvent.click(screen.getByTestId('team-autonomy-trigger'));
-    expect(screen.getByTestId('team-autonomy-budget-time')).toHaveTextContent('1小时');
+    const trigger = screen.getByTestId('team-autonomy-trigger');
+    fireEvent.click(trigger);
+    expect(screen.getByTestId('team-autonomy-time-remaining')).toHaveTextContent('剩余 1小时');
+    expect(screen.getByTestId('team-autonomy-time-used')).toHaveTextContent('已用 3小时');
+    expect(screen.getByTestId('team-autonomy-pill-time')).toHaveTextContent('剩余 1小时');
     const liveText = screen.getByTestId('team-autonomy-live').textContent;
+    const ariaLabel = trigger.getAttribute('aria-label');
 
     await act(async () => {
       vi.advanceTimersByTime(29_000);
     });
-    expect(screen.getByTestId('team-autonomy-budget-time')).toHaveTextContent('1小时');
+    expect(screen.getByTestId('team-autonomy-time-remaining')).toHaveTextContent('剩余 1小时');
     await act(async () => {
       vi.advanceTimersByTime(1_000);
     });
-    expect(screen.getByTestId('team-autonomy-budget-time')).toHaveTextContent('1小时');
+    expect(screen.getByTestId('team-autonomy-time-remaining')).toHaveTextContent('剩余 1小时');
     await act(async () => {
       vi.advanceTimersByTime(30_000);
     });
-    expect(screen.getByTestId('team-autonomy-budget-time')).toHaveTextContent('59分');
+    expect(screen.getByTestId('team-autonomy-time-remaining')).toHaveTextContent('剩余 59分');
+    expect(screen.getByTestId('team-autonomy-pill-time')).toHaveTextContent('剩余 59分');
+    expect(screen.getByTestId('team-autonomy-time-used')).toHaveTextContent('已用 3小时 1分');
     expect(screen.getByTestId('team-autonomy-live').textContent).toBe(liveText);
+    expect(trigger.getAttribute('aria-label')).toBe(ariaLabel);
+    expect(ariaLabel).toBe('自动续跑中 · 第 1/50 轮 · 剩余 1小时');
+  });
+
+  it('nearLimit: remaining time within 10min shows amber dot, hint and warning time block', async () => {
+    renderStatus(runningView({ remainingMin: 5 }));
+    const status = screen.getByTestId('team-autonomy-status');
+    expect(status).toHaveAttribute('data-near-limit', 'true');
+    const dot = screen.getByTestId('team-autonomy-near-dot');
+    expect(dot).toHaveAttribute('aria-hidden', 'true');
+    const trigger = screen.getByTestId('team-autonomy-trigger');
+    expect(trigger.getAttribute('aria-label')).toContain('即将达到预算上限，自动续跑很快会停止。');
+    expect(trigger.getAttribute('title')).toContain('即将达到预算上限，自动续跑很快会停止。');
+
+    await openPopover();
+    expect(screen.getByTestId('team-autonomy-time-block')).toHaveAttribute('data-near-limit', 'true');
+    const remaining = screen.getByTestId('team-autonomy-time-remaining');
+    expect(remaining).toHaveTextContent('剩余 5分');
+    expect(remaining.className).toMatch(/timeRemainingNear/);
+    expect(screen.getByTestId('team-autonomy-time-bar')).toHaveAttribute('aria-valuenow', '98');
+    expect(screen.getByTestId('team-autonomy-near-limit')).toHaveTextContent('即将达到预算上限，自动续跑很快会停止。');
+    expect(screen.getByTestId('team-autonomy-live')).not.toHaveTextContent('即将达到预算上限');
+  });
+
+  it('nearLimit: one turn left or one stall away triggers the dot; safe values do not', () => {
+    const { rerender } = renderStatus(runningView({ remainingMin: 232, current: 49, max: 50, noProgress: 0 }));
+    expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-near-limit', 'true');
+
+    rerender(
+      <div className='chat-layout-header'>
+        <TeamAutonomyStatus
+          view={runningView({ remainingMin: null, current: 4, max: 50, noProgress: 2, maxNoProgress: 3 })}
+          onStop={noopStop}
+          onResume={noopResume}
+        />
+      </div>
+    );
+    expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-near-limit', 'true');
+
+    rerender(
+      <div className='chat-layout-header'>
+        <TeamAutonomyStatus
+          view={runningView({ remainingMin: 11, current: 4, max: 50, noProgress: 0 })}
+          onStop={noopStop}
+          onResume={noopResume}
+        />
+      </div>
+    );
+    expect(screen.getByTestId('team-autonomy-status')).not.toHaveAttribute('data-near-limit');
+    expect(screen.queryByTestId('team-autonomy-near-dot')).toBeNull();
   });
 
   it('status root is programmatically focusable and has a focus-visible ring for receipt handoff', () => {

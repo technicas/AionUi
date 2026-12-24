@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TeamAutonomyStateResponse } from '@/common/types/team/teamTypes';
 import {
+  AUTONOMY_NEAR_LIMIT_MINUTES,
+  AUTONOMY_NEAR_LIMIT_TURNS_LEFT,
   confirmDismissKey,
   deriveTeamAutonomyBarState,
   deriveTeamAutonomyView,
   formatAutonomyHours,
   formatAutonomyRemainingMs,
+  isAutonomyNearLimit,
   isTeamAutonomyTerminalStopReason,
+  type TeamAutonomyView,
 } from '@/renderer/pages/team/hooks/teamAutonomyView';
 
 const NOW = 1_800_000_000_000;
@@ -388,5 +392,54 @@ describe('deriveTeamAutonomyBarState (P5-1172 §2.2 matrix)', () => {
   it('builds confirm dismiss keys from requestId and status', () => {
     expect(confirmDismissKey('abc', 'rejected')).toBe('confirm:abc:rejected');
     expect(confirmDismissKey('abc', 'expired')).toBe('confirm:abc:expired');
+  });
+});
+
+describe('isAutonomyNearLimit', () => {
+  type RunningView = Extract<TeamAutonomyView, { kind: 'running' }>;
+  const running = (overrides: Partial<RunningView> = {}): RunningView => ({
+    kind: 'running',
+    current: 4,
+    max: 50,
+    remainingMin: 60,
+    noProgress: 0,
+    maxNoProgress: 3,
+    budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
+    ...overrides,
+  });
+
+  it('exports the design thresholds', () => {
+    expect(AUTONOMY_NEAR_LIMIT_MINUTES).toBe(10);
+    expect(AUTONOMY_NEAR_LIMIT_TURNS_LEFT).toBe(1);
+  });
+
+  it('triggers on remaining time at or below 10 minutes and ignores null', () => {
+    expect(isAutonomyNearLimit(running({ remainingMin: 10 }))).toBe(true);
+    expect(isAutonomyNearLimit(running({ remainingMin: 5 }))).toBe(true);
+    expect(isAutonomyNearLimit(running({ remainingMin: 0 }))).toBe(true);
+    expect(isAutonomyNearLimit(running({ remainingMin: 11 }))).toBe(false);
+    expect(isAutonomyNearLimit(running({ remainingMin: null }))).toBe(false);
+  });
+
+  it('triggers with one turn left only once the run has started', () => {
+    expect(isAutonomyNearLimit(running({ current: 49, max: 50 }))).toBe(true);
+    expect(isAutonomyNearLimit(running({ current: 50, max: 50 }))).toBe(true);
+    expect(isAutonomyNearLimit(running({ current: 48, max: 50 }))).toBe(false);
+    expect(isAutonomyNearLimit(running({ current: 0, max: 50 }))).toBe(false);
+    expect(isAutonomyNearLimit(running({ current: 0, max: 0 }))).toBe(false);
+  });
+
+  it('triggers one stall away from the no-progress limit with the >=1 guard', () => {
+    expect(isAutonomyNearLimit(running({ noProgress: 2, maxNoProgress: 3 }))).toBe(true);
+    expect(isAutonomyNearLimit(running({ noProgress: 1, maxNoProgress: 3 }))).toBe(false);
+    expect(isAutonomyNearLimit(running({ noProgress: 0, maxNoProgress: 3 }))).toBe(false);
+    expect(isAutonomyNearLimit(running({ noProgress: 1, maxNoProgress: 1 }))).toBe(true);
+    expect(isAutonomyNearLimit(running({ noProgress: 0, maxNoProgress: 1 }))).toBe(false);
+    expect(isAutonomyNearLimit(running({ noProgress: 0, maxNoProgress: 0 }))).toBe(false);
+  });
+
+  it('combines the three signals and returns false when all are safe', () => {
+    expect(isAutonomyNearLimit(running({ remainingMin: 11, current: 4, max: 50, noProgress: 0 }))).toBe(false);
+    expect(isAutonomyNearLimit(running({ remainingMin: 11, current: 49, max: 50, noProgress: 0 }))).toBe(true);
   });
 });

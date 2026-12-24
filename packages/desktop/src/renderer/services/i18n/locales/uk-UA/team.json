@@ -338,7 +338,11 @@
     "budgetNoProgressMax": "Ліміт відсутності прогресу: {{max}} поспіль (зупиниться після досягнення)",
     "budgetSummary": "Бюджет: до {{maxTurns}} ходів · макс. {{duration}} · {{maxNoProgress}} поспіль без прогресу",
     "unitHour": "год",
-    "unitMinute": "хв"
+    "unitMinute": "хв",
+    "stopShort": "Стоп",
+    "resumeShort": "Продовжити",
+    "timeUsed": "минуло {{time}}",
+    "nearLimitHint": "Наближається ліміт бюджету — автопродовження скоро зупиниться."
   },
   "longRunConfirm": {
     "title": "Увімкнути тривалий режим?",

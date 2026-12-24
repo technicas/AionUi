@@ -26,8 +26,10 @@ import { computePanelPosition } from '../skills/panelAnchor';
 import type { TeamLongRunConfirmCard } from '../hooks/useTeamLongRunConfirm';
 import {
   deriveTeamAutonomyBarState,
+  formatAutonomyElapsedMs,
   formatAutonomyHours,
   formatAutonomyRemainingMs,
+  isAutonomyNearLimit,
   type TeamAutonomyBarState,
   type TeamAutonomyTimeUnits,
   type TeamAutonomyView,
@@ -454,6 +456,39 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
   const announceText = [fullText, budgetSummary].filter(Boolean).join(' · ');
   const pillTitle = budgetSummary ? `${fullText} · ${budgetSummary}` : fullText;
 
+  const isRunning = state.kind === 'running';
+  const nearLimit = isRunning && isAutonomyNearLimit(state);
+  const runningRemainingMs = isRunning && deadlineAt !== null ? Math.max(0, deadlineAt - now) : null;
+  const runningRemainingText =
+    runningRemainingMs !== null ? formatAutonomyRemainingMs(runningRemainingMs, units) : null;
+  // Snapshot remaining (from view.remainingMin) is for the accessible name only:
+  // it stays stable across 30s ticks while the visible time updates.
+  const snapshotRemainingText =
+    isRunning && state.remainingMin !== null ? formatAutonomyRemainingMs(state.remainingMin * 60_000, units) : null;
+  const snapshotRemainingLabel = snapshotRemainingText
+    ? t('team.autonomy.remainingTime', { time: snapshotRemainingText })
+    : null;
+  const runningBudgetMs = isRunning ? state.budget.max_wall_clock_hours * 3_600_000 : 0;
+  const runningBudgetText = isRunning ? (formatAutonomyHours(state.budget.max_wall_clock_hours, units) ?? '') : '';
+  const runningUsedMs =
+    isRunning && runningRemainingMs !== null && runningBudgetMs > 0
+      ? Math.max(0, runningBudgetMs - runningRemainingMs)
+      : null;
+  const runningUsedText = runningUsedMs !== null ? formatAutonomyElapsedMs(runningUsedMs, units) : null;
+  const runningUsedPercent =
+    runningUsedMs !== null && runningBudgetMs > 0
+      ? Math.min(100, Math.max(0, Math.round((runningUsedMs / runningBudgetMs) * 100)))
+      : null;
+  const nearLimitHint = nearLimit ? t('team.autonomy.nearLimitHint') : null;
+  const triggerAriaLabel = isRunning
+    ? [fullText, snapshotRemainingLabel, nearLimitHint].filter(Boolean).join(' · ')
+    : fullText;
+  const triggerTitle = nearLimitHint ? `${pillTitle} · ${nearLimitHint}` : pillTitle;
+  const pillStatusText = isRunning ? t('team.autonomy.runningIdle') : label;
+  const pillTimeText =
+    isRunning && runningRemainingText ? t('team.autonomy.remainingTime', { time: runningRemainingText }) : null;
+  const showPillTime = density === 'wide' && pillTimeText !== null;
+
   const interactive = state.kind !== 'approved';
   const isIconDensity = density === 'icon';
   const showInline = !isIconDensity;
@@ -499,17 +534,7 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
       );
     }
   } else if (state.kind === 'running') {
-    const durationText = formatAutonomyHours(state.budget.max_wall_clock_hours, units) ?? '';
-    const remainingText = deadlineAt !== null ? formatAutonomyRemainingMs(deadlineAt - now, units) : null;
-    if (remainingText) {
-      pushChip(
-        'time',
-        'team-autonomy-budget-time',
-        chipIcon(Time),
-        remainingText,
-        t('team.autonomy.budgetTimeRemaining', { time: remainingText, duration: durationText })
-      );
-    }
+    // Time moved into the labelled time block (§3.4); only no-progress stays a chip.
     if (state.noProgress >= 1) {
       pushChip(
         'no-progress',
@@ -551,16 +576,28 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
   }
 
   // ── Pill trigger ─────────────────────────────────────────────────────────
-  const pillClassName = `${styles.pill} ${pillToneClass(state.kind)} ${isIconDensity ? styles.iconPill : ''}`;
+  const strongPill = state.kind === 'running' || state.kind === 'paused' || state.kind === 'approved';
+  const pillClassName = `${styles.pill} ${strongPill ? styles.pillStrong : ''} ${pillToneClass(state.kind)} ${isIconDensity ? styles.iconPill : ''}`;
   const triggerContent = (
     <>
       {iconNode(isIconDensity ? 16 : 14)}
-      {!isIconDensity ? <span className={styles.pillLabel}>{label}</span> : null}
+      {!isIconDensity ? <span className={styles.pillLabel}>{pillStatusText}</span> : null}
+      {showPillTime ? (
+        <>
+          <span className={styles.pillSep} aria-hidden='true'>
+            ·
+          </span>
+          <span className={styles.pillTime} data-testid='team-autonomy-pill-time'>
+            {pillTimeText}
+          </span>
+        </>
+      ) : null}
       {!isIconDensity && interactive ? (
         <span className={styles.chev} aria-hidden='true'>
           <Down size={12} theme='outline' strokeWidth={4} />
         </span>
       ) : null}
+      {nearLimit ? <span className={styles.nearDot} data-testid='team-autonomy-near-dot' aria-hidden='true' /> : null}
     </>
   );
 
@@ -573,61 +610,71 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
       aria-haspopup='dialog'
       aria-expanded={popoverOpen}
       aria-controls={popoverOpen ? popoverId : undefined}
-      aria-label={fullText}
-      title={pillTitle}
+      aria-label={triggerAriaLabel}
+      title={triggerTitle}
       onClick={() => setPopoverOpen((open) => !open)}
     >
       {triggerContent}
     </button>
   ) : (
-    <span className={pillClassName} data-testid='team-autonomy-trigger' title={pillTitle}>
+    <span className={pillClassName} data-testid='team-autonomy-trigger' title={triggerTitle}>
       {triggerContent}
       {isIconDensity ? <span className='sr-only'>{fullText}</span> : null}
     </span>
   );
 
   // ── Inline action (at most one; pending has none) ────────────────────────
+  // running / paused show a prominent labelled button at every density; the
+  // receipt states keep the compact icon button (wide/compact only).
   let inlineAction: React.ReactNode = null;
-  if (showInline) {
-    if (state.kind === 'running') {
-      inlineAction = (
-        <button
-          type='button'
-          className={`${styles.iconBtn} ${styles.iconBtnStop}`}
-          aria-label={t('team.autonomy.stop')}
-          title={t('team.autonomy.stopTooltip')}
-          disabled={stopping}
-          data-loading={stopping ? 'true' : undefined}
-          onClick={() => void handleStop()}
-          data-testid='team-autonomy-stop'
-        >
-          {stopping ? (
-            <span className={styles.spinner} aria-hidden='true' />
-          ) : (
-            <SquareSmall size={14} theme='outline' strokeWidth={4} fill='currentColor' aria-hidden='true' />
-          )}
-        </button>
-      );
-    } else if (state.kind === 'paused') {
-      inlineAction = (
-        <button
-          type='button'
-          className={`${styles.iconBtn} ${styles.iconBtnResume}`}
-          aria-label={t('team.autonomy.resume')}
-          title={t('team.autonomy.resume')}
-          disabled={resuming}
-          data-loading={resuming ? 'true' : undefined}
-          onClick={() => void handleResume()}
-          data-testid='team-autonomy-resume'
-        >
-          {resuming ? (
-            <span className={styles.spinner} aria-hidden='true' />
-          ) : (
-            <Play size={12} fill='currentColor' aria-hidden='true' />
-          )}
-        </button>
-      );
-    } else if (state.kind === 'stopped') {
+  if (state.kind === 'running') {
+    inlineAction = (
+      <button
+        type='button'
+        className={`${styles.stopBtn} ${isIconDensity ? styles.stopBtnIcon : ''}`}
+        aria-label={t('team.autonomy.stop')}
+        title={t('team.autonomy.stopTooltip')}
+        disabled={stopping}
+        data-loading={stopping ? 'true' : undefined}
+        onClick={() => void handleStop()}
+        data-testid='team-autonomy-stop'
+      >
+        {stopping ? (
+          <span className={styles.spinner} aria-hidden='true' />
+        ) : (
+          <SquareSmall
+            size={isIconDensity ? 14 : 12}
+            theme='outline'
+            strokeWidth={4}
+            fill='currentColor'
+            aria-hidden='true'
+          />
+        )}
+        {!isIconDensity ? <span>{t('team.autonomy.stopShort')}</span> : null}
+      </button>
+    );
+  } else if (state.kind === 'paused') {
+    inlineAction = (
+      <button
+        type='button'
+        className={`${styles.resumeBtn} ${isIconDensity ? styles.resumeBtnIcon : ''}`}
+        aria-label={t('team.autonomy.resume')}
+        title={t('team.autonomy.resume')}
+        disabled={resuming}
+        data-loading={resuming ? 'true' : undefined}
+        onClick={() => void handleResume()}
+        data-testid='team-autonomy-resume'
+      >
+        {resuming ? (
+          <span className={styles.spinner} aria-hidden='true' />
+        ) : (
+          <Play size={isIconDensity ? 14 : 12} fill='currentColor' aria-hidden='true' />
+        )}
+        {!isIconDensity ? <span>{t('team.autonomy.resumeShort')}</span> : null}
+      </button>
+    );
+  } else if (showInline) {
+    if (state.kind === 'stopped') {
       inlineAction = (
         <button
           type='button'
@@ -664,6 +711,8 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
     let actions: React.ReactNode = null;
     let pendingBlock: React.ReactNode = null;
     let hintNode: React.ReactNode = null;
+    let timeBlockNode: React.ReactNode = null;
+    let nearLimitNode: React.ReactNode = null;
 
     if (state.kind === 'pending') {
       const budget = state.budget;
@@ -717,23 +766,81 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
         </div>
       );
     } else if (state.kind === 'running') {
+      if (runningRemainingText) {
+        const usedLabel = runningUsedText ? t('team.autonomy.timeUsed', { time: runningUsedText }) : null;
+        timeBlockNode = (
+          <div
+            className={styles.timeBlock}
+            data-testid='team-autonomy-time-block'
+            data-near-limit={nearLimit ? 'true' : undefined}
+          >
+            <div className={styles.timeMainRow}>
+              <span
+                className={`${styles.timeRemaining} ${nearLimit ? styles.timeRemainingNear : ''}`}
+                data-testid='team-autonomy-time-remaining'
+                title={t('team.autonomy.budgetTimeRemaining', {
+                  time: runningRemainingText,
+                  duration: runningBudgetText,
+                })}
+              >
+                <Time size={14} theme='outline' strokeWidth={4} fill='currentColor' aria-hidden='true' />
+                <span>{t('team.autonomy.remainingTime', { time: runningRemainingText })}</span>
+              </span>
+              <span className={styles.timeBudget} data-testid='team-autonomy-time-budget'>
+                {`${t('team.longRunConfirm.budgetTitle')} ${runningBudgetText}`}
+              </span>
+            </div>
+            {runningUsedPercent !== null ? (
+              <div
+                className={`${styles.timeBar} ${nearLimit ? styles.timeBarNear : ''}`}
+                role='progressbar'
+                aria-label={t('team.longRunConfirm.budgetTitle')}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={runningUsedPercent}
+                aria-valuetext={
+                  usedLabel ? `${usedLabel} · ${t('team.longRunConfirm.budgetTitle')} ${runningBudgetText}` : undefined
+                }
+                data-testid='team-autonomy-time-bar'
+              >
+                <div className={styles.timeBarFill} style={{ width: `${runningUsedPercent}%` }} />
+              </div>
+            ) : null}
+            {usedLabel ? (
+              <span className={styles.timeUsed} data-testid='team-autonomy-time-used'>
+                {usedLabel}
+              </span>
+            ) : null}
+          </div>
+        );
+      }
+      if (nearLimitHint) {
+        nearLimitNode = (
+          <div className={styles.nearLimitRow} data-testid='team-autonomy-near-limit'>
+            <Attention size={14} theme='outline' strokeWidth={4} fill='currentColor' aria-hidden='true' />
+            <span>{nearLimitHint}</span>
+          </div>
+        );
+      }
       actions = (
         <div className={styles.popActions}>
-          <Button
-            size='small'
-            type='text'
-            status='danger'
-            className={styles.popStopButton}
-            loading={stopping}
+          <button
+            type='button'
+            className={styles.stopBtn}
             disabled={stopping}
+            data-loading={stopping ? 'true' : undefined}
             aria-label={t('team.autonomy.stop')}
             title={t('team.autonomy.stopTooltip')}
             onClick={() => void handleStop()}
             data-testid='team-autonomy-popover-stop'
           >
-            <SquareSmall size={12} fill='currentColor' aria-hidden='true' />
+            {stopping ? (
+              <span className={styles.spinner} aria-hidden='true' />
+            ) : (
+              <SquareSmall size={12} theme='outline' strokeWidth={4} fill='currentColor' aria-hidden='true' />
+            )}
             <span>{t('team.autonomy.stop')}</span>
-          </Button>
+          </button>
         </div>
       );
     } else if (state.kind === 'paused') {
@@ -814,12 +921,14 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
             {detailText}
           </div>
         ) : null}
+        {timeBlockNode}
         {chipNodes.length > 0 ? (
           <div className={styles.budget} aria-hidden='true' data-testid='team-autonomy-budget'>
             {chipNodes}
           </div>
         ) : null}
         {pendingBlock}
+        {nearLimitNode}
         {hintNode}
         {actions}
       </div>,
@@ -834,6 +943,7 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
       data-testid='team-autonomy-status'
       data-kind={state.kind}
       data-density={density}
+      data-near-limit={nearLimit ? 'true' : undefined}
       tabIndex={-1}
       aria-busy={busy ? 'true' : undefined}
     >

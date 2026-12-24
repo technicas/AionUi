@@ -8,7 +8,7 @@
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -20,6 +20,7 @@
 
 .pill {
   box-sizing: border-box;
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -52,6 +53,15 @@
   outline-offset: 1px;
 }
 
+/* Strong states (running / paused / approved, P5-1297): 30px, 13px/600. */
+.pillStrong {
+  height: 30px;
+  padding: 0 10px;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .pillPending {
   background: rgba(var(--warning-6), 0.14);
   border-color: rgba(var(--warning-6), 0.45);
@@ -62,31 +72,46 @@
 }
 
 .pillRunning {
-  background: rgba(var(--primary-6), 0.08);
-  border-color: rgba(var(--primary-6), 0.22);
+  background: rgb(var(--primary-6));
+  border-color: rgb(var(--primary-6));
+  color: #fff;
+  box-shadow: 0 0 0 3px rgba(var(--primary-6), 0.16);
 }
 
 .pillRunning:hover {
-  background: rgba(var(--primary-6), 0.14);
+  background: rgb(var(--primary-6));
+  opacity: 0.92;
+}
+
+.pillRunning .pillIcon {
+  color: #fff;
+}
+
+.pillRunning .chev {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.pillRunning .pillIcon :global(.i-icon) {
+  animation: autonomy-spin 5s linear infinite;
 }
 
 .pillPaused {
-  background: rgba(var(--warning-6), 0.1);
-  border-color: rgba(var(--warning-6), 0.3);
+  background: rgba(var(--warning-6), 0.16);
+  border-color: rgba(var(--warning-6), 0.5);
 }
 
 .pillPaused:hover {
-  background: rgba(var(--warning-6), 0.18);
+  background: rgba(var(--warning-6), 0.22);
 }
 
 .pillApproved {
-  background: rgba(var(--success-6), 0.1);
-  border-color: rgba(var(--success-6), 0.3);
+  background: rgba(var(--success-6), 0.12);
+  border-color: rgba(var(--success-6), 0.32);
   cursor: default;
 }
 
 .pillApproved:hover {
-  background: rgba(var(--success-6), 0.1);
+  background: rgba(var(--success-6), 0.12);
 }
 
 .pillNeutral {
@@ -103,8 +128,37 @@
   gap: 0;
 }
 
+.iconPill.pillStrong {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  gap: 0;
+}
+
 .pillLabel {
   min-width: 0;
+}
+
+.pillSep {
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.pillTime {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.nearDot {
+  position: absolute;
+  top: -1px;
+  inset-inline-end: -1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(var(--warning-6));
+  box-shadow: 0 0 0 1.5px var(--bg-1);
+  pointer-events: none;
 }
 
 .st[data-density='compact'] .pillLabel {
@@ -186,25 +240,71 @@
   opacity: 0.6;
 }
 
-.iconBtnStop {
-  color: rgb(var(--danger-6));
-}
-
-.iconBtnStop:hover {
-  background: rgba(var(--danger-6), 0.08);
-  color: rgb(var(--danger-6));
-}
-
-.iconBtnResume {
+.stopBtn,
+.resumeBtn {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 11px;
   border-radius: 999px;
-  background: rgb(var(--primary-6));
   color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  appearance: none;
+  transition:
+    opacity 120ms ease,
+    background-color 120ms ease;
 }
 
-.iconBtnResume:hover {
-  background: rgb(var(--primary-6));
-  color: #fff;
+.stopBtn {
+  border: 1px solid rgb(var(--danger-6));
+  background: rgb(var(--danger-6));
+}
+
+.stopBtn:hover {
   opacity: 0.9;
+}
+
+.resumeBtn {
+  border: 1px solid rgb(var(--primary-6));
+  background: rgb(var(--primary-6));
+}
+
+.resumeBtn:hover {
+  opacity: 0.9;
+}
+
+.stopBtn:focus-visible,
+.resumeBtn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.stopBtn:disabled,
+.resumeBtn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.stopBtnIcon,
+.resumeBtnIcon {
+  width: 30px;
+  padding: 0;
+}
+
+.stopBtn :global(.i-icon),
+.resumeBtn :global(.i-icon) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  line-height: 0;
 }
 
 .spinner {
@@ -428,12 +528,101 @@
   gap: 8px;
 }
 
-.popStopButton:global(.arco-btn) {
+.timeBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--color-border-2);
+  border-radius: 10px;
+  background: var(--color-fill-1);
+}
+
+.timeMainRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.timeRemaining {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  line-height: 1;
+  gap: 6px;
+  min-width: 0;
+  color: var(--color-text-1);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeRemaining :global(.i-icon) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  line-height: 0;
+  color: rgb(var(--primary-6));
+}
+
+.timeRemainingNear {
+  color: rgb(var(--warning-6));
+}
+
+.timeRemainingNear :global(.i-icon) {
+  color: rgb(var(--warning-6));
+}
+
+.timeBudget {
+  flex: 0 0 auto;
+  color: var(--color-text-2);
+  font-size: 12px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeBar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-fill-2);
+}
+
+.timeBarFill {
+  height: 100%;
+  border-radius: 999px;
+  background: rgb(var(--primary-6));
+  transition: width 300ms ease;
+}
+
+.timeBarNear .timeBarFill {
+  background: rgb(var(--warning-6));
+}
+
+.timeUsed {
+  color: var(--color-text-2);
+  font-size: 12px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.nearLimitRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  color: rgb(var(--warning-6));
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.nearLimitRow :global(.i-icon) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  line-height: 0;
 }
 
 .popHint {
@@ -447,11 +636,15 @@
   .pill,
   .iconBtn,
   .popClose,
-  .primaryMini:global(.arco-btn) {
+  .primaryMini:global(.arco-btn),
+  .stopBtn,
+  .resumeBtn,
+  .timeBarFill {
     transition: none;
   }
 
-  .spinner {
+  .spinner,
+  .pillRunning .pillIcon :global(.i-icon) {
     animation: none;
   }
 }

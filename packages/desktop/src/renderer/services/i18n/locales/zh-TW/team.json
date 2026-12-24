@@ -336,7 +336,11 @@
     "budgetNoProgressMax": "連續無進展上限：{{max}} 次（連續達到會自動停止）",
     "budgetSummary": "預算：最多 {{maxTurns}} 輪 · 最長 {{duration}} · 連續無進展上限 {{maxNoProgress}} 次",
     "unitHour": "小時",
-    "unitMinute": "分"
+    "unitMinute": "分",
+    "stopShort": "停止",
+    "resumeShort": "繼續",
+    "timeUsed": "已用 {{time}}",
+    "nearLimitHint": "即將達到預算上限，自動續跑很快會停止。"
   },
   "longRunConfirm": {
     "title": "開啟長程模式？",

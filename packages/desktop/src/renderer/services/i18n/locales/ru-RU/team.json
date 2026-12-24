@@ -338,7 +338,11 @@
     "budgetNoProgressMax": "Лимит отсутствия прогресса: {{max}} подряд (остановится при достижении)",
     "budgetSummary": "Бюджет: до {{maxTurns}} ходов · макс. {{duration}} · {{maxNoProgress}} подряд без прогресса",
     "unitHour": "ч",
-    "unitMinute": "мин"
+    "unitMinute": "мин",
+    "stopShort": "Стоп",
+    "resumeShort": "Продолжить",
+    "timeUsed": "прошло {{time}}",
+    "nearLimitHint": "Приближается лимит бюджета — автопродолжение скоро остановится."
   },
   "longRunConfirm": {
     "title": "Включить длительный режим?",

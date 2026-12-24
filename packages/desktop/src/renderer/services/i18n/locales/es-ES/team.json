@@ -336,7 +336,11 @@
     "budgetNoProgressMax": "Límite de inactividad: {{max}} seguidos (se detiene al alcanzarlo)",
     "budgetSummary": "Presupuesto: hasta {{maxTurns}} turnos · máx. {{duration}} · {{maxNoProgress}} seguidos sin progreso",
     "unitHour": "h",
-    "unitMinute": "min"
+    "unitMinute": "min",
+    "stopShort": "Detener",
+    "resumeShort": "Reanudar",
+    "timeUsed": "{{time}} transcurrido",
+    "nearLimitHint": "Cerca del límite del presupuesto: la continuación automática se detendrá pronto."
   },
   "longRunConfirm": {
     "title": "¿Iniciar el modo de larga duración?",

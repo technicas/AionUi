@@ -344,7 +344,11 @@
     "budgetNoProgressMax": "No-progress limit: {{max}} in a row (stops when reached)",
     "budgetSummary": "Budget: up to {{maxTurns}} turns · {{duration}} max · {{maxNoProgress}} in a row without progress",
     "unitHour": "h",
-    "unitMinute": "m"
+    "unitMinute": "m",
+    "stopShort": "Stop",
+    "resumeShort": "Resume",
+    "timeUsed": "{{time}} elapsed",
+    "nearLimitHint": "Approaching the budget limit — auto-continue will stop soon."
   },
   "longRunConfirm": {
     "title": "Start long-running mode?",

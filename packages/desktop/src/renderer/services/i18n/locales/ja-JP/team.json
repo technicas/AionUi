@@ -336,7 +336,11 @@
     "budgetNoProgressMax": "連続進捗なしの上限：{{max}} 回（連続で達すると自動停止）",
     "budgetSummary": "予算：最大 {{maxTurns}} 回 · 最長 {{duration}} · 連続進捗なし上限 {{maxNoProgress}} 回",
     "unitHour": "時間",
-    "unitMinute": "分"
+    "unitMinute": "分",
+    "stopShort": "停止",
+    "resumeShort": "再開",
+    "timeUsed": "経過 {{time}}",
+    "nearLimitHint": "予算の上限に近づいています。自動継続はまもなく停止します。"
   },
   "longRunConfirm": {
     "title": "長時間実行モードを開始しますか？",

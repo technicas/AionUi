@@ -336,7 +336,11 @@
     "budgetNoProgressMax": "Limite de sem progresso: {{max}} seguidos (para ao atingir)",
     "budgetSummary": "Orçamento: até {{maxTurns}} turnos · máx. {{duration}} · {{maxNoProgress}} seguidos sem progresso",
     "unitHour": "h",
-    "unitMinute": "min"
+    "unitMinute": "min",
+    "stopShort": "Parar",
+    "resumeShort": "Retomar",
+    "timeUsed": "{{time}} decorrido",
+    "nearLimitHint": "Perto do limite do orçamento — a continuação automática vai parar em breve."
   },
   "longRunConfirm": {
     "title": "Ativar modo de longa execução?",

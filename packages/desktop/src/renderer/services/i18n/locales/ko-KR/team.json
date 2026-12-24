@@ -336,7 +336,11 @@
     "budgetNoProgressMax": "연속 진행 없음 한도: {{max}}회(연속으로 도달하면 자동 중지)",
     "budgetSummary": "예산: 최대 {{maxTurns}}회 · 최대 {{duration}} · 연속 진행 없음 한도 {{maxNoProgress}}회",
     "unitHour": "시간",
-    "unitMinute": "분"
+    "unitMinute": "분",
+    "stopShort": "중지",
+    "resumeShort": "재개",
+    "timeUsed": "{{time}} 경과",
+    "nearLimitHint": "예산 한도에 가까워졌습니다. 자동 계속 실행이 곧 중지됩니다."
   },
   "longRunConfirm": {
     "title": "장기 실행 모드를 시작할까요?",

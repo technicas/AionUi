@@ -336,7 +336,11 @@
     "budgetNoProgressMax": "Grenze für ausbleibenden Fortschritt: {{max}} in Folge (stoppt bei Erreichen)",
     "budgetSummary": "Budget: bis zu {{maxTurns}} Runden · {{duration}} max. · {{maxNoProgress}} in Folge ohne Fortschritt",
     "unitHour": "Std.",
-    "unitMinute": "Min."
+    "unitMinute": "Min.",
+    "stopShort": "Stopp",
+    "resumeShort": "Fortsetzen",
+    "timeUsed": "{{time}} vergangen",
+    "nearLimitHint": "Budgetgrenze fast erreicht – die automatische Fortsetzung wird bald beendet."
   },
   "longRunConfirm": {
     "title": "Langzeitmodus starten?",
