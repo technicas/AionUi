@@ -440,9 +440,7 @@ describe('tool step UI localization (REQ-035)', () => {
     expect(
       screen.getByText(
         (_content, element) =>
-          element?.tagName === 'PRE' &&
-          (element.textContent ?? '').includes('阶段 1  Run   [1/2]') &&
-          (element.textContent ?? '').includes('  ✔ run:A opus-4-8 2.0k tok   3 个工具   1.2s')
+          element?.tagName === 'PRE' && element.textContent === '  ✔ run:A opus-4-8 2.0k tok   3 个工具   1.2s'
       )
     ).toBeInTheDocument();
 
@@ -452,9 +450,7 @@ describe('tool step UI localization (REQ-035)', () => {
     expect(
       screen.getByText(
         (_content, element) =>
-          element?.tagName === 'PRE' &&
-          (element.textContent ?? '').includes('Phase 1  Run   [1/2]') &&
-          (element.textContent ?? '').includes('  ✔ run:A opus-4-8 2.0k tok   3 tools   1.2s')
+          element?.tagName === 'PRE' && element.textContent === '  ✔ run:A opus-4-8 2.0k tok   3 tools   1.2s'
       )
     ).toBeInTheDocument();
   });
@@ -580,7 +576,8 @@ describe('tool step UI localization (REQ-035)', () => {
         (element.textContent ?? '').includes('Phase 2  Check   [0/1]')
     );
     const text = pre.textContent ?? '';
-    const order = ['Phase 1  Run', 'agentA', 'Phase 2  Check', 'agentB', 'orphan'].map((part) => text.indexOf(part));
+    // Legacy roster order: unphased agents first, then phases ascending.
+    const order = ['orphan', 'Phase 1  Run', 'agentA', 'Phase 2  Check', 'agentB'].map((part) => text.indexOf(part));
     expect(order.every((idx) => idx >= 0)).toBe(true);
     expect(order).toEqual(order.toSorted((a, b) => a - b));
   });

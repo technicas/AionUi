@@ -158,17 +158,16 @@ describe('formatToolProgress (REQ-035 Part 2 stage B)', () => {
     };
     const formatted = formatToolProgress(progress, en);
     expect(formatted?.description).toBe('Run [1/2] · run:A · 2 agents · 2.0k tok · 00:09');
+    // Legacy BTreeMap<Option<u32>, _>: unphased agents (None) come first, and
+    // phases without agents produce no header line.
     expect(formatted?.output).toBe(
-      [
-        'Phase 1  Run   [1/2]',
-        'Phase 2  Check   [0/1]',
-        '  ✔ run:A opus-4-8 2.0k tok   3 tools   1.2s',
-        '  ⋯ run:B sonnet-4-5 1.5k tok   Read: /a/b/x.ts   2.3s',
-      ].join('\n')
+      ['  ✔ run:A opus-4-8 2.0k tok   3 tools   1.2s', '  ⋯ run:B sonnet-4-5 1.5k tok   Read: /a/b/x.ts   2.3s'].join(
+        '\n'
+      )
     );
   });
 
-  it('groups roster agents under their phase in legacy order and appends unphased agents last', () => {
+  it('groups roster agents under their phase in legacy order: unphased first, then phases ascending', () => {
     const en = translatorFor('en-US');
     const formatted = formatToolProgress(
       {
@@ -192,14 +191,13 @@ describe('formatToolProgress (REQ-035 Part 2 stage B)', () => {
     );
     expect(formatted?.output).toBe(
       [
+        '  ⋯ orphan m4 — tok',
         'Phase 1  Run   [1/2]',
         '  ✔ a m1 20 tok',
         '  ✔ d ? — tok',
         'Phase 2  Check   [0/1]',
         '  ✔ b m2 10 tok',
         '  ⋯ c m3 — tok',
-        'Phase 3  Verify   [0/0]',
-        '  ⋯ orphan m4 — tok',
       ].join('\n')
     );
   });
@@ -218,7 +216,7 @@ describe('formatToolProgress (REQ-035 Part 2 stage B)', () => {
     expect(formatted?.output).toBe(['Phase 1  FallbackTitle   [1/1]', '  ✔ a ? 1 tok'].join('\n'));
   });
 
-  it('keeps original agent order when phases is empty (even if agents carry phase_index)', () => {
+  it('sorts agents by phase_index when phases is empty', () => {
     const en = translatorFor('en-US');
     const formatted = formatToolProgress(
       {
@@ -232,10 +230,10 @@ describe('formatToolProgress (REQ-035 Part 2 stage B)', () => {
       },
       en
     );
-    expect(formatted?.output).toBe(['  ✔ second ? 2 tok', '  ⋯ first ? 1 tok'].join('\n'));
+    expect(formatted?.output).toBe(['  ⋯ first ? 1 tok', '  ✔ second ? 2 tok'].join('\n'));
   });
 
-  it('renders a single phase with its agents and any unphased agent after it', () => {
+  it('renders unphased agents first and then the single phase', () => {
     const en = translatorFor('en-US');
     const formatted = formatToolProgress(
       {
@@ -249,7 +247,65 @@ describe('formatToolProgress (REQ-035 Part 2 stage B)', () => {
       },
       en
     );
-    expect(formatted?.output).toBe(['Phase 1  Run   [1/1]', '  ✔ a ? 1 tok', '  ⋯ x ? 5 tok'].join('\n'));
+    expect(formatted?.output).toBe(['  ⋯ x ? 5 tok', 'Phase 1  Run   [1/1]', '  ✔ a ? 1 tok'].join('\n'));
+  });
+
+  it('sorts phases by numeric index even when the phases array is out of order', () => {
+    const en = translatorFor('en-US');
+    const formatted = formatToolProgress(
+      {
+        kind: 'workflow',
+        elapsed_ms: 1000,
+        phases: [
+          { index: 2, title: 'Check', done: 1, known: 1 },
+          { index: 1, title: 'Run', done: 0, known: 1 },
+        ],
+        agents: [
+          { label: 'b', done: true, tokens: 2, phase_index: 2 },
+          { label: 'a', done: false, tokens: 1, phase_index: 1 },
+        ],
+      },
+      en
+    );
+    expect(formatted?.output).toBe(
+      ['Phase 1  Run   [0/1]', '  ⋯ a ? 1 tok', 'Phase 2  Check   [1/1]', '  ✔ b ? 2 tok'].join('\n')
+    );
+  });
+
+  it('handles a phase_index missing from phases using the agent phase_title and bucket progress', () => {
+    const en = translatorFor('en-US');
+    const formatted = formatToolProgress(
+      {
+        kind: 'workflow',
+        elapsed_ms: 1000,
+        phases: [{ index: 1, title: 'Run', done: 1, known: 1 }],
+        agents: [
+          { label: 'a', done: true, tokens: 1, phase_index: 1 },
+          { label: 'u1', done: true, tokens: 2, phase_index: 7, phase_title: 'Adhoc' },
+          { label: 'u2', done: false, tokens: 3, phase_index: 7 },
+          { label: 'plain', done: false, tokens: 4, phase_index: 9 },
+        ],
+      },
+      en
+    );
+    expect(formatted?.output).toBe(
+      [
+        'Phase 1  Run   [1/1]',
+        '  ✔ a ? 1 tok',
+        'Phase 7  Adhoc   [1/2]',
+        '  ✔ u1 ? 2 tok',
+        '  ⋯ u2 ? 3 tok',
+        '  ⋯ plain ? 4 tok',
+      ].join('\n')
+    );
+  });
+
+  it('returns undefined when elapsed_ms is missing so callers fall back to legacy instead of 00:00', () => {
+    const en = translatorFor('en-US');
+    expect(formatToolProgress({ kind: 'background_task', task_kind: 'bg_task', task_id: 'b1' }, en)).toBeUndefined();
+    expect(formatToolProgress({ kind: 'background_task', task_kind: 'subagent', task_id: 's1' }, en)).toBeUndefined();
+    expect(formatToolProgress({ kind: 'workflow', agents: [{ label: 'a' }] }, en)).toBeUndefined();
+    expect(formatToolProgress({ kind: 'workflow', elapsed_ms: -1, agents: [{ label: 'a' }] }, en)).toBeUndefined();
   });
 
   it('shows — for missing tokens, ? for missing model, and handles missing phase', () => {
@@ -286,9 +342,7 @@ describe('formatToolProgress (REQ-035 Part 2 stage B)', () => {
       zh
     );
     expect(formatted?.description).toBe('审查代码 [1/2] · run:A · 2 个智能体 · 2.0k tok · 00:09');
-    expect(formatted?.output).toBe(
-      ['阶段 1  审查代码   [1/2]', '  ✔ run:A opus-4-8 2.0k tok   3 个工具   1.2s'].join('\n')
-    );
+    expect(formatted?.output).toBe('  ✔ run:A opus-4-8 2.0k tok   3 个工具   1.2s');
   });
 
   it('returns undefined for unknown/missing progress so callers keep legacy', () => {

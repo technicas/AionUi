@@ -268,9 +268,9 @@ export function formatToolLabel(label: ToolStepLabelDto | undefined, t: TFunctio
   return { name: appendActionCount(name, label, t) };
 }
 
-const formatClock = (ms: number | undefined): string => {
-  const safe = typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 ? Math.floor(ms) : 0;
-  const secs = Math.floor(safe / 1000);
+const formatClock = (ms: number | undefined): string | undefined => {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return undefined;
+  const secs = Math.floor(ms / 1000);
   const minutes = Math.floor(secs / 60);
   return `${String(minutes).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
 };
@@ -360,6 +360,7 @@ export function formatToolProgress(
         })
       : t('conversation.toolSteps.workflow.headline', { headline: taskWords, defaultValue: taskWords });
     const clock = formatClock(progress.elapsed_ms);
+    if (!clock) return undefined;
     const baseWithClock = t('conversation.toolSteps.workflow.headlineWithClock', {
       headline: base,
       clock,
@@ -373,6 +374,9 @@ export function formatToolProgress(
   }
 
   if (progress.kind !== 'workflow') return undefined;
+
+  const clock = formatClock(progress.elapsed_ms);
+  if (!clock) return undefined;
 
   const parts: string[] = [];
   const phases = Array.isArray(progress.phases) ? progress.phases : [];
@@ -405,7 +409,7 @@ export function formatToolProgress(
   );
   const tokenValue = formatTokenValue(progress.tokens);
   parts.push(t('conversation.toolSteps.workflow.tokens', { value: tokenValue, defaultValue: `${tokenValue} tok` }));
-  parts.push(formatClock(progress.elapsed_ms));
+  parts.push(clock);
   const description = parts.join(' · ');
 
   const renderAgentLine = (agent: ToolStepAgentDto): string => {
@@ -425,52 +429,53 @@ export function formatToolProgress(
     return line;
   };
 
-  // Legacy `render_output` groups the roster by phase (phase line followed by
-  // that phase's agents). Agents without a matching phase sink after the last
-  // phase in their original order; with no phases, keep the agents' order.
+  // Legacy `render_output` groups the roster with a BTreeMap<Option<u32>, _>:
+  // unphased agents (`None`) come first, then phases in ascending index order
+  // (including indices that are out of order or absent from `phases`). Phases
+  // without agents produce no header line.
   const lines: string[] = [];
   const validAgents = agents.filter((agent): agent is ToolStepAgentDto => Boolean(agent));
-  if (phases.length === 0) {
-    for (const agent of validAgents) lines.push(renderAgentLine(agent));
-  } else {
-    const phaseKeys = new Set<number>();
-    for (const phase of phases) {
-      if (phase && typeof phase.index === 'number') phaseKeys.add(phase.index);
+  const phaseByIndex = new Map<number, ToolStepPhaseDto>();
+  for (const phase of phases) {
+    if (phase && typeof phase.index === 'number' && !phaseByIndex.has(phase.index)) {
+      phaseByIndex.set(phase.index, phase);
     }
-    const agentsByPhase = new Map<number, ToolStepAgentDto[]>();
-    const unmatched: ToolStepAgentDto[] = [];
-    for (const agent of validAgents) {
-      const idx = agent.phase_index;
-      if (typeof idx === 'number' && phaseKeys.has(idx)) {
-        const bucket = agentsByPhase.get(idx);
-        if (bucket) bucket.push(agent);
-        else agentsByPhase.set(idx, [agent]);
-      } else {
-        unmatched.push(agent);
-      }
+  }
+  const unphased: ToolStepAgentDto[] = [];
+  const agentsByPhase = new Map<number, ToolStepAgentDto[]>();
+  for (const agent of validAgents) {
+    const idx = agent.phase_index;
+    if (typeof idx === 'number') {
+      const bucket = agentsByPhase.get(idx);
+      if (bucket) bucket.push(agent);
+      else agentsByPhase.set(idx, [agent]);
+    } else {
+      unphased.push(agent);
     }
-    for (const phase of phases) {
-      if (!phase) continue;
-      const grouped = typeof phase.index === 'number' ? (agentsByPhase.get(phase.index) ?? []) : [];
-      const title =
-        typeof phase.title === 'string' && phase.title.length > 0
-          ? phase.title
-          : (grouped.find((agent) => typeof agent.phase_title === 'string' && agent.phase_title.length > 0)
-              ?.phase_title ?? '');
-      if (title.length > 0) {
-        lines.push(
-          t('conversation.toolSteps.workflow.phaseLine', {
-            index: phase.index ?? '',
-            title,
-            done: phase.done ?? 0,
-            known: phase.known ?? 0,
-            defaultValue: `Phase ${phase.index ?? ''}  ${title}   [${phase.done ?? 0}/${phase.known ?? 0}]`,
-          })
-        );
-      }
-      for (const agent of grouped) lines.push(renderAgentLine(agent));
+  }
+  for (const agent of unphased) lines.push(renderAgentLine(agent));
+  for (const idx of [...agentsByPhase.keys()].toSorted((a, b) => a - b)) {
+    const grouped = agentsByPhase.get(idx) ?? [];
+    const meta = phaseByIndex.get(idx);
+    const title =
+      typeof meta?.title === 'string' && meta.title.length > 0
+        ? meta.title
+        : (grouped.find((agent) => typeof agent.phase_title === 'string' && agent.phase_title.length > 0)
+            ?.phase_title ?? '');
+    if (title.length > 0) {
+      const done = typeof meta?.done === 'number' ? meta.done : grouped.filter((agent) => agent.done).length;
+      const known = typeof meta?.known === 'number' ? meta.known : grouped.length;
+      lines.push(
+        t('conversation.toolSteps.workflow.phaseLine', {
+          index: idx,
+          title,
+          done,
+          known,
+          defaultValue: `Phase ${idx}  ${title}   [${done}/${known}]`,
+        })
+      );
     }
-    for (const agent of unmatched) lines.push(renderAgentLine(agent));
+    for (const agent of grouped) lines.push(renderAgentLine(agent));
   }
   return { description, output: lines.join('\n') };
 }
