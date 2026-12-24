@@ -1,6 +1,6 @@
 # 内置 aionrs 记忆按 query 召回（REQ-059）
 
-关联：REQ-059（见 [ISSUES.md](../ISSUES.md#req-059)）、REQ-046（[memory-tool.md](./memory-tool.md)）、MT-216。**状态：fixed（待验证；aionrs `dcddc694`（P5-1385；23 文件 +2674/−3；workspace 3187 passed / 2 skipped）；设计 `D:\AionUi\design-drafts\p1370\design.md` + §8 Lead 裁决；复核 P5-1403 接受（P0=0/P1=0/P2=4）；随 aionrs v0.2.33 `53827e4`；`2.2.2-fork.79` 起包含（待出包回填），fork.78 及更早不含；默认 `enabled=false`；未真机（MT-216 pending））**。
+关联：REQ-059（见 [ISSUES.md](../ISSUES.md#req-059)）、REQ-046（[memory-tool.md](./memory-tool.md)）、MT-216。**状态：fixed（待验证；aionrs `dcddc694`（P5-1385；23 文件 +2674/−3；workspace 3187 passed / 2 skipped）；设计 `D:\AionUi\design-drafts\p1370\design.md` + §8 Lead 裁决；复核 P5-1403 接受（P0=0/P1=0/P2=4）；随 aionrs v0.2.33 `53827e4`；`2.2.2-fork.79` 起包含（已出包 `2.2.2-fork.79`（安装包 sha256 `a3bafa5c…`）），fork.78 及更早不含；默认 `enabled=false`；未真机（MT-216 pending））**。
 
 ## 1. 触发与默认行为
 

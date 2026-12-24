@@ -1,6 +1,6 @@
 # 内置 aionrs SessionMemory：后台提取 + 用于压缩（REQ-060）
 
-关联：REQ-060（见 [ISSUES.md](../ISSUES.md#req-060)）、REQ-059（[memory-recall.md](./memory-recall.md)；共用/抽取 side-query 辅助，状态与配置独立）、REQ-046（[memory-tool.md](./memory-tool.md)）、MT-217、`compaction-consult.md`（AionCore 侧压缩咨询，互不替代）。**状态：fixed（待验证；aionrs `9842011`（`feat(agent): add background session memory notes for compaction (P5-1392)`；设计 `D:\AionUi\design-drafts\p1386\design.md` + Lead 裁决；32 文件 +2828/−130；复核 P5-1432 复跑 1593 passed/0 skipped）；复核 P5-1432 接受（P0=0/P1=0/P2=6；复跑 1593 tests run: 1593 passed, 0 skipped）；随 aionrs v0.2.33 `53827e4`（tag 已推）；`2.2.2-fork.79` 起包含（待出包回填），fork.78 及更早不含；默认 `enabled=false`；未真机（MT-217 pending））**。
+关联：REQ-060（见 [ISSUES.md](../ISSUES.md#req-060)）、REQ-059（[memory-recall.md](./memory-recall.md)；共用/抽取 side-query 辅助，状态与配置独立）、REQ-046（[memory-tool.md](./memory-tool.md)）、MT-217、`compaction-consult.md`（AionCore 侧压缩咨询，互不替代）。**状态：fixed（待验证；aionrs `9842011`（`feat(agent): add background session memory notes for compaction (P5-1392)`；设计 `D:\AionUi\design-drafts\p1386\design.md` + Lead 裁决；32 文件 +2828/−130；复核 P5-1432 复跑 1593 passed/0 skipped）；复核 P5-1432 接受（P0=0/P1=0/P2=6；复跑 1593 tests run: 1593 passed, 0 skipped）；随 aionrs v0.2.33 `53827e4`（tag 已推）；`2.2.2-fork.79` 起包含（已出包 `2.2.2-fork.79`（安装包 sha256 `a3bafa5c…`）），fork.78 及更早不含；默认 `enabled=false`；未真机（MT-217 pending））**。
 
 ## 1. 触发与默认行为
 
