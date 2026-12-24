@@ -29,6 +29,16 @@
 - `05c22a2`（P5-1228，5 文件 +108/−95，仅测试）：hooks/shell/background 固定 sleep 与子进程启动瘦身（`hooks_test.rs`、`runner_test.rs`、`shell_supplemental_test.rs`、`manager_test.rs`、`hooks_lifecycle_test.rs`）；实施回报 nextest 2887 passed/4 flaky/2 skipped，~空闲墙钟对比未测（当时并发负载）。
 - v0.2.27 门禁 4 遍（P5-1243）：第 1 次 `hooks_lifecycle` 并行争抢 → `04e60a4`（nextest 串行化 shell-hook lifecycle + 放宽 hook timeout 上限）；第 2 次 `manager_test` wait_marker 空读竞态 → `09b0890`；第 3 次并发负载 timing 失败 → `759bded`（tools/skills timing 硬化）；第 4 次 **2893 tests passed / 2 skipped / 0 flaky / Summary 139.017s**（高负载机），push `96786fd..759bded`，tag `v0.2.27`=`759bded`。基线干净 94.643s 与 139s 环境负载不同，**不作直接加速比结论**。
 
+### 2.4 fork.80：AionCore 门禁提速 P0（P5-1441）
+
+- 提交链（AionCore `049140c9..b1f701e3` 5 提交，14 文件 +388/−49；复核 P5-1453 接受（P0=0/P1=0/P2=4/P3=7；`%TEMP%\p1453\report.md`））：
+  - `cccf12a5` A1：`perf(db): reuse a cached migrated template for in-memory test databases`（1 文件 +312/−8）；A1 子集 wall `43.961s → 26.479s`（−39.8%），孤立迁移测试 `0.40s → 0.053s`。
+  - `4ab6018a` A2：`perf(test): use low-cost bcrypt hashes in login test fixtures`（4 文件 +40/−8）；生产 `BCRYPT_COST=12`/`verify_password_timed` 未改。
+  - `b4f73fd1` A4：`perf(test): skip CLI version probes in non-probe ai-agent tests`（7 文件 +26/−26）；生产默认仍探测；孤立 `hydrate_loads_seed_rows` `5.24s → 1.325s`（−75%）。
+  - `4c19032f` B5：`chore(gate): add stage timestamps to gate output`（2 文件 +9/−6）；`b1f701e3` A8：`chore(gate): collapse lint-fix into a single clippy --fix pass`（1 文件 +2/−2）。
+- 门禁前后（事实）：fork.79 AionCore 门禁 704.817s / 11025 passed (3 leaky) / 53 skipped（`%TEMP%\aionui-gate-AionCore\gate-20261224-220033.log`）→ **fork.80 AionCore 门禁 `Summary [511.845s] 11042 tests run: 11042 passed (3 leaky), 53 skipped`**（`%TEMP%\aionui-gate-AionCore\gate-20261225-003358.log`；run 00:33:58→00:52:54 约 18m56s；push `049140c9..396cc0f7`）；测试阶段快 193s≈−27%，+17 新测试；不减少/跳过/弱化任何测试；无用户可见变化。
+- 已知项（P5-1453 P2，非阻断）：B5 时间戳用 PowerShell `Get-Date`，macOS/Linux 默认 `sh` 下不兼容（P2-1）；既有 wrapper 在 push 成功后会误记失败（P2-2）；其余见 `%TEMP%\p1453\report.md`。
+
 ## 3. 门禁前后数据（事实与待测）
 
 | 仓       | 加速前基线                                                                                                                                                                    | 加速后                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
