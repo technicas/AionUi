@@ -366,9 +366,9 @@ const MessageText: React.FC<{
               {longRunNoticeView.meta}
             </div>
           )}
-          {longRunNoticeView.lines.map((line) => (
+          {longRunNoticeView.lines.map((line, index) => (
             <div
-              key={line}
+              key={index}
               className='mt-2px text-12px'
               data-testid='team-system-notice-line'
               style={{ color: 'var(--text-secondary)' }}

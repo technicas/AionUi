@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IMessageText } from '@/common/chat/chatLib';
 import { ipcBridge } from '@/common';
 import { ConversationProvider } from '@/renderer/hooks/context/ConversationContext';
@@ -14,6 +14,8 @@ import MessageText, {
   parseTeamContextResetNotice,
 } from '@/renderer/pages/conversation/Messages/components/MessageText';
 import { copyText } from '@/renderer/utils/ui/clipboard';
+import zhCNTeam from '@/renderer/services/i18n/locales/zh-CN/team.json';
+import enUSTeam from '@/renderer/services/i18n/locales/en-US/team.json';
 
 const previewMocks = vi.hoisted(() => ({
   openPreview: vi.fn(),
@@ -152,9 +154,14 @@ vi.mock('@icon-park/react', () => ({
   Copy: () => <span data-testid='copy-icon' />,
 }));
 
+const i18nMock = vi.hoisted(() => ({
+  t: null as null | ((key: string, options?: Record<string, unknown>) => string),
+}));
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key,
+    t: (key: string, options?: Record<string, unknown>) =>
+      i18nMock.t ? i18nMock.t(key, options) : ((options?.defaultValue as string | undefined) ?? key),
   }),
 }));
 
@@ -165,6 +172,53 @@ const fileMetadata = (path: string) => ({
   type: 'file',
   lastModified: 1_717_000_000,
 });
+
+/** Minimal `t` backed by a real locale JSON: dotted lookup + `{{var}}` interpolation. */
+const localeT =
+  (table: Record<string, unknown>) =>
+  (key: string, options?: Record<string, unknown>): string => {
+    const raw = key
+      .replace(/^team\./, '')
+      .split('.')
+      .reduce<unknown>(
+        (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
+        table
+      );
+    let text = typeof raw === 'string' ? raw : key;
+    if (options) {
+      for (const [name, value] of Object.entries(options)) {
+        if (name === 'defaultValue') continue;
+        text = text.split(`{{${name}}}`).join(String(value));
+      }
+    }
+    return text;
+  };
+
+const buildTeamNoticeMessage = (
+  content: string,
+  teamNotice: unknown,
+  overrides: Partial<IMessageText['content']> = {}
+): IMessageText => ({
+  id: 'long-run-notice-1',
+  msg_id: 'long-run-notice-1',
+  conversation_id: 'conv-1',
+  type: 'text',
+  position: 'left',
+  createdAt: Date.now(),
+  content: {
+    content,
+    teammateMessage: true,
+    senderName: 'team_system',
+    ...(teamNotice !== undefined ? { teamNotice } : {}),
+    ...overrides,
+  },
+});
+
+/** Shared by the team-system notice suites (module scope so oxlint sees no capture). */
+const renderTeamNotice = (content: string, teamNotice: unknown, overrides: Partial<IMessageText['content']> = {}) => {
+  const message = buildTeamNoticeMessage(content, teamNotice, overrides);
+  return { ...render(<MessageText message={message} />), message };
+};
 
 describe('MessageText attachment paths', () => {
   beforeEach(() => {
@@ -745,26 +799,6 @@ describe('MessageText team system notices', () => {
     decided_at: 1_798_108_500_000,
     deadline_at: new Date(2026, 11, 24, 15, 0, 0).getTime(),
   };
-  const renderTeamNotice = (content: string, teamNotice: unknown, overrides: Partial<IMessageText['content']> = {}) =>
-    render(
-      <MessageText
-        message={{
-          id: 'long-run-notice-1',
-          msg_id: 'long-run-notice-1',
-          conversation_id: 'conv-1',
-          type: 'text',
-          position: 'left',
-          createdAt: Date.now(),
-          content: {
-            content,
-            teammateMessage: true,
-            senderName: 'team_system',
-            ...(teamNotice !== undefined ? { teamNotice } : {}),
-            ...overrides,
-          },
-        }}
-      />
-    );
 
   it('renders a localized long-running approval notice from team_notice metadata', async () => {
     renderTeamNotice(legacyGuidanceText, approveNotice);
@@ -854,6 +888,34 @@ describe('MessageText team system notices', () => {
     const meta = screen.getByTestId('team-system-notice-meta');
     expect(meta).not.toHaveTextContent('team.autonomy.budgetSummary');
     expect(meta).toHaveTextContent('team.systemNotice.longRunDeadline');
+  });
+
+  describe('localized composition (real zh-CN / en-US team locale)', () => {
+    afterEach(() => {
+      i18nMock.t = null;
+    });
+
+    it('renders the interpolated zh-CN template and follows a language switch', () => {
+      const deadline = new Date(new Date().getFullYear(), 11, 24, 15, 0, 0).getTime();
+      i18nMock.t = localeT(zhCNTeam);
+      const { message, rerender } = renderTeamNotice(legacyGuidanceText, { ...approveNotice, deadline_at: deadline });
+
+      expect(screen.getByTestId('team-system-notice-title')).toHaveTextContent('已开启长程模式');
+      expect(screen.getByTestId('team-system-notice-meta')).toHaveTextContent(
+        '预算：最多 50 轮 · 最长 4小时 · 连续无进展上限 3 次 · 截至 12-24 15:00'
+      );
+      expect(screen.getAllByTestId('team-system-notice-line').map((node) => node.textContent)).toEqual([
+        '团队会按任务板自动继续执行未完成的任务，直到全部完成或用完预算。你可以随时停止。',
+        '运行期间团队页顶部标题栏会显示「自动续跑中」状态，点击可查看预算或停止。',
+      ]);
+
+      i18nMock.t = localeT(enUSTeam);
+      rerender(<MessageText message={message} />);
+      expect(screen.getByTestId('team-system-notice-title')).toHaveTextContent('Long-running mode started');
+      expect(screen.getByTestId('team-system-notice-meta')).toHaveTextContent(
+        'Budget: up to 50 turns · 4h max · 3 in a row without progress · Until 12-24 15:00'
+      );
+    });
   });
 });
 
