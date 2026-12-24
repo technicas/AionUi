@@ -1048,7 +1048,10 @@
     "subagentStepsOmitted": "{{count}} مرحله دیگر شامل نشده",
     "subagentStepsOmitted_one": "{{count}} مرحله دیگر شامل نشده",
     "subagentStepsOmitted_other": "{{count}} مرحله دیگر شامل نشده",
-    "noStepsYet": "هنوز مرحله‌ای وجود ندارد (با شروع اولین مرحله نمایش داده می‌شود)"
+    "noStepsYet": "هنوز مرحله‌ای وجود ندارد (با شروع اولین مرحله نمایش داده می‌شود)",
+    "subagentTypeExplore": "کاوش",
+    "subagentTypeVerifier": "بررسی",
+    "subagentTypeFork": "فورک"
   },
   "todo": {
     "title": "فهرست کارها",

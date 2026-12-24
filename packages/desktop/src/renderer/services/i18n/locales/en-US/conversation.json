@@ -1053,7 +1053,10 @@
     "subagentStepsOmitted": "{{count}} more steps not included",
     "subagentStepsOmitted_one": "{{count}} more step not included",
     "subagentStepsOmitted_other": "{{count}} more steps not included",
-    "noStepsYet": "No steps yet — steps will appear once the first step starts"
+    "noStepsYet": "No steps yet — steps will appear once the first step starts",
+    "subagentTypeExplore": "Explore",
+    "subagentTypeVerifier": "Verifier",
+    "subagentTypeFork": "Fork"
   },
   "todo": {
     "title": "Task list",

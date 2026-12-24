@@ -1050,7 +1050,10 @@
     "subagentStepsOmitted": "{{count}} adım dahil edilmedi",
     "subagentStepsOmitted_one": "{{count}} adım dahil edilmedi",
     "subagentStepsOmitted_other": "{{count}} adım dahil edilmedi",
-    "noStepsYet": "Henüz adım yok (ilk adım başladığında görünecek)"
+    "noStepsYet": "Henüz adım yok (ilk adım başladığında görünecek)",
+    "subagentTypeExplore": "Keşif",
+    "subagentTypeVerifier": "Doğrulama",
+    "subagentTypeFork": "Fork"
   },
   "todo": {
     "title": "Görev listesi",

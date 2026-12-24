@@ -1048,7 +1048,10 @@
     "subagentStepsOmitted": "{{count}} ステップは含まれていません",
     "subagentStepsOmitted_one": "{{count}} ステップは含まれていません",
     "subagentStepsOmitted_other": "{{count}} ステップは含まれていません",
-    "noStepsYet": "まだステップはありません（最初のステップが始まると表示されます）"
+    "noStepsYet": "まだステップはありません（最初のステップが始まると表示されます）",
+    "subagentTypeExplore": "探索",
+    "subagentTypeVerifier": "検証",
+    "subagentTypeFork": "フォーク"
   },
   "todo": {
     "title": "タスクリスト",

@@ -255,4 +255,24 @@ describe('subagent i18n keys (P5-1077)', () => {
       }
     }
   });
+
+  it('defines the subagent type labels in all 13 locales (P5-1294/P5-1302)', () => {
+    const zh = readJson('zh-CN', 'conversation') as { turnActivity: Record<string, string> };
+    const en = readJson('en-US', 'conversation') as { turnActivity: Record<string, string> };
+    for (const locale of LOCALES) {
+      const ta = (readJson(locale, 'conversation') as { turnActivity?: Record<string, string> }).turnActivity ?? {};
+      for (const key of ['subagentTypeExplore', 'subagentTypeVerifier', 'subagentTypeFork']) {
+        expect(ta[key], `${locale}.${key}`).toBeTypeOf('string');
+        expect((ta[key] ?? '').trim().length, `${locale}.${key}`).toBeGreaterThan(0);
+        expect(ta[key], `${locale}.${key}`).not.toBe(key);
+      }
+      expect(ta.subagentTypeGeneral, `${locale}.subagentTypeGeneral`).toBeUndefined();
+    }
+    expect(zh.turnActivity.subagentTypeExplore).toBe('探索');
+    expect(zh.turnActivity.subagentTypeVerifier).toBe('验证');
+    expect(zh.turnActivity.subagentTypeFork).toBe('Fork');
+    expect(en.turnActivity.subagentTypeExplore).toBe('Explore');
+    expect(en.turnActivity.subagentTypeVerifier).toBe('Verifier');
+    expect(en.turnActivity.subagentTypeFork).toBe('Fork');
+  });
 });

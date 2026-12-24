@@ -1048,7 +1048,10 @@
     "subagentStepsOmitted": "{{count}}개 단계는 포함되지 않음",
     "subagentStepsOmitted_one": "{{count}}개 단계는 포함되지 않음",
     "subagentStepsOmitted_other": "{{count}}개 단계는 포함되지 않음",
-    "noStepsYet": "아직 단계가 없습니다(첫 단계가 시작되면 표시됩니다)"
+    "noStepsYet": "아직 단계가 없습니다(첫 단계가 시작되면 표시됩니다)",
+    "subagentTypeExplore": "탐색",
+    "subagentTypeVerifier": "검증",
+    "subagentTypeFork": "포크"
   },
   "todo": {
     "title": "작업 목록",

@@ -33,6 +33,9 @@ vi.mock('@/renderer/utils/file/download', () => ({
 
 const TEMPLATES: Record<string, string> = {
   'conversation.turnActivity.subagent': '子代理',
+  'conversation.turnActivity.subagentTypeExplore': '探索',
+  'conversation.turnActivity.subagentTypeVerifier': '验证',
+  'conversation.turnActivity.subagentTypeFork': 'Fork',
   'conversation.turnActivity.subagentStatusRunning': '运行中',
   'conversation.turnActivity.subagentStatusCompleted': '已完成',
   'conversation.turnActivity.subagentStatusFailed': '失败',
@@ -528,5 +531,116 @@ describe('classic subagent step list (P5-1077c)', () => {
     render(<SubagentStatusCard item={makeClassicItem([], { status: 'completed' })} />);
     expect(screen.queryByTestId('subagent-status-card-toggle')).not.toBeInTheDocument();
     expect(screen.getByTestId('subagent-status-card-header').getAttribute('role')).toBeNull();
+  });
+
+  it('renders a built-in type chip replacing kindLabel on a full card', () => {
+    const item = makeItem({
+      subagent: {
+        subagent_id: 'sa_1',
+        name: '研究员',
+        status: 'running',
+        agent_type: 'fork',
+      } as unknown as NormalizedToolCall['subagent'],
+    });
+    render(<SubagentStatusCard item={item} />);
+    const chip = screen.getByTestId('subagent-type-chip');
+    expect(chip.tagName).toBe('SPAN');
+    expect(chip).toHaveAttribute('data-subagent-type', 'fork');
+    expect(chip).toHaveAttribute('data-verbatim', 'false');
+    expect(chip).toHaveAttribute('title', 'fork');
+    expect(chip).toHaveTextContent('Fork');
+    expect(chip).not.toHaveAttribute('tabindex');
+    expect(chip).not.toHaveAttribute('role');
+    const titleRow = screen.getByTestId('subagent-card-name').parentElement as HTMLElement;
+    expect(titleRow.children).toHaveLength(2);
+    expect(titleRow.children[1]).toBe(chip);
+    expect(within(titleRow).queryByText('子代理')).toBeNull();
+  });
+
+  it.each([
+    ['explore', '探索'],
+    ['verifier', '验证'],
+    ['fork', 'Fork'],
+  ] as const)('renders the localized %s chip', (agentType, label) => {
+    const item = makeItem({
+      subagent: {
+        subagent_id: 'sa_1',
+        name: '研究员',
+        status: 'running',
+        agent_type: agentType,
+      } as unknown as NormalizedToolCall['subagent'],
+    });
+    render(<SubagentStatusCard item={item} />);
+    const chip = screen.getByTestId('subagent-type-chip');
+    expect(chip).toHaveAttribute('data-subagent-type', agentType);
+    expect(chip).toHaveAttribute('data-verbatim', 'false');
+    expect(chip).toHaveTextContent(label);
+    expect(chip).toHaveAttribute('title', agentType);
+  });
+
+  it('renders a custom type verbatim in the neutral chip with the raw slug as title', () => {
+    const item = makeItem({
+      subagent: {
+        subagent_id: 'sa_1',
+        name: '研究员',
+        status: 'running',
+        agent_type: 'code-reviewer-with-a-long-name',
+      } as unknown as NormalizedToolCall['subagent'],
+    });
+    render(<SubagentStatusCard item={item} />);
+    const chip = screen.getByTestId('subagent-type-chip');
+    expect(chip).toHaveAttribute('data-verbatim', 'true');
+    expect(chip).toHaveTextContent('code-reviewer-with-a-long-name');
+    expect(chip).toHaveAttribute('title', 'code-reviewer-with-a-long-name');
+  });
+
+  it.each([undefined, 'general'])('keeps kindLabel and renders no chip for agent_type %s', (agentType) => {
+    const subagent: Record<string, unknown> = { subagent_id: 'sa_1', name: '研究员', status: 'running' };
+    if (agentType !== undefined) subagent.agent_type = agentType;
+    const item = makeItem({ subagent: subagent as unknown as NormalizedToolCall['subagent'] });
+    render(<SubagentStatusCard item={item} />);
+    expect(screen.queryByTestId('subagent-type-chip')).toBeNull();
+    const titleRow = screen.getByTestId('subagent-card-name').parentElement as HTMLElement;
+    expect(titleRow.children).toHaveLength(2);
+    expect(titleRow.children[1]).toHaveTextContent('子代理');
+    expect(screen.getByTestId('subagent-status-card-header')).toHaveAttribute('aria-label', '研究员 · 子代理 · 运行中');
+  });
+
+  it('renders the type chip on a legacy minimal card from progress.subagent.agent_type', () => {
+    const item = makeItem({
+      subagent: undefined,
+      progress: {
+        kind: 'background_task',
+        task_kind: 'subagent',
+        task_id: 'sa_9',
+        description: 'legacy worker',
+        subagent: { agent_type: 'explore' },
+      },
+    });
+    render(<SubagentStatusCard item={item} />);
+    expect(screen.getByTestId('subagent-status-card')).toHaveAttribute('data-subagent-minimal', 'true');
+    const chip = screen.getByTestId('subagent-type-chip');
+    expect(chip).toHaveAttribute('data-subagent-type', 'explore');
+    expect(chip).toHaveTextContent('探索');
+    const titleRow = screen.getByTestId('subagent-card-name').parentElement as HTMLElement;
+    expect(titleRow.children).toHaveLength(2);
+    expect(titleRow.children[1]).toBe(chip);
+    expect(within(titleRow).queryByText('子代理')).toBeNull();
+  });
+
+  it('includes the type label in the header aria-label after the name', () => {
+    const item = makeItem({
+      subagent: {
+        subagent_id: 'sa_1',
+        name: '研究员',
+        status: 'running',
+        agent_type: 'verifier',
+      } as unknown as NormalizedToolCall['subagent'],
+    });
+    render(<SubagentStatusCard item={item} />);
+    expect(screen.getByTestId('subagent-status-card-header')).toHaveAttribute(
+      'aria-label',
+      '研究员 · 验证 · 子代理 · 运行中'
+    );
   });
 });

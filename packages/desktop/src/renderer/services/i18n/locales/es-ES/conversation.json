@@ -1049,7 +1049,10 @@
     "subagentStepsOmitted": "{{count}} pasos más no incluidos",
     "subagentStepsOmitted_one": "{{count}} paso más no incluido",
     "subagentStepsOmitted_other": "{{count}} pasos más no incluidos",
-    "noStepsYet": "Aún no hay pasos (aparecerán cuando empiece el primer paso)"
+    "noStepsYet": "Aún no hay pasos (aparecerán cuando empiece el primer paso)",
+    "subagentTypeExplore": "Exploración",
+    "subagentTypeVerifier": "Verificación",
+    "subagentTypeFork": "Fork"
   },
   "todo": {
     "title": "Lista de tareas",

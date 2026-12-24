@@ -12,6 +12,7 @@ import {
   subagentIdOf,
   subagentMetaParts,
   subagentStatusKey,
+  subagentTypeLabel,
 } from '@/common/chat/subagent';
 import { formatElapsedDuration } from '@/common/chat/turnActivity';
 import { Button } from '@arco-design/web-react';
@@ -22,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import SubagentExcerpt from '../TurnActivity/SubagentExcerpt';
 import SubagentStatusPill from '../TurnActivity/SubagentStatusPill';
 import SubagentStepList from './SubagentStepList';
+import SubagentTypeChip from './SubagentTypeChip';
 import {
   clearSubagentUnseen,
   notifySubagentTerminal,
@@ -53,6 +55,8 @@ const SubagentStatusCard: React.FC<SubagentStatusCardProps> = ({ item }) => {
   const subagent = item.subagent;
   const legacyProgress = backgroundSubagentProgress(item.progress ?? item.groupEntryProgress);
   const isFull = Boolean(subagent);
+  const agentType = subagent?.agent_type ?? legacyProgress?.agent_type ?? undefined;
+  const typeLabel = subagentTypeLabel(agentType, t);
   const status: SubagentRawStatus = resolveSubagentStatus(subagent, item.status);
   const subagentId = isFull ? subagentIdOf({ subagent_id: subagent?.subagent_id, id: item.key }) : '';
   const name = isFull
@@ -145,7 +149,12 @@ const SubagentStatusCard: React.FC<SubagentStatusCardProps> = ({ item }) => {
   const detailAction = expanded
     ? t('conversation.turnActivity.hideDetails', { defaultValue: 'Hide details' })
     : t('conversation.turnActivity.showDetails', { defaultValue: 'Show details' });
-  const ariaParts = [name, t('conversation.turnActivity.subagent', { defaultValue: 'Subagent' }), statusLabel];
+  const ariaParts = [
+    name,
+    ...(typeLabel ? [typeLabel.text] : []),
+    t('conversation.turnActivity.subagent', { defaultValue: 'Subagent' }),
+    statusLabel,
+  ];
   if (metaParts.turns) ariaParts.push(metaParts.turns);
   if (metaParts.tokensFull) ariaParts.push(metaParts.tokensFull);
   if (expandable) ariaParts.push(detailAction);
@@ -194,9 +203,13 @@ const SubagentStatusCard: React.FC<SubagentStatusCardProps> = ({ item }) => {
           <span className={styles.name} title={name} data-testid='subagent-card-name'>
             {name}
           </span>
-          <span className={styles.kindLabel}>
-            {t('conversation.turnActivity.subagent', { defaultValue: 'Subagent' })}
-          </span>
+          {typeLabel ? (
+            <SubagentTypeChip agentType={agentType} testId='subagent-type-chip' />
+          ) : (
+            <span className={styles.kindLabel}>
+              {t('conversation.turnActivity.subagent', { defaultValue: 'Subagent' })}
+            </span>
+          )}
         </span>
         {isFull && metaNodes.length > 0 && (
           <span className={styles.meta} data-testid='subagent-card-meta'>

@@ -57,6 +57,7 @@
 - `ResumeAgent` 缺省续跑提示为固定英文 `Continue from where you stopped and complete the original task.`。
 - ID 为 UUIDv7 末 8 位（`sa_<8 hex>`）；并发超限报错、`max_total` 超限拒绝新建（不自动回收）；无上限 UI 设置。
 - `SubagentUpdate` 经 `BackendOutputSink::emit_subagent_update` 接线（非 `ProtocolSink` 路线）；未真机验证（MT-163 pending）。
+- **类型展示注（AionUi，P5-1306）**：子代理 classic 卡（full + legacy minimal）与 V2 活动行按 `agent_type` 显示只读类型 chip——`explore`/`verifier`/`fork` 本地化主色淡底，自定义/未知原文中性灰（归一≤32 字符 + `title` 全名 + CSS ellipsis）；`general`/缺字段不显示且保持既有 DOM（classic 回退 `kindLabel`「Subagent」、V2 不包 `.rowTitleLine`）。详见 [subagent-types.md](./subagent-types.md) §3/§4；未真机（MT-208 pending）。
 
 ## 5. 验收
 

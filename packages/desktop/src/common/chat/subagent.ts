@@ -14,6 +14,7 @@ export type SubagentRawStatus = 'running' | 'completed' | 'failed' | 'interrupte
 
 /** Optional structured subagent metadata on a turn-activity block (P5-1077 contract). */
 export type ActivitySubagentMeta = {
+  agent_type?: string;
   status?: SubagentRawStatus;
   turns?: number;
   tokens_in?: number;
@@ -46,6 +47,27 @@ export type ClassicToolSubagent = ActivitySubagentMeta & {
 export const SUBAGENT_STEPS_VISIBLE = 30;
 
 const RAW_STATUSES = new Set<SubagentRawStatus>(['running', 'completed', 'failed', 'interrupted', 'closed']);
+const AGENT_TYPE_MAX_CHARS = 32;
+
+const isControlChar = (ch: string): boolean => {
+  const code = ch.codePointAt(0) ?? 0;
+  return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
+};
+
+/**
+ * Normalize an `agent_type` value from the event/activity payload: trim, drop
+ * control characters, reject empty, and bound to 32 characters (same contract
+ * as AionCore/AionRS). Non-strings and empty results become `undefined`.
+ */
+export const normalizeAgentType = (raw: unknown): string | undefined => {
+  if (typeof raw !== 'string') return undefined;
+  const cleaned = Array.from(raw.trim())
+    .filter((ch) => !isControlChar(ch))
+    .join('')
+    .trim();
+  if (!cleaned) return undefined;
+  return Array.from(cleaned).slice(0, AGENT_TYPE_MAX_CHARS).join('');
+};
 const CLASSIC_STEP_STATUSES = new Set<ClassicSubagentStep['status']>(['running', 'done', 'error', 'pending']);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -89,6 +111,8 @@ export const normalizeSubagentMeta = (raw: unknown): ActivitySubagentMeta | unde
   const parentCallId = nonEmptyString(raw.parent_call_id);
   if (parentCallId !== undefined) meta.parent_call_id = parentCallId;
   if (typeof raw.notified_parent === 'boolean') meta.notified_parent = raw.notified_parent;
+  const agentType = normalizeAgentType(raw.agent_type);
+  if (agentType) meta.agent_type = agentType;
   return Object.keys(meta).length > 0 ? meta : undefined;
 };
 
@@ -414,6 +438,7 @@ export type BackgroundSubagentProgress = {
   task_id?: string;
   description?: string;
   elapsed_ms?: number;
+  agent_type?: string;
 };
 
 /** Detect legacy `progress.kind === 'background_task' && task_kind === 'subagent'` payloads. */
@@ -427,7 +452,41 @@ export const backgroundSubagentProgress = (progress: unknown): BackgroundSubagen
   if (description) result.description = description;
   const elapsed = nonNegativeNumber(progress.elapsed_ms);
   if (elapsed !== undefined) result.elapsed_ms = elapsed;
+  const nestedSubagent = isRecord(progress.subagent) ? progress.subagent : undefined;
+  const agentType = normalizeAgentType(nestedSubagent?.agent_type) ?? normalizeAgentType(progress.agent_type);
+  if (agentType) result.agent_type = agentType;
   return result;
+};
+
+export type SubagentTypeLabel = { text: string; verbatim: boolean };
+
+const KNOWN_SUBAGENT_TYPES = new Set(['explore', 'verifier', 'fork']);
+const SUBAGENT_TYPE_KEYS: Record<string, string> = {
+  explore: 'conversation.turnActivity.subagentTypeExplore',
+  verifier: 'conversation.turnActivity.subagentTypeVerifier',
+  fork: 'conversation.turnActivity.subagentTypeFork',
+};
+const SUBAGENT_TYPE_DEFAULTS: Record<string, string> = {
+  explore: 'Explore',
+  verifier: 'Verifier',
+  fork: 'Fork',
+};
+
+/** Whether the normalized type is one of the built-in display types (explore/verifier/fork). */
+export const isKnownSubagentType = (type: string | undefined): boolean =>
+  typeof type === 'string' && KNOWN_SUBAGENT_TYPES.has(type);
+
+/**
+ * Resolve the display label for a normalized `agent_type`:
+ * - empty / `general` → undefined (no chip; the caller keeps its default label)
+ * - built-in explore / verifier / fork → localized label
+ * - any other value → verbatim original text
+ */
+export const subagentTypeLabel = (type: string | undefined, t: TFunction): SubagentTypeLabel | undefined => {
+  if (!type || type === 'general') return undefined;
+  const key = SUBAGENT_TYPE_KEYS[type];
+  if (key) return { text: t(key, { defaultValue: SUBAGENT_TYPE_DEFAULTS[type] }), verbatim: false };
+  return { text: type, verbatim: true };
 };
 
 /** True when a normalized classic tool item should render SubagentStatusCard. */

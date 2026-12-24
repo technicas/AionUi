@@ -1049,7 +1049,10 @@
     "subagentStepsOmitted": "{{count}} weitere Schritte nicht enthalten",
     "subagentStepsOmitted_one": "{{count}} weiterer Schritt nicht enthalten",
     "subagentStepsOmitted_other": "{{count}} weitere Schritte nicht enthalten",
-    "noStepsYet": "Noch keine Schritte (sie erscheinen, sobald der erste Schritt beginnt)"
+    "noStepsYet": "Noch keine Schritte (sie erscheinen, sobald der erste Schritt beginnt)",
+    "subagentTypeExplore": "Erkundung",
+    "subagentTypeVerifier": "Verifizierung",
+    "subagentTypeFork": "Fork"
   },
   "todo": {
     "title": "Aufgabenliste",

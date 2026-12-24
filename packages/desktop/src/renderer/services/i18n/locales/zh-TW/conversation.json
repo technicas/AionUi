@@ -1048,7 +1048,10 @@
     "subagentStepsOmitted": "另有 {{count}} 步未包含",
     "subagentStepsOmitted_one": "另有 {{count}} 步未包含",
     "subagentStepsOmitted_other": "另有 {{count}} 步未包含",
-    "noStepsYet": "尚無步驟，首個步驟開始後顯示"
+    "noStepsYet": "尚無步驟，首個步驟開始後顯示",
+    "subagentTypeExplore": "探索",
+    "subagentTypeVerifier": "驗證",
+    "subagentTypeFork": "Fork"
   },
   "todo": {
     "title": "任務清單",

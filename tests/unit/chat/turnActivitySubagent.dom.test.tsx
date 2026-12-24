@@ -22,6 +22,9 @@ vi.mock('@/common', () => ({
 
 const TEMPLATES: Record<string, string> = {
   'conversation.turnActivity.subagent': '子代理',
+  'conversation.turnActivity.subagentTypeExplore': '探索',
+  'conversation.turnActivity.subagentTypeVerifier': '验证',
+  'conversation.turnActivity.subagentTypeFork': 'Fork',
   'conversation.turnActivity.subagentStatusRunning': '运行中',
   'conversation.turnActivity.subagentStatusCompleted': '已完成',
   'conversation.turnActivity.subagentStatusFailed': '失败',
@@ -790,5 +793,89 @@ describe('activity subagent step rows (P5-1077c)', () => {
     );
     expect(within(screen.getByTestId('subagent-steps-list')).getAllByTestId('turn-activity-row')).toHaveLength(2);
     expect(document.activeElement).toBe(parentToggle);
+  });
+
+  it('renders the type chip after the row title inside rowTitleLine for typed V2 rows', () => {
+    const block = makeBlock({
+      status: 'done',
+      subagent: { status: 'completed', agent_type: 'explore', turns: 2, tokens_in: 1200, tokens_out: 400 },
+    });
+    renderRow(block);
+    const line = screen.getByTestId('turn-activity-row-title-line');
+    const title = screen.getByTestId('turn-activity-row-title');
+    const chip = screen.getByTestId('turn-activity-row-type-chip');
+    expect(chip).toHaveAttribute('data-subagent-type', 'explore');
+    expect(chip).toHaveAttribute('data-verbatim', 'false');
+    expect(chip).toHaveAttribute('title', 'explore');
+    expect(chip).toHaveTextContent('探索');
+    expect(chip.tagName).toBe('SPAN');
+    expect(chip).not.toHaveAttribute('tabindex');
+    expect(line).toContainElement(chip);
+    expect(title.parentElement).toBe(line);
+    expect(line.children[0]).toBe(title);
+    expect(line.children[1]).toBe(chip);
+    expect(title.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const meta = screen.getByTestId('subagent-meta-row');
+    expect(meta).toHaveTextContent('2 轮');
+    expect(within(meta).getByTestId('subagent-meta-tokens')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['verifier', '验证'],
+    ['fork', 'Fork'],
+  ] as const)('renders the localized %s chip on a V2 row', (agentType, label) => {
+    const block = makeBlock({ status: 'done', subagent: { status: 'completed', agent_type: agentType } });
+    renderRow(block);
+    const chip = screen.getByTestId('turn-activity-row-type-chip');
+    expect(chip).toHaveAttribute('data-subagent-type', agentType);
+    expect(chip).toHaveAttribute('data-verbatim', 'false');
+    expect(chip).toHaveTextContent(label);
+  });
+
+  it('renders custom types verbatim with title on a V2 row', () => {
+    const block = makeBlock({
+      status: 'done',
+      subagent: { status: 'completed', agent_type: 'my-custom-agent' },
+    });
+    renderRow(block);
+    const chip = screen.getByTestId('turn-activity-row-type-chip');
+    expect(chip).toHaveAttribute('data-verbatim', 'true');
+    expect(chip).toHaveTextContent('my-custom-agent');
+    expect(chip).toHaveAttribute('title', 'my-custom-agent');
+  });
+
+  it.each([undefined, 'general'])('keeps the V2 DOM unchanged without a chip for agent_type %s', (agentType) => {
+    const subagent: Record<string, unknown> = { status: 'completed', turns: 2 };
+    if (agentType !== undefined) subagent.agent_type = agentType;
+    const block = makeBlock({ status: 'done', subagent: subagent as never });
+    renderRow(block);
+    expect(screen.queryByTestId('turn-activity-row-type-chip')).toBeNull();
+    expect(screen.queryByTestId('turn-activity-row-title-line')).toBeNull();
+    const title = screen.getByTestId('turn-activity-row-title');
+    expect(title.parentElement).toBe(screen.getByTestId('subagent-meta-row').parentElement);
+  });
+
+  it('includes the type label in the V2 row aria-label after the name', () => {
+    const block = makeBlock({
+      status: 'done',
+      subagent: { status: 'completed', agent_type: 'fork', result_excerpt: 'done' },
+    });
+    renderRow(block);
+    const toggle = screen.getByTestId('turn-activity-row-toggle');
+    expect(toggle.getAttribute('aria-label')).toContain('研究员 · Fork · 子代理 · 已完成');
+  });
+
+  it('does not render a type chip on non-V2 classic rows', () => {
+    const block = makeBlock({
+      id: 'tool:1',
+      kind: 'tool_call',
+      status: 'done',
+      raw_name: 'Bash',
+      title_text: 'Bash',
+      subagent: { status: 'completed', agent_type: 'explore' },
+    });
+    renderRow(block);
+    expect(screen.queryByTestId('turn-activity-row-type-chip')).toBeNull();
+    expect(screen.queryByTestId('turn-activity-row-title-line')).toBeNull();
   });
 });

@@ -1110,6 +1110,19 @@
   max-width: 100%;
 }
 
+.rowTitleLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rowTitleLine .rowTitle {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
 .rowSubagentMeta {
   display: flex;
   flex-wrap: wrap;

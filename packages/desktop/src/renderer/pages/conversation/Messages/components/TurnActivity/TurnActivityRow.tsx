@@ -13,6 +13,7 @@ import {
   subagentIdOf,
   subagentMetaParts,
   subagentStatusKey,
+  subagentTypeLabel,
 } from '@/common/chat/subagent';
 import type { TurnActivityBlock } from '@/common/chat/turnActivity';
 import { formatElapsedDuration } from '@/common/chat/turnActivity';
@@ -48,6 +49,7 @@ import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import SubagentExcerpt from './SubagentExcerpt';
 import SubagentStatusPill from './SubagentStatusPill';
+import SubagentTypeChip from '../Subagent/SubagentTypeChip';
 import SubagentStepsView from './SubagentStepsView';
 import TurnActivityRowDetail, { type TurnActivityMessageLike } from './TurnActivityRowDetail';
 import { TurnActivityScrollAnchorContext } from './TurnActivityScrollAnchorContext';
@@ -291,6 +293,7 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
   const isV2 = useMemo(() => isSubagentV2(block), [block]);
   const children = block.children ?? [];
   const subagentMeta = block.subagent;
+  const v2TypeLabel = isV2 ? subagentTypeLabel(subagentMeta?.agent_type, t) : undefined;
   const rawStatus: SubagentRawStatus | undefined = isV2 ? resolveSubagentStatus(subagentMeta, block.status) : undefined;
   const subagentId = isV2 ? subagentIdOf(block.id) : '';
   const v2Name = isV2
@@ -380,7 +383,12 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
     : '';
   let rowAriaLabel: string;
   if (isV2 && rawStatus) {
-    const parts = [v2Name, t('conversation.turnActivity.subagent', { defaultValue: 'Subagent' }), v2StatusLabel];
+    const parts = [
+      v2Name,
+      ...(v2TypeLabel ? [v2TypeLabel.text] : []),
+      t('conversation.turnActivity.subagent', { defaultValue: 'Subagent' }),
+      v2StatusLabel,
+    ];
     if (v2MetaParts.turns) parts.push(v2MetaParts.turns);
     if (v2MetaParts.tokensFull) parts.push(v2MetaParts.tokensFull);
     if (hasDetail) parts.push(detailAction);
@@ -636,6 +644,17 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
       }
     : {};
 
+  const rowTitleNode = (
+    <span
+      className={styles.rowTitle}
+      data-testid='turn-activity-row-title'
+      data-verbatim={isV2 ? (block.title_text || block.raw_name ? 'true' : 'false') : title.verbatim ? 'true' : 'false'}
+      title={isV2 ? v2Name : undefined}
+    >
+      {isV2 ? v2Name : title.text}
+    </span>
+  );
+
   return (
     <div
       ref={rowRef}
@@ -676,16 +695,14 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
           )}
         </span>
         <span className={`${styles.rowTitleCell} ${isV2 ? styles.rowTitleCellStack : ''}`}>
-          <span
-            className={styles.rowTitle}
-            data-testid='turn-activity-row-title'
-            data-verbatim={
-              isV2 ? (block.title_text || block.raw_name ? 'true' : 'false') : title.verbatim ? 'true' : 'false'
-            }
-            title={isV2 ? v2Name : undefined}
-          >
-            {isV2 ? v2Name : title.text}
-          </span>
+          {isV2 && v2TypeLabel ? (
+            <span className={styles.rowTitleLine} data-testid='turn-activity-row-title-line'>
+              {rowTitleNode}
+              <SubagentTypeChip agentType={subagentMeta?.agent_type} testId='turn-activity-row-type-chip' />
+            </span>
+          ) : (
+            rowTitleNode
+          )}
           {!isV2 && rowDescription && (
             <span className={styles.rowDescription} data-testid='turn-activity-row-description'>
               {rowDescription}

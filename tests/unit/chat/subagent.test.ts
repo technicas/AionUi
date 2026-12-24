@@ -18,8 +18,10 @@ import {
   formatSubagentMeta,
   formatSubagentStepName,
   isClassicSubagentItem,
+  isKnownSubagentType,
   isSubagentStepBlock,
   isSubagentV2,
+  normalizeAgentType,
   normalizeClassicSubagent,
   normalizeSubagentMeta,
   omittedCount,
@@ -30,6 +32,7 @@ import {
   subagentMetaParts,
   subagentStatusKey,
   subagentStatusTone,
+  subagentTypeLabel,
   toolNameToLabelKind,
   unseenToneOf,
   visibleSteps,
@@ -42,6 +45,9 @@ const TEMPLATES: Record<string, string> = {
   'conversation.turnActivity.subagentTokens': '{{input}} / {{output}} tok',
   'conversation.turnActivity.subagentTokensFull': '输入 {{input}}，输出 {{output}} tokens',
   'conversation.turnActivity.toolCall': '工具调用',
+  'conversation.turnActivity.subagentTypeExplore': '探索',
+  'conversation.turnActivity.subagentTypeVerifier': '验证',
+  'conversation.turnActivity.subagentTypeFork': 'Fork',
   'conversation.toolSteps.label.readEmpty': '读取',
   'conversation.toolSteps.label.writeEmpty': '写入',
   'conversation.toolSteps.label.editEmpty': '编辑',
@@ -447,5 +453,104 @@ describe('subagent step helpers and normalization (P5-1077c)', () => {
     expect(classicStepCss).toContain('grid-template-columns: 16px minmax(0, 1fr) auto');
     expect(classicStepCss).toContain('prefers-reduced-motion');
     expect(classicStepCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+});
+
+describe('agent_type data layer and labels (P5-1294)', () => {
+  it('normalizes agent_type: trim, control chars, empty and 32-char bound', () => {
+    expect(normalizeAgentType('  explore  ')).toBe('explore');
+    expect(normalizeAgentType('  a\u0000\u001Fb\u007F  ')).toBe('ab');
+    expect(normalizeAgentType('   ')).toBeUndefined();
+    expect(normalizeAgentType('\u0000\u001F')).toBeUndefined();
+    expect(normalizeAgentType('')).toBeUndefined();
+    expect(normalizeAgentType(42)).toBeUndefined();
+    expect(normalizeAgentType(null)).toBeUndefined();
+    expect(normalizeAgentType(undefined)).toBeUndefined();
+    const long = 'a'.repeat(40);
+    expect(normalizeAgentType(long)).toBe('a'.repeat(32));
+    expect(normalizeAgentType(`  ${long}  `)).toHaveLength(32);
+  });
+
+  it('keeps agent_type through normalizeSubagentMeta and normalizeClassicSubagent', () => {
+    expect(normalizeSubagentMeta({ status: 'running', agent_type: '  fork ' })).toEqual({
+      status: 'running',
+      agent_type: 'fork',
+    });
+    expect(normalizeSubagentMeta({ agent_type: '   ' })).toBeUndefined();
+    const classic = normalizeClassicSubagent({
+      subagent_id: 'sa_1',
+      name: 'worker',
+      agent_type: 'verifier',
+      steps: [{ step_index: 0, status: 'done' }],
+    });
+    expect(classic?.agent_type).toBe('verifier');
+  });
+
+  it('reads agent_type from background progress subagent and top-level fallback', () => {
+    expect(
+      backgroundSubagentProgress({
+        kind: 'background_task',
+        task_kind: 'subagent',
+        task_id: 'sa_1',
+        description: 'dig',
+        subagent: { agent_type: ' explore ' },
+      })
+    ).toEqual({ task_id: 'sa_1', description: 'dig', agent_type: 'explore' });
+    expect(
+      backgroundSubagentProgress({
+        kind: 'background_task',
+        task_kind: 'subagent',
+        task_id: 'sa_2',
+        agent_type: 'fork',
+      })
+    ).toEqual({ task_id: 'sa_2', agent_type: 'fork' });
+    expect(
+      backgroundSubagentProgress({
+        kind: 'background_task',
+        task_kind: 'subagent',
+        subagent: { agent_type: '   ' },
+      })
+    ).toEqual({});
+  });
+
+  it('preserves agent_type on normalized turn activity blocks', () => {
+    const block = normalizeTurnActivityBlock({
+      id: 'subagent:sa_1',
+      seq: 1,
+      kind: 'subagent',
+      status: 'done',
+      subagent: { status: 'completed', agent_type: 'fork', turns: 1 },
+    });
+    expect(block?.subagent?.agent_type).toBe('fork');
+    const legacy = normalizeTurnActivityBlock({
+      id: 'subagent:old',
+      seq: 2,
+      kind: 'subagent',
+      status: 'done',
+      subagent: { status: 'completed' },
+    });
+    expect(legacy?.subagent?.agent_type).toBeUndefined();
+  });
+
+  it('labels built-in types, hides general/empty and passes custom types verbatim', () => {
+    expect(subagentTypeLabel('explore', t)).toEqual({ text: '探索', verbatim: false });
+    expect(subagentTypeLabel('verifier', t)).toEqual({ text: '验证', verbatim: false });
+    expect(subagentTypeLabel('fork', t)).toEqual({ text: 'Fork', verbatim: false });
+    expect(subagentTypeLabel('general', t)).toBeUndefined();
+    expect(subagentTypeLabel('', t)).toBeUndefined();
+    expect(subagentTypeLabel(undefined, t)).toBeUndefined();
+    expect(subagentTypeLabel('my-custom-agent', t)).toEqual({ text: 'my-custom-agent', verbatim: true });
+    expect(subagentTypeLabel('Explore', t)).toEqual({ text: 'Explore', verbatim: true });
+    expect(subagentTypeLabel('a'.repeat(32), t)).toEqual({ text: 'a'.repeat(32), verbatim: true });
+    expect(subagentTypeLabel('<script>', t)).toEqual({ text: '<script>', verbatim: true });
+  });
+
+  it('identifies built-in display types', () => {
+    expect(isKnownSubagentType('explore')).toBe(true);
+    expect(isKnownSubagentType('verifier')).toBe(true);
+    expect(isKnownSubagentType('fork')).toBe(true);
+    expect(isKnownSubagentType('general')).toBe(false);
+    expect(isKnownSubagentType('custom')).toBe(false);
+    expect(isKnownSubagentType(undefined)).toBe(false);
   });
 });
