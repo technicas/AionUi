@@ -120,6 +120,78 @@ describe('REQ-044 aionrs background card wire frames (classic mode)', () => {
     }
   );
 
+  it('appends the terminal note carried by progress.note on a settle frame (BUG-210)', () => {
+    let list: TMessage[] = [];
+    for (const frame of launchCards('running', 0)) list = feed(frame, list);
+    list = feed(
+      streamFrame(ASSISTANT_MSG_ID, {
+        call_id: CALL_ID,
+        name: 'ExecCommand',
+        args: argObject,
+        status: 'completed',
+        description: `npm run dev · bg task ${TASK_ID} · 00:05 · exit 0`,
+        progress: {
+          kind: 'background_task',
+          task_kind: 'bg_task',
+          task_id: TASK_ID,
+          description: 'npm run dev',
+          elapsed_ms: 5000,
+          note: 'exit 0',
+        },
+      }),
+      list
+    );
+
+    expect(list).toHaveLength(1);
+    const card = list[0] as IMessageToolCall;
+    expect(card.content.progress).toEqual({
+      kind: 'background_task',
+      task_kind: 'bg_task',
+      task_id: TASK_ID,
+      description: 'npm run dev',
+      elapsed_ms: 5000,
+      note: 'exit 0',
+    });
+    const [normalized] = normalizeToolMessages([card]);
+    expect(formatToolProgress(normalized?.progress, t)?.description).toBe(
+      'npm run dev · bg task bg7k2m · 00:05 · exit 0'
+    );
+  });
+
+  it('replays a persisted tool_call row carrying a terminal progress note (BUG-210)', () => {
+    const persisted = {
+      id: CALL_ID,
+      msg_id: CALL_ID,
+      conversation_id: CONVERSATION_ID,
+      type: 'tool_call',
+      position: 'left',
+      status: 'finish',
+      created_at: 1,
+      content: {
+        call_id: CALL_ID,
+        name: 'ExecCommand',
+        args: argObject,
+        status: 'error',
+        output: `Command running in background with ID: ${TASK_ID}\nStatus: running`,
+        description: `npm run dev · bg task ${TASK_ID} · 00:07 · exit code 2`,
+        progress: {
+          kind: 'background_task',
+          task_kind: 'bg_task',
+          task_id: TASK_ID,
+          description: 'npm run dev',
+          elapsed_ms: 7000,
+          note: 'exit code 2',
+        },
+      },
+    } as unknown as IMessageToolCall;
+
+    const [normalized] = normalizeToolMessages([persisted]);
+    expect(normalized?.progress?.note).toBe('exit code 2');
+    expect(formatToolProgress(normalized?.progress, t)?.description).toBe(
+      'npm run dev · bg task bg7k2m · 00:07 · exit code 2'
+    );
+  });
+
   it('settles a card opened in an earlier turn in place (different msg_id, same call_id)', () => {
     let list: TMessage[] = [];
     for (const frame of launchCards('running', 0, 'turn-msg-1')) list = feed(frame, list);

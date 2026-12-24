@@ -459,6 +459,39 @@ describe('tool step UI localization (REQ-035)', () => {
     ).toBeInTheDocument();
   });
 
+  it('renders a background task terminal note once after the clock in MessageToolCall (BUG-210)', () => {
+    i18nState.locale = 'zh-CN';
+    const message = {
+      id: 'bg-note-1',
+      conversation_id: 'conversation-1',
+      type: 'tool_call',
+      content: {
+        call_id: 'bg-note-1',
+        name: 'ExecCommand',
+        args: { cmd: 'npm run dev', run_in_background: true },
+        status: 'error',
+        description: 'npm run dev · bg task b123 · 00:09 · exit code 2',
+        progress: {
+          kind: 'background_task',
+          task_kind: 'bg_task',
+          task_id: 'b123',
+          description: 'npm run dev',
+          elapsed_ms: 9000,
+          note: 'exit code 2',
+        },
+      },
+    } as never;
+    const { rerender } = render(<MessageToolCall message={message} />);
+    expect(screen.getAllByText(/exit code 2/)).toHaveLength(1);
+    expect(screen.getByText('npm run dev · 后台任务 b123 · 00:09 · exit code 2')).toBeInTheDocument();
+    expect(screen.queryByText(/bg task b123/)).not.toBeInTheDocument();
+
+    i18nState.locale = 'en-US';
+    rerender(<MessageToolCall message={message} />);
+    expect(screen.getAllByText(/exit code 2/)).toHaveLength(1);
+    expect(screen.getByText('npm run dev · bg task b123 · 00:09 · exit code 2')).toBeInTheDocument();
+  });
+
   it('renders tool_group mixed old/new entries without cross-contamination', () => {
     i18nState.locale = 'zh-CN';
     render(

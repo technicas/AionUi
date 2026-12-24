@@ -244,6 +244,29 @@ describe('REQ-044 aionrs background task classic row', () => {
     expect(screen.getByText(`npm run dev · bg task bg7k2m · ${clock}`)).toBeInTheDocument();
   });
 
+  it('renders a terminal progress note exactly once (BUG-210)', () => {
+    const message: IMessageToolCall = {
+      ...backgroundCard('error', 9000, '00:09'),
+      content: {
+        ...backgroundCard('error', 9000, '00:09').content,
+        description: 'npm run dev · bg task bg7k2m · 00:09 · exit code 2',
+        progress: {
+          kind: 'background_task',
+          task_kind: 'bg_task',
+          task_id: 'bg7k2m',
+          description: 'npm run dev',
+          elapsed_ms: 9000,
+          note: 'exit code 2',
+        },
+      },
+    };
+    render(<MessageToolGroupSummary messages={[message]} />);
+    if (!screen.queryByText('ExecCommand')) fireEvent.click(screen.getByText('View Steps · 1'));
+
+    expect(screen.getAllByText(/exit code 2/)).toHaveLength(1);
+    expect(screen.getByText('npm run dev · bg task bg7k2m · 00:09 · exit code 2')).toBeInTheDocument();
+  });
+
   it('shows the launching output in the expanded detail', () => {
     render(<MessageToolGroupSummary messages={[backgroundCard('completed', 5000, '00:05')]} />);
     if (!screen.queryByText('ExecCommand')) fireEvent.click(screen.getByText('View Steps · 1'));

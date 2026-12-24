@@ -96,6 +96,34 @@ describe('formatToolProgress (REQ-035 Part 2 stage B)', () => {
     ).toBe('subagent s9 · 01:05');
   });
 
+  it('appends a non-empty terminal note after the clock and ignores blank notes (BUG-210)', () => {
+    const en = translatorFor('en-US');
+    const zh = translatorFor('zh-CN');
+    const settled = {
+      kind: 'background_task',
+      task_kind: 'bg_task',
+      task_id: 'b123',
+      description: 'npm run dev',
+      elapsed_ms: 9000,
+    };
+    expect(formatToolProgress({ ...settled, note: 'exit 0' }, en)?.description).toBe(
+      'npm run dev · bg task b123 · 00:09 · exit 0'
+    );
+    expect(formatToolProgress({ ...settled, note: 'exit 0' }, zh)?.description).toBe(
+      'npm run dev · 后台任务 b123 · 00:09 · exit 0'
+    );
+    expect(formatToolProgress({ ...settled, note: 'exit code 2' }, en)?.description).toBe(
+      'npm run dev · bg task b123 · 00:09 · exit code 2'
+    );
+    expect(formatToolProgress({ ...settled, note: 'killed' }, en)?.description).toBe(
+      'npm run dev · bg task b123 · 00:09 · killed'
+    );
+    // Missing, empty and whitespace-only notes leave the running format byte-for-byte intact.
+    expect(formatToolProgress(settled, en)?.description).toBe('npm run dev · bg task b123 · 00:09');
+    expect(formatToolProgress({ ...settled, note: '' }, en)?.description).toBe('npm run dev · bg task b123 · 00:09');
+    expect(formatToolProgress({ ...settled, note: '   ' }, en)?.description).toBe('npm run dev · bg task b123 · 00:09');
+  });
+
   it('formats workflow title and roster in en-US matching legacy content', () => {
     const en = translatorFor('en-US');
     const progress = {

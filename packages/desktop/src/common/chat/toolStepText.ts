@@ -57,6 +57,8 @@ export interface ToolStepProgressDto {
   task_id?: string;
   description?: string;
   elapsed_ms?: number;
+  /** Terminal detail for a background card (e.g. "exit 0", "exit code 2", "failed", "killed"); absent while running. */
+  note?: string;
   phase?: ToolStepPhaseDto | null;
   agent_label?: string;
   agents_count?: number;
@@ -358,11 +360,15 @@ export function formatToolProgress(
         })
       : t('conversation.toolSteps.workflow.headline', { headline: taskWords, defaultValue: taskWords });
     const clock = formatClock(progress.elapsed_ms);
-    const description = t('conversation.toolSteps.workflow.headlineWithClock', {
+    const baseWithClock = t('conversation.toolSteps.workflow.headlineWithClock', {
       headline: base,
       clock,
       defaultValue: `${base} · ${clock}`,
     });
+    // Terminal detail (BUG-210): appended after the clock as a raw backend token
+    // (e.g. "exit 0"); absent/blank on running frames keeps the legacy output.
+    const note = typeof progress.note === 'string' ? progress.note.trim() : '';
+    const description = note ? `${baseWithClock} · ${note}` : baseWithClock;
     return { description };
   }
 

@@ -6,7 +6,7 @@
 
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
-import { formatToolLabel } from '@/common/chat/toolStepText';
+import { formatToolLabel, formatToolProgress } from '@/common/chat/toolStepText';
 import type { ToolStepLabelDto } from '@/common/chat/toolStepText';
 import deDE from '@/renderer/services/i18n/locales/de-DE/conversation.json';
 import enUS from '@/renderer/services/i18n/locales/en-US/conversation.json';
@@ -258,5 +258,23 @@ describe('formatToolLabel (REQ-035 Part 2 stage A)', () => {
       expect((value as string).trim().length, `${locale}.toolSteps.${key}`).toBeGreaterThan(0);
       expect(value, `${locale}.toolSteps.${key}`).not.toContain('{{missing');
     }
+  });
+});
+
+describe('formatToolProgress note (BUG-210)', () => {
+  it('appends note after the clock only when non-empty', () => {
+    const en = translatorFor('en-US');
+    const progress = {
+      kind: 'background_task',
+      task_kind: 'bg_task',
+      task_id: 'b123',
+      description: 'npm run dev',
+      elapsed_ms: 5000,
+    };
+    expect(formatToolProgress({ ...progress, note: 'exit 0' }, en)?.description).toBe(
+      'npm run dev · bg task b123 · 00:05 · exit 0'
+    );
+    expect(formatToolProgress({ ...progress, note: '' }, en)?.description).toBe('npm run dev · bg task b123 · 00:05');
+    expect(formatToolProgress(progress, en)?.description).toBe('npm run dev · bg task b123 · 00:05');
   });
 });
