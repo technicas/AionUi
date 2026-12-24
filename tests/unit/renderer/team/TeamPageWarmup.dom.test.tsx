@@ -115,6 +115,9 @@ vi.mock('@/common', () => ({
       childTurnCancelled: makeTeamEventChannel('childTurnCancelled'),
       slotWorkChanged: makeTeamEventChannel('slotWorkChanged'),
       listChanged: makeTeamEventChannel('listChanged'),
+      listActivity: { invoke: vi.fn(async () => ({ items: [], has_more: false })) },
+      listTasks: { invoke: vi.fn(async () => []) },
+      mailboxChanged: makeTeamEventChannel('mailboxChanged'),
       getAutonomy: { invoke: (...args: unknown[]) => getAutonomyMock(...args) },
       stopAutonomy: { invoke: (...args: unknown[]) => stopAutonomyMock(...args) },
       updateAutonomy: { invoke: (...args: unknown[]) => updateAutonomyMock(...args) },
@@ -240,11 +243,6 @@ vi.mock('@renderer/pages/conversation/components/ChatSlider.tsx', () => ({
 
 vi.mock('@/renderer/pages/cron', () => ({
   CronJobManager: () => <div data-testid='mock-cron' />,
-}));
-
-vi.mock('@/renderer/pages/team/activity/TeamActivityView', () => ({
-  __esModule: true,
-  default: () => <div data-testid='mock-team-activity-view' />,
 }));
 
 vi.mock('@/renderer/pages/conversation/Preview/context/PreviewContext', () => ({
@@ -788,9 +786,10 @@ describe('TeamPage teammate warmup wiring', () => {
         <TeamPage team={team()} />
       </MemoryRouter>
     );
-    expect(await screen.findByTestId('mock-team-activity-view')).toBeInTheDocument();
+    expect(await screen.findByTestId('team-activity-view')).toBeInTheDocument();
+    expect(await screen.findByTestId('activity-board')).toBeInTheDocument();
     expect(screen.getAllByTestId('team-content-measure')).toHaveLength(1);
-    expect(screen.getByTestId('team-content-measure')).toContainElement(screen.getByTestId('mock-team-activity-view'));
+    expect(screen.getByTestId('team-content-measure')).toContainElement(screen.getByTestId('team-activity-view'));
   });
 
   it('forces full width on mobile regardless of the stored tier', async () => {
@@ -822,8 +821,14 @@ describe('TeamPage teammate warmup wiring', () => {
     fireEvent.scroll(scroller!);
 
     await waitFor(() => expect(measure.querySelector('.start-0')).not.toBeNull());
-    expect(measure.querySelector('.end-0')).not.toBeNull();
-    expect(screen.getByTestId('team-content-stage').contains(measure.querySelector('.start-0'))).toBe(true);
+    const startArrow = measure.querySelector('.start-0') as HTMLElement | null;
+    const endArrow = measure.querySelector('.end-0') as HTMLElement | null;
+    expect(startArrow).not.toBeNull();
+    expect(endArrow).not.toBeNull();
+    expect(startArrow!.closest('[data-testid="team-content-measure"]')).toBe(measure);
+    expect(endArrow!.closest('[data-testid="team-content-measure"]')).toBe(measure);
+    expect(startArrow!.closest('.overflow-x-auto')).toBeNull();
+    expect(endArrow!.closest('.overflow-x-auto')).toBeNull();
   });
 });
 

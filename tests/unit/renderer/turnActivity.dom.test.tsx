@@ -56,6 +56,17 @@ const makeActivity = (overrides: Partial<TurnActivity> = {}): TurnActivity => ({
   ...overrides,
 });
 
+const findRow = (blockId: string): HTMLElement =>
+  screen.getAllByTestId('turn-activity-row').find((el) => el.getAttribute('data-block-id') === blockId)!;
+
+const expandGroup = (blockId: string): { row: HTMLElement; header: HTMLElement } => {
+  fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+  const row = findRow(blockId);
+  const header = within(row).getByTestId('turn-activity-row-toggle');
+  fireEvent.click(header);
+  return { row, header };
+};
+
 beforeEach(() => {
   getConversationMessageInvoke.mockReset();
 });
@@ -1820,17 +1831,6 @@ describe('BUG-185 zero renderable blocks: disabled toggle and empty panel state'
 });
 
 describe('P5-1459 group expansion shows child rows once (no duplicated detail text)', () => {
-  const findRow = (blockId: string): HTMLElement =>
-    screen.getAllByTestId('turn-activity-row').find((el) => el.getAttribute('data-block-id') === blockId)!;
-
-  const expandGroup = (blockId: string): { row: HTMLElement; header: HTMLElement } => {
-    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
-    const row = findRow(blockId);
-    const header = within(row).getByTestId('turn-activity-row-toggle');
-    fireEvent.click(header);
-    return { row, header };
-  };
-
   it('parallel_tasks group expands into children rows only, without RowDetail or empty state', () => {
     const parallelGroup = makeBlock({
       id: 'group-parallel',
