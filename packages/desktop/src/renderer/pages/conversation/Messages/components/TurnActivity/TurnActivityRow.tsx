@@ -260,12 +260,16 @@ const useRunningClock = (active: boolean): number => {
   return now;
 };
 
-const blockHasDetail = (block: TurnActivityBlock): boolean => {
+// Own detail: excludes children, which are rendered as their own rows below.
+const blockHasOwnDetail = (block: TurnActivityBlock): boolean => {
   if (block.detail_ref && (block.detail_ref.message_id || block.detail_ref.call_id)) return true;
   if (block.description || block.progress) return true;
-  if (block.children && block.children.length > 0) return true;
   return block.kind === 'thinking' || block.kind === 'text_note' || block.kind === 'error' || block.kind === 'status';
 };
+
+// Expandability: a group with only children is still expandable (toggle/arrow/aria).
+const blockHasDetail = (block: TurnActivityBlock): boolean =>
+  blockHasOwnDetail(block) || Boolean(block.children && block.children.length > 0);
 
 const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
   block,
@@ -310,9 +314,13 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
     rawStatus !== undefined &&
     rawStatus !== 'running' &&
     Boolean(subagentMeta?.error_excerpt || subagentMeta?.result_excerpt);
-  const hasDetail = useMemo(
-    () => (stepMode ? false : isV2 ? children.length > 0 || hasV2Excerpt : blockHasDetail(block)),
+  const hasOwnDetail = useMemo(
+    () => (stepMode ? false : isV2 ? children.length > 0 || hasV2Excerpt : blockHasOwnDetail(block)),
     [stepMode, isV2, children.length, hasV2Excerpt, block]
+  );
+  const hasDetail = useMemo(
+    () => (stepMode ? false : isV2 ? hasOwnDetail : blockHasDetail(block)),
+    [stepMode, isV2, hasOwnDetail, block]
   );
   const detailId = `turn-activity-detail-${block.id.replace(/[^\w-]/g, '-')}`;
   const status = block.status ? (STATUS_MAP[block.status] ?? block.status) : undefined;
@@ -805,11 +813,15 @@ const TurnActivityRow: React.FC<TurnActivityRowProps> = ({
         )
       ) : (
         <>
-          {expanded && hasDetail && (
+          {expanded && hasOwnDetail && (
             <TurnActivityRowDetail id={detailId} block={block} messages={messages} conversationId={conversationId} />
           )}
           {expanded && children.length > 0 && (
-            <div className={styles.children} data-testid='turn-activity-children'>
+            <div
+              id={hasOwnDetail ? undefined : detailId}
+              className={styles.children}
+              data-testid='turn-activity-children'
+            >
               {children.map((child) => (
                 <TurnActivityRow
                   key={child.id}

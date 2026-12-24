@@ -308,9 +308,8 @@ const fallbackText = (block: TurnActivityBlock, t: TFunction): string | undefine
   ) {
     base = block.title_text;
   }
-  if (!base && block.children && block.children.length > 0) {
-    base = block.children.map((child) => child.title_text ?? child.raw_name ?? child.kind).join('\n');
-  }
+  // P5-1459: children are rendered as their own rows by TurnActivityRow; never join
+  // their titles into this detail block (that duplicated every child row).
   if (!base) base = block.title_text;
   return appendProgress(base, block, t);
 };

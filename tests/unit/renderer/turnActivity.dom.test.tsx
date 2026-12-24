@@ -1818,3 +1818,170 @@ describe('BUG-185 zero renderable blocks: disabled toggle and empty panel state'
     expect(screen.queryByTestId('turn-activity-panel')).toBeNull();
   });
 });
+
+describe('P5-1459 group expansion shows child rows once (no duplicated detail text)', () => {
+  const findRow = (blockId: string): HTMLElement =>
+    screen.getAllByTestId('turn-activity-row').find((el) => el.getAttribute('data-block-id') === blockId)!;
+
+  const expandGroup = (blockId: string): { row: HTMLElement; header: HTMLElement } => {
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const row = findRow(blockId);
+    const header = within(row).getByTestId('turn-activity-row-toggle');
+    fireEvent.click(header);
+    return { row, header };
+  };
+
+  it('parallel_tasks group expands into children rows only, without RowDetail or empty state', () => {
+    const parallelGroup = makeBlock({
+      id: 'group-parallel',
+      seq: 1,
+      kind: 'tool_group',
+      group_kind: 'parallel_tasks',
+      title_kind: 'ParallelTasks',
+      status: 'running',
+      children: [
+        makeBlock({ id: 'child-ps', seq: 2, kind: 'tool_call', status: 'done', raw_name: 'PowerShell' }),
+        makeBlock({ id: 'child-read', seq: 3, kind: 'tool_call', status: 'done', raw_name: 'Read' }),
+      ],
+    });
+    render(<TurnActivityView activity={makeActivity({ blocks: [parallelGroup] })} />);
+
+    const { row, header } = expandGroup('group-parallel');
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(header.getAttribute('role')).toBe('button');
+
+    const children = within(row).getByTestId('turn-activity-children');
+    const controls = header.getAttribute('aria-controls')!;
+    expect(controls).toBeTruthy();
+    expect(document.getElementById(controls)).toBe(children);
+    expect(within(children).getAllByTestId('turn-activity-row')).toHaveLength(2);
+    expect(within(children).getAllByTestId('turn-activity-row')[0].getAttribute('data-depth')).toBe('1');
+
+    expect(within(row).queryByTestId('turn-activity-row-detail')).toBeNull();
+    expect(within(row).queryByTestId('turn-activity-detail-text')).toBeNull();
+    expect(within(row).queryByTestId('turn-activity-detail-empty')).toBeNull();
+    expect(screen.getAllByText('PowerShell')).toHaveLength(1);
+    expect(screen.getAllByText('Read')).toHaveLength(1);
+  });
+
+  it('workflow group keeps its own description/progress detail and never joins child titles', () => {
+    const workflowGroup = makeBlock({
+      id: 'group-workflow',
+      seq: 1,
+      kind: 'tool_group',
+      group_kind: 'workflow',
+      status: 'running',
+      title_text: 'Workflow',
+      description: 'Workflow summary',
+      progress: { kind: 'workflow', tokens: 2000, elapsed_ms: 5000 },
+      children: [makeBlock({ id: 'child-agent', seq: 2, kind: 'subagent', status: 'running', title_text: 'agent-a' })],
+    });
+    render(<TurnActivityView activity={makeActivity({ blocks: [workflowGroup] })} />);
+
+    const { row, header } = expandGroup('group-workflow');
+    const detail = within(row).getByTestId('turn-activity-row-detail');
+    expect(header.getAttribute('aria-controls')).toBe(detail.id);
+    const detailText = within(detail).getByTestId('turn-activity-detail-text');
+    expect(detailText.textContent).toContain('Workflow summary');
+    expect(detailText.textContent).not.toContain('agent-a');
+    const children = within(row).getByTestId('turn-activity-children');
+    expect(within(children).getAllByTestId('turn-activity-row')).toHaveLength(1);
+    expect(screen.getAllByText('agent-a')).toHaveLength(1);
+  });
+
+  it('a group with progress but no description renders progress only, not joined child titles', () => {
+    const progressOnlyGroup = makeBlock({
+      id: 'group-progress',
+      seq: 1,
+      kind: 'tool_group',
+      group_kind: 'workflow',
+      status: 'running',
+      title_text: 'Workflow',
+      progress: { kind: 'workflow', tokens: 2000, elapsed_ms: 5000 },
+      children: [
+        makeBlock({ id: 'child-only', seq: 2, kind: 'subagent', status: 'running', title_text: 'child-only' }),
+      ],
+    });
+    render(<TurnActivityView activity={makeActivity({ blocks: [progressOnlyGroup] })} />);
+
+    const { row } = expandGroup('group-progress');
+    const detail = within(row).getByTestId('turn-activity-row-detail');
+    const detailText = within(detail).getByTestId('turn-activity-detail-text');
+    expect(detailText.textContent).toContain('2000 tokens');
+    expect(detailText.textContent).not.toContain('child-only');
+    expect(screen.getAllByText('child-only')).toHaveLength(1);
+  });
+
+  it('legacy tool_group without group_kind also shows children rows only and keeps the row description', () => {
+    const legacyGroup = makeBlock({
+      id: 'group-legacy',
+      seq: 1,
+      kind: 'tool_group',
+      status: 'running',
+      title_text: 'Legacy group',
+      children: [
+        makeBlock({ id: 'legacy-a', seq: 2, kind: 'tool_call', status: 'done', raw_name: 'Alpha' }),
+        makeBlock({ id: 'legacy-b', seq: 3, kind: 'tool_call', status: 'done', raw_name: 'Beta' }),
+      ],
+    });
+    render(<TurnActivityView activity={makeActivity({ blocks: [legacyGroup] })} />);
+
+    const { row } = expandGroup('group-legacy');
+    expect(within(row).getByTestId('turn-activity-row-description').textContent).toBe('2 tool calls');
+    expect(within(row).queryByTestId('turn-activity-row-detail')).toBeNull();
+    expect(within(row).queryByTestId('turn-activity-detail-text')).toBeNull();
+    expect(within(row).queryByTestId('turn-activity-detail-empty')).toBeNull();
+    const children = within(row).getByTestId('turn-activity-children');
+    expect(within(children).getAllByTestId('turn-activity-row')).toHaveLength(2);
+    expect(screen.getAllByText('Alpha')).toHaveLength(1);
+    expect(screen.getAllByText('Beta')).toHaveLength(1);
+  });
+
+  it('stays collapsed by default and toggles with keyboard Enter/Space', () => {
+    const parallelGroup = makeBlock({
+      id: 'group-keyboard',
+      seq: 1,
+      kind: 'tool_group',
+      group_kind: 'parallel_tasks',
+      status: 'running',
+      title_kind: 'ParallelTasks',
+      children: [makeBlock({ id: 'child-kb', seq: 2, kind: 'tool_call', status: 'done', raw_name: 'PowerShell' })],
+    });
+    render(<TurnActivityView activity={makeActivity({ blocks: [parallelGroup] })} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const row = findRow('group-keyboard');
+    const header = within(row).getByTestId('turn-activity-row-toggle');
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(within(row).queryByTestId('turn-activity-children')).toBeNull();
+    expect(within(row).queryByTestId('turn-activity-row-detail')).toBeNull();
+
+    header.focus();
+    fireEvent.keyDown(header, { key: 'Enter' });
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(within(row).getByTestId('turn-activity-children')).toBeInTheDocument();
+    expect(within(row).queryByTestId('turn-activity-row-detail')).toBeNull();
+
+    fireEvent.keyDown(header, { key: ' ' });
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(within(row).queryByTestId('turn-activity-children')).toBeNull();
+  });
+
+  it('V2 subagent card still renders SubagentStepsView, not TurnActivityRowDetail', () => {
+    const subagent = makeBlock({
+      id: 'subagent:sa_1',
+      seq: 1,
+      kind: 'subagent',
+      status: 'running',
+      title_text: 'Researcher',
+      subagent: { status: 'running' },
+      children: [makeBlock({ id: 'substep:sa_1:1', seq: 2, kind: 'tool_call', status: 'done', raw_name: 'Read' })],
+    });
+    render(<TurnActivityView activity={makeActivity({ blocks: [subagent] })} />);
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    const row = findRow('subagent:sa_1');
+    fireEvent.click(within(row).getByTestId('turn-activity-row-toggle'));
+    expect(within(row).getByTestId('subagent-detail-body')).toBeInTheDocument();
+    expect(within(row).getByTestId('subagent-steps-list')).toBeInTheDocument();
+    expect(within(row).queryByTestId('turn-activity-row-detail')).toBeNull();
+  });
+});
