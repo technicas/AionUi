@@ -1,6 +1,6 @@
 # 团队页内容宽度 4 档 + 设置入口（REQ-062）
 
-关联：REQ-062（见 [ISSUES.md](../ISSUES.md#req-062)）、REQ-055（[team-autonomy.md](./team-autonomy.md)）、[team-runtime.md](./team-runtime.md)、MT-223、MT-224。**状态：fixed（待验证；AionUi `2ce93d5c4`（P5-1435；26 文件 +614/−30；设计 `D:\AionUi\design-drafts\p1434\design.md` + Lead 批复 §9）；设计师验收 P5-1449 通过（P0=0/P1=0/P2=0/P3=5；定向 vitest 199 passed/0 failed；`%TEMP%\p1449\report.md`；无独立代码复核）；门禁 P5-1455 PASS（日志 `%TEMP%\aionui-gate-AionUi\gate-20261225-005831.log`：`Test Files 730 passed (730)`、`Tests 7591 passed | 3 skipped (7594)`、`138.03s`；push `7637ae710..b4c825620`；run 00:58:31→01:01:06，约 2m35s）；`2.2.2-fork.80` 起包含（待出包回填），fork.79 及更早不含；未真机 MT-223/MT-224 pending）**。
+关联：REQ-062（见 [ISSUES.md](../ISSUES.md#req-062)）、REQ-055（[team-autonomy.md](./team-autonomy.md)）、[team-runtime.md](./team-runtime.md)、MT-223、MT-224。**状态：fixed（待验证；AionUi `2ce93d5c4`（P5-1435；26 文件 +614/−30；设计 `D:\AionUi\design-drafts\p1434\design.md` + Lead 批复 §9）；设计师验收 P5-1449 通过（P0=0/P1=0/P2=0/P3=5；定向 vitest 199 passed/0 failed；`%TEMP%\p1449\report.md`；无独立代码复核）；门禁 P5-1455 PASS（日志 `%TEMP%\aionui-gate-AionUi\gate-20261225-005831.log`：`Test Files 730 passed (730)`、`Tests 7591 passed | 3 skipped (7594)`、`138.03s`；push `7637ae710..b4c825620`；run 00:58:31→01:01:06，约 2m35s）；`2.2.2-fork.80` 起包含（已出包 `2.2.2-fork.80`（安装包 sha256 `020aaf86…`）），fork.79 及更早不含；未真机 MT-223/MT-224 pending）**。
 
 ## 1. 触发与默认行为
 
