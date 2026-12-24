@@ -173,22 +173,56 @@ if (-not $NoWindow -and $isWindowsHost -and -not $windowVisible) {
 }
 
 $env:AIONUI_GATE_WRAPPER = '1'
-$exitCode = 1
+$exitCode = $null
+# Running the gate must not be aborted by non-terminating PowerShell host
+# errors (e.g. a console/window API error while the progress window closes):
+# the native command's exit code is the source of truth. Keep `Stop` semantics
+# for the toolchain setup above.
+$ErrorActionPreference = 'Continue'
 try {
     # Redirect straight to the log instead of piping through Tee-Object. On
     # Windows, a native command that leaves a grandchild holding stdout keeps a
     # PowerShell pipeline open after `just` exits (observed: the gate finished
     # and pushed, then hung before GATE_DONE). A file redirect has no pipe EOF
     # to wait on.
+    $LASTEXITCODE = $null
     & just push @forward 2>&1 >> $log
-    $exitCode = $LASTEXITCODE
+    $exitCode = if ($null -eq $LASTEXITCODE) { 1 } else { [int]$LASTEXITCODE }
 } catch {
-    Add-Content -LiteralPath $log -Value "ERROR: $($_.Exception.Message)" -Encoding utf8
-    $exitCode = 1
+    try {
+        Add-Content -LiteralPath $log -Value "ERROR: $($_.Exception.Message)" -Encoding utf8
+    } catch {
+        Write-Host "WARN: failed to append ERROR to gate log: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+    if ($null -eq $exitCode) { $exitCode = 1 }
 }
-Set-Content -LiteralPath "$log.exit" -Value $exitCode -Encoding ascii
-Add-Content -LiteralPath $log -Value "GATE_DONE exit=$exitCode" -Encoding utf8
-Get-Content -LiteralPath $log -Tail 20 | Write-Host
-Write-Host "gate log: $log"
-Write-Host "GATE_DONE exit=$exitCode"
+if ($null -eq $exitCode) { $exitCode = 1 }
+
+# Finalization steps must never change the exit code: the gate result is
+# already known at this point.
+try {
+    Set-Content -LiteralPath "$log.exit" -Value $exitCode -Encoding ascii
+} catch {
+    Write-Host "WARN: failed to write exit file ${log}.exit: $($_.Exception.Message)" -ForegroundColor Yellow
+}
+try {
+    Add-Content -LiteralPath $log -Value "GATE_DONE exit=$exitCode" -Encoding utf8
+} catch {
+    Write-Host "WARN: failed to append GATE_DONE to gate log: $($_.Exception.Message)" -ForegroundColor Yellow
+}
+try {
+    Get-Content -LiteralPath $log -Tail 20 | Write-Host
+} catch {
+    Write-Host "WARN: failed to tail gate log: $($_.Exception.Message)" -ForegroundColor Yellow
+}
+try {
+    Write-Host "gate log: $log"
+} catch {
+    Write-Host "WARN: failed to print gate log path: $($_.Exception.Message)" -ForegroundColor Yellow
+}
+try {
+    Write-Host "GATE_DONE exit=$exitCode"
+} catch {
+    Write-Host "WARN: failed to print GATE_DONE: $($_.Exception.Message)" -ForegroundColor Yellow
+}
 exit $exitCode
