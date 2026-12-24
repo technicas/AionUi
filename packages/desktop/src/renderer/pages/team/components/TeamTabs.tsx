@@ -13,6 +13,7 @@ import { nextHorizontalScroll } from './teamTabScroll';
 import { useTeamTabs } from '../hooks/TeamTabsContext';
 import TeamAddMemberPopover from './memberPicker/TeamAddMemberPopover';
 import { teamSkillCount as countTeamSkills } from '../skills/skillModel';
+import { teamContentWidthMaxWidth, type TeamContentWidth } from '../hooks/useTeamContentWidth';
 
 const TAB_OVERFLOW_THRESHOLD = 10;
 const LONG_PRESS_MS = 520;
@@ -322,6 +323,8 @@ type TeamTabsProps = {
   skillRequestsSupported?: boolean;
   /** REQ-036: open the skill requests panel anchored to the panel-header button. */
   onOpenSkillRequests?: (anchor: HTMLButtonElement | null) => void;
+  /** fork.80: align the inner row to the team content measure; absent keeps full width. */
+  contentWidth?: TeamContentWidth;
 };
 
 type MenuState = { slot_id: string; x: number; y: number };
@@ -343,6 +346,7 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
   pendingSkillRequests = 0,
   skillRequestsSupported,
   onOpenSkillRequests,
+  contentWidth,
 }) => {
   const { t } = useTranslation();
   const {
@@ -635,7 +639,14 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
       data-testid='team-tab-bar'
       className='relative shrink-0 bg-1 border-t border-x border-b border-solid border-[color:var(--border-base)]'
     >
-      <div className='relative flex items-stretch min-h-48px'>
+      <div
+        className='relative flex items-stretch min-h-48px'
+        style={
+          contentWidth
+            ? { maxWidth: teamContentWidthMaxWidth(contentWidth) ?? undefined, marginInline: 'auto', width: '100%' }
+            : undefined
+        }
+      >
         {/* 可横向滚动的成员胶囊列表（滚轮纵向→横向；两端交还页面） */}
         <div
           ref={tabsContainerRef}

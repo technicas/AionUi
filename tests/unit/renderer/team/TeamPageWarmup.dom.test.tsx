@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
@@ -240,6 +240,11 @@ vi.mock('@renderer/pages/conversation/components/ChatSlider.tsx', () => ({
 
 vi.mock('@/renderer/pages/cron', () => ({
   CronJobManager: () => <div data-testid='mock-cron' />,
+}));
+
+vi.mock('@/renderer/pages/team/activity/TeamActivityView', () => ({
+  __esModule: true,
+  default: () => <div data-testid='mock-team-activity-view' />,
 }));
 
 vi.mock('@/renderer/pages/conversation/Preview/context/PreviewContext', () => ({
@@ -748,6 +753,77 @@ describe('TeamPage teammate warmup wiring', () => {
     await user.click(await screen.findByTestId('team-autonomy-popover-review'));
     await waitFor(() => expect(screen.getByTestId('team-long-run-confirm-approve')).toHaveFocus(), { timeout: 2000 });
     expect(screen.queryByTestId('team-long-run-confirm-slot')).toBeNull();
+  });
+
+  it('wraps the parallel and single views in the medium content measure by default', async () => {
+    ensureSessionMock.mockResolvedValue(undefined);
+    const first = render(
+      <MemoryRouter>
+        <TeamPage team={team()} />
+      </MemoryRouter>
+    );
+    await screen.findByTestId('team-content-measure');
+    expect(screen.getAllByTestId('team-content-measure')).toHaveLength(1);
+    expect(screen.getByTestId('team-content-stage')).toHaveAttribute('data-width-mode', 'medium');
+    expect(screen.getByTestId('team-content-measure')).toHaveAttribute('data-max-width', '960');
+    first.unmount();
+
+    localStorage.setItem('team-view-mode-team-1', 'single');
+    render(
+      <MemoryRouter>
+        <TeamPage team={team()} />
+      </MemoryRouter>
+    );
+    await screen.findByTestId('team-content-measure');
+    expect(screen.getAllByTestId('team-content-measure')).toHaveLength(1);
+    expect(screen.getByTestId('team-content-measure')).toHaveAttribute('data-width-mode', 'medium');
+    expect(screen.getByTestId('team-chat-view-leader-conv')).toBeInTheDocument();
+  });
+
+  it('wraps the board view in a single content measure', async () => {
+    ensureSessionMock.mockResolvedValue(undefined);
+    localStorage.setItem('team-view-mode-team-1', 'board');
+    render(
+      <MemoryRouter>
+        <TeamPage team={team()} />
+      </MemoryRouter>
+    );
+    expect(await screen.findByTestId('mock-team-activity-view')).toBeInTheDocument();
+    expect(screen.getAllByTestId('team-content-measure')).toHaveLength(1);
+    expect(screen.getByTestId('team-content-measure')).toContainElement(screen.getByTestId('mock-team-activity-view'));
+  });
+
+  it('forces full width on mobile regardless of the stored tier', async () => {
+    layoutState.isMobile = true;
+    ensureSessionMock.mockResolvedValue(undefined);
+    render(
+      <MemoryRouter>
+        <TeamPage team={team()} />
+      </MemoryRouter>
+    );
+    await screen.findByTestId('team-content-measure');
+    expect(screen.getByTestId('team-content-stage')).toHaveAttribute('data-width-mode', 'full');
+    expect(screen.getByTestId('team-content-measure')).toHaveAttribute('data-max-width', 'none');
+  });
+
+  it('keeps the parallel scroll arrows inside the content measure', async () => {
+    ensureSessionMock.mockResolvedValue(undefined);
+    render(
+      <MemoryRouter>
+        <TeamPage team={team()} />
+      </MemoryRouter>
+    );
+    const measure = await screen.findByTestId('team-content-measure');
+    const scroller = measure.querySelector('.overflow-x-auto') as HTMLElement | null;
+    expect(scroller).not.toBeNull();
+    Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 2400 });
+    Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 960 });
+    scroller!.scrollLeft = 100;
+    fireEvent.scroll(scroller!);
+
+    await waitFor(() => expect(measure.querySelector('.start-0')).not.toBeNull());
+    expect(measure.querySelector('.end-0')).not.toBeNull();
+    expect(screen.getByTestId('team-content-stage').contains(measure.querySelector('.start-0'))).toBe(true);
   });
 });
 

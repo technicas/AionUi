@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import deDE from '@/renderer/services/i18n/locales/de-DE/settings.json';
+import enUS from '@/renderer/services/i18n/locales/en-US/settings.json';
+import esES from '@/renderer/services/i18n/locales/es-ES/settings.json';
+import faIR from '@/renderer/services/i18n/locales/fa-IR/settings.json';
+import frFR from '@/renderer/services/i18n/locales/fr-FR/settings.json';
+import jaJP from '@/renderer/services/i18n/locales/ja-JP/settings.json';
+import koKR from '@/renderer/services/i18n/locales/ko-KR/settings.json';
+import ptBR from '@/renderer/services/i18n/locales/pt-BR/settings.json';
+import ruRU from '@/renderer/services/i18n/locales/ru-RU/settings.json';
+import trTR from '@/renderer/services/i18n/locales/tr-TR/settings.json';
+import ukUA from '@/renderer/services/i18n/locales/uk-UA/settings.json';
+import zhCN from '@/renderer/services/i18n/locales/zh-CN/settings.json';
+import zhTW from '@/renderer/services/i18n/locales/zh-TW/settings.json';
+
+type SettingsMessages = Record<string, string>;
+
+const LOCALES: Record<string, SettingsMessages> = {
+  'de-DE': deDE,
+  'en-US': enUS,
+  'es-ES': esES,
+  'fa-IR': faIR,
+  'fr-FR': frFR,
+  'ja-JP': jaJP,
+  'ko-KR': koKR,
+  'pt-BR': ptBR,
+  'ru-RU': ruRU,
+  'tr-TR': trTR,
+  'uk-UA': ukUA,
+  'zh-CN': zhCN,
+  'zh-TW': zhTW,
+};
+
+const KEYS = [
+  'teamContentWidth',
+  'teamContentWidthDesc',
+  'teamContentWidthNarrow',
+  'teamContentWidthMedium',
+  'teamContentWidthWide',
+  'teamContentWidthFull',
+] as const;
+
+describe('team content width i18n keys (P5-1435)', () => {
+  it.each(Object.keys(LOCALES))('%s defines the six keys as non-empty translations', (locale) => {
+    const messages = LOCALES[locale];
+    for (const key of KEYS) {
+      const value = messages[key];
+      expect(value, `${locale}.${key}`).toBeTypeOf('string');
+      expect((value as string).trim().length, `${locale}.${key}`).toBeGreaterThan(0);
+      expect(value, `${locale}.${key}`).not.toBe(key);
+    }
+  });
+
+  it('defines exactly the six teamContentWidth keys in the English reference and all locales', () => {
+    expect(
+      Object.keys(enUS)
+        .filter((key) => key.startsWith('teamContentWidth'))
+        .toSorted()
+    ).toEqual([...KEYS].toSorted());
+    for (const [locale, messages] of Object.entries(LOCALES)) {
+      for (const key of KEYS) {
+        expect(Object.hasOwn(messages, key), `${locale}.${key}`).toBe(true);
+      }
+    }
+  });
+
+  it('keeps the four option labels distinct in every locale', () => {
+    for (const [locale, messages] of Object.entries(LOCALES)) {
+      const options = [
+        messages.teamContentWidthNarrow,
+        messages.teamContentWidthMedium,
+        messages.teamContentWidthWide,
+        messages.teamContentWidthFull,
+      ];
+      expect(new Set(options).size, `${locale} option labels`).toBe(4);
+    }
+  });
+
+  it('marks medium as the default in zh-CN and en-US and keeps the design copy', () => {
+    expect(zhCN.teamContentWidth).toBe('团队页内容宽度');
+    expect(zhCN.teamContentWidthNarrow).toBe('窄');
+    expect(zhCN.teamContentWidthMedium).toContain('默认');
+    expect(zhCN.teamContentWidthWide).toBe('宽');
+    expect(zhCN.teamContentWidthFull).toBe('满宽');
+    expect(zhCN.teamContentWidthDesc).toContain('窄 720 / 中 960 / 宽 1200 px');
+    expect(enUS.teamContentWidth).toBe('Team page content width');
+    expect(enUS.teamContentWidthMedium).toContain('(default)');
+    expect(enUS.teamContentWidthFull).toBe('Full width');
+    expect(enUS.teamContentWidthDesc).toContain('Narrow 720 / Medium 960 / Wide 1200 px');
+  });
+});

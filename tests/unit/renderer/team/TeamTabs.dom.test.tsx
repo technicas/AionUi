@@ -39,6 +39,7 @@ vi.mock('@icon-park/react', () => ({
 
 import TeamTabs from '@/renderer/pages/team/components/TeamTabs';
 import type { AssistantRulesStatus } from '@/renderer/pages/team/hooks/useTeamAssistantRulesStatus';
+import type { TeamContentWidth } from '@/renderer/pages/team/hooks/useTeamContentWidth';
 import { TeamTabsProvider } from '@/renderer/pages/team/hooks/TeamTabsContext';
 
 const renameAssistantMock = vi.fn().mockResolvedValue(undefined);
@@ -88,6 +89,7 @@ const renderTabs = (
     membershipMutationBusy?: boolean;
     assistants?: TeamAssistant[];
     failedSlotIds?: Set<string>;
+    contentWidth?: TeamContentWidth;
   }
 ) =>
   render(
@@ -109,6 +111,7 @@ const renderTabs = (
         onTabClick={extra?.onTabClick}
         onPendingClick={extra?.onPendingClick}
         failedSlotIds={extra?.failedSlotIds}
+        contentWidth={extra?.contentWidth}
       />
     </TeamTabsProvider>
   );
@@ -723,6 +726,30 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
       tablist.dispatchEvent(atEnd);
       expect(atEnd.defaultPrevented).toBe(false);
       expect(tablist.scrollLeft).toBe(-600);
+    });
+  });
+
+  describe('content width alignment (P5-1435)', () => {
+    it('aligns the inner row to the measure when contentWidth is passed', () => {
+      renderTabs(false, undefined, new Map(), { contentWidth: 'medium' });
+      const innerRow = screen.getByTestId('team-tab-bar').firstElementChild as HTMLElement;
+      expect(innerRow.style.maxWidth).toBe('960px');
+      expect(innerRow.style.marginInline).toBe('auto');
+      expect(innerRow.style.width).toBe('100%');
+    });
+
+    it('leaves the inner row unconstrained when contentWidth is absent', () => {
+      renderTabs(false);
+      const innerRow = screen.getByTestId('team-tab-bar').firstElementChild as HTMLElement;
+      expect(innerRow.style.maxWidth).toBe('');
+      expect(innerRow.style.marginInline).toBe('');
+    });
+
+    it('never caps the inner row for the full width tier', () => {
+      renderTabs(false, undefined, new Map(), { contentWidth: 'full' });
+      const innerRow = screen.getByTestId('team-tab-bar').firstElementChild as HTMLElement;
+      expect(innerRow.style.maxWidth).toBe('');
+      expect(innerRow.style.marginInline).toBe('auto');
     });
   });
 });

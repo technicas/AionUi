@@ -28,6 +28,7 @@ import TeamTabs from './components/TeamTabs';
 import TeamChatView from './components/TeamChatView';
 import TeamAgentIdentity from './components/TeamAgentIdentity';
 import TeamViewToggle from './components/TeamViewToggle';
+import TeamContentMeasure from './components/TeamContentMeasure';
 import TeamActivityView from './activity/TeamActivityView';
 import type { ActivityIdentityResolver } from './activity/MessageCard';
 import MemberSkillsChip from './skills/MemberSkillsChip';
@@ -42,6 +43,7 @@ import { useTeamLongRunConfirm } from './hooks/useTeamLongRunConfirm';
 import { deriveTeamAutonomyBarState, deriveTeamAutonomyView } from './hooks/teamAutonomyView';
 import { useTeamViewMode } from './hooks/useTeamViewMode';
 import { teamColumnStyle, useTeamParallelColumns } from './hooks/useTeamParallelColumns';
+import { useTeamContentWidth, type TeamContentWidth } from './hooks/useTeamContentWidth';
 import { computeColumnScrollDelta } from './utils/teamViewScroll';
 import { useTeamWarmup, type TeamWarmupMemberState, type TeamWarmupPhase } from './hooks/useTeamWarmup';
 import { TeamTabsProvider, useTeamTabs } from './hooks/TeamTabsContext';
@@ -575,6 +577,9 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   const isSingleView = viewMode === 'single';
   // 「一屏显示 N 个角色」：全局设置，桌面并行视图按视口均分；移动端保持原布局。
   const [parallelColumns] = useTeamParallelColumns();
+  // fork.80: team page middle content max width (global client preference); mobile stays full width.
+  const [contentWidthPref] = useTeamContentWidth();
+  const contentWidth: TeamContentWidth = isMobile ? 'full' : contentWidthPref;
   // Real scroller width, measured rather than assumed. Needed because a
   // percentage basis was resolving against whatever width the nested flex chain
   // settled on, which could make N columns fill a clipped container instead of
@@ -936,12 +941,13 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   }, []); // empty deps = only on mount
 
   // 并行视图下：当 activeSlotId 因程序化切换而变化（如「告诉 Leader」切到 Leader），
-  // 把对应列滚动到可视区，避免选中的成员列不在画面中。
+  // 或内容宽度档位变化时，把对应列滚动到可视区（若已可见则 delta=0 不动作），
+  // 避免选中的成员列不在画面中。
   useEffect(() => {
     if (isSingleView || !activeSlotId) return;
     const raf = requestAnimationFrame(() => scrollColumnIntoView(activeSlotId));
     return () => cancelAnimationFrame(raf);
-  }, [activeSlotId, isSingleView, scrollColumnIntoView]);
+  }, [activeSlotId, isSingleView, scrollColumnIntoView, contentWidth]);
 
   // Track pending permission confirmation counts per assistant (requirements 5, 6, 7, 8)
   const { pendingCounts } = useTeamPendingPermissions(team.id, allConversationIds);
@@ -981,6 +987,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
         onOpenSkillRequests={openSkillRequestsFromPanel}
         warmingUp={isWarmingUp}
         failedSlotIds={warmupFailedSlotIds}
+        contentWidth={contentWidth}
       />
     ),
     [
@@ -994,6 +1001,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
       openSkillRequestsFromPanel,
       isWarmingUp,
       warmupFailedSlotIds,
+      contentWidth,
     ]
   );
 
@@ -1067,17 +1075,21 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
               colorOf={colorOf}
               onRetry={onRetryWarmup}
             />
-            <div className='relative flex flex-1 min-h-0 min-w-0'>
+            <div
+              className='relative flex flex-1 min-h-0 min-w-0'
+              data-testid='team-content-stage'
+              data-width-mode={contentWidth}
+            >
               {viewMode === 'board' ? (
                 // 看板视图：只读展现全队 mailbox 与 task-board。
-                <div className='flex-1 h-full min-w-0'>
+                <TeamContentMeasure width={contentWidth}>
                   <TeamActivityView
                     team={team}
                     canManageSkills
                     onRemoveTaskSkill={handleRemoveTaskSkill}
                     skillCatalog={skillCatalog}
                   />
-                </div>
+                </TeamContentMeasure>
               ) : isSingleView ? (
                 // 单聊视图：全屏显示当前选中成员（activeSlotId），找不到时回退到 Leader。
                 (() => {
@@ -1088,30 +1100,34 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                   if (!assistant) return null;
                   const isLeaderSlot = assistant.slot_id === leadAssistant?.slot_id;
                   return (
-                    <div className='flex-1 h-full'>
-                      <AssistantChatSlot
-                        assistant={assistant}
-                        team_id={team.id}
-                        isLeader={isLeaderSlot}
-                        color={colorOf(assistant.slot_id)}
-                        isFullscreen
-                        onToggleFullscreen={() => setViewMode('parallel')}
-                        teamRunView={teamRun.state}
-                        onTeamRunAck={teamRun.applyAck}
-                        onTeamSlotPaused={teamRun.applyLocalPause}
-                        onRunStateStale={teamRun.reconcile}
-                        warmupStatus={warmupRuntimeStatus.get(assistant.slot_id)?.status}
-                        fallbackAvailability={
-                          isLeaderSlot ? teamWarmupPhaseAvailability(warmupPhase) : assistant.context_reset.availability
-                        }
-                        warmupDisabled={isWarmingUp}
-                        longRunConfirm={isLeaderSlot ? longRunConfirmNode : undefined}
-                      />
-                    </div>
+                    <TeamContentMeasure width={contentWidth}>
+                      <div className='flex-1 h-full'>
+                        <AssistantChatSlot
+                          assistant={assistant}
+                          team_id={team.id}
+                          isLeader={isLeaderSlot}
+                          color={colorOf(assistant.slot_id)}
+                          isFullscreen
+                          onToggleFullscreen={() => setViewMode('parallel')}
+                          teamRunView={teamRun.state}
+                          onTeamRunAck={teamRun.applyAck}
+                          onTeamSlotPaused={teamRun.applyLocalPause}
+                          onRunStateStale={teamRun.reconcile}
+                          warmupStatus={warmupRuntimeStatus.get(assistant.slot_id)?.status}
+                          fallbackAvailability={
+                            isLeaderSlot
+                              ? teamWarmupPhaseAvailability(warmupPhase)
+                              : assistant.context_reset.availability
+                          }
+                          warmupDisabled={isWarmingUp}
+                          longRunConfirm={isLeaderSlot ? longRunConfirmNode : undefined}
+                        />
+                      </div>
+                    </TeamContentMeasure>
                   );
                 })()
               ) : (
-                <>
+                <TeamContentMeasure width={contentWidth}>
                   {showLeftArrow && (
                     <div
                       className='absolute start-0 top-0 bottom-0 w-48px z-20 flex items-center justify-center cursor-pointer opacity-80 hover:opacity-100 transition-opacity'
@@ -1194,7 +1210,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                       </div>
                     </div>
                   )}
-                </>
+                </TeamContentMeasure>
               )}
             </div>
           </div>
