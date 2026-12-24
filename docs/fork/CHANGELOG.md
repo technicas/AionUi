@@ -84,8 +84,27 @@
 | 2.2.2-fork.73 | 2026-12-24 | e1e62f605 | `6058429c` | AionUi `389fac67e..e1e62f605`（7 提交：`8e3d460bc` fork.72 构建记录回填 + `0153ddb0a`/`41ad22659` verify 脚本 `-AionCoreCommit`/`-SkipAionCoreClean` 与文档 + `279a7f307`/`a7eda3d8c`/`84f374437` BUG-200/201 登记与 fixed 回写 + 版本号/占位提交 1；回填提交另计；代码基线 `84f374437` 已含上述 6 提交；`389fac67e` 为 fork.72 构建 HEAD）；AionCore `01e13070..6058429c`（7 提交：`f55130ab` P0-1 confirm 单 owner + `6e96bb17` P0-2/P1-3 取消收尾 + `01265f8b` BUG-201 relay 仅 Unknown 广播 + `6e6b9d89` aionrs v0.2.29 + `bdad4a3d` 渠道 deny/bridge 对齐 + `e41113ba` acp_session_sync flake 轮询 + `6058429c` skill_market 测试超时预算解耦；24 文件 +1317/−210）；aionrs 升级至 v0.2.29（`53c1ff3`，tag v0.2.29；含 v0.2.28 `cb77042` 与 v0.2.29 `53c1ff3`，较 fork.72 的 v0.2.27 升级） | `05cc5a9c2d6df3ae48474e86e0bc4e31a333c6f965cda9d346783d8e57b010bd`（正式包，本地构建） |
 | 2.2.2-fork.74 | 2026-12-24 | 6a43be885 | `6c27404d` | AionUi `e1e62f605..6a43be885`（2 提交：`7a4f69f41` fork.73 构建记录回填 + 版本号/占位提交 1；回填提交另计；代码基线 `7a4f69f41` 已含上述 1 提交；`e1e62f605` 为 fork.73 构建 HEAD；`7a4f69f41` 已随 `e1e62f605..6a43be885` 推送）；AionCore `6058429c..6c27404d`（1 提交：`6c27404d` chore(deps): bump aionrs crates to v0.2.30；2 文件 +29/−29）；aionrs 升级至 v0.2.30（`8784a58`，tag v0.2.30；较 fork.73 的 v0.2.29 `53c1ff3` 升级，含 `c635707`/`a085bca`/`ea34af6`/`8784a58`） | `044590b246d9835130e82f736ee527a0188212db0a48e9b24b895914c7c13120`（正式包，本地构建） |
 | 2.2.2-fork.75 | 2026-12-24 | 0a7585ef4 | `a4fa9f71` | AionUi `6a43be885..0a7585ef4`（10 提交：`f35866290` fork.74 构建记录回填 + `7c9852667` BUG-202/203/204 登记 + `b2a0c3433` BUG-202 修复 + `569a8e44e` BUG-203/204 修复 + `f499cbc51` 子代理类型 chip + `c04d195b8` 台账/文档同步 + `48761ca1d` 版本号/占位提交 + `5ab77cbc2` 台账 P5-1319 P2 修正 + `fe36622c7`/`0a7585ef4` fork.74 真机 MT 记录；回填提交另计；代码基线 `c04d195b8` 已含前 6 提交；`6a43be885` 为 fork.74 构建 HEAD）；AionCore `6c27404d..a4fa9f71`（2 提交：`6e634ea9` 升 aionrs v0.2.31 + `a4fa9f71` agent_type 桥接；9 文件 +340/−31）；aionrs 升级至 v0.2.31（`5974c1d`，tag v0.2.31；较 fork.74 的 v0.2.30 `8784a58` 升级，含 `9810959`/`9787f2f`/`e177832`/`90ea22e`/`5974c1d`） | `0360545b4c3e4e5bd0384bc161b41230d62bc6ea12e4ca8567271aa67921ae95`（正式包，本地构建） |
+| 2.2.2-fork.76 | <待回填> | <待回填版本提交> | <待回填> | AionUi `<待回填基线>..<待回填版本提交>`（占位：版本号/占位提交 1 + 台账/文档同步（P5-1330 按 P5-1325 设计）；回填提交另计；基线为 fork.75 构建记录回填后 HEAD，待出包回填）；AionCore 待 P5-1328 提交（团队会话挂载 aionui-cua），出包回填；aionrs `<待回填>`（fork.75 基线 v0.2.31） | `<待回填>`（正式包，本地构建） |
 
 ## 2026-12-24
+
+### <待回填> 正式包 2.2.2-fork.76（团队会话挂载 aionui-cua + 待回填）
+
+- 基线：AionUi 占位 `<待回填版本提交>`（构建时 HEAD `<待回填>`；基线为 fork.75 构建记录 `<待回填复核>`；回填提交另计）+ AionCore 待 P5-1328 提交（团队会话挂载 aionui-cua；提交 hash/构建 HEAD 出包回填）+ aionrs `<待回填>`
+- 内容（AionUi `<待回填基线>..<待回填版本提交>`）：
+  - `<待回填版本提交>` 版本号/占位提交：根 `package.json` → `2.2.2-fork.76`、CHANGELOG/VERSIONING 占位行与待构建条目、`builtin-cua.md` 团队挂载口径、`FEATURES.md`/`ISSUES.md` REQ-052 团队挂载口径、MT-210 新增（P5-1330，按 P5-1325 设计 §4/§6.2）
+- 内容（AionCore 待 P5-1328 提交后回填）：团队会话快照解析层挂载 `aionui-cua`（P5-1325 设计：新建即写入；既有团队会话 attach/refresh 惰性回填；只挂 CUA 不挂其它 enabled 行；跟随 `aionui-cua` 行 `enabled`；渠道仍排除；aionrs 成员强制逐次审批，claude/codex/ACP/agy 成员受各自 CLI 权限模式）——待 P5-1328 提交（出包回填）
+- 内容（aionrs `<待回填>`）：`<待回填>`
+- 随包状态：团队会话挂载 `aionui-cua`（P5-1325 设计 / P5-1328 待提交（出包回填）；`2.2.2-fork.76` 起包含待回填；fork.75 及更早不含；MT-210 pending）；其余 `<待回填>`
+- 版本：根 `package.json` → `2.2.2-fork.76`（占位提交 `<待回填版本提交>`；构建时 HEAD `<待回填>`）
+- 变更文件：`<待回填核对>`（AionUi 待回填；AionCore 待 P5-1328 提交后回填；aionrs 待回填）
+- AionCore bundle：`<待回填>`（基于 P5-1328 提交重编到 `D:\AionUi\.build\aioncore-bundle-<待回填>\`）
+- 安装包：`<待回填>`（路径/版本/大小）
+- sha256：`<待回填>`（latest.yml sha512 待回填）
+- 迁移：`<待回填>`（预期无新迁移，待回填核对）
+- 包内验证：`<待回填>`
+- 构建说明：`<待回填>`（预注：本地源码构建 AionUi `<待回填>`+占位 / AionCore 待 P5-1328 / aionrs 待回填；不推送）
+- 未推送计数（占版本时实测）：`<待回填>`；`<待回填复核>`
 
 ### 13:03 正式包 2.2.2-fork.75（hooks 6 新事件 + agent_type 事件字段 + P5-1293 P2 修复 + BUG-202/203/204 修复 + 子代理类型 chip + aionrs v0.2.31）
 
