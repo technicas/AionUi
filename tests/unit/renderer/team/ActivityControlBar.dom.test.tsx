@@ -48,6 +48,13 @@ describe('ActivityControlBar', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ sortDirection: 'asc' }));
   });
 
+  it('orders the content filter options as tasks, messages, all', () => {
+    render(<ActivityControlBar value={base} onChange={vi.fn()} members={[]} />);
+    const filter = screen.getByTestId('activity-filter');
+    const labels = Array.from(filter.querySelectorAll('label')).map((node) => node.textContent?.trim());
+    expect(labels).toEqual(['Tasks', 'Messages', 'All']);
+  });
+
   it('changes the content filter', async () => {
     const onChange = vi.fn();
     render(<ActivityControlBar value={base} onChange={onChange} members={[]} />);

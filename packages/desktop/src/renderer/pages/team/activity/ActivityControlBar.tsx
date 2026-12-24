@@ -55,9 +55,9 @@ const ActivityControlBar: React.FC<Props> = ({ value, onChange, members }) => {
         onChange={(v: ActivityContentFilter) => patch({ contentFilter: v })}
         data-testid='activity-filter'
       >
-        <Radio value='all'>{t('team.activity.control.filterAll', { defaultValue: 'All' })}</Radio>
-        <Radio value='messages'>{t('team.activity.control.filterMessages', { defaultValue: 'Messages' })}</Radio>
         <Radio value='tasks'>{t('team.activity.control.filterTasks', { defaultValue: 'Tasks' })}</Radio>
+        <Radio value='messages'>{t('team.activity.control.filterMessages', { defaultValue: 'Messages' })}</Radio>
+        <Radio value='all'>{t('team.activity.control.filterAll', { defaultValue: 'All' })}</Radio>
       </Radio.Group>
 
       <Select
