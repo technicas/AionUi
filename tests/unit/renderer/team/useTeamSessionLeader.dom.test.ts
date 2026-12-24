@@ -14,29 +14,36 @@
 
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TTeam } from '@/common/types/team/teamTypes';
+import type { TTeam, TeamAssistant } from '@/common/types/team/teamTypes';
 
 const mocks = vi.hoisted(() => {
   const mutateTeam = vi.fn().mockResolvedValue(undefined);
   const setAgentRoleInvoke = vi.fn();
-  const emitter = () => ({ on: () => () => {} });
+  const handlers: Record<string, (event: unknown) => void> = {};
+  const emitter = (name: string) => ({
+    on: (handler: (event: unknown) => void) => {
+      handlers[name] = handler;
+      return () => {};
+    },
+  });
   return {
     mutateTeam,
     setAgentRoleInvoke,
+    handlers,
     ipcBridge: {
       team: {
         get: { invoke: vi.fn() },
         setAgentRole: { invoke: setAgentRoleInvoke },
-        agentStatusChanged: emitter(),
-        agentSpawned: emitter(),
-        agentRemoved: emitter(),
-        agentRenamed: emitter(),
-        agentRuntimeStatusChanged: emitter(),
-        sessionStatusChanged: emitter(),
-        taskChanged: emitter(),
-        sessionChanged: emitter(),
+        agentStatusChanged: emitter('agentStatusChanged'),
+        agentSpawned: emitter('agentSpawned'),
+        agentRemoved: emitter('agentRemoved'),
+        agentRenamed: emitter('agentRenamed'),
+        agentRuntimeStatusChanged: emitter('agentRuntimeStatusChanged'),
+        sessionStatusChanged: emitter('sessionStatusChanged'),
+        taskChanged: emitter('taskChanged'),
+        sessionChanged: emitter('sessionChanged'),
       },
-      realtime: { reconnected: emitter() },
+      realtime: { reconnected: emitter('reconnected') },
     },
   };
 });
@@ -70,6 +77,36 @@ const errorResponse = (status: number, code: string) =>
   });
 
 const conflict = () => errorResponse(409, 'TEAM_RUN_ACTIVE');
+
+const assistant = (overrides: Partial<TeamAssistant> = {}): TeamAssistant =>
+  ({
+    slot_id: 'worker',
+    conversation_id: 'conv-worker',
+    role: 'teammate',
+    assistant_backend: 'claude',
+    assistant_name: 'Worker',
+    status: 'idle',
+    context_reset: { supported: true, availability: 'ready' },
+    ...overrides,
+  }) as TeamAssistant;
+
+const cachedTeam = (): TTeam =>
+  ({
+    id: 'team-1',
+    user_id: 'user-1',
+    name: 'Team',
+    workspace: '/tmp/team',
+    workspace_mode: 'shared',
+    leader_assistant_id: 'lead',
+    created_at: 1,
+    updated_at: 1,
+    assistants: [
+      assistant({ slot_id: 'lead', conversation_id: 'conv-lead', role: 'leader', assistant_name: 'Lead' }),
+      assistant(),
+    ],
+  }) as TTeam;
+
+type MutateUpdater = (current: TTeam) => TTeam;
 
 describe('useTeamSession.setLeader (#4269)', () => {
   beforeEach(() => {
@@ -161,5 +198,123 @@ describe('useTeamSession.setLeader (#4269)', () => {
     });
 
     expect(mocks.mutateTeam).not.toHaveBeenCalled();
+  });
+});
+
+describe('useTeamSession agentSpawned cache upsert (P5-1550)', () => {
+  beforeEach(() => {
+    mocks.mutateTeam.mockClear();
+    mocks.setAgentRoleInvoke.mockReset();
+    for (const key of Object.keys(mocks.handlers)) delete mocks.handlers[key];
+  });
+
+  const emitSpawned = (payload: unknown) => {
+    act(() => {
+      mocks.handlers.agentSpawned?.(payload);
+    });
+  };
+
+  it('upserts the spawned assistant into the SWR cache without refetching', () => {
+    renderHook(() => useTeamSession(team, 'ready'));
+    const spawned = assistant({ role: 'leader', assistant_name: 'Worker (lead)' });
+
+    emitSpawned({ team_id: 'team-1', assistant: spawned });
+
+    expect(mocks.mutateTeam).toHaveBeenCalledTimes(1);
+    const [updater, options] = mocks.mutateTeam.mock.calls[0] as [MutateUpdater, { revalidate: boolean }];
+    expect(options).toEqual({ revalidate: false });
+    const before = cachedTeam();
+    const after = updater(before);
+    expect(after.assistants).toHaveLength(2);
+    expect(after.assistants[1]).toMatchObject(spawned);
+    expect(after.assistants[0]).toBe(before.assistants[0]);
+
+    // An unknown slot is appended instead of replacing anyone.
+    const extra = assistant({ slot_id: 'new-slot', conversation_id: 'conv-new', assistant_name: 'New' });
+    emitSpawned({ team_id: 'team-1', assistant: extra });
+    expect(mocks.mutateTeam).toHaveBeenCalledTimes(2);
+    const [appendUpdater] = mocks.mutateTeam.mock.calls[1] as [MutateUpdater];
+    const appended = appendUpdater({ ...before, assistants: [before.assistants[0]] });
+    expect(appended.assistants.map((item) => item.slot_id)).toEqual(['lead', 'new-slot']);
+    expect(appended.assistants[1]).toMatchObject(extra);
+    // Cache patches never trigger a network refetch.
+    for (const call of mocks.mutateTeam.mock.calls) {
+      expect((call[1] as { revalidate?: boolean } | undefined)?.revalidate).toBe(false);
+    }
+  });
+
+  it('maps the raw backend agentSpawned shape (role "lead", omitted status) before caching', () => {
+    renderHook(() => useTeamSession(team, 'ready'));
+    emitSpawned({
+      team_id: 'team-1',
+      assistant: {
+        slot_id: 'worker',
+        conversation_id: 'conv-worker',
+        role: 'lead',
+        assistant_backend: 'claude',
+        name: 'Worker Raw',
+        backend: 'claude',
+        model: '',
+        context_reset: { supported: false, availability: 'unsupported' },
+      },
+    });
+    const [updater] = mocks.mutateTeam.mock.calls[0] as [MutateUpdater];
+    const after = updater(cachedTeam());
+    expect(after.assistants[1]).toMatchObject({
+      slot_id: 'worker',
+      role: 'leader',
+      assistant_name: 'Worker Raw',
+      status_from_backend: false,
+    });
+    // The omitted status keeps the previously known badge status.
+    expect(after.assistants[1].status).toBe('idle');
+  });
+
+  it('leader swap patches both rows via events and refetches only once from setLeader', async () => {
+    mocks.setAgentRoleInvoke.mockResolvedValue(undefined);
+    const { result } = renderHook(() => useTeamSession(team, 'ready'));
+    const promoted = assistant({ slot_id: 'worker', role: 'leader' });
+    const demoted = assistant({
+      slot_id: 'lead',
+      conversation_id: 'conv-lead',
+      role: 'teammate',
+      assistant_name: 'Lead',
+    });
+
+    emitSpawned({ team_id: 'team-1', assistant: promoted });
+    emitSpawned({ team_id: 'team-1', assistant: demoted });
+    await act(async () => {
+      await result.current.setLeader('worker');
+    });
+
+    const patchCalls = mocks.mutateTeam.mock.calls.filter(
+      (args) => (args[1] as { revalidate?: boolean } | undefined)?.revalidate === false
+    );
+    const refetchCalls = mocks.mutateTeam.mock.calls.filter(
+      (args) => (args[1] as { revalidate?: boolean } | undefined)?.revalidate !== false
+    );
+    expect(patchCalls).toHaveLength(2);
+    expect(refetchCalls).toHaveLength(1);
+    expect(refetchCalls[0]).toEqual([]);
+
+    let current = cachedTeam();
+    for (const [updater] of patchCalls) current = (updater as MutateUpdater)(current);
+    expect(current.assistants.find((item) => item.slot_id === 'worker')?.role).toBe('leader');
+    expect(current.assistants.find((item) => item.slot_id === 'lead')?.role).toBe('teammate');
+  });
+
+  it('falls back to a refetch for malformed agentSpawned payloads and ignores other teams', () => {
+    renderHook(() => useTeamSession(team, 'ready'));
+
+    emitSpawned({ team_id: 'team-other', assistant: assistant() });
+    expect(mocks.mutateTeam).not.toHaveBeenCalled();
+
+    emitSpawned({ team_id: 'team-1' });
+    emitSpawned({ team_id: 'team-1', assistant: { slot_id: 'worker' } });
+
+    expect(mocks.mutateTeam).toHaveBeenCalledTimes(2);
+    for (const call of mocks.mutateTeam.mock.calls) {
+      expect(call).toEqual([]);
+    }
   });
 });

@@ -1,6 +1,6 @@
 // src/renderer/pages/team/hooks/useTeamSession.ts
 import { ipcBridge } from '@/common';
-import { normalizeTeamStatus } from '@/common/adapter/teamMapper';
+import { fromBackendAssistant, normalizeTeamStatus } from '@/common/adapter/teamMapper';
 import type { TeamAssistantInput } from '@/common/adapter/teamMapper';
 import type {
   ITeamAgentRemovedEvent,
@@ -32,6 +32,56 @@ type AgentStatusInfo = {
   slot_id: string;
   status: TeammateStatus;
   last_message?: string;
+};
+
+/**
+ * Map a `team.agentSpawned` event payload into the renderer's `TeamAssistant`.
+ * The WS event carries the raw backend `TeamAgentResponse` (role `lead`/`teammate`,
+ * optional `status`, no mapped `context_reset`); malformed or incomplete payloads
+ * return undefined so the caller falls back to an authoritative refetch.
+ */
+const parseSpawnedAssistant = (event: ITeamAgentSpawnedEvent): TeamAssistant | undefined => {
+  const raw = (event as { assistant?: unknown; agent?: unknown }).assistant ?? (event as { agent?: unknown }).agent;
+  if (!raw || typeof raw !== 'object') return undefined;
+  const rawRole = (raw as { role?: unknown }).role;
+  if (rawRole !== 'lead' && rawRole !== 'leader' && rawRole !== 'teammate') return undefined;
+  try {
+    const mapped = fromBackendAssistant(raw);
+    if (!mapped.slot_id || !mapped.conversation_id || !mapped.assistant_backend || !mapped.assistant_name) {
+      return undefined;
+    }
+    return mapped;
+  } catch {
+    return undefined;
+  }
+};
+
+const upsertAssistant = (current: TTeam | undefined, assistant: TeamAssistant): TTeam | undefined => {
+  if (!current || !Array.isArray(current.assistants)) return current;
+  const existing = current.assistants.find((item) => item.slot_id === assistant.slot_id);
+  if (!existing) {
+    return { ...current, assistants: [...current.assistants, assistant] };
+  }
+  // The spawn frame comes from the roster row, not the live status/skill cache:
+  // keep the last known status when the frame omits it and preserve local-only
+  // fields that the frame does not carry.
+  const merged: TeamAssistant = {
+    ...existing,
+    ...assistant,
+    status: assistant.status_from_backend
+      ? assistant.status
+      : existing.status_from_backend
+        ? existing.status
+        : assistant.status,
+    status_from_backend: Boolean(assistant.status_from_backend || existing.status_from_backend),
+    pending_confirmations:
+      (assistant.pending_confirmations ?? 0) > 0 ? assistant.pending_confirmations : existing.pending_confirmations,
+    ...((assistant.skills ?? existing.skills) ? { skills: assistant.skills ?? existing.skills } : {}),
+  };
+  return {
+    ...current,
+    assistants: current.assistants.map((item) => (item.slot_id === assistant.slot_id ? merged : item)),
+  };
 };
 
 export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
@@ -102,7 +152,16 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
 
     const unsubSpawned = ipcBridge.team.agentSpawned.on((event: ITeamAgentSpawnedEvent) => {
       if (event.team_id !== team.id) return;
-      void mutateTeam();
+      const assistant = parseSpawnedAssistant(event);
+      if (!assistant) {
+        // Legacy/malformed payload: refetch the authoritative roster.
+        void mutateTeam();
+        return;
+      }
+      // Patch the SWR cache from the event payload instead of refetching; a
+      // leader swap emits two frames (new + old leader), which previously
+      // caused two extra GETs on top of setLeader's refetch (BUG-099 L4).
+      void mutateTeam((current: TTeam | undefined) => upsertAssistant(current, assistant), { revalidate: false });
     });
 
     const unsubRemoved = ipcBridge.team.agentRemoved.on((event: ITeamAgentRemovedEvent) => {
