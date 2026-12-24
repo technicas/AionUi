@@ -686,4 +686,55 @@ describe('MessageList', () => {
     });
     expect(screen.getByTestId('elicitation-elicit-1')).toHaveTextContent('Allow CUA to control Notepad?');
   });
+
+  it('renders a trailing slot row inside the message stream after the last message', () => {
+    render(<MessageList trailingSlot={<div data-testid='slot-card'>card</div>} />, {
+      wrapper: ({ children }) => <Wrapper messages={[createTextMessage()]}>{children}</Wrapper>,
+    });
+
+    const scroller = screen.getByTestId('message-list-scroller');
+    const row = screen.getByTestId('message-list-trailing-slot');
+    expect(scroller.contains(row)).toBe(true);
+    expect(row).toHaveAttribute('data-message-position', 'left');
+    expect(row.className).toContain('message-item');
+    expect(row.className).toContain('px-8px');
+    expect(row.className).toContain('m-t-10px');
+    expect(row.className).toContain('justify-start');
+    expect(row).toContainElement(screen.getByTestId('slot-card'));
+    const items = Array.from(scroller.querySelectorAll('.message-item'));
+    expect(items.at(-1)).toBe(row);
+    expect(items.length).toBeGreaterThan(1);
+  });
+
+  it('renders no trailing slot row when trailingSlot is omitted', () => {
+    render(<MessageList />, {
+      wrapper: ({ children }) => <Wrapper messages={[createTextMessage()]}>{children}</Wrapper>,
+    });
+    expect(screen.queryByTestId('message-list-trailing-slot')).toBeNull();
+  });
+
+  it('renders both the trailing slot and the empty state for an empty conversation', () => {
+    render(<MessageList emptySlot={<div>empty state</div>} trailingSlot={<div data-testid='slot-card'>card</div>} />, {
+      wrapper: ({ children }) => <Wrapper messages={[]}>{children}</Wrapper>,
+    });
+
+    const row = screen.getByTestId('message-list-trailing-slot');
+    const empty = screen.getByText('empty state');
+    expect(row).toContainElement(screen.getByTestId('slot-card'));
+    expect(empty).toBeInTheDocument();
+    expect(row.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps the skeleton first while loading even with a trailing slot', () => {
+    render(<MessageList emptySlot={<div>empty state</div>} trailingSlot={<div data-testid='slot-card'>card</div>} />, {
+      wrapper: ({ children }) => (
+        <Wrapper messages={[]} loading>
+          {children}
+        </Wrapper>
+      ),
+    });
+    expect(screen.getByTestId('message-list-skeleton')).toBeInTheDocument();
+    expect(screen.queryByTestId('message-list-trailing-slot')).toBeNull();
+    expect(screen.queryByText('empty state')).not.toBeInTheDocument();
+  });
 });

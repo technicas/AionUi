@@ -842,20 +842,21 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     if (!leaderSlotId) return;
     switchTab(leaderSlotId);
     if (viewMode === 'board') setViewMode('single');
-    const focusApprove = (attempt: number) => {
+    const deadline = performance.now() + 1500;
+    const focusApprove = () => {
       const button = document.querySelector<HTMLElement>('[data-testid="team-long-run-confirm-approve"]');
       if (button) {
         const reducedMotion =
           typeof window !== 'undefined' &&
           typeof window.matchMedia === 'function' &&
           window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        button.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
-        button.focus();
+        button.scrollIntoView?.({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
+        button.focus?.({ preventScroll: true });
         return;
       }
-      if (attempt < 2) requestAnimationFrame(() => focusApprove(attempt + 1));
+      if (performance.now() < deadline) requestAnimationFrame(focusApprove);
     };
-    requestAnimationFrame(() => focusApprove(0));
+    requestAnimationFrame(focusApprove);
   }, [leadAssistant?.slot_id, switchTab, viewMode, setViewMode]);
 
   const closeSkillPanel = useCallback((restoreFocus: boolean) => {

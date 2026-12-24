@@ -25,6 +25,7 @@ const {
   stopAutonomyMock,
   updateAutonomyMock,
   decideLongRunningMock,
+  chatViewDelay,
 } = vi.hoisted(() => {
   const handlers: Record<string, Array<(event: unknown) => void>> = {};
   const makeChannel = (name: string) => ({
@@ -52,6 +53,7 @@ const {
     stopAutonomyMock: vi.fn(),
     updateAutonomyMock: vi.fn(),
     decideLongRunningMock: vi.fn(),
+    chatViewDelay: { ms: 0 },
   };
 });
 
@@ -196,20 +198,35 @@ vi.mock('@/renderer/pages/conversation/platforms/aionrs/AionrsModelSelector', ()
   default: () => <div data-testid='mock-aionrs-model-selector' />,
 }));
 
-vi.mock('@/renderer/pages/team/components/TeamChatView', () => ({
-  __esModule: true,
-  default: ({
-    conversation: c,
-    longRunConfirm,
-  }: {
-    conversation: TChatConversation;
-    longRunConfirm?: React.ReactNode;
-  }) => (
-    <div data-testid={`team-chat-view-${c.id}`}>
-      {longRunConfirm ? <div data-testid={`team-chat-view-confirm-${c.id}`}>{longRunConfirm}</div> : null}
-    </div>
-  ),
-}));
+vi.mock('@/renderer/pages/team/components/TeamChatView', async () => {
+  const React = await import('react');
+  return {
+    __esModule: true,
+    default: ({
+      conversation: c,
+      longRunConfirm,
+    }: {
+      conversation: TChatConversation;
+      longRunConfirm?: React.ReactNode;
+    }) => {
+      const delay = chatViewDelay.ms;
+      const [ready, setReady] = React.useState(delay <= 0);
+      React.useEffect(() => {
+        if (!longRunConfirm || delay <= 0) {
+          setReady(true);
+          return;
+        }
+        const timer = setTimeout(() => setReady(true), delay);
+        return () => clearTimeout(timer);
+      }, [longRunConfirm, delay]);
+      return (
+        <div data-testid={`team-chat-view-${c.id}`}>
+          {longRunConfirm && ready ? <div data-testid={`team-chat-view-confirm-${c.id}`}>{longRunConfirm}</div> : null}
+        </div>
+      );
+    },
+  };
+});
 
 // Isolate TeamPage from the workspace sider: the real ChatSlider subtree pulls
 // in its own ipcBridge.conversation.* subscriptions. Mocking it keeps the test
@@ -248,6 +265,7 @@ describe('TeamPage teammate warmup wiring', () => {
     stopAutonomyMock.mockReset();
     updateAutonomyMock.mockReset();
     decideLongRunningMock.mockReset();
+    chatViewDelay.ms = 0;
     for (const key of Object.keys(teamEventHandlers)) delete teamEventHandlers[key];
     getConversationOrNullMock.mockImplementation(async (id: string) => conversation({ id, name: id }));
     localStorage.clear();
@@ -598,6 +616,7 @@ describe('TeamPage teammate warmup wiring', () => {
     );
     // Title bar pending is read-only; the conversation card is the only decision surface.
     expect(screen.queryByTestId('team-autonomy-approve')).toBeNull();
+    expect(screen.queryByTestId('team-long-run-confirm-slot')).toBeNull();
     expect(screen.getByTestId('team-chat-view-confirm-leader-conv')).toBeInTheDocument();
     expect(screen.queryByTestId('team-chat-view-confirm-member-conv')).not.toBeInTheDocument();
     expect(screen.getByTestId('team-long-run-confirm-budget')).toHaveTextContent('50');
@@ -707,6 +726,28 @@ describe('TeamPage teammate warmup wiring', () => {
     await waitFor(() => expect(screen.getByTestId('team-chat-view-leader-conv')).toBeInTheDocument());
     await waitFor(() => expect(screen.getByTestId('team-long-run-confirm-approve')).toHaveFocus());
     expect(screen.queryByTestId('team-autonomy-popover')).toBeNull();
+  });
+  it('reviews to a Leader confirm card that mounts late within the polling window', async () => {
+    const user = userEvent.setup();
+    ensureSessionMock.mockResolvedValue(undefined);
+    chatViewDelay.ms = 80;
+    localStorage.setItem('team-view-mode-team-1', 'single');
+    localStorage.setItem('team-active-slot-team-1', 'member-slot');
+    getAutonomyMock.mockResolvedValueOnce(pendingAutonomy());
+
+    render(
+      <MemoryRouter>
+        <TeamPage team={team()} />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-kind', 'pending'));
+    expect(screen.queryByTestId('team-long-run-confirm-approve')).toBeNull();
+
+    await user.click(screen.getByTestId('team-autonomy-trigger'));
+    await user.click(await screen.findByTestId('team-autonomy-popover-review'));
+    await waitFor(() => expect(screen.getByTestId('team-long-run-confirm-approve')).toHaveFocus(), { timeout: 2000 });
+    expect(screen.queryByTestId('team-long-run-confirm-slot')).toBeNull();
   });
 });
 

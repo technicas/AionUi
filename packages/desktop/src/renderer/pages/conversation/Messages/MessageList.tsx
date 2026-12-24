@@ -429,7 +429,10 @@ const lastRealMessageId = (items: IProcessedItem[]): string | undefined => {
   return undefined;
 };
 
-const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }> = ({ emptySlot }) => {
+const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode; trailingSlot?: React.ReactNode }> = ({
+  emptySlot,
+  trailingSlot,
+}) => {
   const list = useMessageList();
   const isMessageListLoading = useMessageListLoading();
   const pagination = useMessagePaginationState();
@@ -1155,11 +1158,30 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
     );
   };
 
+  const trailingSlotRow = trailingSlot ? (
+    <div
+      key='message-list-trailing-slot'
+      data-testid='message-list-trailing-slot'
+      data-message-position='left'
+      className={`${rowWidthClass} min-w-0 flex items-start message-item [&>div]:max-w-full px-8px m-t-10px justify-start`}
+    >
+      {trailingSlot}
+    </div>
+  ) : null;
+
   if (processedList.length === 0 && isMessageListLoading) {
     return <MessageListSkeleton rowWidthClass={rowWidthClass} />;
   }
 
   if (processedList.length === 0 && emptySlot) {
+    if (trailingSlot) {
+      return (
+        <div className='relative flex-1 h-full min-h-0 flex flex-col'>
+          <div className='shrink-0 px-20px'>{trailingSlotRow}</div>
+          <div className='flex flex-1 min-h-0 items-center justify-center'>{emptySlot}</div>
+        </div>
+      );
+    }
     return <div className='relative flex-1 h-full flex items-center justify-center'>{emptySlot}</div>;
   }
 
@@ -1205,6 +1227,7 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode }>
                       {renderItem(index, item)}
                     </React.Fragment>
                   ))}
+                  {trailingSlotRow}
                   <div className='h-20px' />
                 </div>
               </TurnActivityScrollAnchorContext.Provider>

@@ -4,8 +4,21 @@ import { Message } from '@arco-design/web-react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const usePresetAssistantInfoMock = vi.fn();
-const acpChatMock = vi.fn(() => <div data-testid='mock-acp-chat' />);
-const aionrsChatMock = vi.fn(() => <div data-testid='mock-aionrs-chat' />);
+const acpChatMock = vi.fn((props: { trailingSlot?: React.ReactNode }) => (
+  <div data-testid='mock-acp-chat'>
+    {props.trailingSlot ? <div data-testid='mock-acp-trailing'>{props.trailingSlot}</div> : null}
+  </div>
+));
+const aionrsChatMock = vi.fn((props: { trailingSlot?: React.ReactNode }) => (
+  <div data-testid='mock-aionrs-chat'>
+    {props.trailingSlot ? <div data-testid='mock-aionrs-trailing'>{props.trailingSlot}</div> : null}
+  </div>
+));
+const legacyChatMock = vi.fn((props: { trailingSlot?: React.ReactNode }) => (
+  <div data-testid='mock-legacy-conversation'>
+    {props.trailingSlot ? <div data-testid='mock-legacy-trailing'>{props.trailingSlot}</div> : null}
+  </div>
+));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -29,7 +42,7 @@ vi.mock('@/renderer/pages/conversation/platforms/aionrs/AionrsChat', () => ({
 
 vi.mock('@/renderer/pages/conversation/platforms/legacy/LegacyReadOnlyConversation', () => ({
   __esModule: true,
-  default: () => <div data-testid='mock-legacy-conversation' />,
+  default: (props: { trailingSlot?: React.ReactNode }) => legacyChatMock(props),
 }));
 
 const switchTabMock = vi.fn();
@@ -47,6 +60,7 @@ describe('TeamChatView', () => {
     usePresetAssistantInfoMock.mockReset();
     acpChatMock.mockClear();
     aionrsChatMock.mockClear();
+    legacyChatMock.mockClear();
     switchTabMock.mockClear();
     teamTabsState.activeSlotId = 'slot-a';
   });
@@ -586,7 +600,7 @@ describe('TeamChatView', () => {
     expect(props.teamRuntime?.isActive).toBe(false);
   });
 
-  it('renders the long-running confirm node above the chat in the Leader slot only', async () => {
+  it('passes the long-running confirm node to the chat trailing slot in the Leader slot only', async () => {
     usePresetAssistantInfoMock.mockReturnValue({ info: null });
     const conversation = {
       id: 'conv-leader',
@@ -606,7 +620,10 @@ describe('TeamChatView', () => {
       />
     );
     expect(await screen.findByTestId('mock-acp-chat')).toBeInTheDocument();
-    expect(screen.getByTestId('team-long-run-confirm-slot')).toContainElement(screen.getByTestId('confirm-card'));
+    expect(screen.queryByTestId('team-long-run-confirm-slot')).toBeNull();
+    expect(screen.getByTestId('mock-acp-trailing')).toContainElement(screen.getByTestId('confirm-card'));
+    const leaderProps = acpChatMock.mock.calls.at(-1)?.[0] as { trailingSlot?: React.ReactNode };
+    expect(leaderProps.trailingSlot).toBeTruthy();
 
     rerender(
       <TeamChatView
@@ -619,5 +636,45 @@ describe('TeamChatView', () => {
     expect(screen.getByTestId('mock-acp-chat')).toBeInTheDocument();
     expect(screen.queryByTestId('team-long-run-confirm-slot')).toBeNull();
     expect(screen.queryByTestId('confirm-card')).toBeNull();
+    expect(screen.queryByTestId('mock-acp-trailing')).toBeNull();
+    const memberProps = acpChatMock.mock.calls.at(-1)?.[0] as { trailingSlot?: React.ReactNode };
+    expect(memberProps.trailingSlot ?? null).toBeNull();
+  });
+
+  it('passes the trailing slot through the aionrs Leader chat and legacy read-only branch', async () => {
+    usePresetAssistantInfoMock.mockReturnValue({ info: null });
+    const aionrsConversation = {
+      id: 'conv-aionrs-leader',
+      type: 'aionrs' as const,
+      name: 'Leader',
+      created_at: Date.now(),
+      updated_at: Date.now(),
+      extra: { workspace: '/tmp' },
+    };
+    const { rerender } = render(
+      <TeamChatView
+        team_id='team-1'
+        slot_id='slot-leader'
+        isLeader
+        conversation={aionrsConversation}
+        longRunConfirm={<div data-testid='confirm-card'>card</div>}
+      />
+    );
+    expect(await screen.findByTestId('mock-aionrs-chat')).toBeInTheDocument();
+    expect(screen.getByTestId('mock-aionrs-trailing')).toContainElement(screen.getByTestId('confirm-card'));
+    expect(screen.queryByTestId('team-long-run-confirm-slot')).toBeNull();
+
+    rerender(
+      <TeamChatView
+        team_id='team-1'
+        slot_id='slot-leader'
+        isLeader
+        conversation={{ ...aionrsConversation, id: 'conv-legacy', type: 'codex' as never }}
+        longRunConfirm={<div data-testid='confirm-card'>card</div>}
+      />
+    );
+    expect(await screen.findByTestId('mock-legacy-conversation')).toBeInTheDocument();
+    expect(screen.getByTestId('mock-legacy-trailing')).toContainElement(screen.getByTestId('confirm-card'));
+    expect(screen.queryByTestId('team-long-run-confirm-slot')).toBeNull();
   });
 });

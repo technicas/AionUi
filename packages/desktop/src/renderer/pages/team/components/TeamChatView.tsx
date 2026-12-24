@@ -61,6 +61,7 @@ const resolveAssistantDisplayName = (
 const AionrsTeamChat: React.FC<{
   conversation: AionrsConversation;
   emptySlot?: React.ReactNode;
+  trailingSlot?: React.ReactNode;
   assistant_name?: string;
   teamSendMessage?: TeamSendOverride;
   teamRuntime?: ReturnType<typeof buildTeamSendRuntime>;
@@ -70,6 +71,7 @@ const AionrsTeamChat: React.FC<{
 }> = ({
   conversation,
   emptySlot,
+  trailingSlot,
   assistant_name,
   teamSendMessage,
   teamRuntime,
@@ -94,6 +96,7 @@ const AionrsTeamChat: React.FC<{
       workspace={conversation.extra.workspace}
       modelSelection={modelSelection}
       emptySlot={emptySlot}
+      trailingSlot={trailingSlot}
       agent_name={assistant_name}
       teamSendMessage={teamSendMessage}
       teamRuntime={teamRuntime}
@@ -270,9 +273,17 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
           onFocus: () => switchTab(slot_id),
         }
       : undefined;
+  const confirmCard = isLeader && longRunConfirm ? longRunConfirm : null;
   const content = (() => {
     if (isLegacyReadOnlyConversationType(conversation.type)) {
-      return <LegacyReadOnlyConversation key={conversation.id} conversation={conversation} emptySlot={emptySlot} />;
+      return (
+        <LegacyReadOnlyConversation
+          key={conversation.id}
+          conversation={conversation}
+          emptySlot={emptySlot}
+          trailingSlot={confirmCard}
+        />
+      );
     }
 
     switch (conversation.type) {
@@ -292,6 +303,7 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
             agent_name={resolvedAssistantName}
             hideSendBox={resolvedHideSendBox}
             emptySlot={emptySlot}
+            trailingSlot={confirmCard}
             teamSendMessage={teamSendMessageOverride}
             teamRuntime={teamRuntime}
             loadedSkills={capabilitySnapshot?.skills}
@@ -305,6 +317,7 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
             key={conversation.id}
             conversation={conversation as AionrsConversation}
             emptySlot={emptySlot}
+            trailingSlot={confirmCard}
             assistant_name={resolvedAssistantName}
             teamSendMessage={teamSendMessageOverride}
             teamRuntime={teamRuntime}
@@ -318,23 +331,7 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
     }
   })();
 
-  const confirmCard = isLeader && longRunConfirm ? longRunConfirm : null;
-  if (!confirmCard) {
-    return (
-      <Suspense fallback={<Spin loading className='flex flex-1 items-center justify-center' />}>{content}</Suspense>
-    );
-  }
-
-  return (
-    <Suspense fallback={<Spin loading className='flex flex-1 items-center justify-center' />}>
-      <div className='flex h-full min-h-0 min-w-0 flex-col'>
-        <div className='shrink-0 px-20px pt-12px' data-testid='team-long-run-confirm-slot'>
-          {confirmCard}
-        </div>
-        <div className='flex min-h-0 min-w-0 flex-1 flex-col'>{content}</div>
-      </div>
-    </Suspense>
-  );
+  return <Suspense fallback={<Spin loading className='flex flex-1 items-center justify-center' />}>{content}</Suspense>;
 };
 
 export default TeamChatView;
