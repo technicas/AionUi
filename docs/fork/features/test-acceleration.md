@@ -27,7 +27,7 @@
 ### 2.3 P5-1228 / P5-1243｜aionrs 测试瘦身与 v0.2.27 门禁硬化
 
 - `05c22a2`（P5-1228，5 文件 +108/−95，仅测试）：hooks/shell/background 固定 sleep 与子进程启动瘦身（`hooks_test.rs`、`runner_test.rs`、`shell_supplemental_test.rs`、`manager_test.rs`、`hooks_lifecycle_test.rs`）；实施回报 nextest 2887 passed/4 flaky/2 skipped，~空闲墙钟对比未测（当时并发负载）。
-- v0.2.27 门禁 4 遍（P5-1243）：第 1 次 `hooks_lifecycle` 并行争抢 → `04e60a4`（nextest 串行化 shell-hook lifecycle + 放宽 hook timeout 上限）；第 2 次 `manager_test` wait_marker 空读竞态 → `09b0890`；第 3 次并发负载 timing 失败 → `759bded`（tools/skills timing 硬化）；第 4 次 **2893 tests passed / 2 skipped / 0 flaky / Summary 139.017s**（高负载机），push `96786fd..759bded`，tag `v0.2.27`=`759bdec`。基线干净 94.643s 与 139s 环境负载不同，**不作直接加速比结论**。
+- v0.2.27 门禁 4 遍（P5-1243）：第 1 次 `hooks_lifecycle` 并行争抢 → `04e60a4`（nextest 串行化 shell-hook lifecycle + 放宽 hook timeout 上限）；第 2 次 `manager_test` wait_marker 空读竞态 → `09b0890`；第 3 次并发负载 timing 失败 → `759bded`（tools/skills timing 硬化）；第 4 次 **2893 tests passed / 2 skipped / 0 flaky / Summary 139.017s**（高负载机），push `96786fd..759bded`，tag `v0.2.27`=`759bded`。基线干净 94.643s 与 139s 环境负载不同，**不作直接加速比结论**。
 
 ## 3. 门禁前后数据（事实与待测）
 

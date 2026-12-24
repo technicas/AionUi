@@ -7,11 +7,11 @@
 ### 1.1 内置子代理类型
 
 - `Spawn` 新增可选 `subagent_type`（别名 `agent`），对每个 task 可单独指定（也支持顶层默认）；解析顺序：task 的 `subagent_type`/`agent` → 顶层 `subagent_type`/`agent` → 未指定（general）。同层两者都给出且忽略大小写不等报 `'subagent_type' and 'agent' disagree`；类型名 trim + 小写归一；空串视为未指定。
-- 三个内置类型：
+- 内置类型（fork.73 起三个；fork.74 起增加 `fork`，继承父上下文，详见 [fork-subagent.md](./fork-subagent.md)）：
   - `explore`：只读探索（allow `Read`/`Grep`/`Glob`，deny `Write`/`Edit`/`ExecCommand`；默认 `max_turns=50`；带只读定位/路径行号/结论的角色提示段）。
   - `verifier`：独立验证（同只读工具集与默认 50 轮；角色提示要求逐项结论 + 证据、不得以主观判断代替证据，需实跑命令时交父代理执行）。
   - `general`：无限制，与旧路径等价（未指定或 `general` 时不写类型、不追加角色提示、工具策略/文本/旧测试完全不变）。
-- 未知类型 → 整批不启动：`Spawn` 在解析阶段即报错（`Unknown subagent_type '<name>'. Available types: explore, verifier, general[, <custom…>]`），前台/后台均不创建子代理、不产生 provider 请求；`SubagentManager` 后台批启动前同样逐个校验。
+- 未知类型 → 整批不启动：`Spawn` 在解析阶段即报错（`Unknown subagent_type '<name>'. Available types: explore, verifier, general, fork[, <custom…>]`（fork.74 起含 fork）），前台/后台均不创建子代理、不产生 provider 请求；`SubagentManager` 后台批启动前同样逐个校验。
 - `max_turns` / `max_output_tokens`：任务显式值优先；省略时取类型默认并夹到 `[subagent]` 上限（如 `explore` 默认 50、上限 200 时为 50，上限设 30 则夹到 30）；显式越界报错。
 - **安全边界**：子代理最终策略 = 父策略 ∩ 类型/自定义 allow − 类型/自定义 deny − 父侧 `denied_subagent_tools`（父禁用 `ExecCommand` 时始终排除）；类型不能放大父策略（父 `AllowOnly` 取交集、父 `Deny` 保留父禁项、父 `Unrestricted` 也仅给 allow 列表）；自定义 `read_only=true` 无条件追加 deny `Write`/`Edit`/`ExecCommand`；子代理工具池仍固定 6 个基础工具（无 `Spawn`/`Task*`/`Memory`）；审批通道逻辑不变。
 - 前台（`spawn_one`）与后台（`build_background_engine`）统一应用类型：模型覆盖、角色提示追加（父提示末尾追加以 `\n\n` 连接的 `# …` 角色段；无类型保持旧 `system_prompt` 行为）、轮次/token、工具策略。
@@ -23,7 +23,7 @@
 
 - 仅用户级 `config.toml` 可定义；项目级 `.aionrs.toml` 中的 `[agents]` 被忽略并 `warn`（`[agents] settings in the project config are ignored; configure them in the user-level config`）。
 - 加载/启动时 fail-closed 校验，错误在 `bootstrap` 早期报 `Invalid [agents] configuration: …` 并列出具体 agent 与字段：
-  - 名称：`[a-z0-9][a-z0-9_-]{0,31}`（≤32 字符），保留名 `general`/`explore`/`verifier` 禁止重定义；
+  - 名称：`[a-z0-9][a-z0-9_-]{0,31}`（≤32 字符），保留名 `general`/`explore`/`verifier`（fork.74 起含 `fork`）禁止重定义；
   - `tools`/`deny_tools`：仅允许 6 个基础子代理工具（未知工具报错并列出允许集合；`Spawn` 不可配）；
   - `read_only=true`：强制追加 deny `Write`/`Edit`/`ExecCommand`（与 `deny_tools` 去重）；
   - `max_turns`：1..=`[subagent].max_turns`（默认上限 200）；`max_output_tokens`：256..=`[subagent].max_output_tokens`（默认上限 32768）；
@@ -68,5 +68,5 @@
 - `WaitAgent` 未加类型字段（设计可选）；`description`/`model` 无长度/格式限制；`memory=""` 视为 none。
 - 复核时 `04cce98` 曾漏 `aion-providers/src/provider_test.rs` 的 `Config` 新字段致 workspace 测试编译失败（`E0063`），已由 `cb77042` 修，且 v0.2.28 tag 指向 `cb77042`；v0.2.29 含 `08395a1`。
 - 子代理审批沿用既有通道语义（继承父审批、`always` 共享 category、`[subagent <name>]` 前缀；见 [agent-orchestration.md](./agent-orchestration.md) §5/§6）。
-- 未真机：explore/verifier 真实模型是否遵守只读约束、Spawn 类型选择/未知类型整批不启动、`[agents]` 用户级配置加载与错误提示、前后台类型保持、ListAgents/TaskOutput/`[type]` 文本展示均未验证；未复跑 47 个新用例与门禁（复核为纯静态）。
+- fork 类型（`subagent_type: "fork"`）`2.2.2-fork.74` 起随 aionrs v0.2.30 包含，见 [fork-subagent.md](./fork-subagent.md)；未真机：explore/verifier 真实模型是否遵守只读约束、Spawn 类型选择/未知类型整批不启动、`[agents]` 用户级配置加载与错误提示、前后台类型保持、ListAgents/TaskOutput/`[type]` 文本展示均未验证；未复跑 47 个新用例与门禁（复核为纯静态）。
 - 验收：见 [MANUAL-TESTS.md](../MANUAL-TESTS.md) MT-205（`2.2.2-fork.73` 起可验；pending）。

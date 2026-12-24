@@ -1,6 +1,6 @@
 # 子代理任务编排改进（aionrs A/B/C/B2）与团队角色提示（AionCore）
 
-关联：REQ-055（Phase 2 2A solo Goal 同期批次）、[team-autonomy.md](./team-autonomy.md)、MT-202、P5-1187/1188/1196/1197/1207/1212、P5-1180/1184（来源报告，上游侦察 P5-1210 清查改写）；aionrs v0.2.26（`96786fd`，tag `v0.2.26`）；AionCore `81185c87`、`752c7631`、`a4d75f73`。**状态：fixed（待验证；aionrs 提交 `4ed7829`/`96c9315`/`11afc5f`/`9e0fe77`/`36f0fd7`/`ca7f4c2`/`96786fd`，tag `v0.2.26`=`96786fd` 已推；AionCore `81185c87`/`752c7631`/`a4d75f73` 已 push（`945ecda1..a4d75f73`，全量门禁 10910 passed / 53 skipped），`Cargo.lock` 已钉 `v0.2.26#96786fd`；`2.2.2-fork.71` 起包含/可验；未真机，MT-202 pending；**fork.72 追加子代理审批 A+小修（§5）：AionCore `fd0f2d98`/`bf6a3694`/`89f21049` + aionrs v0.2.27（`759bdec`）+ AionUi `6a1180b5f`/`f0a00fd8d`/`34fdf4c1c`，`2.2.2-fork.72` 起包含，MT-203 pending；fork.73 追加子代理审批残留修复（§6）：AionCore `f55130ab`/`6e96bb17`（P5-1260）+ `01265f8b`（P5-1264），`2.2.2-fork.73` 起包含，fork.72 及更早仍含 BUG-200/BUG-201，MT-206 pending）**。另：子代理类型与 `[agents]` 见 [subagent-types.md](./subagent-types.md)（`2.2.2-fork.73` 起包含）。
+关联：REQ-055（Phase 2 2A solo Goal 同期批次）、[team-autonomy.md](./team-autonomy.md)、MT-202、P5-1187/1188/1196/1197/1207/1212、P5-1180/1184（来源报告，上游侦察 P5-1210 清查改写）；aionrs v0.2.26（`96786fd`，tag `v0.2.26`）；AionCore `81185c87`、`752c7631`、`a4d75f73`。**状态：fixed（待验证；aionrs 提交 `4ed7829`/`96c9315`/`11afc5f`/`9e0fe77`/`36f0fd7`/`ca7f4c2`/`96786fd`，tag `v0.2.26`=`96786fd` 已推；AionCore `81185c87`/`752c7631`/`a4d75f73` 已 push（`945ecda1..a4d75f73`，全量门禁 10910 passed / 53 skipped），`Cargo.lock` 已钉 `v0.2.26#96786fd`；`2.2.2-fork.71` 起包含/可验；未真机，MT-202 pending；**fork.72 追加子代理审批 A+小修（§5）：AionCore `fd0f2d98`/`bf6a3694`/`89f21049` + aionrs v0.2.27（`759bded`）+ AionUi `6a1180b5f`/`f0a00fd8d`/`34fdf4c1c`，`2.2.2-fork.72` 起包含，MT-203 pending；fork.73 追加子代理审批残留修复（§6）：AionCore `f55130ab`/`6e96bb17`（P5-1260）+ `01265f8b`（P5-1264），`2.2.2-fork.73` 起包含，fork.72 及更早仍含 BUG-200/BUG-201，MT-206 pending）**。另：子代理类型与 `[agents]` 见 [subagent-types.md](./subagent-types.md)（`2.2.2-fork.73` 起包含）。另：fork.74 追加 Fork 子代理（aionrs v0.2.30 `a085bca` + `ea34af6` 引用环修复 + AionCore `6c27404d` 升依赖），见 [fork-subagent.md](./fork-subagent.md)（`2.2.2-fork.74` 起包含，MT-207 pending）。
 
 ## 1. 机制与默认值
 
@@ -73,7 +73,7 @@
 ## 5. 子代理审批 A+小修（P5-1236/1237/1238/1239/1242/1246/1247/1249/1250，fork.72 起）
 
 - 背景：P5-1233 只读验证（`2026-12-24-p1233-subagent-approval-host-verification.md`）列出方案 A 4 缺口——后台子代理跨回合审批卡被 `card_refresh_only` watcher 丢弃、中断/关闭留悬空卡（ToolCancelled 不广播 remove）、`call_id` 冲突覆盖 oneshot 致子代理 Quit、无结构化子代理标识；设计 P5-1236（`2026-12-24-p1236-subagent-approval-a-plus-design.md`）选 A+小修；P5-1240 出稿、P5-1246 验收（P0=0/P1=0/P2=3）。
-- 提交：AionCore 本地 `fd0f2d98` `fix(approval): surface subagent permission cards and broadcast confirmation.remove`（10 文件 +732/−39）+ `bf6a3694` `chore(deps): bump aionrs crates to v0.2.27`（2 文件 +29/−29）+ `89f21049` `fix(approval): emit ConfirmationRemoved from one write critical section`（2 文件 +201/−15，P5-1249 写锁加固；ahead 4 `09318970..89f21049`，待 P5-1252 门禁/push）；aionrs `56d3e98`（P5-1239，5 文件 +392/−13）随 v0.2.27（tag `v0.2.27`=`759bdec`，含 `05c22a2` P5-1228 测试瘦身 + 测试硬化 `04e60a4`/`09b0890`/`759bded`）；AionUi 本地 `6a1180b5f`（P5-1238，5 文件 +180/−6）+ `f0a00fd8d`（P5-1242，22 文件 +375/−7）+ `34fdf4c1c`（P5-1250，2 文件 +62/−4）。**`2.2.2-fork.72` 起包含/可验，fork.71 及更早不含；未真机，MT-203 pending**。
+- 提交：AionCore 本地 `fd0f2d98` `fix(approval): surface subagent permission cards and broadcast confirmation.remove`（10 文件 +732/−39）+ `bf6a3694` `chore(deps): bump aionrs crates to v0.2.27`（2 文件 +29/−29）+ `89f21049` `fix(approval): emit ConfirmationRemoved from one write critical section`（2 文件 +201/−15，P5-1249 写锁加固；ahead 4 `09318970..89f21049`，待 P5-1252 门禁/push）；aionrs `56d3e98`（P5-1239，5 文件 +392/−13）随 v0.2.27（tag `v0.2.27`=`759bded`，含 `05c22a2` P5-1228 测试瘦身 + 测试硬化 `04e60a4`/`09b0890`/`759bded`）；AionUi 本地 `6a1180b5f`（P5-1238，5 文件 +180/−6）+ `f0a00fd8d`（P5-1242，22 文件 +375/−7）+ `34fdf4c1c`（P5-1250，2 文件 +62/−4）。**`2.2.2-fork.72` 起包含/可验，fork.71 及更早不含；未真机，MT-203 pending**。
 
 ### 5.1 跨回合审批卡实时到达（P0-1）
 
@@ -162,3 +162,8 @@
 - `finish(Done)` 对未收到任何取消/决议事件的遗留 `Blocked` 块仍按既有行为保留；本轮只保证取消/停止生产者补发 `Unknown` 使其走 `cancel_permission`。
 - 未真机：停止/取消清卡与活动块收尾、并发 confirm/stop、ask/plan/elicit 单条 remove、ACP 取消清卡、团队/侧栏计数均待 MT-206；AionCore 全量门禁交 fork.73 里程碑（P5-1280）。
 - 验收：`2.2.2-fork.73` 起可验；MT-206 pending（CUA 暂停）。
+
+## 7. Fork 子代理（fork.74）
+
+- 设计 P5-1276、实现 aionrs v0.2.30 `a085bca`（P5-1277）+ `ea34af6`（P5-1285 引用环修复）、AionCore `6c27404d` 升依赖；`2.2.2-fork.74` 起包含，fork.73 及更早不含；复核 P5-1284 有条件接受（P0=0/P1=1（已修）/P2=10）。
+- 机制/继承规则/强制后台/`ForkRestricted` 拒绝集/配置/代码地图/已知限制与验收（MT-207）详见 [fork-subagent.md](./fork-subagent.md)；与 skill fork（`spawn_fork`）区分见该文 §1。
