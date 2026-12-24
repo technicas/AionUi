@@ -379,7 +379,7 @@ const AssistantChatSlot: React.FC<{
   assistant: TeamAssistant;
   team_id: string;
   isLeader: boolean;
-  /** 成员身份色（列头名字 / 列身淡底）。 */
+  /** 成员身份色（列头彩色名字）。 */
   color: string;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
@@ -454,10 +454,10 @@ const AssistantChatSlot: React.FC<{
   const handleRuntimeChanged = useCallback(async () => {
     await Promise.all([mutateConversation(), onRunStateStale('context-reset.result')]);
   }, [mutateConversation, onRunStateStale]);
-  // 抬头不叠身份色底（避免压低彩色名字的可读性）；成员身份仅由抬头里的“彩色名字”承担。
-  // 列身体保留极淡身份色底作弱提示，不影响气泡阅读。
+  // 抬头与列身都不叠身份色底：列身与外围/列头同用 bg-1（避免不同混底 token 造成接缝）；
+  // 成员身份由抬头里的彩色名字/头像/胶囊与并行时的列间 border-e 承担。
   return (
-    <div className='flex flex-col h-full' style={{ background: `color-mix(in srgb, ${color} 4%, var(--bg-base))` }}>
+    <div className='flex flex-col h-full bg-1'>
       <div className='flex items-center justify-between gap-8px px-12px h-40px shrink-0 border-b border-solid border-[color:var(--border-base)] relative z-10 bg-1'>
         <TeamAgentIdentity
           assistant_name={assistant.assistant_name}
