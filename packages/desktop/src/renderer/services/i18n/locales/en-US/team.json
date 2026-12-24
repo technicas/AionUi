@@ -174,7 +174,8 @@
   "systemNotice": {
     "sender": "Team",
     "contextResetSuccess": "Started a new context for {{memberName}}.",
-    "contextResetRuntimeFailed": "The context was reset for {{memberName}}, but the agent failed to restart."
+    "contextResetRuntimeFailed": "The context was reset for {{memberName}}, but the agent failed to restart.",
+    "longRunDeadline": "Until {{deadline}}"
   },
   "activity": {
     "control": {

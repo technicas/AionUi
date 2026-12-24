@@ -166,7 +166,8 @@
   "systemNotice": {
     "sender": "Команда",
     "contextResetSuccess": "Для {{memberName}} розпочато новий контекст.",
-    "contextResetRuntimeFailed": "Контекст {{memberName}} скинуто, але агент не перезапустився."
+    "contextResetRuntimeFailed": "Контекст {{memberName}} скинуто, але агент не перезапустився.",
+    "longRunDeadline": "До {{deadline}}"
   },
   "activity": {
     "control": {

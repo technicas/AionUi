@@ -166,7 +166,8 @@
   "systemNotice": {
     "sender": "Equipo",
     "contextResetSuccess": "Se inició un contexto nuevo para {{memberName}}.",
-    "contextResetRuntimeFailed": "Se restableció el contexto de {{memberName}}, pero el agente no pudo reiniciarse."
+    "contextResetRuntimeFailed": "Se restableció el contexto de {{memberName}}, pero el agente no pudo reiniciarse.",
+    "longRunDeadline": "Hasta {{deadline}}"
   },
   "activity": {
     "control": {

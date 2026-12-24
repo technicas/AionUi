@@ -142,7 +142,8 @@
   "systemNotice": {
     "sender": "Équipe",
     "contextResetSuccess": "Un nouveau contexte a été démarré pour {{memberName}}.",
-    "contextResetRuntimeFailed": "Le contexte de {{memberName}} a été réinitialisé, mais l’agent n’a pas redémarré."
+    "contextResetRuntimeFailed": "Le contexte de {{memberName}} a été réinitialisé, mais l’agent n’a pas redémarré.",
+    "longRunDeadline": "Jusqu’à {{deadline}}"
   },
   "view": {
     "label": "Vue",

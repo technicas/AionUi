@@ -370,6 +370,61 @@ describe('normalizeTextMessageContent', () => {
       replace: true,
     });
   });
+
+  it('passes through structured team_notice metadata (snake and camel case)', () => {
+    const notice = { kind: 'long_running_guidance', decision: 'declined', decided_at: 1 };
+    expect(
+      normalizeTextMessageContent({
+        content: '团队通知文本',
+        teammate_message: true,
+        sender_name: 'team_system',
+        team_notice: notice,
+      })
+    ).toEqual({
+      content: '团队通知文本',
+      teammateMessage: true,
+      senderName: 'team_system',
+      teamNotice: notice,
+    });
+    expect(
+      normalizeTextMessageContent({
+        content: '团队通知文本',
+        teamNotice: notice,
+      })
+    ).toEqual({
+      content: '团队通知文本',
+      teamNotice: notice,
+    });
+  });
+
+  it('passes through team_notice from a persisted JSON string payload', () => {
+    const notice = { kind: 'long_running_guidance', decision: 'declined' };
+    expect(
+      normalizeTextMessageContent(
+        JSON.stringify({
+          content: '团队通知文本',
+          teammate_message: true,
+          sender_name: 'team_system',
+          team_notice: notice,
+        })
+      )
+    ).toEqual({
+      content: '团队通知文本',
+      teammateMessage: true,
+      senderName: 'team_system',
+      teamNotice: notice,
+    });
+  });
+
+  it('drops non-object team_notice metadata and still drops unknown fields', () => {
+    expect(
+      normalizeTextMessageContent({
+        content: '团队通知文本',
+        team_notice: 'x',
+        future_field: 'ignored',
+      })
+    ).toEqual({ content: '团队通知文本' });
+  });
 });
 
 describe('transformMessage', () => {

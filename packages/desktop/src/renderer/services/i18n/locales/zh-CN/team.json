@@ -174,7 +174,8 @@
   "systemNotice": {
     "sender": "团队",
     "contextResetSuccess": "已为 {{memberName}} 开始新上下文。",
-    "contextResetRuntimeFailed": "已为 {{memberName}} 重置上下文，但代理重新启动失败。"
+    "contextResetRuntimeFailed": "已为 {{memberName}} 重置上下文，但代理重新启动失败。",
+    "longRunDeadline": "截至 {{deadline}}"
   },
   "activity": {
     "control": {

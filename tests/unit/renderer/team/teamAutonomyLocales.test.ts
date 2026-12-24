@@ -13,7 +13,11 @@ import ukUA from '@/renderer/services/i18n/locales/uk-UA/team.json';
 import zhCN from '@/renderer/services/i18n/locales/zh-CN/team.json';
 import zhTW from '@/renderer/services/i18n/locales/zh-TW/team.json';
 
-type TeamMessages = { autonomy?: Record<string, string>; longRunConfirm?: Record<string, string> };
+type TeamMessages = {
+  autonomy?: Record<string, string>;
+  longRunConfirm?: Record<string, string>;
+  systemNotice?: Record<string, string>;
+};
 
 const TEAM_LOCALES: Record<string, TeamMessages> = {
   'de-DE': deDE,
@@ -150,5 +154,18 @@ describe('team autonomy i18n keys (P5-1172)', () => {
     expect(enUS.longRunConfirm?.confirmInConversation).toBe(
       'Confirm in the conversation card: start long-running mode or not now.'
     );
+  });
+
+  it('defines systemNotice.longRunDeadline in all locales with the {{deadline}} placeholder (P5-1400)', () => {
+    for (const [locale, messages] of Object.entries(TEAM_LOCALES)) {
+      const value = messages.systemNotice?.longRunDeadline ?? '';
+      expect(value.trim().length, `${locale}.longRunDeadline`).toBeGreaterThan(0);
+      expect(value, `${locale}.longRunDeadline`).not.toBe('longRunDeadline');
+      expect(value, `${locale}.longRunDeadline`).toContain('{{deadline}}');
+    }
+    expect(zhCN.systemNotice?.longRunDeadline).toBe('截至 {{deadline}}');
+    expect(enUS.systemNotice?.longRunDeadline).toBe('Until {{deadline}}');
+    expect(jaJP.systemNotice?.longRunDeadline).toBe('{{deadline}} まで');
+    expect(zhCN.systemNotice?.longRunDeadline?.replace('{{deadline}}', '12-24 15:00')).toBe('截至 12-24 15:00');
   });
 });

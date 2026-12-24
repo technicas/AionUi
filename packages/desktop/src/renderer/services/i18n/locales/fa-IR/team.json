@@ -166,7 +166,8 @@
   "systemNotice": {
     "sender": "تیم",
     "contextResetSuccess": "برای {{memberName}} زمینه جدید آغاز شد.",
-    "contextResetRuntimeFailed": "زمینه {{memberName}} بازنشانی شد، اما عامل دوباره راه‌اندازی نشد."
+    "contextResetRuntimeFailed": "زمینه {{memberName}} بازنشانی شد، اما عامل دوباره راه‌اندازی نشد.",
+    "longRunDeadline": "تا {{deadline}}"
   },
   "activity": {
     "control": {

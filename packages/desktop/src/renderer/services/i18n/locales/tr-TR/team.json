@@ -166,7 +166,8 @@
   "systemNotice": {
     "sender": "Takım",
     "contextResetSuccess": "{{memberName}} için yeni bağlam başlatıldı.",
-    "contextResetRuntimeFailed": "{{memberName}} bağlamı sıfırlandı ancak aracı yeniden başlatılamadı."
+    "contextResetRuntimeFailed": "{{memberName}} bağlamı sıfırlandı ancak aracı yeniden başlatılamadı.",
+    "longRunDeadline": "{{deadline}} tarihine kadar"
   },
   "activity": {
     "control": {

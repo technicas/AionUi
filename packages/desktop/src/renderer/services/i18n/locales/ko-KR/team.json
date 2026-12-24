@@ -166,7 +166,8 @@
   "systemNotice": {
     "sender": "팀",
     "contextResetSuccess": "{{memberName}}의 새 컨텍스트를 시작했습니다.",
-    "contextResetRuntimeFailed": "{{memberName}}의 컨텍스트는 재설정되었지만 에이전트를 다시 시작하지 못했습니다."
+    "contextResetRuntimeFailed": "{{memberName}}의 컨텍스트는 재설정되었지만 에이전트를 다시 시작하지 못했습니다.",
+    "longRunDeadline": "{{deadline}}까지"
   },
   "activity": {
     "control": {

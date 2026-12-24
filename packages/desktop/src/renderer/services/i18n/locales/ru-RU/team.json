@@ -166,7 +166,8 @@
   "systemNotice": {
     "sender": "Команда",
     "contextResetSuccess": "Для {{memberName}} начат новый контекст.",
-    "contextResetRuntimeFailed": "Контекст {{memberName}} сброшен, но агент не запустился повторно."
+    "contextResetRuntimeFailed": "Контекст {{memberName}} сброшен, но агент не запустился повторно.",
+    "longRunDeadline": "До {{deadline}}"
   },
   "activity": {
     "control": {

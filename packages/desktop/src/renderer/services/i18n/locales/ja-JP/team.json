@@ -166,7 +166,8 @@
   "systemNotice": {
     "sender": "チーム",
     "contextResetSuccess": "{{memberName}} の新しいコンテキストを開始しました。",
-    "contextResetRuntimeFailed": "{{memberName}} のコンテキストはリセットされましたが、エージェントの再起動に失敗しました。"
+    "contextResetRuntimeFailed": "{{memberName}} のコンテキストはリセットされましたが、エージェントの再起動に失敗しました。",
+    "longRunDeadline": "{{deadline}} まで"
   },
   "activity": {
     "control": {

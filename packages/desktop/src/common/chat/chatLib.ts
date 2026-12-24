@@ -140,6 +140,8 @@ export type IMessageText = IMessage<
     senderAgentType?: string;
     /** Sender teammate's conversation id — lets the renderer resolve preset avatars via their conversation extras. */
     senderConversationId?: string;
+    /** Raw structured team system notice metadata (validated by the renderer parser). */
+    teamNotice?: unknown;
   }
 >;
 
@@ -598,6 +600,8 @@ type RawTextMessageContent = {
   senderConversationId?: unknown;
   sender_conversation_id?: unknown;
   senderConversationID?: unknown;
+  team_notice?: unknown;
+  teamNotice?: unknown;
 };
 
 type NormalizeTextMessageContentOptions = {
@@ -639,6 +643,12 @@ const normalizeTextMessageContentObject = (
   const cronMeta = isCronMessageMeta(data.cronMeta) ? data.cronMeta : undefined;
   const replace = options?.replace === true || data.replace === true;
   const teammateMessage = Boolean(data.teammateMessage) || Boolean(data.teammate_message);
+  // Only passthrough an object; validation happens in the renderer parser.
+  const teamNotice = isObject(data.team_notice)
+    ? data.team_notice
+    : isObject(data.teamNotice)
+      ? data.teamNotice
+      : undefined;
 
   return {
     content,
@@ -648,6 +658,7 @@ const normalizeTextMessageContentObject = (
     ...(senderName ? { senderName } : {}),
     ...(senderAgentType ? { senderAgentType } : {}),
     ...(senderConversationId ? { senderConversationId } : {}),
+    ...(teamNotice ? { teamNotice } : {}),
   };
 };
 

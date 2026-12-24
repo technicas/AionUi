@@ -735,6 +735,126 @@ describe('MessageText team system notices', () => {
   it('rejects malformed context-reset notice payloads', () => {
     expect(parseTeamContextResetNotice('{"kind":"context_reset","runtime_status":"ready"}')).toBeNull();
   });
+
+  const legacyGuidanceText =
+    '用户已批准长程模式（long-running）。新预算周期起始 2026-12-24 11:00 UTC（时间戳 1798108500000）；预算：4 小时 / 50 轮 / 无进展 3 次。';
+  const approveNotice = {
+    kind: 'long_running_guidance',
+    decision: 'approved',
+    budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
+    decided_at: 1_798_108_500_000,
+    deadline_at: new Date(2026, 11, 24, 15, 0, 0).getTime(),
+  };
+  const renderTeamNotice = (content: string, teamNotice: unknown, overrides: Partial<IMessageText['content']> = {}) =>
+    render(
+      <MessageText
+        message={{
+          id: 'long-run-notice-1',
+          msg_id: 'long-run-notice-1',
+          conversation_id: 'conv-1',
+          type: 'text',
+          position: 'left',
+          createdAt: Date.now(),
+          content: {
+            content,
+            teammateMessage: true,
+            senderName: 'team_system',
+            ...(teamNotice !== undefined ? { teamNotice } : {}),
+            ...overrides,
+          },
+        }}
+      />
+    );
+
+  it('renders a localized long-running approval notice from team_notice metadata', async () => {
+    renderTeamNotice(legacyGuidanceText, approveNotice);
+
+    const notice = screen.getByTestId('team-system-notice');
+    expect(notice).toHaveAttribute('data-notice-kind', 'long_running_guidance');
+    expect(notice).toHaveAttribute('data-decision', 'approved');
+    expect(screen.getByTestId('team-system-notice-title')).toHaveTextContent('team.longRunConfirm.approved');
+    const meta = screen.getByTestId('team-system-notice-meta');
+    expect(meta).toHaveTextContent('team.autonomy.budgetSummary');
+    expect(meta).toHaveTextContent('team.systemNotice.longRunDeadline');
+    const lines = screen.getAllByTestId('team-system-notice-line');
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toHaveTextContent('team.longRunConfirm.desc');
+    expect(lines[1]).toHaveTextContent('team.longRunConfirm.noteStop');
+    expect(screen.queryByText(legacyGuidanceText)).not.toBeInTheDocument();
+    expect(screen.getByTestId('message-text-content')).toContainElement(notice);
+    expect(screen.getAllByText('team.systemNotice.sender')).toHaveLength(2);
+
+    const copyControl = screen.getByTestId('copy-icon').parentElement;
+    fireEvent.click(copyControl!);
+    await waitFor(() =>
+      expect(copyText).toHaveBeenCalledWith(
+        [
+          'team.longRunConfirm.approved',
+          'team.autonomy.budgetSummary · team.systemNotice.longRunDeadline',
+          'team.longRunConfirm.desc',
+          'team.longRunConfirm.noteStop',
+        ].join('\n')
+      )
+    );
+  });
+
+  it('renders a declined notice with only the title', () => {
+    renderTeamNotice('用户拒绝（暂不开启）本次长程请求；长程模式未开启。', {
+      kind: 'long_running_guidance',
+      decision: 'declined',
+      decided_at: 1_798_108_500_000,
+    });
+
+    const notice = screen.getByTestId('team-system-notice');
+    expect(notice).toHaveAttribute('data-decision', 'declined');
+    expect(screen.getByTestId('team-system-notice-title')).toHaveTextContent('team.longRunConfirm.rejected');
+    expect(screen.queryByTestId('team-system-notice-meta')).toBeNull();
+    expect(screen.queryByTestId('team-system-notice-line')).toBeNull();
+  });
+
+  it('falls back to the legacy text when team_notice is absent', () => {
+    renderTeamNotice(legacyGuidanceText, undefined);
+
+    expect(screen.queryByTestId('team-system-notice')).toBeNull();
+    expect(screen.getByTestId('message-text-content')).toHaveTextContent(legacyGuidanceText);
+  });
+
+  it.each([
+    ['unknown kind', { kind: 'future_notice', decision: 'approved' }],
+    ['malformed approved', { kind: 'long_running_guidance', decision: 'approved', budget: null }],
+    [
+      'approved with invalid deadline',
+      {
+        kind: 'long_running_guidance',
+        decision: 'approved',
+        budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
+        deadline_at: 0,
+      },
+    ],
+  ])('falls back to the legacy text for %s', (_label, payload) => {
+    renderTeamNotice(legacyGuidanceText, payload);
+
+    expect(screen.queryByTestId('team-system-notice')).toBeNull();
+    expect(screen.getByTestId('message-text-content')).toHaveTextContent(legacyGuidanceText);
+  });
+
+  it('ignores team_notice on non team_system messages', () => {
+    renderTeamNotice('teammate reply', approveNotice, { senderName: 'Codex Assistant' });
+
+    expect(screen.queryByTestId('team-system-notice')).toBeNull();
+    expect(screen.getByTestId('message-text-content')).toHaveTextContent('teammate reply');
+  });
+
+  it('omits the budget segment when its values are not displayable but keeps the deadline', () => {
+    renderTeamNotice('legacy text', {
+      ...approveNotice,
+      budget: { max_turns: 0, max_wall_clock_hours: 4, max_no_progress: 3 },
+    });
+
+    const meta = screen.getByTestId('team-system-notice-meta');
+    expect(meta).not.toHaveTextContent('team.autonomy.budgetSummary');
+    expect(meta).toHaveTextContent('team.systemNotice.longRunDeadline');
+  });
 });
 
 describe('MessageText delivery status badge', () => {

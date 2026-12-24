@@ -166,7 +166,8 @@
   "systemNotice": {
     "sender": "Team",
     "contextResetSuccess": "Neuer Kontext für {{memberName}} wurde gestartet.",
-    "contextResetRuntimeFailed": "Der Kontext für {{memberName}} wurde zurückgesetzt, aber der Agent konnte nicht neu gestartet werden."
+    "contextResetRuntimeFailed": "Der Kontext für {{memberName}} wurde zurückgesetzt, aber der Agent konnte nicht neu gestartet werden.",
+    "longRunDeadline": "Bis {{deadline}}"
   },
   "activity": {
     "control": {

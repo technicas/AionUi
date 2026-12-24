@@ -3703,6 +3703,7 @@ export type I18nKey =
   | 'team.stopAgentFailed'
   | 'team.systemNotice.contextResetRuntimeFailed'
   | 'team.systemNotice.contextResetSuccess'
+  | 'team.systemNotice.longRunDeadline'
   | 'team.systemNotice.sender'
   | 'team.view.board'
   | 'team.view.label'

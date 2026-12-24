@@ -64,6 +64,8 @@ import TeammateMessageAvatar from './TeammateMessageAvatar';
 import TeammateFoldRow from './TeammateFoldRow';
 import teammateFoldStyles from './TeammateFold.module.css';
 import { buildTeammateExcerpt, isCollapsibleTeammateMessage, teammateFoldBodyId } from '../utils/teammateFold';
+import { formatNoticeDeadline, parseTeamLongRunGuidance } from '../utils/teamNotice';
+import { formatAutonomyHours } from '@/common/utils/autonomyTime';
 import { useTeammateColor } from '@/renderer/pages/team/identity/TeamIdentityContext';
 
 const CODE_STYLE = { marginTop: 4, marginBlock: 4 };
@@ -211,6 +213,44 @@ const MessageText: React.FC<{
     () => (isTeammateMessage && senderName === 'team_system' ? parseTeamContextResetNotice(text) : null),
     [isTeammateMessage, senderName, text]
   );
+  const longRunNotice = useMemo(
+    () =>
+      isTeammateMessage && senderName === 'team_system' ? parseTeamLongRunGuidance(message.content.teamNotice) : null,
+    [isTeammateMessage, senderName, message.content.teamNotice]
+  );
+  // Localized template lines for the structured long-running guidance notice
+  // (P5-1390). Missing/invalid metadata falls back to the legacy text bubble.
+  const longRunNoticeView = useMemo(() => {
+    if (!longRunNotice) return null;
+    const approved = longRunNotice.decision === 'approved';
+    const title = t(approved ? 'team.longRunConfirm.approved' : 'team.longRunConfirm.rejected');
+    if (!approved) return { title, meta: null, lines: [] as string[] };
+    const metaParts: string[] = [];
+    const budget = longRunNotice.budget;
+    if (budget) {
+      const units = { hour: t('team.autonomy.unitHour'), minute: t('team.autonomy.unitMinute') };
+      const duration = budget.max_wall_clock_hours > 0 ? formatAutonomyHours(budget.max_wall_clock_hours, units) : null;
+      if (duration && budget.max_turns > 0 && budget.max_no_progress > 0) {
+        metaParts.push(
+          t('team.autonomy.budgetSummary', {
+            maxTurns: budget.max_turns,
+            duration,
+            maxNoProgress: budget.max_no_progress,
+          })
+        );
+      }
+    }
+    const deadline = longRunNotice.deadline_at ? formatNoticeDeadline(longRunNotice.deadline_at) : '';
+    if (deadline) metaParts.push(t('team.systemNotice.longRunDeadline', { deadline }));
+    return {
+      title,
+      meta: metaParts.length ? metaParts.join(' · ') : null,
+      lines: [t('team.longRunConfirm.desc'), t('team.longRunConfirm.noteStop')],
+    };
+  }, [longRunNotice, t]);
+  const longRunNoticeText = longRunNoticeView
+    ? [longRunNoticeView.title, longRunNoticeView.meta, ...longRunNoticeView.lines].filter(Boolean).join('\n')
+    : null;
   const renderedText = contextResetNotice
     ? t(
         contextResetNotice.runtime_status === 'ready'
@@ -218,7 +258,9 @@ const MessageText: React.FC<{
           : 'team.systemNotice.contextResetRuntimeFailed',
         { memberName: contextResetNotice.member_name }
       )
-    : visibleText;
+    : longRunNoticeText !== null
+      ? longRunNoticeText
+      : visibleText;
   const { data, json } = useFormatContent(renderedText);
   const shouldRenderPlainText = isUserMessage || Boolean(contextResetNotice);
   const foldableTeammate = useMemo(
@@ -302,30 +344,64 @@ const MessageText: React.FC<{
   const fallbackBackendLogo = senderAgentType ? resolveAgentLogo(logos, { backend: senderAgentType }) : null;
   // 团队 teammate 消息：按发送者会话取身份色，做气泡左色条 + 彩色发送者名；非团队场景为 undefined。
   const teammateColor = useTeammateColor(isTeammateMessage ? senderConversationId : undefined);
-  const messageBody = shouldRenderPlainText ? (
-    <div className='whitespace-pre-wrap [overflow-wrap:anywhere]' data-testid='message-text-content'>
-      {renderedText}
-    </div>
-  ) : json ? (
-    <CollapsibleContent maxHeight={200} defaultCollapsed={true}>
+  const messageBody =
+    longRunNotice && longRunNoticeView ? (
+      <div data-testid='message-text-content'>
+        <div
+          className='min-w-0 text-13px leading-20px'
+          data-testid='team-system-notice'
+          data-notice-kind={longRunNotice.kind}
+          data-decision={longRunNotice.decision}
+          style={{ color: 'var(--text-primary)' }}
+        >
+          <div className='font-medium text-13px' data-testid='team-system-notice-title'>
+            {longRunNoticeView.title}
+          </div>
+          {longRunNoticeView.meta && (
+            <div
+              className='mt-2px text-12px'
+              data-testid='team-system-notice-meta'
+              style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}
+            >
+              {longRunNoticeView.meta}
+            </div>
+          )}
+          {longRunNoticeView.lines.map((line) => (
+            <div
+              key={line}
+              className='mt-2px text-12px'
+              data-testid='team-system-notice-line'
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              {line}
+            </div>
+          ))}
+        </div>
+      </div>
+    ) : shouldRenderPlainText ? (
+      <div className='whitespace-pre-wrap [overflow-wrap:anywhere]' data-testid='message-text-content'>
+        {renderedText}
+      </div>
+    ) : json ? (
+      <CollapsibleContent maxHeight={200} defaultCollapsed={true}>
+        <div data-testid='message-text-content'>
+          <MarkdownView
+            codeStyle={CODE_STYLE}
+            onLocalFileLink={handleLocalFileLink}
+          >{`\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\``}</MarkdownView>
+        </div>
+      </CollapsibleContent>
+    ) : (
       <div data-testid='message-text-content'>
         <MarkdownView
           codeStyle={CODE_STYLE}
           onLocalFileLink={handleLocalFileLink}
-        >{`\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\``}</MarkdownView>
+          workspace={conversationContext?.workspace}
+        >
+          {data}
+        </MarkdownView>
       </div>
-    </CollapsibleContent>
-  ) : (
-    <div data-testid='message-text-content'>
-      <MarkdownView
-        codeStyle={CODE_STYLE}
-        onLocalFileLink={handleLocalFileLink}
-        workspace={conversationContext?.workspace}
-      >
-        {data}
-      </MarkdownView>
-    </div>
-  );
+    );
 
   return (
     <>
