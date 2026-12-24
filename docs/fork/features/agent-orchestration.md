@@ -15,6 +15,7 @@
 - 后台 `ExecCommand`（`run_in_background=true`）任务到达终态（completed/failed/killed）时，向与子代理通知**同一队列**投递通知（`FanoutBackgroundObserver` 同时扇出 host output sink 与 notifier 队列）；队列上限 16 条、单条 4 KiB 上限、按任务确认去重。
 - 通知内容只含 task id、状态、退出码、输出文件路径、耗时，**不含输出正文**（正文用 `BashOutput` 读取）。
 - 注入时机：run start 与 turn boundary（与子代理通知一致）；`BashOutput`、`KillShell`、`ListBackgroundTasks` 在返回终态任务时确认该任务，避免重复通知；`ExecCommand`/`BashOutput`/`KillShell`/`ListBackgroundTasks` 工具描述更新为提示模型无需轮询。
+- v0.2.32（aionrs `5e9f7e4`，P5-1312）起：`Monitor` 返回任务终态时同样确认该任务（ack），抑制重复完成通知；`until`/`lines`/超时返回不 ack（完成通知仍注入一次）；自动转后台的前台命令同样进入完成通知队列（v0.2.32 已随 fork.78 增量，见 [background-tasks.md](./background-tasks.md)）。
 - 配置：`[subagent] notify_background_tasks` 默认 **true**（`aionui-config/src/subagent.rs:74-75`）；设为 false 只关闭后台命令通知，host `background_task_update` 事件保持。
 - 测试：`notifier_test.rs`、`background_observer_test.rs`、`engine_test.rs`、`bootstrap_test.rs`、`subagent_test.rs`。
 
