@@ -442,4 +442,11 @@ describe('isAutonomyNearLimit', () => {
     expect(isAutonomyNearLimit(running({ remainingMin: 11, current: 4, max: 50, noProgress: 0 }))).toBe(false);
     expect(isAutonomyNearLimit(running({ remainingMin: 11, current: 49, max: 50, noProgress: 0 }))).toBe(true);
   });
+
+  it('uses the live remaining minutes override for the time threshold', () => {
+    expect(isAutonomyNearLimit(running({ remainingMin: 12 }), 9)).toBe(true);
+    expect(isAutonomyNearLimit(running({ remainingMin: 5 }), 15)).toBe(false);
+    expect(isAutonomyNearLimit(running({ remainingMin: null }), 9)).toBe(true);
+    expect(isAutonomyNearLimit(running({ remainingMin: null }), null)).toBe(false);
+  });
 });

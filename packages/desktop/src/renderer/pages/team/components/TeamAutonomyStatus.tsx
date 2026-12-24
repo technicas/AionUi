@@ -457,17 +457,15 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
   const pillTitle = budgetSummary ? `${fullText} · ${budgetSummary}` : fullText;
 
   const isRunning = state.kind === 'running';
-  const nearLimit = isRunning && isAutonomyNearLimit(state);
   const runningRemainingMs = isRunning && deadlineAt !== null ? Math.max(0, deadlineAt - now) : null;
   const runningRemainingText =
     runningRemainingMs !== null ? formatAutonomyRemainingMs(runningRemainingMs, units) : null;
-  // Snapshot remaining (from view.remainingMin) is for the accessible name only:
-  // it stays stable across 30s ticks while the visible time updates.
-  const snapshotRemainingText =
-    isRunning && state.remainingMin !== null ? formatAutonomyRemainingMs(state.remainingMin * 60_000, units) : null;
-  const snapshotRemainingLabel = snapshotRemainingText
-    ? t('team.autonomy.remainingTime', { time: snapshotRemainingText })
-    : null;
+  // P5-1374: near-limit and the accessible name follow the same live countdown
+  // as the visible remaining text (30s ticks + visibility re-sync), not the view
+  // snapshot; turn/no-progress thresholds still come from `state` (event-driven).
+  const nearLimitRemainingMin =
+    runningRemainingMs !== null ? runningRemainingMs / 60_000 : isRunning ? state.remainingMin : null;
+  const nearLimit = isRunning && isAutonomyNearLimit(state, nearLimitRemainingMin);
   const runningBudgetMs = isRunning ? state.budget.max_wall_clock_hours * 3_600_000 : 0;
   const runningBudgetText = isRunning ? (formatAutonomyHours(state.budget.max_wall_clock_hours, units) ?? '') : '';
   const runningUsedMs =
@@ -480,13 +478,11 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
       ? Math.min(100, Math.max(0, Math.round((runningUsedMs / runningBudgetMs) * 100)))
       : null;
   const nearLimitHint = nearLimit ? t('team.autonomy.nearLimitHint') : null;
-  const triggerAriaLabel = isRunning
-    ? [fullText, snapshotRemainingLabel, nearLimitHint].filter(Boolean).join(' · ')
-    : fullText;
-  const triggerTitle = nearLimitHint ? `${pillTitle} · ${nearLimitHint}` : pillTitle;
-  const pillStatusText = isRunning ? t('team.autonomy.runningIdle') : label;
   const pillTimeText =
     isRunning && runningRemainingText ? t('team.autonomy.remainingTime', { time: runningRemainingText }) : null;
+  const triggerAriaLabel = isRunning ? [fullText, pillTimeText, nearLimitHint].filter(Boolean).join(' · ') : fullText;
+  const triggerTitle = nearLimitHint ? `${pillTitle} · ${nearLimitHint}` : pillTitle;
+  const pillStatusText = isRunning ? t('team.autonomy.runningIdle') : label;
   const showPillTime = density === 'wide' && pillTimeText !== null;
 
   const interactive = state.kind !== 'approved';

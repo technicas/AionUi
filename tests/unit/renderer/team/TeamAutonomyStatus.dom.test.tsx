@@ -864,7 +864,7 @@ describe('TeamAutonomyStatus', () => {
     expect(onResume).toHaveBeenCalledTimes(1);
   });
 
-  it('refreshes the visible time every 30s without re-announcing the live region or aria snapshot', async () => {
+  it('refreshes the visible time and aria-label every 30s without re-announcing the live region', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     renderStatus(runningView({ current: 1, remainingMin: 60, noProgress: 0 }));
@@ -874,7 +874,7 @@ describe('TeamAutonomyStatus', () => {
     expect(screen.getByTestId('team-autonomy-time-used')).toHaveTextContent('已用 3小时');
     expect(screen.getByTestId('team-autonomy-pill-time')).toHaveTextContent('剩余 1小时');
     const liveText = screen.getByTestId('team-autonomy-live').textContent;
-    const ariaLabel = trigger.getAttribute('aria-label');
+    expect(trigger.getAttribute('aria-label')).toBe('自动续跑中 · 第 1/50 轮 · 剩余 1小时');
 
     await act(async () => {
       vi.advanceTimersByTime(29_000);
@@ -884,15 +884,15 @@ describe('TeamAutonomyStatus', () => {
       vi.advanceTimersByTime(1_000);
     });
     expect(screen.getByTestId('team-autonomy-time-remaining')).toHaveTextContent('剩余 1小时');
+    expect(trigger.getAttribute('aria-label')).toBe('自动续跑中 · 第 1/50 轮 · 剩余 1小时');
     await act(async () => {
       vi.advanceTimersByTime(30_000);
     });
     expect(screen.getByTestId('team-autonomy-time-remaining')).toHaveTextContent('剩余 59分');
     expect(screen.getByTestId('team-autonomy-pill-time')).toHaveTextContent('剩余 59分');
     expect(screen.getByTestId('team-autonomy-time-used')).toHaveTextContent('已用 3小时 1分');
+    expect(trigger.getAttribute('aria-label')).toBe('自动续跑中 · 第 1/50 轮 · 剩余 59分');
     expect(screen.getByTestId('team-autonomy-live').textContent).toBe(liveText);
-    expect(trigger.getAttribute('aria-label')).toBe(ariaLabel);
-    expect(ariaLabel).toBe('自动续跑中 · 第 1/50 轮 · 剩余 1小时');
   });
 
   it('nearLimit: remaining time within 10min shows amber dot, hint and warning time block', async () => {
@@ -913,6 +913,48 @@ describe('TeamAutonomyStatus', () => {
     expect(screen.getByTestId('team-autonomy-time-bar')).toHaveAttribute('aria-valuenow', '98');
     expect(screen.getByTestId('team-autonomy-near-limit')).toHaveTextContent('即将达到预算上限，自动续跑很快会停止。');
     expect(screen.getByTestId('team-autonomy-live')).not.toHaveTextContent('即将达到预算上限');
+  });
+
+  it('nearLimit and aria follow the ticking countdown without a fresh snapshot', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    renderStatus(runningView({ current: 4, remainingMin: 12, noProgress: 0 }));
+    const status = screen.getByTestId('team-autonomy-status');
+    const trigger = screen.getByTestId('team-autonomy-trigger');
+    expect(status).not.toHaveAttribute('data-near-limit');
+    expect(screen.queryByTestId('team-autonomy-near-dot')).toBeNull();
+    expect(trigger.getAttribute('aria-label')).toBe('自动续跑中 · 第 4/50 轮 · 剩余 12分');
+    expect(trigger.getAttribute('title')).not.toContain('即将达到预算上限');
+    const liveText = screen.getByTestId('team-autonomy-live').textContent;
+
+    await act(async () => {
+      vi.advanceTimersByTime(180_000);
+    });
+    expect(screen.getByTestId('team-autonomy-pill-time')).toHaveTextContent('剩余 9分');
+    expect(status).toHaveAttribute('data-near-limit', 'true');
+    expect(screen.getByTestId('team-autonomy-near-dot')).toBeInTheDocument();
+    expect(trigger.getAttribute('aria-label')).toBe(
+      '自动续跑中 · 第 4/50 轮 · 剩余 9分 · 即将达到预算上限，自动续跑很快会停止。'
+    );
+    expect(trigger.getAttribute('title')).toContain('即将达到预算上限，自动续跑很快会停止。');
+    expect(screen.getByTestId('team-autonomy-live').textContent).toBe(liveText);
+    expect(screen.getByTestId('team-autonomy-live')).not.toHaveTextContent('即将达到预算上限');
+
+    fireEvent.click(trigger);
+    expect(screen.getByTestId('team-autonomy-time-block')).toHaveAttribute('data-near-limit', 'true');
+    const remaining = screen.getByTestId('team-autonomy-time-remaining');
+    expect(remaining).toHaveTextContent('剩余 9分');
+    expect(remaining.className).toMatch(/timeRemainingNear/);
+    expect(screen.getByTestId('team-autonomy-near-limit')).toHaveTextContent('即将达到预算上限，自动续跑很快会停止。');
+  });
+
+  it('nearLimit: remaining minute boundary reaches 0 without negative text', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    renderStatus(runningView({ current: 4, remainingMin: 0, noProgress: 0 }));
+    const status = screen.getByTestId('team-autonomy-status');
+    expect(status).toHaveAttribute('data-near-limit', 'true');
+    expect(screen.getByTestId('team-autonomy-pill-time')).toHaveTextContent('剩余 0分');
   });
 
   it('nearLimit: one turn left or one stall away triggers the dot; safe values do not', () => {

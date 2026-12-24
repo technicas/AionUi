@@ -195,11 +195,16 @@ export const AUTONOMY_NEAR_LIMIT_MINUTES = 10;
 export const AUTONOMY_NEAR_LIMIT_TURNS_LEFT = 1;
 
 /**
- * Whether a running autonomy view is close to any budget limit. `remainingMin`
- * of null (no wall-clock anchor) never triggers via time.
+ * Whether a running autonomy view is close to any budget limit.
+ * `remainingMin` defaults to the snapshot on the view; the status pill passes
+ * the live countdown ((deadlineAt - now) / 60_000) so the time threshold flips
+ * together with the visible remaining text on 30s ticks (P5-1374).
  */
-export const isAutonomyNearLimit = (view: Extract<TeamAutonomyView, { kind: 'running' }>): boolean => {
-  if (view.remainingMin !== null && view.remainingMin <= AUTONOMY_NEAR_LIMIT_MINUTES) return true;
+export const isAutonomyNearLimit = (
+  view: Extract<TeamAutonomyView, { kind: 'running' }>,
+  remainingMin: number | null = view.remainingMin
+): boolean => {
+  if (remainingMin !== null && remainingMin <= AUTONOMY_NEAR_LIMIT_MINUTES) return true;
   if (view.max > 0 && view.current > 0 && view.max - view.current <= AUTONOMY_NEAR_LIMIT_TURNS_LEFT) return true;
   if (view.maxNoProgress > 0 && view.noProgress >= 1 && view.noProgress >= view.maxNoProgress - 1) return true;
   return false;
