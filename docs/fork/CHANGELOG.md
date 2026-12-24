@@ -85,8 +85,30 @@
 | 2.2.2-fork.74 | 2026-12-24 | 6a43be885 | `6c27404d` | AionUi `e1e62f605..6a43be885`（2 提交：`7a4f69f41` fork.73 构建记录回填 + 版本号/占位提交 1；回填提交另计；代码基线 `7a4f69f41` 已含上述 1 提交；`e1e62f605` 为 fork.73 构建 HEAD；`7a4f69f41` 已随 `e1e62f605..6a43be885` 推送）；AionCore `6058429c..6c27404d`（1 提交：`6c27404d` chore(deps): bump aionrs crates to v0.2.30；2 文件 +29/−29）；aionrs 升级至 v0.2.30（`8784a58`，tag v0.2.30；较 fork.73 的 v0.2.29 `53c1ff3` 升级，含 `c635707`/`a085bca`/`ea34af6`/`8784a58`） | `044590b246d9835130e82f736ee527a0188212db0a48e9b24b895914c7c13120`（正式包，本地构建） |
 | 2.2.2-fork.75 | 2026-12-24 | 0a7585ef4 | `a4fa9f71` | AionUi `6a43be885..0a7585ef4`（10 提交：`f35866290` fork.74 构建记录回填 + `7c9852667` BUG-202/203/204 登记 + `b2a0c3433` BUG-202 修复 + `569a8e44e` BUG-203/204 修复 + `f499cbc51` 子代理类型 chip + `c04d195b8` 台账/文档同步 + `48761ca1d` 版本号/占位提交 + `5ab77cbc2` 台账 P5-1319 P2 修正 + `fe36622c7`/`0a7585ef4` fork.74 真机 MT 记录；回填提交另计；代码基线 `c04d195b8` 已含前 6 提交；`6a43be885` 为 fork.74 构建 HEAD）；AionCore `6c27404d..a4fa9f71`（2 提交：`6e634ea9` 升 aionrs v0.2.31 + `a4fa9f71` agent_type 桥接；9 文件 +340/−31）；aionrs 升级至 v0.2.31（`5974c1d`，tag v0.2.31；较 fork.74 的 v0.2.30 `8784a58` 升级，含 `9810959`/`9787f2f`/`e177832`/`90ea22e`/`5974c1d`） | `0360545b4c3e4e5bd0384bc161b41230d62bc6ea12e4ca8567271aa67921ae95`（正式包，本地构建） |
 | 2.2.2-fork.76 | 2026-12-24 | d6e809a4d | `ef8ea8c5` | AionUi `0a7585ef4..d6e809a4d`（8 提交：`4df21eb85` P5-1323 P2 文档小修 + `b4460e92e` fork.75 构建记录回填 + `058e43360` 版本号/占位提交 + `381fd07f9` BUG-205 登记 + `83a8d694d`/`187e985ac` REQ-057 登记与扩展 + `f6bc5bf30` REQ-058 登记 + `d6e809a4d` BUG-206 登记与 AGENTS 先设计规则；回填提交另计；`0a7585ef4` 为 fork.75 构建 HEAD；出包口径更新 `bf937ae3a` 本地未推另计）；AionCore `a4fa9f71..ef8ea8c5`（3 提交：`ef4a00ca` 团队会话挂载 aionui-cua + `a0d3c92a` BUG-206 测试超时修复 + `ef8ea8c5` AGENTS 先设计规则；6 文件 +848/−10）；aionrs 保持 v0.2.31（`5974c1d`，不变） | `abc9813d06f2ed8a58800bff4f442619d7fbde0874b3dadfa6a01db9243f14a2`（正式包，本地构建） |
+| 2.2.2-fork.77 | 2026-12-24 | <待回填> | <待回填> | AionUi `<待回填基线>..<待回填>`（单提交：版本号/占位 + 台账/文档落仓（P5-1352，按 P5-1348 方案 + P5-1350 并入：BUG-205/REQ-057/REQ-058 回填 + team-autonomy §13 + MT-211~213 + FEATURES + BUGFIXES 两行 + CHANGELOG/VERSIONING 占位）；回填提交另计；基线为 fork.76 回填后 HEAD `a340ca87a`，出包回填）；AionCore 本地提交 `c7247d20`/`3b84e7aa`/`b87ee520`/`a0c4450b`（BUG-205/REQ-057/REQ-058，复核 P5-1347 接受；门禁/push 结果待回填）；aionrs 保持 v0.2.31（`5974c1d`，无变更） | `<待回填>`（正式包，本地构建） |
 
 ## 2026-12-24
+
+### <待回填> 正式包 2.2.2-fork.77（BUG-205 长程续期新预算周期 + REQ-057 Lead 引导消息/自动续跑提示 + REQ-058 长程空板不退 no_progress + 空板退避 + 迁移 052）
+
+- 基线：AionUi 构建时 HEAD `<待回填>`（单提交：版本号/占位 + 台账/文档落仓 `P5-1352`；代码基线 `<待回填>`；回填提交另计）；AionCore `<待回填>`（本地提交 `c7247d20`/`3b84e7aa`/`b87ee520`/`a0c4450b`，复核 P5-1347 接受；门禁/push 结果待回填）；aionrs 保持 v0.2.31（`5974c1d`，无变更；不含 v0.2.32）
+- 内容（AionUi `<待回填基线>..<待回填>`；单提交：根 `package.json` → `2.2.2-fork.77` + CHANGELOG/VERSIONING 占位 + ISSUES BUG-205/REQ-057/REQ-058 回填 + team-autonomy §1~§6/§9/§13 + MANUAL-TESTS MT-211~213 + FEATURES 第 64 行同步 + BUGFIXES BUG-205/BUG-206 两行；无前端代码改动）
+- 内容（AionCore，本地提交四笔，复核 P5-1347 接受（P0=0/P1=0/P2=5）；门禁/push 结果待回填）：
+  - `c7247d20` fix(team): start a fresh budget epoch on every approved long-running decision（BUG-205 / P5-1336；3 文件 +116/−20）
+  - `3b84e7aa` feat(team): guide the lead after long-running decisions and enrich auto-continue prompts（REQ-057 / P5-1345；7 文件 +808/−35）
+  - `b87ee520` feat(team): back off empty-board auto-continue and exempt long-running no_progress（REQ-058 / P5-1346；8 文件 +634/−37，含迁移 052）
+  - `a0c4450b` fix(team): reset long-running empty-board backoff on task board writes（P5-1350，复核 P2-D5 修复；2 文件 +124/−0）
+- 内容（aionrs `v0.2.31` 无变更）：保持 `5974c1d`（tag v0.2.31）；本版无 aionrs 提交入包
+- 随包状态：BUG-205 fixed（待验证；`c7247d20`，`2.2.2-fork.77` 起包含，fork.76 及更早仍含；MT-212 pending）；REQ-057 fixed（待验证；`3b84e7aa`，`2.2.2-fork.77` 起包含；MT-211 pending）；REQ-058 fixed（待验证；`b87ee520` + `a0c4450b` + 迁移 052，`2.2.2-fork.77` 起包含；MT-213 pending）；复核 P5-1347 接受；门禁/push 结果 `<待回填>`
+- 版本：根 `package.json` → `2.2.2-fork.77`（单提交 `<待回填>`；构建时 HEAD `<待回填>`）
+- 变更文件：AionUi `<待回填>`（仅 docs/台账/版本号，无前端代码改动）；AionCore `<待回填>`（4 提交：`aionui-team`/`aionui-api-types`/`aionui-team-prompts`/`aionui-db`，含迁移 052，无 assets 变更）；aionrs 无变更
+- AionCore bundle：`<待回填>`（基于 `<待回填 AionCore HEAD>` 重编）
+- 安装包：`<待回填>`（`<待回填>` B）
+- sha256：`<待回填>`；latest.yml sha512 `<待回填>`（releaseDate `<待回填>`）
+- 迁移：52 个迁移文件（fork.76 为 51；新增 `052_add_autonomy_empty_board_backoff_level.sql`）
+- 包内验证（`scripts/verify-fork-pack.ps1` 实际输出）：`<待回填>`（日志 `<待回填>`；首跑/重跑结果 `<待回填>`）
+- 构建说明：`<待回填>`（脱离回合启动；AionCore bundle 编译 PID/日志/编译时两仓 HEAD）
+- 未推送计数（占版本时实测）：AionUi `<待回填>` / AionCore `<待回填>` / aionrs `<待回填>`；出包时复核 `<待回填>`
 
 ### 15:33 正式包 2.2.2-fork.76（团队会话挂载 aionui-cua + BUG-206 门禁 flake 修复 + BUG-205/REQ-057/REQ-058 台账 + aionrs v0.2.31）
 
