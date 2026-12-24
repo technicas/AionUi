@@ -45,6 +45,8 @@ This repository is a self-maintained fork. Before starting any fork work:
 
 20. **Proprietary / leaked source red line**: for unpacked, leaked, or non-open-source-licensed code (such as unpacked Claude Code binaries), learn mechanisms and trade-offs only. Never copy any source snippet, prompt text, upstream internal identifier, function name, constant expression or constant value, or upstream internal file path/line number into any file in this repository, design drafts, or doc-center prose. Cite only repository URLs/versions and high-level mechanisms, rewrite in your own words; evidence must cite this repository's own `file:line` and our own logs. Violation means rework and a cleanup sweep.
 
+21. **Design / brief-plan before any change.** Any feature, bug fix, optimization, test/flake fix or behavior change must have a design draft (`D:\AionUi\design-drafts\pXXXX\design.md`) or a brief plan section in `ISSUES.md` (symptom, root cause with file:line, approach, acceptance) reviewed by the Lead before implementation starts. No plan → no implementation; no emergency exception. Pure ledger/docs/rollback backfill edits are exempt.
+
 ## Code Conventions
 
 ### File & Directory Structure

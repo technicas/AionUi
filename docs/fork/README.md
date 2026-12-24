@@ -18,3 +18,4 @@
 4. **状态值统一**：`open` / `fixing` / `fixed` / `verified` / `wontfix`。
 5. 提交信息沿用 Conventional Commits，不加 AI 署名（见根目录 AGENTS.md）。
 6. **红线（专有/解包源码）**：遵循根目录 `AGENTS.md` 第 20 条——只学机制与取舍，不把任何源码片段、提示词原文、上游内部标识符/函数名/常量/路径行号复制进台账或设计稿；证据只引本仓 `file:line` 与自有日志，发现疑似照搬立即报告 Lead。
+7. **改前必须有方案（简版亦可）**：任何功能、缺陷修复、优化、测试/flake 修复或行为变更，动手前必须有设计稿（`D:\AionUi\design-drafts\pXXXX\design.md`）或在 `ISSUES.md` 有简版方案（症状、根因 file:line、做法、验收），并经 Lead 审阅；无方案不动手，无紧急例外；纯台账/文档/回滚回填修改除外（见根目录 `AGENTS.md` 第 21 条）。
