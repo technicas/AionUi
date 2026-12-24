@@ -1,6 +1,6 @@
 # 内置 aionrs 记忆写入 / Memory 工具（REQ-046）
 
-关联：REQ-046（见 [ISSUES.md](../ISSUES.md#req-046)）、MT-159、BUG-122。**状态：partial（aionrs `v0.2.22` `80f49c2`（阶段 A `e918e63`）+ AionCore `ce08f0b6`/`1f41ae37` 阶段 B 稳定 `memory_dir`；AionUi 无代码改动；`2.2.2-fork.61` 起包含，`2.2.2-fork.60` 及更早不含；待真机 MT-159）**。
+关联：REQ-046（见 [ISSUES.md](../ISSUES.md#req-046)）、MT-159、BUG-122。**状态：partial（aionrs `v0.2.22` `80f49c2`（阶段 A `e918e63`）+ AionCore `ce08f0b6`/`1f41ae37` 阶段 B 稳定 `memory_dir`；AionUi 无代码改动；`2.2.2-fork.61` 起包含，`2.2.2-fork.60` 及更早不含；待真机 MT-159）**。；`2.2.2-fork.79` 起另有 REQ-059 记忆按 query 召回（[memory-recall.md](./memory-recall.md)；aionrs `dcddc694` P5-1385；复核 P5-1403 接受）
 
 ## 1. 触发与默认行为
 

@@ -77,3 +77,4 @@
 - 每 terminal 的精确 percent 未落日志（只有 seed 时的百分比），无法从现有 info 日志逐回合还原。
 - 咨询回合在 aionrs 后端的可用性：aionrs 无 SessionAgentTask pump，本机制不适用（见 BUG-037）。（**2026-12-22 补注：BUG-037 Phase 2 已实施独立 aionrs 咨询 worker（AionCore `2c0750e4`，不走 SessionAgentTask pump；`effective_autocompact_threshold`/终态后不可见咨询/内部 `/compact`/`CODE_COMPACTION_COMPLETED` Tips 转发）；`%TEMP%\p1099\` 测试通过（ai-agent 1386/conversation 791/channel 404/app 1031，0 failed）；未真机 MT-120**）
 - 未逐模式验证（default/auto_edit/yolo）下咨询是否受权限卡影响；代码处理是「出现权限即取消咨询」。
+- **aionrs 微压缩默认关**：`[compact] micro_time_only` 为评估支撑开关（REQ-061，见 ISSUES `#req-061`；`2.2.2-fork.79` 起，aionrs `720001bea` P5-1387）；仅 `micro_enabled && micro_time_only` 时微压缩只走时间触发（`micro_gap_seconds`），默认/其他组合与现状一致；本文件所述 AionCore 侧压缩咨询不受影响。
