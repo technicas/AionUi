@@ -120,10 +120,13 @@ export const useTeamAutonomy = (team_id: string, options?: UseTeamAutonomyOption
           // v2.1 §7.1.5: a declined long-running request is recorded only in the
           // confirm card's local resolved memory — never as a local stop reason.
           // Writing it here would flash hidden → running until the snapshot clears it.
+          // P5-1600: a decline is not a stop, so it must not disarm `enabled` either.
           const declined = event.reason === 'long_running_declined';
           return {
             ...prev,
-            ...(declined ? {} : { last_stop_reason: event.reason }),
+            // P5-1600: every real stop (user stop/cancel or an automatic budget stop)
+            // disarms the team-level opt-in; the last stop reason stays for display.
+            ...(declined ? {} : { enabled: false, last_stop_reason: event.reason }),
             turns_used: event.turns_used,
             long_running_mode: event.long_running_mode,
             updated_at: typeof event.stopped_at === 'number' ? event.stopped_at : prev.updated_at,
@@ -190,6 +193,24 @@ export const useTeamAutonomy = (team_id: string, options?: UseTeamAutonomyOption
   }, [applyState, t, team_id]);
 
   /**
+   * P5-1600: explicit enable — PATCH /autonomy { enabled: true } grants the team's
+   * opt-in and starts a new budget epoch. Failure toasts and reconciles; it never
+   * throws (callers only release their loading state).
+   */
+  const enable = useCallback(async (): Promise<boolean> => {
+    try {
+      const response = await ipcBridge.team.updateAutonomy.invoke({ team_id, enabled: true });
+      applyState(response);
+      return true;
+    } catch (error) {
+      console.warn('[Renderer:teamAutonomy] autonomy_enable_failed', { team_id, error });
+      Message.error(t('team.autonomy.enableFailed'));
+      void refresh('enable-failed');
+      return false;
+    }
+  }, [applyState, refresh, t, team_id]);
+
+  /**
    * Long-running mode decision: 400 means the request id is no longer pending →
    * `expired` (the card shows the expired state and we reconcile); any other
    * failure stays inline on the card (`error`), never a global toast.
@@ -223,6 +244,7 @@ export const useTeamAutonomy = (team_id: string, options?: UseTeamAutonomyOption
     refresh,
     stop,
     resume,
+    enable,
     decide,
   };
 };

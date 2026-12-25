@@ -31,6 +31,7 @@ import {
   formatAutonomyRemainingMs,
   isAutonomyNearLimit,
   type TeamAutonomyBarState,
+  type TeamAutonomyOffStopReason,
   type TeamAutonomyTimeUnits,
   type TeamAutonomyView,
 } from '../hooks/teamAutonomyView';
@@ -47,6 +48,8 @@ export type TeamAutonomyStatusProps = {
   onStop: () => Promise<unknown>;
   /** Resume auto-continue: PATCH /api/teams/{id}/autonomy { paused: false }. */
   onResume: () => Promise<unknown>;
+  /** P5-1600: explicit enable — PATCH /api/teams/{id}/autonomy { enabled: true }. */
+  onEnable: () => Promise<unknown>;
   /** Navigate from the pending popover to the in-conversation confirmation card. */
   onViewConfirm?: () => void;
 };
@@ -66,6 +69,18 @@ export const densityForWidth = (width: number): Density => {
 const REMAINING_REFRESH_MS = 30_000;
 const POPOVER_WIDTH = 340;
 const POPOVER_MAX_HEIGHT = 440;
+
+/** P5-1600 Q9: localStorage key for the one-time opt-in notice, scoped per team. */
+export const OPT_IN_NOTICE_SEEN_KEY_PREFIX = 'team.autonomy.optInNoticeSeen.';
+
+const readOptInNoticeSeen = (teamId: string | null): boolean => {
+  if (!teamId || typeof localStorage === 'undefined') return true;
+  try {
+    return localStorage.getItem(`${OPT_IN_NOTICE_SEEN_KEY_PREFIX}${teamId}`) === '1';
+  } catch {
+    return true;
+  }
+};
 
 const TONE_CLASS: Record<Tone, string> = {
   primary: styles.tonePrimary,
@@ -92,6 +107,8 @@ const stateVisual = (state: TeamAutonomyBarState): StateVisual => {
       if (state.reason === 'error_terminal') return { Icon: Attention, tone: 'danger' };
       if (state.reason === 'unknown') return { Icon: Info, tone: 'tertiary' };
       return { Icon: Info, tone: 'warning' };
+    case 'off':
+      return { Icon: Info, tone: 'tertiary' };
     default:
       return { Icon: Info, tone: 'tertiary' };
   }
@@ -111,6 +128,8 @@ const pillToneClass = (kind: TeamAutonomyBarState['kind']): string => {
       return styles.pillPaused;
     case 'approved':
       return styles.pillApproved;
+    case 'off':
+      return styles.pillNeutral;
     default:
       return styles.pillNeutral;
   }
@@ -125,7 +144,14 @@ const pillToneClass = (kind: TeamAutonomyBarState['kind']): string => {
  * `deriveTeamAutonomyBarState`; the confirm state machine stays in
  * `useTeamLongRunConfirm`.
  */
-const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, onStop, onResume, onViewConfirm }) => {
+const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({
+  view,
+  confirm,
+  onStop,
+  onResume,
+  onEnable,
+  onViewConfirm,
+}) => {
   const { t } = useTranslation();
   const idPrefix = useId();
   const popoverId = `${idPrefix}-popover`;
@@ -135,12 +161,14 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
   const popRef = useRef<HTMLDivElement | null>(null);
   const stoppingRef = useRef(false);
   const resumingRef = useRef(false);
+  const enablingRef = useRef(false);
 
   const [dismissedKeys, setDismissedKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [density, setDensity] = useState<Density>('icon');
   const [stopping, setStopping] = useState(false);
   const [resuming, setResuming] = useState(false);
+  const [enabling, setEnabling] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [position, setPosition] = useState<{ left: number; top: number }>({ left: 8, top: 60 });
   const [deadlineAt, setDeadlineAt] = useState<number | null>(() =>
@@ -152,6 +180,23 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
     state.kind === 'stopped' || state.kind === 'rejected' || state.kind === 'expired' ? state.dismissKey : null;
   const visible = state.kind !== 'hidden' && !(dismissKey !== null && dismissedKeys.has(dismissKey));
   const effectiveKind: TeamAutonomyBarState['kind'] = visible ? state.kind : 'hidden';
+
+  // P5-1600 Q9: one-time opt-in notice, scoped by team id. Seen is re-read when the
+  // off view switches to another team; enabling or "got it" records it.
+  const optInTeamId = state.kind === 'off' ? state.teamId : null;
+  const [optInSeen, setOptInSeen] = useState(() => readOptInNoticeSeen(optInTeamId));
+  useEffect(() => {
+    setOptInSeen(readOptInNoticeSeen(optInTeamId));
+  }, [optInTeamId]);
+  const markOptInSeen = useCallback(() => {
+    if (!optInTeamId) return;
+    try {
+      localStorage.setItem(`${OPT_IN_NOTICE_SEEN_KEY_PREFIX}${optInTeamId}`, '1');
+    } catch {
+      // Storage unavailable: keep the in-memory flag so the notice still goes away.
+    }
+    setOptInSeen(true);
+  }, [optInTeamId]);
 
   const units: TeamAutonomyTimeUnits = useMemo(
     () => ({ hour: t('team.autonomy.unitHour'), minute: t('team.autonomy.unitMinute') }),
@@ -348,6 +393,22 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
     }
   }, [onResume]);
 
+  const handleEnable = useCallback(async () => {
+    if (enablingRef.current) return;
+    enablingRef.current = true;
+    setEnabling(true);
+    // P5-1600 Q9: turning auto-continue on also counts as having seen the notice.
+    markOptInSeen();
+    try {
+      await onEnable();
+    } catch {
+      // The caller (useTeamAutonomy.enable) already toasted + reconciled; just release loading.
+    } finally {
+      enablingRef.current = false;
+      setEnabling(false);
+    }
+  }, [markOptInSeen, onEnable]);
+
   const handleDismiss = useCallback(
     (kind: 'stopped' | 'rejected' | 'expired', key: string) => {
       setDismissedKeys((prev) => new Set(prev).add(key));
@@ -360,7 +421,35 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
   if (!visible) return null;
 
   // ── Derived texts ────────────────────────────────────────────────────────
+  // P5-1600: off-state display priority — one-time opt-in notice → last stop reason
+  // (dismissible back to the plain off pill) → plain off label. The enable action
+  // stays available in every off variant.
+  const offNoticeDismissed =
+    state.kind === 'off' && state.dismissKey !== undefined && dismissedKeys.has(state.dismissKey);
+  const showOptInNotice = state.kind === 'off' && !optInSeen;
+  const showOffStopReason =
+    state.kind === 'off' && !showOptInNotice && state.lastStopReason !== undefined && !offNoticeDismissed;
+
   const formatDuration = (hours: number): string | null => (hours > 0 ? formatAutonomyHours(hours, units) : null);
+
+  const offStopReasonText = (reason: TeamAutonomyOffStopReason, reasonBudget: TeamAutonomyBudget): string => {
+    switch (reason) {
+      case 'goal_complete':
+        return t('team.autonomy.stoppedCompleted');
+      case 'max_turns':
+        return t('team.autonomy.stoppedMaxTurns', { max: reasonBudget.max_turns });
+      case 'max_wall_clock':
+        return t('team.autonomy.stoppedMaxDuration', {
+          duration: formatAutonomyHours(reasonBudget.max_wall_clock_hours, units) ?? '',
+        });
+      case 'no_progress':
+        return t('team.autonomy.stoppedNoProgress', { max: reasonBudget.max_no_progress });
+      case 'error_terminal':
+        return t('team.autonomy.stoppedError');
+      default:
+        return t('team.autonomy.stoppedGeneric');
+    }
+  };
 
   const buildBudgetSummary = (budget: TeamAutonomyBudget | null): string | null => {
     if (!budget) return null;
@@ -416,6 +505,25 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
     fullText = detailText ? `${label} · ${detailText}` : label;
     popTitle = label;
     budgetSummary = buildBudgetSummary(state.budget);
+  } else if (state.kind === 'off') {
+    detailText = t('team.autonomy.enableTooltip');
+    if (showOptInNotice) {
+      budgetSummary = buildBudgetSummary(state.budget);
+      label = t('team.autonomy.optInNotice');
+      fullText = label;
+      popTitle = label;
+    } else if (showOffStopReason && state.lastStopReason) {
+      // Mirrors the stopped notice: the reason is the title, no budget suffix.
+      label = t('team.autonomy.stoppedGeneric');
+      const reasonText = offStopReasonText(state.lastStopReason, state.budget);
+      fullText = reasonText;
+      popTitle = reasonText;
+    } else {
+      budgetSummary = buildBudgetSummary(state.budget);
+      label = t('team.autonomy.offLabel');
+      fullText = label;
+      popTitle = label;
+    }
   } else if (state.kind === 'stopped') {
     label = t('team.autonomy.stoppedGeneric');
     let reasonText: string;
@@ -569,6 +677,37 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
         t('team.autonomy.budgetNoProgressMax', { max: state.budget.max_no_progress })
       );
     }
+  } else if (state.kind === 'off') {
+    // P5-1600: show the budget the next explicit enable will start with.
+    const budget = state.budget;
+    const durationText = formatDuration(budget.max_wall_clock_hours);
+    if (budget.max_turns > 0) {
+      pushChip(
+        'turns',
+        'team-autonomy-budget-turns',
+        chipIcon(Refresh),
+        `${budget.max_turns}`,
+        t('team.autonomy.budgetTurnsMax', { max: budget.max_turns })
+      );
+    }
+    if (durationText) {
+      pushChip(
+        'time',
+        'team-autonomy-budget-time',
+        chipIcon(Time),
+        durationText,
+        t('team.autonomy.budgetTimeMax', { duration: durationText })
+      );
+    }
+    if (budget.max_no_progress > 0) {
+      pushChip(
+        'no-progress',
+        'team-autonomy-budget-no-progress',
+        chipIcon(Attention),
+        `${budget.max_no_progress}`,
+        t('team.autonomy.budgetNoProgressMax', { max: budget.max_no_progress })
+      );
+    }
   }
 
   // ── Pill trigger ─────────────────────────────────────────────────────────
@@ -669,6 +808,54 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
         {!isIconDensity ? <span>{t('team.autonomy.resumeShort')}</span> : null}
       </button>
     );
+  } else if (state.kind === 'off') {
+    // P5-1600: explicit enable is the primary action in every off variant. The
+    // one-time notice adds "got it"; a dismissed stop reason adds a close button.
+    const offDismissKey = showOffStopReason ? state.dismissKey : undefined;
+    inlineAction = (
+      <>
+        <button
+          type='button'
+          className={`${styles.resumeBtn} ${isIconDensity ? styles.resumeBtnIcon : ''}`}
+          aria-label={t('team.autonomy.enable')}
+          title={t('team.autonomy.enableTooltip')}
+          disabled={enabling}
+          data-loading={enabling ? 'true' : undefined}
+          onClick={() => void handleEnable()}
+          data-testid='team-autonomy-enable'
+        >
+          {enabling ? (
+            <span className={styles.spinner} aria-hidden='true' />
+          ) : (
+            <Play size={isIconDensity ? 14 : 12} fill='currentColor' aria-hidden='true' />
+          )}
+          {!isIconDensity ? <span>{t('team.autonomy.enable')}</span> : null}
+        </button>
+        {showOptInNotice ? (
+          <button
+            type='button'
+            className={styles.noticeBtn}
+            onClick={markOptInSeen}
+            aria-label={t('team.autonomy.optInNoticeDismiss')}
+            title={t('team.autonomy.optInNoticeDismiss')}
+            data-testid='team-autonomy-opt-in-dismiss'
+          >
+            {t('team.autonomy.optInNoticeDismiss')}
+          </button>
+        ) : offDismissKey ? (
+          <button
+            type='button'
+            className={styles.iconBtn}
+            aria-label={t('team.autonomy.dismiss')}
+            title={t('team.autonomy.dismiss')}
+            onClick={() => handleDismiss('stopped', offDismissKey)}
+            data-testid='team-autonomy-dismiss'
+          >
+            <Close size={14} theme='outline' strokeWidth={4} fill='currentColor' aria-hidden='true' />
+          </button>
+        ) : null}
+      </>
+    );
   } else if (showInline) {
     if (state.kind === 'stopped') {
       inlineAction = (
@@ -700,7 +887,7 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
     }
   }
 
-  const busy = stopping || resuming;
+  const busy = stopping || resuming || enabling;
 
   // ── Popover body ─────────────────────────────────────────────────────────
   const renderPopover = () => {
@@ -853,6 +1040,33 @@ const TeamAutonomyStatus: React.FC<TeamAutonomyStatusProps> = ({ view, confirm, 
           >
             <Play size={12} fill='currentColor' aria-hidden='true' />
             {t('team.autonomy.resume')}
+          </Button>
+        </div>
+      );
+    } else if (state.kind === 'off') {
+      const offDismissKey = showOffStopReason ? state.dismissKey : undefined;
+      actions = (
+        <div className={styles.popActions}>
+          {offDismissKey ? (
+            <Button
+              size='small'
+              onClick={() => handleDismiss('stopped', offDismissKey)}
+              data-testid='team-autonomy-popover-dismiss'
+            >
+              {t('common.close')}
+            </Button>
+          ) : null}
+          <Button
+            type='primary'
+            size='small'
+            className={styles.primaryMini}
+            loading={enabling}
+            disabled={enabling}
+            onClick={() => void handleEnable()}
+            data-testid='team-autonomy-popover-enable'
+          >
+            <Play size={12} fill='currentColor' aria-hidden='true' />
+            {t('team.autonomy.enable')}
           </Button>
         </div>
       );

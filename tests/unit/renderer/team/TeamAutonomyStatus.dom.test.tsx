@@ -36,9 +36,21 @@ vi.mock('react-i18next', () => ({
         case 'team.autonomy.pausedReasonUserCancel':
           return '已取消当前任务';
         case 'team.autonomy.pausedHint':
-          return '发送新消息可继续';
+          return '再次点击「开启自动续跑」可恢复；发送普通消息不会自动恢复';
         case 'team.autonomy.resume':
           return '继续自动续跑';
+        case 'team.autonomy.offLabel':
+          return '自动续跑已关闭';
+        case 'team.autonomy.enable':
+          return '开启自动续跑';
+        case 'team.autonomy.enableTooltip':
+          return '开启后按预算自动续跑，直到停止或预算用完';
+        case 'team.autonomy.enableFailed':
+          return '开启自动续跑失败，请重试';
+        case 'team.autonomy.optInNotice':
+          return '自动续跑已改为手动开启';
+        case 'team.autonomy.optInNoticeDismiss':
+          return '知道了';
         case 'team.autonomy.stop':
           return '停止自动续跑';
         case 'team.autonomy.stopTooltip':
@@ -166,6 +178,16 @@ const stoppedView = (overrides: Partial<Extract<TeamAutonomyView, { kind: 'stopp
   ...overrides,
 });
 
+const offView = (overrides: Partial<Extract<TeamAutonomyView, { kind: 'off' }>> = {}): TeamAutonomyView => ({
+  kind: 'off',
+  teamId: 'team-1',
+  budget,
+  ...overrides,
+});
+
+/** P5-1600 Q9: mark the one-time opt-in notice as seen for a team. */
+const markOptInSeen = (teamId = 'team-1') => localStorage.setItem(`team.autonomy.optInNoticeSeen.${teamId}`, '1');
+
 const confirmValue = (card: ConfirmCard, overrides: Partial<NonNullable<TeamAutonomyStatusProps['confirm']>> = {}) => ({
   card,
   onDecision: vi.fn(),
@@ -186,6 +208,7 @@ const pendingCard = (overrides: Partial<NonNullable<ConfirmCard>> = {}): Confirm
 
 const noopStop = vi.fn(async () => undefined);
 const noopResume = vi.fn(async () => undefined);
+const noopEnable = vi.fn(async () => undefined);
 
 let resizeCallback: ResizeObserverCallback | null = null;
 let resizeTarget: Element | null = null;
@@ -243,6 +266,7 @@ const renderStatus = (
     confirm?: TeamAutonomyStatusProps['confirm'];
     onStop?: TeamAutonomyStatusProps['onStop'];
     onResume?: TeamAutonomyStatusProps['onResume'];
+    onEnable?: TeamAutonomyStatusProps['onEnable'];
     onViewConfirm?: TeamAutonomyStatusProps['onViewConfirm'];
     densityWidth?: number | null;
   } = {}
@@ -253,6 +277,7 @@ const renderStatus = (
       confirm={options.confirm}
       onStop={options.onStop ?? noopStop}
       onResume={options.onResume ?? noopResume}
+      onEnable={options.onEnable ?? noopEnable}
       onViewConfirm={options.onViewConfirm}
     />
   );
@@ -271,6 +296,8 @@ describe('TeamAutonomyStatus', () => {
   beforeEach(() => {
     noopStop.mockClear();
     noopResume.mockClear();
+    noopEnable.mockClear();
+    localStorage.clear();
     resizeCallback = null;
     global.ResizeObserver = ResizeObserverMock as unknown as typeof ResizeObserver;
     vi.spyOn(Message, 'info').mockImplementation(() => ({}) as never);
@@ -569,12 +596,14 @@ describe('TeamAutonomyStatus', () => {
     expect(resume).toHaveAttribute('aria-label', '继续自动续跑');
     expect(resume).toHaveAttribute('title', '继续自动续跑');
     expect(screen.getByTestId('team-autonomy-live')).toHaveTextContent(
-      '自动续跑已暂停 · 已手动停止 · 发送新消息可继续 · 预算：最多 50 轮 · 最长 4小时 · 连续无进展上限 3 次'
+      '自动续跑已暂停 · 已手动停止 · 再次点击「开启自动续跑」可恢复；发送普通消息不会自动恢复 · 预算：最多 50 轮 · 最长 4小时 · 连续无进展上限 3 次'
     );
 
     const popover = await openPopover();
     expect(popover).toHaveAttribute('data-state', 'paused');
-    expect(screen.getByTestId('team-autonomy-popover-detail')).toHaveTextContent('已手动停止 · 发送新消息可继续');
+    expect(screen.getByTestId('team-autonomy-popover-detail')).toHaveTextContent(
+      '已手动停止 · 再次点击「开启自动续跑」可恢复；发送普通消息不会自动恢复'
+    );
     const turns = screen.getByTestId('team-autonomy-budget-turns');
     expect(turns).toHaveTextContent('4/50');
     expect(turns).toHaveAttribute('title', '已续跑 4 / 最多 50 轮；到达上限会自动停止');
@@ -586,17 +615,22 @@ describe('TeamAutonomyStatus', () => {
   it('paused: user_cancel label and unknown reason omitted', async () => {
     const { rerender } = renderStatus(pausedView({ reason: 'user_cancel', turnsUsed: 2 }));
     await openPopover();
-    expect(screen.getByTestId('team-autonomy-popover-detail')).toHaveTextContent('已取消当前任务 · 发送新消息可继续');
+    expect(screen.getByTestId('team-autonomy-popover-detail')).toHaveTextContent(
+      '已取消当前任务 · 再次点击「开启自动续跑」可恢复；发送普通消息不会自动恢复'
+    );
     rerender(
       <div className='chat-layout-header'>
         <TeamAutonomyStatus
+          onEnable={noopEnable}
           view={pausedView({ reason: 'other', turnsUsed: 2 })}
           onStop={noopStop}
           onResume={noopResume}
         />
       </div>
     );
-    expect(screen.getByTestId('team-autonomy-popover-detail')).toHaveTextContent('发送新消息可继续');
+    expect(screen.getByTestId('team-autonomy-popover-detail')).toHaveTextContent(
+      '再次点击「开启自动续跑」可恢复；发送普通消息不会自动恢复'
+    );
     expect(screen.getByTestId('team-autonomy-popover-detail')).not.toHaveTextContent('已手动停止');
   });
 
@@ -635,7 +669,7 @@ describe('TeamAutonomyStatus', () => {
 
     rerender(
       <div className='chat-layout-header'>
-        <TeamAutonomyStatus view={view} onStop={noopStop} onResume={noopResume} />
+        <TeamAutonomyStatus onEnable={noopEnable} view={view} onStop={noopStop} onResume={noopResume} />
       </div>
     );
     expect(screen.queryByTestId('team-autonomy-status')).toBeNull();
@@ -643,6 +677,7 @@ describe('TeamAutonomyStatus', () => {
     rerender(
       <div className='chat-layout-header'>
         <TeamAutonomyStatus
+          onEnable={noopEnable}
           view={stoppedView({ dismissKey: 'team-1:max_turns:200' })}
           onStop={noopStop}
           onResume={noopResume}
@@ -677,6 +712,7 @@ describe('TeamAutonomyStatus', () => {
     rerender(
       <div className='chat-layout-header'>
         <TeamAutonomyStatus
+          onEnable={noopEnable}
           view={{ kind: 'hidden' }}
           confirm={rejectedConfirm}
           onStop={noopStop}
@@ -689,6 +725,7 @@ describe('TeamAutonomyStatus', () => {
     rerender(
       <div className='chat-layout-header'>
         <TeamAutonomyStatus
+          onEnable={noopEnable}
           view={{ kind: 'hidden' }}
           confirm={confirmValue(pendingCard({ status: 'expired' }))}
           onStop={noopStop}
@@ -734,7 +771,7 @@ describe('TeamAutonomyStatus', () => {
 
     rerender(
       <div className='chat-layout-header'>
-        <TeamAutonomyStatus view={runningView()} onStop={noopStop} onResume={noopResume} />
+        <TeamAutonomyStatus onEnable={noopEnable} view={runningView()} onStop={noopStop} onResume={noopResume} />
       </div>
     );
     expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-density', 'icon');
@@ -981,6 +1018,7 @@ describe('TeamAutonomyStatus', () => {
     rerender(
       <div className='chat-layout-header'>
         <TeamAutonomyStatus
+          onEnable={noopEnable}
           view={runningView({ remainingMin: null, current: 4, max: 50, noProgress: 2, maxNoProgress: 3 })}
           onStop={noopStop}
           onResume={noopResume}
@@ -992,6 +1030,7 @@ describe('TeamAutonomyStatus', () => {
     rerender(
       <div className='chat-layout-header'>
         <TeamAutonomyStatus
+          onEnable={noopEnable}
           view={runningView({ remainingMin: 11, current: 4, max: 50, noProgress: 0 })}
           onStop={noopStop}
           onResume={noopResume}
@@ -1025,6 +1064,7 @@ describe('TeamAutonomyStatus', () => {
     rerender(
       <div className='chat-layout-header'>
         <TeamAutonomyStatus
+          onEnable={noopEnable}
           view={runningView()}
           confirm={confirmValue(pendingCard({ status: 'approved' }))}
           onStop={noopStop}
@@ -1039,7 +1079,7 @@ describe('TeamAutonomyStatus', () => {
     await openPopover();
     rerender(
       <div className='chat-layout-header'>
-        <TeamAutonomyStatus view={pausedView()} onStop={noopStop} onResume={noopResume} />
+        <TeamAutonomyStatus onEnable={noopEnable} view={pausedView()} onStop={noopStop} onResume={noopResume} />
       </div>
     );
     expect(screen.getByTestId('team-autonomy-popover')).toHaveAttribute('data-state', 'paused');
@@ -1055,6 +1095,7 @@ describe('TeamAutonomyStatus', () => {
     rerender(
       <div className='chat-layout-header'>
         <TeamAutonomyStatus
+          onEnable={noopEnable}
           view={{ kind: 'hidden' }}
           confirm={confirmValue(pendingCard({ status: 'rejected' }))}
           onStop={noopStop}
@@ -1065,5 +1106,174 @@ describe('TeamAutonomyStatus', () => {
     expect(screen.queryByTestId('team-autonomy-popover')).toBeNull();
     expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-kind', 'rejected');
     expect(screen.getByTestId('team-autonomy-trigger')).toHaveFocus();
+  });
+
+  describe('off: explicit auto-continue opt-in (P5-1600)', () => {
+    it('renders the compact off pill with the enable button, single-flights and sets aria-busy', async () => {
+      markOptInSeen();
+      let release: () => void = () => {};
+      const onEnable = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            release = resolve;
+          })
+      );
+      renderStatus(offView(), { onEnable });
+      const status = statusEl();
+      expect(status).toHaveAttribute('data-kind', 'off');
+      expect(status).toHaveAttribute('data-density', 'wide');
+      const trigger = screen.getByTestId('team-autonomy-trigger');
+      expect(trigger).toHaveTextContent('自动续跑已关闭');
+      expect(trigger).toHaveAttribute('aria-label', '自动续跑已关闭');
+      const enable = screen.getByTestId('team-autonomy-enable');
+      expect(enable).toHaveTextContent('开启自动续跑');
+      expect(enable).toHaveAttribute('aria-label', '开启自动续跑');
+      expect(enable).toHaveAttribute('title', '开启后按预算自动续跑，直到停止或预算用完');
+
+      fireEvent.click(enable);
+      fireEvent.click(enable);
+      expect(onEnable).toHaveBeenCalledTimes(1);
+      expect(enable).toBeDisabled();
+      expect(enable).toHaveAttribute('data-loading', 'true');
+      expect(status).toHaveAttribute('aria-busy', 'true');
+      await act(async () => {
+        release();
+      });
+      await waitFor(() => expect(enable).not.toBeDisabled());
+      expect(status).not.toHaveAttribute('aria-busy');
+      expect(onEnable).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the enable button as an icon button at icon density', () => {
+      markOptInSeen();
+      renderStatus(offView(), { densityWidth: 740 });
+      expect(statusEl()).toHaveAttribute('data-density', 'icon');
+      const enable = screen.getByTestId('team-autonomy-enable');
+      expect(enable).toHaveTextContent('');
+      expect(enable).toHaveAttribute('aria-label', '开启自动续跑');
+    });
+
+    it('off popover: off title, enable tooltip copy, budget chips and the popover enable action', async () => {
+      markOptInSeen();
+      const onEnable = vi.fn(async () => undefined);
+      renderStatus(offView(), { onEnable });
+      const popover = await openPopover();
+      expect(popover).toHaveAttribute('data-state', 'off');
+      expect(screen.getByTestId('team-autonomy-popover-title')).toHaveTextContent('自动续跑已关闭');
+      expect(screen.getByTestId('team-autonomy-popover-detail')).toHaveTextContent(
+        '开启后按预算自动续跑，直到停止或预算用完'
+      );
+      expect(screen.getByTestId('team-autonomy-budget-turns')).toHaveTextContent('50');
+      expect(screen.getByTestId('team-autonomy-budget-time')).toHaveTextContent('4小时');
+      expect(screen.getByTestId('team-autonomy-budget-no-progress')).toHaveTextContent('3');
+      expect(screen.queryByTestId('team-autonomy-popover-dismiss')).toBeNull();
+      fireEvent.click(screen.getByTestId('team-autonomy-popover-enable'));
+      await waitFor(() => expect(onEnable).toHaveBeenCalledTimes(1));
+    });
+
+    it.each([
+      ['goal_complete' as const, '自动续跑已结束：任务已全部完成'],
+      ['max_turns' as const, '自动续跑已停止：已达到最大续跑轮数（50 轮）'],
+      ['max_wall_clock' as const, '自动续跑已停止：已达到最长续跑时长（4小时）'],
+      ['no_progress' as const, '自动续跑已停止：连续 3 轮没有进展'],
+      ['error_terminal' as const, '自动续跑已停止：上一轮执行出错'],
+      ['user_stop' as const, '自动续跑已停止'],
+      ['user_cancel' as const, '自动续跑已停止'],
+      ['unknown' as const, '自动续跑已停止'],
+    ])('off %s: shows the stop reason with enable and dismiss actions', async (reason, expectedReason) => {
+      markOptInSeen();
+      renderStatus(offView({ lastStopReason: reason, dismissKey: 'team-1:max_turns:100' }));
+      expect(statusEl()).toHaveAttribute('data-kind', 'off');
+      const trigger = screen.getByTestId('team-autonomy-trigger');
+      expect(trigger).toHaveTextContent('自动续跑已停止');
+      expect(trigger).toHaveAttribute('title', expectedReason);
+      expect(trigger).toHaveAttribute('aria-label', expectedReason);
+      expect(screen.getByTestId('team-autonomy-enable')).toBeInTheDocument();
+      const dismiss = screen.getByTestId('team-autonomy-dismiss');
+      expect(dismiss).toHaveAttribute('aria-label', '关闭此提示（下次自动续跑停止时会再次出现）');
+
+      const popover = await openPopover();
+      expect(screen.getByTestId('team-autonomy-popover-title')).toHaveTextContent(expectedReason);
+      expect(screen.getByTestId('team-autonomy-popover-enable')).toBeInTheDocument();
+      expect(screen.getByTestId('team-autonomy-popover-dismiss')).toBeInTheDocument();
+      expect(popover).toHaveTextContent('开启后按预算自动续跑，直到停止或预算用完');
+    });
+
+    it('off: dismissing the stop reason falls back to the plain off entry and keeps the enable action', () => {
+      markOptInSeen();
+      const view = offView({ lastStopReason: 'max_turns', dismissKey: 'team-1:max_turns:100' });
+      const { rerender } = renderStatus(view);
+      expect(screen.getByTestId('team-autonomy-trigger')).toHaveTextContent('自动续跑已停止');
+      fireEvent.click(screen.getByTestId('team-autonomy-dismiss'));
+      expect(Message.info).toHaveBeenCalledWith('已关闭此提示；下次自动续跑停止时会再次提示');
+      expect(statusEl()).toHaveAttribute('data-kind', 'off');
+      expect(screen.getByTestId('team-autonomy-trigger')).toHaveTextContent('自动续跑已关闭');
+      expect(screen.getByTestId('team-autonomy-enable')).toBeInTheDocument();
+      expect(screen.queryByTestId('team-autonomy-dismiss')).toBeNull();
+
+      rerender(
+        <div className='chat-layout-header'>
+          <TeamAutonomyStatus onEnable={noopEnable} view={view} onStop={noopStop} onResume={noopResume} />
+        </div>
+      );
+      expect(screen.getByTestId('team-autonomy-trigger')).toHaveTextContent('自动续跑已关闭');
+
+      rerender(
+        <div className='chat-layout-header'>
+          <TeamAutonomyStatus
+            onEnable={noopEnable}
+            view={offView({ lastStopReason: 'max_turns', dismissKey: 'team-1:max_turns:200' })}
+            onStop={noopStop}
+            onResume={noopResume}
+          />
+        </div>
+      );
+      expect(screen.getByTestId('team-autonomy-trigger')).toHaveTextContent('自动续跑已停止');
+      expect(screen.getByTestId('team-autonomy-dismiss')).toBeInTheDocument();
+    });
+
+    it('off: shows the one-time opt-in notice, "got it" records it and swaps to the off pill', () => {
+      renderStatus(offView());
+      expect(localStorage.getItem('team.autonomy.optInNoticeSeen.team-1')).toBeNull();
+      expect(screen.getByTestId('team-autonomy-trigger')).toHaveTextContent('自动续跑已改为手动开启');
+      expect(screen.getByTestId('team-autonomy-enable')).toBeInTheDocument();
+      const dismiss = screen.getByTestId('team-autonomy-opt-in-dismiss');
+      expect(dismiss).toHaveTextContent('知道了');
+      expect(dismiss).toHaveAttribute('aria-label', '知道了');
+
+      fireEvent.click(dismiss);
+      expect(localStorage.getItem('team.autonomy.optInNoticeSeen.team-1')).toBe('1');
+      expect(screen.getByTestId('team-autonomy-trigger')).toHaveTextContent('自动续跑已关闭');
+      expect(screen.queryByTestId('team-autonomy-opt-in-dismiss')).toBeNull();
+      expect(noopEnable).not.toHaveBeenCalled();
+    });
+
+    it('off: hides the one-time opt-in notice when the team already has the seen key', () => {
+      markOptInSeen();
+      renderStatus(offView());
+      expect(screen.getByTestId('team-autonomy-trigger')).toHaveTextContent('自动续跑已关闭');
+      expect(screen.queryByTestId('team-autonomy-opt-in-dismiss')).toBeNull();
+      expect(screen.queryByText('自动续跑已改为手动开启')).toBeNull();
+    });
+
+    it('off: enabling also records the opt-in notice as seen for that team', async () => {
+      const onEnable = vi.fn(async () => undefined);
+      renderStatus(offView(), { onEnable });
+      expect(screen.getByTestId('team-autonomy-trigger')).toHaveTextContent('自动续跑已改为手动开启');
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('team-autonomy-enable'));
+      });
+      expect(onEnable).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem('team.autonomy.optInNoticeSeen.team-1')).toBe('1');
+      await waitFor(() => expect(screen.getByTestId('team-autonomy-trigger')).toHaveTextContent('自动续跑已关闭'));
+      expect(screen.queryByTestId('team-autonomy-opt-in-dismiss')).toBeNull();
+    });
+
+    it('off: tracks the one-time opt-in notice per team id', () => {
+      markOptInSeen('team-2');
+      renderStatus(offView({ teamId: 'team-1' }));
+      expect(screen.getByTestId('team-autonomy-trigger')).toHaveTextContent('自动续跑已改为手动开启');
+      expect(screen.getByTestId('team-autonomy-opt-in-dismiss')).toBeInTheDocument();
+    });
   });
 });

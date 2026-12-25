@@ -328,7 +328,7 @@
     "pausedReasonUserStop": "Elle durduruldu",
     "pausedReasonUserCancel": "Geçerli görev iptal edildi",
     "continuedCount": "Çalıştırılan otomatik devam turu: {{count}}",
-    "pausedHint": "Devam etmek için yeni bir mesaj gönderin",
+    "pausedHint": "Devam etmek için otomatik devamı yeniden açın; normal mesajlar artık devam ettirmez",
     "resume": "Otomatik devamı sürdür",
     "stop": "Otomatik devamı durdur",
     "stopTooltip": "Otomatik devamı durdurur; sürmekte olan tur iptal edilir",
@@ -355,7 +355,13 @@
     "stopShort": "Durdur",
     "resumeShort": "Sürdür",
     "timeUsed": "{{time}} geçti",
-    "nearLimitHint": "Bütçe sınırına yaklaşılıyor — otomatik devam yakında duracak."
+    "nearLimitHint": "Bütçe sınırına yaklaşılıyor — otomatik devam yakında duracak.",
+    "offLabel": "Otomatik devam kapalı",
+    "enable": "Otomatik devamı aç",
+    "enableTooltip": "Durdurulana veya bütçe tükenene kadar bütçe dahilinde otomatik olarak devam eder",
+    "enableFailed": "Otomatik devam açılamadı. Lütfen tekrar deneyin.",
+    "optInNotice": "Otomatik devam artık yalnızca siz açtığınızda başlar",
+    "optInNoticeDismiss": "Anladım"
   },
   "longRunConfirm": {
     "title": "Uzun süreli mod başlatılsın mı?",

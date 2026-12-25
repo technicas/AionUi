@@ -162,7 +162,7 @@ describe('useTeamAutonomy', () => {
     expect(result.current.state).toEqual(authoritative);
   });
 
-  it('autonomy.stopped long_running_declined does not write last_stop_reason locally (P3-1)', async () => {
+  it('autonomy.stopped long_running_declined does not write last_stop_reason locally and keeps enabled (P3-1/P5-1600)', async () => {
     const pending = makeState({
       long_running_mode: true,
       pending_request_id: 'req-1',
@@ -189,15 +189,22 @@ describe('useTeamAutonomy', () => {
     );
     expect(result.current.state?.last_stop_reason).toBeUndefined();
     expect(result.current.state?.paused).toBe(false);
+    expect(result.current.state?.enabled).toBe(true);
     expect(deriveTeamAutonomyView(result.current.state)).toEqual({ kind: 'hidden' });
     await wait(DEBOUNCE_MS * 3);
     expect(getAutonomyMock).toHaveBeenCalledTimes(2);
   });
 
-  it('autonomy.stopped patches user_stop as paused and other reasons as last_stop_reason', async () => {
+  it('autonomy.stopped patches user_stop as paused and disarms enabled; other reasons keep last_stop_reason (P5-1600)', async () => {
     const { result } = await setup();
     getAutonomyMock.mockResolvedValue(
-      makeState({ paused: true, pause_reason: 'user_stop', last_stop_reason: 'user_stop', updated_at: 400 })
+      makeState({
+        enabled: false,
+        paused: true,
+        pause_reason: 'user_stop',
+        last_stop_reason: 'user_stop',
+        updated_at: 400,
+      })
     );
     act(() =>
       emit('autonomyStopped', {
@@ -211,6 +218,7 @@ describe('useTeamAutonomy', () => {
       })
     );
     expect(result.current.state).toMatchObject({
+      enabled: false,
       paused: true,
       pause_reason: 'user_stop',
       last_stop_reason: 'user_stop',
@@ -232,6 +240,7 @@ describe('useTeamAutonomy', () => {
       })
     );
     expect(result.current.state).toMatchObject({
+      enabled: false,
       last_stop_reason: 'no_progress',
       turns_used: 7,
       long_running_mode: true,
@@ -314,6 +323,31 @@ describe('useTeamAutonomy', () => {
     expect(ok).toBe(false);
     expect(messageErrorMock).toHaveBeenCalledWith('team.autonomy.resumeFailed');
     expect(result.current.state).toEqual(resumed);
+  });
+
+  it('enable sends PATCH { enabled: true } and applies the snapshot; failure toasts and reconciles (P5-1600)', async () => {
+    const initial = makeState({ enabled: false, global_enabled: true });
+    const { result } = await setup(initial);
+    const enabled = makeState({ enabled: true, wall_clock_started_at: 900, updated_at: 420 });
+    updateAutonomyMock.mockResolvedValueOnce(enabled);
+    let ok = false;
+    await act(async () => {
+      ok = await result.current.enable();
+    });
+    expect(ok).toBe(true);
+    expect(updateAutonomyMock).toHaveBeenCalledWith({ team_id: 'team-1', enabled: true });
+    expect(result.current.state).toEqual(enabled);
+    expect(messageErrorMock).not.toHaveBeenCalled();
+
+    updateAutonomyMock.mockRejectedValueOnce(new Error('nope'));
+    getAutonomyMock.mockResolvedValue(makeState({ enabled: false, global_enabled: true, updated_at: 430 }));
+    await act(async () => {
+      ok = await result.current.enable();
+    });
+    expect(ok).toBe(false);
+    expect(messageErrorMock).toHaveBeenCalledWith('team.autonomy.enableFailed');
+    await waitFor(() => expect(getAutonomyMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.state?.updated_at).toBe(430));
   });
 
   it('decide: ok applies the snapshot, 400 → expired + reconcile, other → error without toast', async () => {

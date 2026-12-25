@@ -515,7 +515,13 @@ export type TeamLongRunningRequest = {
 /** Effective team autonomy snapshot (`GET /api/teams/{id}/autonomy`). */
 export type TeamAutonomyStateResponse = {
   team_id: string;
+  /** Effective value: the team's explicit opt-in AND the global switch. */
   enabled: boolean;
+  /**
+   * P5-1600: value of the global auto-continue switch. Missing (older backend or
+   * cached snapshot) counts as on; only an explicit `false` hides the entry.
+   */
+  global_enabled?: boolean;
   paused: boolean;
   pause_reason?: string;
   long_running_mode: boolean;

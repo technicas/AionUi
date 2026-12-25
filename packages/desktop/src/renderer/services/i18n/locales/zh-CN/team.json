@@ -336,7 +336,7 @@
     "pausedReasonUserStop": "已手动停止",
     "pausedReasonUserCancel": "已取消当前任务",
     "continuedCount": "已续跑 {{count}} 轮",
-    "pausedHint": "发送新消息可继续",
+    "pausedHint": "再次点击「开启自动续跑」可恢复；发送普通消息不会自动恢复",
     "resume": "继续自动续跑",
     "stop": "停止自动续跑",
     "stopTooltip": "停止自动续跑；正在进行的回合会被取消",
@@ -363,7 +363,13 @@
     "stopShort": "停止",
     "resumeShort": "继续",
     "timeUsed": "已用 {{time}}",
-    "nearLimitHint": "即将达到预算上限，自动续跑很快会停止。"
+    "nearLimitHint": "即将达到预算上限，自动续跑很快会停止。",
+    "offLabel": "自动续跑已关闭",
+    "enable": "开启自动续跑",
+    "enableTooltip": "开启后按预算自动续跑，直到停止或预算用完",
+    "enableFailed": "开启自动续跑失败，请重试",
+    "optInNotice": "自动续跑已改为手动开启",
+    "optInNoticeDismiss": "知道了"
   },
   "longRunConfirm": {
     "title": "开启长程模式？",

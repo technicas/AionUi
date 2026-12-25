@@ -1049,6 +1049,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                   confirm={longRunConfirm}
                   onStop={autonomy.stop}
                   onResume={autonomy.resume}
+                  onEnable={autonomy.enable}
                   onViewConfirm={handleViewLongRunConfirm}
                 />
                 {activeAssistant && skillsBySlot.get(activeAssistant.slot_id) !== undefined && (

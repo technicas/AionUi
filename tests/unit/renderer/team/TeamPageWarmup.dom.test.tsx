@@ -549,12 +549,14 @@ describe('TeamPage teammate warmup wiring', () => {
     expect(screen.queryByTestId('acp-model-selector-member-conv')).not.toBeInTheDocument();
   });
 
-  it('renders one TeamAutonomyStatus in headerExtra and stops auto-continue through the stop endpoint', async () => {
+  it('renders one TeamAutonomyStatus in headerExtra, stops to the off state and enables again through the update endpoint (P5-1600)', async () => {
     const user = userEvent.setup();
     ensureSessionMock.mockResolvedValue(undefined);
+    localStorage.setItem('team.autonomy.optInNoticeSeen.team-1', '1');
     const running = {
       team_id: 'team-1',
       enabled: true,
+      global_enabled: true,
       paused: false,
       long_running_mode: true,
       turns_used: 2,
@@ -565,11 +567,21 @@ describe('TeamPage teammate warmup wiring', () => {
     getAutonomyMock.mockResolvedValueOnce(running);
     stopAutonomyMock.mockResolvedValueOnce({
       ...running,
+      enabled: false,
       paused: true,
       pause_reason: 'user_stop',
       last_stop_reason: 'user_stop',
       long_running_mode: false,
       updated_at: 11,
+    });
+    updateAutonomyMock.mockResolvedValueOnce({
+      ...running,
+      enabled: true,
+      paused: false,
+      pause_reason: undefined,
+      last_stop_reason: undefined,
+      long_running_mode: false,
+      updated_at: 12,
     });
 
     render(
@@ -590,8 +602,13 @@ describe('TeamPage teammate warmup wiring', () => {
     await user.click(screen.getByTestId('team-autonomy-trigger'));
     await user.click(await screen.findByTestId('team-autonomy-popover-stop'));
     await waitFor(() => expect(stopAutonomyMock).toHaveBeenCalledWith({ team_id: 'team-1' }));
-    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-kind', 'paused'));
-    expect(screen.getByTestId('team-autonomy-popover-resume')).toBeInTheDocument();
+    // P5-1600: a stop disarms the opt-in → the off entry keeps the stop reason and enables again.
+    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-kind', 'off'));
+    // The test header has no .chat-layout-header, so the pill is icon density (aria-label only).
+    expect(screen.getByTestId('team-autonomy-trigger')).toHaveAttribute('aria-label', 'team.autonomy.stoppedGeneric');
+    await user.click(await screen.findByTestId('team-autonomy-popover-enable'));
+    await waitFor(() => expect(updateAutonomyMock).toHaveBeenCalledWith({ team_id: 'team-1', enabled: true }));
+    await waitFor(() => expect(screen.getByTestId('team-autonomy-status')).toHaveAttribute('data-kind', 'running'));
   });
 
   it('hides the autonomy status when no snapshot is active', async () => {

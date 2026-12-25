@@ -328,7 +328,7 @@
     "pausedReasonUserStop": "Manuell gestoppt",
     "pausedReasonUserCancel": "Aktuelle Aufgabe abgebrochen",
     "continuedCount": "Ausgeführte Fortsetzungsrunden: {{count}}",
-    "pausedHint": "Senden Sie eine neue Nachricht, um fortzufahren",
+    "pausedHint": "Zum Fortfahren die automatische Fortsetzung erneut einschalten; normale Nachrichten setzen sie nicht mehr fort",
     "resume": "Automatische Fortsetzung fortsetzen",
     "stop": "Automatische Fortsetzung stoppen",
     "stopTooltip": "Stoppt die automatische Fortsetzung; die laufende Runde wird abgebrochen",
@@ -355,7 +355,13 @@
     "stopShort": "Stopp",
     "resumeShort": "Fortsetzen",
     "timeUsed": "{{time}} vergangen",
-    "nearLimitHint": "Budgetgrenze fast erreicht – die automatische Fortsetzung wird bald beendet."
+    "nearLimitHint": "Budgetgrenze fast erreicht – die automatische Fortsetzung wird bald beendet.",
+    "offLabel": "Automatische Fortsetzung aus",
+    "enable": "Automatische Fortsetzung einschalten",
+    "enableTooltip": "Läuft innerhalb des Budgets automatisch weiter, bis sie gestoppt wird oder das Budget aufgebraucht ist",
+    "enableFailed": "Automatische Fortsetzung konnte nicht eingeschaltet werden. Bitte erneut versuchen.",
+    "optInNotice": "Automatische Fortsetzung startet jetzt nur noch auf ausdrückliches Einschalten",
+    "optInNoticeDismiss": "Verstanden"
   },
   "longRunConfirm": {
     "title": "Langzeitmodus starten?",

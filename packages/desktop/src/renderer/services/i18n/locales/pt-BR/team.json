@@ -328,7 +328,7 @@
     "pausedReasonUserStop": "Parado manualmente",
     "pausedReasonUserCancel": "Tarefa atual cancelada",
     "continuedCount": "Turnos de continuação automática executados: {{count}}",
-    "pausedHint": "Envie uma nova mensagem para continuar",
+    "pausedHint": "Ative a continuação automática novamente para retomar; mensagens comuns não a retomam mais",
     "resume": "Retomar continuação automática",
     "stop": "Parar continuação automática",
     "stopTooltip": "Para a continuação automática; o turno em andamento será cancelado",
@@ -355,7 +355,13 @@
     "stopShort": "Parar",
     "resumeShort": "Retomar",
     "timeUsed": "{{time}} decorrido",
-    "nearLimitHint": "Perto do limite do orçamento — a continuação automática vai parar em breve."
+    "nearLimitHint": "Perto do limite do orçamento — a continuação automática vai parar em breve.",
+    "offLabel": "Continuação automática desativada",
+    "enable": "Ativar continuação automática",
+    "enableTooltip": "Continua automaticamente dentro do orçamento até ser parada ou o orçamento acabar",
+    "enableFailed": "Falha ao ativar a continuação automática. Tente novamente.",
+    "optInNotice": "A continuação automática agora só começa quando você a ativa",
+    "optInNoticeDismiss": "Entendi"
   },
   "longRunConfirm": {
     "title": "Ativar modo de longa execução?",

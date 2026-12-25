@@ -328,7 +328,7 @@
     "pausedReasonUserStop": "已手動停止",
     "pausedReasonUserCancel": "已取消目前任務",
     "continuedCount": "已續跑 {{count}} 輪",
-    "pausedHint": "傳送新訊息可繼續",
+    "pausedHint": "再次點擊「開啟自動續跑」可恢復；傳送普通訊息不會自動恢復",
     "resume": "繼續自動續跑",
     "stop": "停止自動續跑",
     "stopTooltip": "停止自動續跑；正在進行的回合會被取消",
@@ -355,7 +355,13 @@
     "stopShort": "停止",
     "resumeShort": "繼續",
     "timeUsed": "已用 {{time}}",
-    "nearLimitHint": "即將達到預算上限，自動續跑很快會停止。"
+    "nearLimitHint": "即將達到預算上限，自動續跑很快會停止。",
+    "offLabel": "自動續跑已關閉",
+    "enable": "開啟自動續跑",
+    "enableTooltip": "開啟後依預算自動續跑，直到停止或預算用完",
+    "enableFailed": "開啟自動續跑失敗，請重試",
+    "optInNotice": "自動續跑已改為手動開啟",
+    "optInNoticeDismiss": "知道了"
   },
   "longRunConfirm": {
     "title": "開啟長程模式？",

@@ -240,6 +240,41 @@
   opacity: 0.6;
 }
 
+/* P5-1600: text button for the one-time opt-in notice ("got it"). */
+.noticeBtn {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--color-border-2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  appearance: none;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.noticeBtn:hover {
+  background: var(--color-fill-2);
+  color: var(--color-text-1);
+}
+
+.noticeBtn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
 .stopBtn,
 .resumeBtn {
   box-sizing: border-box;
@@ -635,6 +670,7 @@
 @media (prefers-reduced-motion: reduce) {
   .pill,
   .iconBtn,
+  .noticeBtn,
   .popClose,
   .primaryMini:global(.arco-btn),
   .stopBtn,

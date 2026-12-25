@@ -45,15 +45,111 @@ describe('deriveTeamAutonomyView (design §7.1.6 matrix)', () => {
     });
   });
 
-  it('hides when disabled (effective enabled=false) even with a pending request', () => {
-    expect(deriveTeamAutonomyView(baseState({ enabled: false }))).toEqual({ kind: 'hidden' });
+  it('off: a team that is not explicitly enabled shows the off entry by default (P5-1600)', () => {
+    expect(deriveTeamAutonomyView(baseState({ enabled: false }))).toEqual({
+      kind: 'off',
+      teamId: 'team-1',
+      budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
+    });
+    expect(deriveTeamAutonomyView(baseState({ enabled: false, global_enabled: true }))).toEqual({
+      kind: 'off',
+      teamId: 'team-1',
+      budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
+    });
+  });
+
+  it('hides when the global auto-continue switch is off, even with a pending request (P5-1600)', () => {
+    expect(deriveTeamAutonomyView(baseState({ enabled: false, global_enabled: false }))).toEqual({ kind: 'hidden' });
+    expect(deriveTeamAutonomyView(baseState({ enabled: true, global_enabled: false }))).toEqual({ kind: 'hidden' });
     expect(
       deriveTeamAutonomyView(
         baseState({
           enabled: false,
+          global_enabled: false,
           pending_long_running_request: { request_id: 'r1', requested_at: NOW },
+          pending_request_id: 'r1',
         })
       )
+    ).toEqual({ kind: 'hidden' });
+  });
+
+  it('pending_confirm beats off so a Leader long-running request is visible while the team is off (P5-1600)', () => {
+    expect(
+      deriveTeamAutonomyView(
+        baseState({
+          enabled: false,
+          pending_long_running_request: { request_id: 'r1', reason: 'long task', requested_at: NOW },
+          pending_request_id: 'r1',
+        })
+      )
+    ).toEqual({ kind: 'pending_confirm', requestId: 'r1', reason: 'long task' });
+    expect(deriveTeamAutonomyView(baseState({ enabled: false, pending_request_id: 'r2' }))).toEqual({
+      kind: 'pending_confirm',
+      requestId: 'r2',
+      reason: undefined,
+    });
+  });
+
+  it('off: keeps the last stop reason after a user stop (enabled=false + paused) (P5-1600)', () => {
+    expect(
+      deriveTeamAutonomyView(
+        baseState({
+          enabled: false,
+          paused: true,
+          pause_reason: 'user_stop',
+          last_stop_reason: 'user_stop',
+          turns_used: 4,
+          updated_at: 321,
+        })
+      )
+    ).toEqual({
+      kind: 'off',
+      teamId: 'team-1',
+      lastStopReason: 'user_stop',
+      budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
+      dismissKey: 'team-1:user_stop:321',
+    });
+  });
+
+  it.each(['goal_complete', 'max_turns', 'max_wall_clock', 'no_progress', 'error_terminal'] as const)(
+    'off: keeps the terminal stop reason %s with a dismiss key (P5-1600)',
+    (reason) => {
+      expect(deriveTeamAutonomyView(baseState({ enabled: false, last_stop_reason: reason, updated_at: 999 }))).toEqual({
+        kind: 'off',
+        teamId: 'team-1',
+        lastStopReason: reason,
+        budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
+        dismissKey: `team-1:${reason}:999`,
+      });
+    }
+  );
+
+  it('off: omits long_running_declined and maps unknown stop reasons to unknown (P5-1600)', () => {
+    expect(deriveTeamAutonomyView(baseState({ enabled: false, last_stop_reason: 'long_running_declined' }))).toEqual({
+      kind: 'off',
+      teamId: 'team-1',
+      budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
+    });
+    expect(
+      deriveTeamAutonomyView(
+        baseState({
+          enabled: false,
+          last_stop_reason: 'mystery_reason' as unknown as TeamAutonomyStateResponse['last_stop_reason'],
+          updated_at: 88,
+        })
+      )
+    ).toEqual({
+      kind: 'off',
+      teamId: 'team-1',
+      lastStopReason: 'unknown',
+      budget: { max_turns: 50, max_wall_clock_hours: 4, max_no_progress: 3 },
+      dismissKey: 'team-1:mystery_reason:88',
+    });
+  });
+
+  it('off: hides when the team session stopped, even when a stop reason is recorded (P5-1600)', () => {
+    expect(
+      deriveTeamAutonomyView(baseState({ enabled: false, last_stop_reason: 'max_turns' }), { sessionStopped: true })
     ).toEqual({ kind: 'hidden' });
   });
 
@@ -339,6 +435,13 @@ describe('deriveTeamAutonomyBarState (P5-1172 §2.2 matrix)', () => {
     budget: cardBudget,
     dismissKey: 'team-1:max_turns:9',
   };
+  const offView = {
+    kind: 'off' as const,
+    teamId: 'team-1',
+    lastStopReason: 'max_turns' as const,
+    budget: cardBudget,
+    dismissKey: 'team-1:max_turns:9',
+  };
 
   it('returns hidden without a view state or confirm card', () => {
     expect(deriveTeamAutonomyBarState({ kind: 'hidden' }, null)).toEqual({ kind: 'hidden' });
@@ -421,6 +524,22 @@ describe('deriveTeamAutonomyBarState (P5-1172 §2.2 matrix)', () => {
   it('stopped view yields stopped when no higher card state applies', () => {
     expect(deriveTeamAutonomyBarState(stoppedView, null)).toEqual(stoppedView);
     expect(deriveTeamAutonomyBarState(stoppedView, card({ status: 'approved' }))).toEqual({ kind: 'approved' });
+  });
+
+  it('off view yields off when no confirm card applies and loses to pending/approved/rejected/expired cards (P5-1600)', () => {
+    expect(deriveTeamAutonomyBarState(offView, null)).toEqual(offView);
+    expect(deriveTeamAutonomyBarState(offView, card())).toMatchObject({ kind: 'pending', requestId: 'req-1' });
+    expect(deriveTeamAutonomyBarState(offView, card({ status: 'approved' }))).toEqual({ kind: 'approved' });
+    expect(deriveTeamAutonomyBarState(offView, card({ status: 'rejected' }))).toEqual({
+      kind: 'rejected',
+      requestId: 'req-1',
+      dismissKey: 'confirm:req-1:rejected',
+    });
+    expect(deriveTeamAutonomyBarState(offView, card({ status: 'expired' }))).toEqual({
+      kind: 'expired',
+      requestId: 'req-1',
+      dismissKey: 'confirm:req-1:expired',
+    });
   });
 
   it('builds confirm dismiss keys from requestId and status', () => {

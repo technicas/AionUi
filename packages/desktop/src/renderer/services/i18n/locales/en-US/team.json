@@ -336,7 +336,7 @@
     "pausedReasonUserStop": "Stopped manually",
     "pausedReasonUserCancel": "Current task cancelled",
     "continuedCount": "Auto-continue turns run: {{count}}",
-    "pausedHint": "Send a new message to resume",
+    "pausedHint": "Turn on auto-continue again to resume; sending a regular message will not resume it",
     "resume": "Resume auto-continue",
     "stop": "Stop auto-continue",
     "stopTooltip": "Stops auto-continue; the turn in progress will be cancelled",
@@ -363,7 +363,13 @@
     "stopShort": "Stop",
     "resumeShort": "Resume",
     "timeUsed": "{{time}} elapsed",
-    "nearLimitHint": "Approaching the budget limit — auto-continue will stop soon."
+    "nearLimitHint": "Approaching the budget limit — auto-continue will stop soon.",
+    "offLabel": "Auto-continue off",
+    "enable": "Turn on auto-continue",
+    "enableTooltip": "Runs automatically within the budget until stopped or the budget runs out",
+    "enableFailed": "Failed to turn on auto-continue. Please try again.",
+    "optInNotice": "Auto-continue now starts only when you turn it on",
+    "optInNoticeDismiss": "Got it"
   },
   "longRunConfirm": {
     "title": "Start long-running mode?",

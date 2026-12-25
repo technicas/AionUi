@@ -25,9 +25,19 @@ export type TeamAutonomyConfirmSnapshot = {
   error: boolean;
 };
 
+/** Stop reasons kept on the `off` view for display (`long_running_declined` is omitted). */
+export type TeamAutonomyOffStopReason = Exclude<TeamAutonomyStopReason, 'long_running_declined'> | 'unknown';
+
 export type TeamAutonomyView =
   | { kind: 'hidden' }
   | { kind: 'pending_confirm'; requestId: string; reason?: string }
+  | {
+      kind: 'off';
+      teamId: string;
+      lastStopReason?: TeamAutonomyOffStopReason;
+      budget: TeamAutonomyBudget;
+      dismissKey?: string;
+    }
   | { kind: 'paused'; reason?: string; turnsUsed: number; maxTurns: number; budget: TeamAutonomyBudget }
   | { kind: 'stopped'; reason: TeamAutonomyStopReason | 'unknown'; budget: TeamAutonomyBudget; dismissKey: string }
   | {
@@ -56,7 +66,8 @@ export type TeamAutonomyBarState =
   | { kind: 'expired'; requestId: string; dismissKey: string }
   | Extract<TeamAutonomyView, { kind: 'running' }>
   | Extract<TeamAutonomyView, { kind: 'paused' }>
-  | Extract<TeamAutonomyView, { kind: 'stopped' }>;
+  | Extract<TeamAutonomyView, { kind: 'stopped' }>
+  | Extract<TeamAutonomyView, { kind: 'off' }>;
 
 /** In-memory dismiss key for the rejected / expired receipt bars. */
 export const confirmDismissKey = (requestId: string, status: 'rejected' | 'expired'): string =>
@@ -100,6 +111,9 @@ export function deriveTeamAutonomyBarState(
   if (card?.status === 'expired') {
     return { kind: 'expired', requestId: card.requestId, dismissKey: confirmDismissKey(card.requestId, 'expired') };
   }
+  // P5-1600: the off entry sits below every long-running receipt (rejected/expired
+  // feedback must still surface after a decision on an off team).
+  if (view.kind === 'off') return view;
   if (view.kind === 'stopped') return view;
   return { kind: 'hidden' };
 }
@@ -119,12 +133,16 @@ export type TeamAutonomyTerminalStopReason = (typeof TERMINAL_STOP_REASONS)[numb
 export const isTeamAutonomyTerminalStopReason = (reason: string): reason is TeamAutonomyTerminalStopReason =>
   (TERMINAL_STOP_REASONS as readonly string[]).includes(reason);
 
+const isKnownOffStopReason = (reason: string): reason is TeamAutonomyOffStopReason =>
+  (TERMINAL_STOP_REASONS as readonly string[]).includes(reason) ||
+  (PAUSED_STOP_REASONS as readonly string[]).includes(reason);
+
 /**
- * REQ-055 §7.1.2: derive the five UI states from the backend snapshot.
- * Priority order: no snapshot/sessionStopped → disabled → pending confirm →
- * paused → declined/terminal stop → running → idle (hidden). Pure; the
- * `remainingMin` value is computed against `Date.now()` and re-derived whenever
- * the snapshot changes (the bar refreshes its own countdown clock).
+ * REQ-055 §7.1.2 + P5-1600: derive the UI states from the backend snapshot.
+ * Priority order: no snapshot/sessionStopped → global switch off → pending
+ * confirm → off (team not explicitly enabled) → paused → declined/terminal
+ * stop → running → idle (hidden). Pure; the `remainingMin` value is computed
+ * against `Date.now()` and re-derived whenever the snapshot changes.
  */
 export function deriveTeamAutonomyView(
   state: TeamAutonomyStateResponse | null | undefined,
@@ -132,9 +150,10 @@ export function deriveTeamAutonomyView(
 ): TeamAutonomyView {
   // 0) no snapshot / session stopped (run-view `sessionStopped`) → hidden
   if (!state || opts.sessionStopped) return { kind: 'hidden' };
-  // 1) feature disabled (effective value = global && team) → hidden (zero height)
-  if (!state.enabled) return { kind: 'hidden' };
-  // 2) awaiting long-running confirmation (beats paused)
+  // 1) global auto-continue switch off → hidden (no entry at all). Missing means on.
+  if (state.global_enabled === false) return { kind: 'hidden' };
+  // 2) awaiting long-running confirmation (beats paused and off: a Lead "don't stop"
+  //    request must surface even while the team is off)
   const pending =
     state.pending_long_running_request ??
     (state.pending_request_id ? { request_id: state.pending_request_id } : undefined);
@@ -145,7 +164,22 @@ export function deriveTeamAutonomyView(
       reason: state.pending_long_running_request?.reason,
     };
   }
-  // 3) paused (explicit Stop / cancel / PATCH paused=true; user_* stop reason also counts)
+  // 3) P5-1600: team not explicitly enabled → off entry with an enable action. The last
+  //    stop reason is kept for display; long_running_declined is omitted (card feedback).
+  if (!state.enabled) {
+    const rawReason = state.last_stop_reason;
+    if (!rawReason || rawReason === 'long_running_declined') {
+      return { kind: 'off', teamId: state.team_id, budget: state.budget };
+    }
+    return {
+      kind: 'off',
+      teamId: state.team_id,
+      lastStopReason: isKnownOffStopReason(rawReason) ? rawReason : 'unknown',
+      budget: state.budget,
+      dismissKey: `${state.team_id}:${rawReason}:${state.updated_at}`,
+    };
+  }
+  // 4) paused (explicit Stop / cancel / PATCH paused=true; user_* stop reason also counts)
   const pauseReason = state.pause_reason ?? state.last_stop_reason;
   if (state.paused || (pauseReason && (PAUSED_STOP_REASONS as readonly string[]).includes(pauseReason))) {
     return {

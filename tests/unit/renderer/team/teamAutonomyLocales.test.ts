@@ -47,8 +47,14 @@ const AUTONOMY_KEYS = [
   'dismiss',
   'dismissGeneric',
   'dismissToast',
+  'enable',
+  'enableFailed',
+  'enableTooltip',
   'nearLimitHint',
   'noProgress',
+  'offLabel',
+  'optInNotice',
+  'optInNoticeDismiss',
   'paused',
   'pausedHint',
   'pausedReasonUserCancel',
@@ -85,11 +91,11 @@ const NEW_KEYS = [
   'dismissGeneric',
 ] as const;
 
-describe('team autonomy i18n keys (P5-1172)', () => {
-  it.each(Object.keys(TEAM_LOCALES))('%s defines the 36 autonomy keys as non-empty translations', (locale) => {
+describe('team autonomy i18n keys (P5-1172 / P5-1600)', () => {
+  it.each(Object.keys(TEAM_LOCALES))('%s defines the 42 autonomy keys as non-empty translations', (locale) => {
     const autonomy = TEAM_LOCALES[locale].autonomy ?? {};
     expect(Object.keys(autonomy).toSorted(), locale).toEqual([...AUTONOMY_KEYS].toSorted());
-    expect(AUTONOMY_KEYS).toHaveLength(36);
+    expect(AUTONOMY_KEYS).toHaveLength(42);
     for (const key of AUTONOMY_KEYS) {
       expect(autonomy[key], `${locale}.${key}`).toBeTypeOf('string');
       expect((autonomy[key] as string).trim().length, `${locale}.${key}`).toBeGreaterThan(0);
@@ -127,6 +133,52 @@ describe('team autonomy i18n keys (P5-1172)', () => {
     expect(enUS.autonomy.timeUsed).toBe('{{time}} elapsed');
     expect(zhCN.autonomy.nearLimitHint).toBe('即将达到预算上限，自动续跑很快会停止。');
     expect(enUS.autonomy.nearLimitHint).toBe('Approaching the budget limit — auto-continue will stop soon.');
+  });
+
+  it('defines the explicit opt-in keys and rewrites pausedHint in zh-CN and en-US (P5-1600)', () => {
+    expect(zhCN.autonomy.offLabel).toBe('自动续跑已关闭');
+    expect(zhCN.autonomy.enable).toBe('开启自动续跑');
+    expect(zhCN.autonomy.enableTooltip).toBe('开启后按预算自动续跑，直到停止或预算用完');
+    expect(zhCN.autonomy.enableFailed).toBe('开启自动续跑失败，请重试');
+    expect(zhCN.autonomy.optInNotice).toBe('自动续跑已改为手动开启');
+    expect(zhCN.autonomy.optInNoticeDismiss).toBe('知道了');
+    expect(enUS.autonomy.offLabel).toBe('Auto-continue off');
+    expect(enUS.autonomy.enable).toBe('Turn on auto-continue');
+    expect(enUS.autonomy.enableTooltip).toBe(
+      'Runs automatically within the budget until stopped or the budget runs out'
+    );
+    expect(enUS.autonomy.enableFailed).toBe('Failed to turn on auto-continue. Please try again.');
+    expect(enUS.autonomy.optInNotice).toBe('Auto-continue now starts only when you turn it on');
+    expect(enUS.autonomy.optInNoticeDismiss).toBe('Got it');
+    expect(zhCN.autonomy.pausedHint).toBe('再次点击「开启自动续跑」可恢复；发送普通消息不会自动恢复');
+    expect(enUS.autonomy.pausedHint).toBe(
+      'Turn on auto-continue again to resume; sending a regular message will not resume it'
+    );
+  });
+
+  it('drops the old "send a new message to resume" hint from every locale (P5-1600)', () => {
+    const legacyHintPhrases = [
+      '发送新消息',
+      '傳送新訊息',
+      'Send a new message',
+      'Envoyez un nouveau message',
+      'Senden Sie eine neue Nachricht',
+      'Envía un mensaje nuevo',
+      'برای ادامه، پیام جدیدی',
+      '新しいメッセージを送信',
+      '새 메시지를 보내면',
+      'Envie uma nova mensagem',
+      'Отправьте новое сообщение',
+      'Devam etmek için yeni bir mesaj',
+      'Надішліть нове повідомлення',
+    ];
+    for (const [locale, messages] of Object.entries(TEAM_LOCALES)) {
+      const hint = messages.autonomy?.pausedHint ?? '';
+      expect(hint.trim().length, `${locale}.pausedHint`).toBeGreaterThan(0);
+      for (const phrase of legacyHintPhrases) {
+        expect(hint, `${locale}.pausedHint`).not.toContain(phrase);
+      }
+    }
   });
 
   it('updates longRunConfirm.noteStop in all locales to describe the title bar status and keeps viewConfirm', () => {

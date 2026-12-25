@@ -328,7 +328,7 @@
     "pausedReasonUserStop": "Detenida manualmente",
     "pausedReasonUserCancel": "Tarea actual cancelada",
     "continuedCount": "Turnos de continuación automática ejecutados: {{count}}",
-    "pausedHint": "Envía un mensaje nuevo para continuar",
+    "pausedHint": "Vuelve a activar la continuación automática para reanudarla; los mensajes normales ya no la reanudan",
     "resume": "Reanudar continuación automática",
     "stop": "Detener continuación automática",
     "stopTooltip": "Detiene la continuación automática; el turno en curso se cancelará",
@@ -355,7 +355,13 @@
     "stopShort": "Detener",
     "resumeShort": "Reanudar",
     "timeUsed": "{{time}} transcurrido",
-    "nearLimitHint": "Cerca del límite del presupuesto: la continuación automática se detendrá pronto."
+    "nearLimitHint": "Cerca del límite del presupuesto: la continuación automática se detendrá pronto.",
+    "offLabel": "Continuación automática desactivada",
+    "enable": "Activar continuación automática",
+    "enableTooltip": "Se ejecuta automáticamente dentro del presupuesto hasta que se detenga o se agote el presupuesto",
+    "enableFailed": "No se pudo activar la continuación automática. Inténtalo de nuevo.",
+    "optInNotice": "La continuación automática ahora solo se inicia cuando la activas",
+    "optInNoticeDismiss": "Entendido"
   },
   "longRunConfirm": {
     "title": "¿Iniciar el modo de larga duración?",

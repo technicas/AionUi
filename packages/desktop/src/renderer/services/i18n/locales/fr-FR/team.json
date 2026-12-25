@@ -328,7 +328,7 @@
     "pausedReasonUserStop": "Arrêtée manuellement",
     "pausedReasonUserCancel": "Tâche actuelle annulée",
     "continuedCount": "Tours de poursuite automatique exécutés : {{count}}",
-    "pausedHint": "Envoyez un nouveau message pour reprendre",
+    "pausedHint": "Réactivez la poursuite automatique pour reprendre ; les messages ordinaires ne la relancent plus",
     "resume": "Reprendre la poursuite automatique",
     "stop": "Arrêter la poursuite automatique",
     "stopTooltip": "Arrête la poursuite automatique ; le tour en cours sera annulé",
@@ -355,7 +355,13 @@
     "stopShort": "Arrêter",
     "resumeShort": "Reprendre",
     "timeUsed": "{{time}} écoulé",
-    "nearLimitHint": "Limite du budget presque atteinte — la poursuite automatique va bientôt s'arrêter."
+    "nearLimitHint": "Limite du budget presque atteinte — la poursuite automatique va bientôt s'arrêter.",
+    "offLabel": "Poursuite automatique désactivée",
+    "enable": "Activer la poursuite automatique",
+    "enableTooltip": "Reprend automatiquement dans la limite du budget, jusqu'à l'arrêt ou l'épuisement du budget",
+    "enableFailed": "Impossible d'activer la poursuite automatique. Veuillez réessayer.",
+    "optInNotice": "La poursuite automatique ne démarre désormais que lorsque vous l'activez",
+    "optInNoticeDismiss": "Compris"
   },
   "longRunConfirm": {
     "title": "Activer le mode longue durée ?",

@@ -328,7 +328,7 @@
     "pausedReasonUserStop": "手動で停止しました",
     "pausedReasonUserCancel": "現在のタスクをキャンセルしました",
     "continuedCount": "自動継続の実行回数：{{count}} 回",
-    "pausedHint": "新しいメッセージを送信すると再開します",
+    "pausedHint": "再開するには自動継続をもう一度オンにしてください。通常のメッセージでは再開しません",
     "resume": "自動継続を再開",
     "stop": "自動継続を停止",
     "stopTooltip": "自動継続を停止します。実行中のターンはキャンセルされます",
@@ -355,7 +355,13 @@
     "stopShort": "停止",
     "resumeShort": "再開",
     "timeUsed": "経過 {{time}}",
-    "nearLimitHint": "予算の上限に近づいています。自動継続はまもなく停止します。"
+    "nearLimitHint": "予算の上限に近づいています。自動継続はまもなく停止します。",
+    "offLabel": "自動継続はオフです",
+    "enable": "自動継続をオンにする",
+    "enableTooltip": "停止するか予算を使い切るまで、予算の範囲内で自動的に続行します",
+    "enableFailed": "自動継続をオンにできませんでした。もう一度お試しください。",
+    "optInNotice": "自動継続は手動でオンにしたときだけ開始されるようになりました",
+    "optInNoticeDismiss": "わかりました"
   },
   "longRunConfirm": {
     "title": "長時間実行モードを開始しますか？",
