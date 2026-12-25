@@ -348,6 +348,8 @@ export function toBackendAssistant(a: TeamAssistantInput): Record<string, unknow
     throw new Error('assistant_id is required');
   }
 
+  const memberRules = typeof a.member_rules === 'string' ? a.member_rules.trim() : '';
+
   return {
     name: a.assistant_name,
     role: a.role === 'leader' ? 'lead' : a.role,
@@ -356,5 +358,7 @@ export function toBackendAssistant(a: TeamAssistantInput): Record<string, unknow
     // entirely keep the legacy placeholder for ACP backends.
     model: a.model === undefined ? 'default' : a.model,
     assistant_id: a.assistant_id,
+    // P5-1572: member rules travel with create/add bodies; blank means unset.
+    ...(memberRules ? { member_rules: memberRules } : {}),
   };
 }

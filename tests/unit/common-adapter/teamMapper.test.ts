@@ -221,6 +221,32 @@ describe('teamMapper', () => {
     ).not.toHaveProperty('backend');
   });
 
+  it('passes trimmed member_rules through to the backend assistant payload (P5-1578)', () => {
+    expect(
+      toBackendAssistant({
+        role: 'teammate',
+        assistant_backend: 'claude',
+        assistant_name: 'Worker',
+        status: 'idle',
+        assistant_id: 'assistant-1',
+        member_rules: '  Only review PRs  ',
+      })
+    ).toMatchObject({ member_rules: 'Only review PRs' });
+  });
+
+  it('omits member_rules when it is missing or blank', () => {
+    const base = {
+      role: 'teammate' as const,
+      assistant_backend: 'claude',
+      assistant_name: 'Worker',
+      status: 'idle' as const,
+      assistant_id: 'assistant-1',
+    };
+    expect(toBackendAssistant(base)).not.toHaveProperty('member_rules');
+    expect(toBackendAssistant({ ...base, member_rules: '' })).not.toHaveProperty('member_rules');
+    expect(toBackendAssistant({ ...base, member_rules: '  \n ' })).not.toHaveProperty('member_rules');
+  });
+
   it('rejects new team payloads without assistant identity', () => {
     expect(() =>
       toBackendAssistant({
