@@ -1,0 +1,15 @@
+/* P5-1613: long member names stay on one line inside the 48px modal header.
+ * `.arco-modal-title` is a flex item (flex: 1) whose default `min-width: auto` would
+ * otherwise keep it at the full nowrap title width and push the header open; the
+ * zero minimum lets its `.title` span shrink and ellipsize. */
+.modal :global(.arco-modal-title) {
+  min-width: 0;
+}
+
+.title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

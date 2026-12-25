@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { CheckOne, CloseSmall, Crown, Edit, FileText, Peoples } from '@icon-park/react';
+import { CloseSmall, Crown, Edit, FileText, Peoples } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -270,7 +270,7 @@ const TeamMemberContextMenu: React.FC<TeamMemberContextMenuProps> = ({
                 aria-label={item.badge}
                 title={item.badge}
               >
-                <CheckOne theme='outline' size={12} fill='currentColor' aria-hidden='true' />
+                <FileText theme='outline' size={12} fill='currentColor' aria-hidden='true' />
               </span>
             ) : null}
           </button>

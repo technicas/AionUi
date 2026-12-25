@@ -9,6 +9,7 @@ import type { RefTextAreaType } from '@arco-design/web-react/es/Input/textarea';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MEMBER_RULES_MAX_LENGTH, countMemberRulesChars, isMemberRulesOverLimit } from '../utils/memberRules';
+import styles from './MemberRulesModal.module.css';
 
 type MemberRulesModalProps = {
   open: boolean;
@@ -90,8 +91,14 @@ const MemberRulesModal: React.FC<MemberRulesModalProps> = ({
       closable={!submitting}
       maskClosable={!submitting}
       escToExit={!submitting}
+      className={styles.modal}
       style={{ maxWidth: 'calc(100vw - 32px)' }}
-      title={modalTitle}
+      title={
+        // P5-1613: a long member name ellipsizes on one line; the full title stays in the tooltip.
+        <span data-testid='member-rules-title' className={styles.title} title={modalTitle}>
+          {modalTitle}
+        </span>
+      }
       footer={
         <div className='flex justify-end gap-8px'>
           <Button data-testid='member-rules-cancel' disabled={submitting} onClick={handleCancel}>

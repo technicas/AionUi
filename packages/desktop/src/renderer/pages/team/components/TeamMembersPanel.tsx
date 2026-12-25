@@ -189,7 +189,7 @@ const PanelRow: React.FC<PanelRowProps> = ({
           aria-label={configuredRulesLabel}
           title={configuredRulesLabel}
         >
-          <CheckOne theme='outline' size={12} fill='currentColor' aria-hidden='true' />
+          <FileText theme='outline' size={12} fill='currentColor' aria-hidden='true' />
         </span>
       )}
       {teamSkillCount > 0 && (

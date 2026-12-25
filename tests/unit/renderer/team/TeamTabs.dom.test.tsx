@@ -315,6 +315,9 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
       const badge = screen.getByTestId('team-tab-edit-rules-worker-slot-configured');
       expect(badge).toHaveAttribute('title', 'Member rules set');
       expect(badge).toHaveAttribute('aria-label', 'Member rules set');
+      // P5-1613: the badge uses the FileText icon (same as the edit-rules item), never a check mark.
+      expect(within(badge).getByTestId('icon-file-text')).toBeInTheDocument();
+      expect(within(badge).queryByTestId('icon-check')).not.toBeInTheDocument();
       // The badge is not a menu item, so keyboard navigation order is unchanged.
       expect(within(screen.getByTestId('team-member-menu')).getAllByRole('menuitem')).toHaveLength(5);
       fireEvent.keyDown(screen.getByTestId('team-member-menu'), { key: 'Escape' });
@@ -346,6 +349,8 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
       expect(configured).toHaveAttribute('title', 'Member rules set');
       expect(configured).toHaveAttribute('aria-label', 'Member rules set');
       expect(configured).toHaveTextContent('');
+      expect(within(configured).getByTestId('icon-file-text')).toBeInTheDocument();
+      expect(within(configured).queryByTestId('icon-check')).not.toBeInTheDocument();
       expect(screen.queryByTestId('team-panel-rules-configured-lead-slot')).not.toBeInTheDocument();
       expect(screen.queryByTestId('team-panel-rules-configured-worker2-slot')).not.toBeInTheDocument();
       expect(screen.queryByTestId('team-panel-rules-worker-slot')).not.toBeInTheDocument();
@@ -353,6 +358,21 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
       // The persisted badge stays visible in manage mode too.
       fireEvent.click(screen.getByTestId('team-panel-manage'));
       expect(screen.getByTestId('team-panel-rules-configured-worker-slot')).toBeInTheDocument();
+    });
+
+    it('uses a non-check icon for the configured badge so it does not collide with the active-row check (P5-1613)', () => {
+      const assistants = baseAssistants().map((assistant) =>
+        assistant.slot_id === 'lead-slot' ? { ...assistant, member_rules: 'Lead rules' } : assistant
+      );
+      renderTabs(false, undefined, new Map(), { assistants });
+      openPanel();
+      const configured = screen.getByTestId('team-panel-rules-configured-lead-slot');
+      expect(within(configured).getByTestId('icon-file-text')).toBeInTheDocument();
+      expect(within(configured).queryByTestId('icon-check')).not.toBeInTheDocument();
+      const row = configured.closest('[data-testid="team-panel-row-wrap-lead-slot"]') as HTMLElement | null;
+      expect(row).not.toBeNull();
+      // lead-slot is the active tab → its row keeps exactly one check icon (the active-row check).
+      expect(within(row as HTMLElement).getAllByTestId('icon-check')).toHaveLength(1);
     });
   });
 

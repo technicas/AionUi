@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -209,5 +211,28 @@ describe('MemberRulesModal (P5-1572)', () => {
 
     expect(screen.getByTestId('member-rules-input')).toHaveAttribute('placeholder', 'Rules specific to this member');
     expect(screen.getByText('Save an empty field to clear the member rules.')).toBeInTheDocument();
+  });
+
+  it('keeps a long member name title on one line with an ellipsis style and a full-text tooltip (P5-1613)', () => {
+    const longName = 'A very long member name that would otherwise wrap across multiple lines '.repeat(2).trim();
+    render(<MemberRulesModal open memberName={longName} initialRules='' onSave={vi.fn()} onCancel={vi.fn()} />);
+    const fullTitle = `Member rules · ${longName}`;
+
+    const title = screen.getByTestId('member-rules-title');
+    expect(title).toHaveTextContent(fullTitle);
+    expect(title).toHaveAttribute('title', fullTitle);
+    expect(title.closest('.arco-modal-title')).not.toBeNull();
+    expect(screen.getByTestId('member-rules-input')).toHaveAttribute('aria-label', fullTitle);
+
+    // jsdom does not apply CSS modules; assert the single-line ellipsis contract in the module file.
+    const css = fs.readFileSync(
+      path.resolve(process.cwd(), 'packages/desktop/src/renderer/pages/team/components/MemberRulesModal.module.css'),
+      'utf-8'
+    );
+    expect(css).toMatch(/\.title\s*\{[^}]*max-width:\s*100%/);
+    expect(css).toMatch(/\.title\s*\{[^}]*overflow:\s*hidden/);
+    expect(css).toMatch(/\.title\s*\{[^}]*text-overflow:\s*ellipsis/);
+    expect(css).toMatch(/\.title\s*\{[^}]*white-space:\s*nowrap/);
+    expect(css).toMatch(/:global\(\.arco-modal-title\)\s*\{[^}]*min-width:\s*0/);
   });
 });
