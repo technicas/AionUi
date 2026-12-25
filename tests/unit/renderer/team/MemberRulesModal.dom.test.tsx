@@ -86,4 +86,62 @@ describe('MemberRulesModal (P5-1572)', () => {
     fireEvent.click(save);
     expect(onSave).not.toHaveBeenCalled();
   });
+
+  it('locks save, cancel and the textarea while a save is in flight (P5-1586)', () => {
+    const onSave = vi.fn();
+    const onCancel = vi.fn();
+    render(<MemberRulesModal open initialRules='Rules' onSave={onSave} onCancel={onCancel} submitting />);
+
+    const save = screen.getByTestId('member-rules-save');
+    const cancel = screen.getByTestId('member-rules-cancel');
+    const textarea = screen.getByTestId('member-rules-input');
+    expect(save).toBeDisabled();
+    expect(save).toHaveClass('arco-btn-loading');
+    expect(cancel).toBeDisabled();
+    expect(textarea).toBeDisabled();
+
+    fireEvent.click(save);
+    fireEvent.click(cancel);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it('counts trimmed characters and blocks saving above 32000 with a local error (P5-1586)', () => {
+    const onSave = vi.fn();
+    render(<MemberRulesModal open initialRules='' onSave={onSave} onCancel={vi.fn()} />);
+
+    const textarea = screen.getByTestId('member-rules-input');
+    const save = screen.getByTestId('member-rules-save');
+    expect(screen.getByTestId('member-rules-count')).toHaveTextContent('0 / 32000');
+
+    // Leading/trailing whitespace is trimmed before measuring, matching the backend.
+    fireEvent.change(textarea, { target: { value: `  ${'a'.repeat(32000)}  ` } });
+    expect(screen.getByTestId('member-rules-count')).toHaveTextContent('32000 / 32000');
+    expect(screen.queryByTestId('member-rules-too-long')).not.toBeInTheDocument();
+    expect(save).not.toBeDisabled();
+    fireEvent.click(save);
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(textarea, { target: { value: 'a'.repeat(32001) } });
+    expect(screen.getByTestId('member-rules-count')).toHaveTextContent('32001 / 32000');
+    const error = screen.getByTestId('member-rules-too-long');
+    expect(error).toHaveAttribute('role', 'alert');
+    expect(error).toHaveTextContent('32000');
+    expect(textarea).toHaveAttribute('aria-invalid', 'true');
+    expect(save).toBeDisabled();
+    fireEvent.click(save);
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(textarea, { target: { value: 'a'.repeat(31999) } });
+    expect(screen.queryByTestId('member-rules-too-long')).not.toBeInTheDocument();
+    expect(save).not.toBeDisabled();
+  });
+
+  it('caps the modal width to the viewport so narrow viewports do not overflow (P5-1586)', () => {
+    render(<MemberRulesModal open initialRules='' onSave={vi.fn()} onCancel={vi.fn()} />);
+
+    const modal = document.querySelector('.arco-modal') as HTMLElement | null;
+    expect(modal).not.toBeNull();
+    expect(modal?.style.maxWidth).toBe('calc(100vw - 32px)');
+  });
 });

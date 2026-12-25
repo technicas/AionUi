@@ -94,8 +94,8 @@ const TeamAddMemberPopover: React.FC<Props> = ({ children, disabled = false }) =
           value={memberRules}
           onChange={setMemberRules}
           autoSize={{ minRows: 1, maxRows: 3 }}
-          placeholder={t('team.memberRules.placeholder', {
-            defaultValue: 'Rules specific to this member (leave empty to clear)',
+          placeholder={t('team.memberRules.placeholderOptional', {
+            defaultValue: 'Member rules (optional)',
           })}
           aria-label={t('team.memberRules.title', { defaultValue: 'Member rules' })}
           data-testid='team-add-member-rules-input'

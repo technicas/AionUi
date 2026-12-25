@@ -46,6 +46,7 @@ import { useTeamViewMode } from './hooks/useTeamViewMode';
 import { teamColumnStyle, useTeamParallelColumns } from './hooks/useTeamParallelColumns';
 import { useContentWidth, type ContentWidth } from '@/renderer/hooks/config/useContentWidth';
 import { computeColumnScrollDelta } from './utils/teamViewScroll';
+import { useMemberRulesModal } from './utils/memberRules';
 import { useTeamWarmup, type TeamWarmupMemberState, type TeamWarmupPhase } from './hooks/useTeamWarmup';
 import { TeamTabsProvider, useTeamTabs } from './hooks/TeamTabsContext';
 import { TeamIdentityProvider } from './identity/TeamIdentityContext';
@@ -1322,28 +1323,16 @@ const TeamPage: React.FC<Props> = ({ team }) => {
     [team.id, mutateTeam, globalMutate, user]
   );
 
-  const [rulesModalSlotId, setRulesModalSlotId] = useState<string | null>(null);
-  const handleEditRules = useCallback((slot_id: string) => setRulesModalSlotId(slot_id), []);
-  const rulesModalAssistant = rulesModalSlotId
-    ? team.assistants.find((assistant) => assistant.slot_id === rulesModalSlotId)
-    : undefined;
-  const noAssistantRulesReason = t('team.memberRules.noAssistant', {
-    defaultValue: 'This member has no assistant bound, so its rules cannot be edited.',
-  });
-  const handleSaveMemberRules = useCallback(
-    async (rules: string) => {
-      if (!rulesModalSlotId) return;
-      const slot_id = rulesModalSlotId;
-      try {
-        await updateAssistantRules(slot_id, rules);
-        Message.success(t('team.memberRules.saved', { defaultValue: 'Member rules saved' }));
-        setRulesModalSlotId(null);
-      } catch {
-        Message.error(t('team.memberRules.saveFailed', { defaultValue: 'Failed to save member rules' }));
-      }
-    },
-    [rulesModalSlotId, updateAssistantRules, t]
-  );
+  // P5-1586: slot existence, single-flight save and error surfacing live in the hook.
+  const {
+    open: rulesModalOpen,
+    initialRules: rulesModalInitialRules,
+    disabledReason: rulesModalDisabledReason,
+    saving: rulesModalSaving,
+    openForSlot: handleEditRules,
+    cancel: closeRulesModal,
+    save: handleSaveMemberRules,
+  } = useMemberRulesModal({ assistants: team.assistants, updateAssistantRules });
 
   return (
     <TeamTabsProvider
@@ -1367,10 +1356,11 @@ const TeamPage: React.FC<Props> = ({ team }) => {
         onEditRules={handleEditRules}
       />
       <MemberRulesModal
-        open={rulesModalSlotId !== null}
-        initialRules={rulesModalAssistant?.member_rules ?? ''}
-        disabledReason={rulesModalSlotId && !rulesModalAssistant?.assistant_id ? noAssistantRulesReason : undefined}
-        onCancel={() => setRulesModalSlotId(null)}
+        open={rulesModalOpen}
+        initialRules={rulesModalInitialRules}
+        disabledReason={rulesModalDisabledReason}
+        submitting={rulesModalSaving}
+        onCancel={closeRulesModal}
         onSave={(rules) => void handleSaveMemberRules(rules)}
       />
     </TeamTabsProvider>

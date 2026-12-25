@@ -94,7 +94,7 @@ const TeamMemberDraftList: React.FC<Props> = ({
                 className='flex shrink-0 flex-col gap-6px rounded-8px px-8px py-6px hover:bg-fill-2'
                 data-testid={`team-create-member-draft-${member.selectionId}`}
               >
-                <div className='flex h-28px items-center gap-8px'>
+                <div className='flex h-30px items-center gap-8px'>
                   <AssistantOptionLabel assistant={member.assistant} size='large' />
                   <div className='flex flex-1 items-center justify-end gap-10px'>
                     <Button
@@ -130,8 +130,8 @@ const TeamMemberDraftList: React.FC<Props> = ({
                     value={member.member_rules ?? ''}
                     onChange={(value: string) => onMemberRulesChange(member.selectionId, value)}
                     autoSize={{ minRows: 1, maxRows: 4 }}
-                    placeholder={t('team.memberRules.placeholder', {
-                      defaultValue: 'Rules specific to this member (leave empty to clear)',
+                    placeholder={t('team.memberRules.placeholderOptional', {
+                      defaultValue: 'Member rules (optional)',
                     })}
                     aria-label={t('team.memberRules.title', { defaultValue: 'Member rules' })}
                     data-testid={`team-create-member-rules-${member.selectionId}`}

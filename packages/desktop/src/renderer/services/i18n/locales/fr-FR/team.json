@@ -156,12 +156,14 @@
     "title": "Règles du membre",
     "description": "Ajoutées après les règles de l'assistant de ce membre et appliquées dès son prochain tour. Les règles du membre utilisent le même canal d'injection que celles de l'assistant.",
     "placeholder": "Règles propres à ce membre (enregistrer vide pour effacer)",
+    "placeholderOptional": "Règles (facultatif)",
     "clearHint": "Enregistrer un texte vide pour effacer les règles du membre.",
     "save": "Enregistrer",
     "cancel": "Annuler",
     "noAssistant": "Ce membre n'a pas d'assistant associé ; ses règles ne peuvent pas être modifiées.",
     "saved": "Règles du membre enregistrées",
-    "saveFailed": "Échec de l'enregistrement des règles du membre"
+    "saveFailed": "Échec de l'enregistrement des règles du membre",
+    "tooLong": "Les règles du membre ne peuvent pas dépasser {{max}} caractères."
   },
   "rulesStatus": {
     "pending": "En attente du prochain tour",

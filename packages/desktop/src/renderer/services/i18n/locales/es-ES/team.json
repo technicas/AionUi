@@ -122,12 +122,14 @@
     "title": "Reglas del miembro",
     "description": "Se añade después de las reglas del asistente de este miembro y se aplica desde su siguiente turno. Las reglas del miembro usan el mismo canal de inyección que las del asistente.",
     "placeholder": "Reglas específicas de este miembro (guarda vacío para borrar)",
+    "placeholderOptional": "Reglas (opcional)",
     "clearHint": "Guarda vacío para borrar las reglas del miembro.",
     "save": "Guardar",
     "cancel": "Cancelar",
     "noAssistant": "Este miembro no tiene un asistente vinculado; no se pueden editar sus reglas.",
     "saved": "Reglas del miembro guardadas",
-    "saveFailed": "Error al guardar las reglas del miembro"
+    "saveFailed": "Error al guardar las reglas del miembro",
+    "tooLong": "Las reglas del miembro no pueden superar los {{max}} caracteres."
   },
   "rulesStatus": {
     "pending": "Pendiente del próximo turno",

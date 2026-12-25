@@ -122,12 +122,14 @@
     "title": "Regras do membro",
     "description": "Anexadas após as regras do assistente deste membro e aplicadas a partir do próximo turno. As regras do membro usam o mesmo canal de injeção das regras do assistente.",
     "placeholder": "Regras específicas deste membro (salve vazio para limpar)",
+    "placeholderOptional": "Regras (opcional)",
     "clearHint": "Salve um texto vazio para limpar as regras do membro.",
     "save": "Salvar",
     "cancel": "Cancelar",
     "noAssistant": "Este membro não tem um assistente vinculado; não é possível editar suas regras.",
     "saved": "Regras do membro salvas",
-    "saveFailed": "Falha ao salvar as regras do membro"
+    "saveFailed": "Falha ao salvar as regras do membro",
+    "tooLong": "As regras do membro não podem exceder {{max}} caracteres."
   },
   "rulesStatus": {
     "pending": "Pendente para o próximo turno",

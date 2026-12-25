@@ -122,12 +122,14 @@
     "title": "Mitgliedsregeln",
     "description": "Wird nach den Assistentenregeln dieses Mitglieds angehängt und gilt ab dessen nächster Runde. Mitgliedsregeln nutzen denselben Injektionskanal wie Assistentenregeln.",
     "placeholder": "Regeln speziell für dieses Mitglied (leer speichern zum Löschen)",
+    "placeholderOptional": "Regeln (optional)",
     "clearHint": "Zum Löschen der Mitgliedsregeln leer speichern.",
     "save": "Speichern",
     "cancel": "Abbrechen",
     "noAssistant": "Dieses Mitglied hat keinen gebundenen Assistenten; Regeln können nicht bearbeitet werden.",
     "saved": "Mitgliedsregeln gespeichert",
-    "saveFailed": "Speichern der Mitgliedsregeln fehlgeschlagen"
+    "saveFailed": "Speichern der Mitgliedsregeln fehlgeschlagen",
+    "tooLong": "Mitgliedsregeln dürfen höchstens {{max}} Zeichen lang sein."
   },
   "rulesStatus": {
     "pending": "Gilt ab dem nächsten Zug",

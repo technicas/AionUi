@@ -326,6 +326,19 @@ describe('TeamCreateModal', () => {
     expect(within(rows[2]).getByRole('button', { name: 'Current Leader' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('uses the short optional placeholder and keeps the draft row at least as tall as the avatar (P5-1586)', () => {
+    render(<TeamCreateModal visible onClose={vi.fn()} onCreated={vi.fn()} />);
+
+    fireEvent.click(screen.getByTestId('team-create-agent-option-bare-aionrs'));
+
+    const rulesInput = screen.getAllByTestId(/^team-create-member-rules-/)[0];
+    expect(rulesInput).toHaveAttribute('placeholder', 'Member rules (optional)');
+    const draft = rulesInput.closest('[data-testid^="team-create-member-draft-"]') as HTMLElement;
+    expect(draft).not.toBeNull();
+    expect(draft.firstElementChild).toHaveClass('h-30px');
+    expect(draft.firstElementChild).not.toHaveClass('h-28px');
+  });
+
   it('submits prefilled member_rules for each draft and omits blank ones (P5-1572)', async () => {
     render(<TeamCreateModal visible onClose={vi.fn()} onCreated={vi.fn()} />);
 

@@ -122,12 +122,14 @@
     "title": "Üye kuralları",
     "description": "Bu üyenin asistan kurallarının ardına eklenir ve bir sonraki turdan itibaren uygulanır. Üye kuralları asistan kurallarıyla aynı enjeksiyon kanalını kullanır.",
     "placeholder": "Bu üyeye özel kurallar (temizlemek için boş kaydedin)",
+    "placeholderOptional": "Kurallar (isteğe bağlı)",
     "clearHint": "Üye kurallarını temizlemek için boş metin kaydedin.",
     "save": "Kaydet",
     "cancel": "İptal",
     "noAssistant": "Bu üyeye bağlı bir asistan yok; kuralları düzenlenemez.",
     "saved": "Üye kuralları kaydedildi",
-    "saveFailed": "Üye kuralları kaydedilemedi"
+    "saveFailed": "Üye kuralları kaydedilemedi",
+    "tooLong": "Üye kuralları {{max}} karakteri aşamaz."
   },
   "rulesStatus": {
     "pending": "Sonraki turu bekliyor",

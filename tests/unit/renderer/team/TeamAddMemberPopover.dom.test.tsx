@@ -185,6 +185,17 @@ describe('TeamAddMemberPopover', () => {
     expect(switchTabMock).toHaveBeenCalledWith('slot-new');
   });
 
+  it('uses the short optional placeholder for the prefilled rules input (P5-1586)', () => {
+    render(
+      <TeamAddMemberPopover>
+        <button type='button'>add</button>
+      </TeamAddMemberPopover>
+    );
+
+    const input = screen.getByTestId('team-add-member-rules-input');
+    expect(input).toHaveAttribute('placeholder', 'Member rules (optional)');
+  });
+
   it('passes optional member rules when adding a teammate (P5-1572)', async () => {
     render(
       <TeamAddMemberPopover>
