@@ -646,7 +646,16 @@ if (-not (Test-Path -LiteralPath $UpdateAppCmd)) {
     $line22 = if ($m.Success) { $m.Groups[1].Value.TrimEnd('\') } else { '' }
     Add-Check ($line22 -ieq $AppDir) 'update-app.cmd line 22 points to this AppDir' "$line22 vs $AppDir"
     $line23 = $lines[22]
-    Add-Check ($line23 -match 'pack-out-p\d+(?:-fork\d+)?\\win-unpacked' -and $line23 -notmatch [regex]::Escape($AppDir)) 'update-app.cmd line 23 is a different rollback dir' $line23
+    # BUG-215 (P5-1608): a rollback line must be conditional. fork.82 shipped an unconditional
+    # `set "PACKSRC=...p1571-fork81..."` on line 23 (old line 22 shifted down by an insert above it);
+    # at run time it overwrote the new pack-out dir, so the first update reinstalled fork.81, yet the
+    # old regex-only check passed. Only line 22 may assign PACKSRC unconditionally; every line from
+    # line 23 on that contains `set "PACKSRC=` must start with the `if not exist "%PACKSRC%\AionUi.exe"`
+    # guard. Folded into the existing line-23 check so the number of checks stays the same.
+    $rollbackPrefix = 'if not exist "%PACKSRC%\AionUi.exe" set "PACKSRC='
+    $unguarded = @($lines[22..($lines.Count - 1)] | Where-Object { $_.Contains('set "PACKSRC=') -and -not $_.StartsWith($rollbackPrefix, [System.StringComparison]::Ordinal) })
+    $line23Guarded = $line23.StartsWith($rollbackPrefix, [System.StringComparison]::Ordinal)
+    Add-Check ($line23 -match 'pack-out-p\d+(?:-fork\d+)?\\win-unpacked' -and $line23 -notmatch [regex]::Escape($AppDir) -and $line23Guarded -and ($unguarded.Count -eq 0)) 'update-app.cmd line 23 is a different rollback dir' ("{0} | guarded={1} unguarded={2}" -f $line23, $line23Guarded, $unguarded.Count)
   }
 }
 
