@@ -2689,6 +2689,11 @@ export const team = {
     (p) => `/api/teams/${p.team_id}/agents/${p.slot_id}/name`,
     (p) => ({ name: p.new_name })
   ),
+  /** P5-1572: set/clear a member's own rules (appended after the assistant rules). */
+  updateAgentRules: httpPatch<void, { team_id: string; slot_id: string; rules: string }>(
+    (p) => `/api/teams/${p.team_id}/agents/${p.slot_id}/rules`,
+    (p) => ({ rules: p.rules })
+  ),
   /** Promote a member to leader (#4269). The backend rejects active runs with 409. */
   setAgentRole: httpPatch<void, { team_id: string; slot_id: string; role: 'leader' }>(
     (p) => `/api/teams/${p.team_id}/agents/${p.slot_id}/role`,

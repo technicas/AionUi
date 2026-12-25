@@ -28,7 +28,10 @@ import type {
  * runtime backend / conversation type are derived server-side from the
  * assistant, so callers only supply assistant identity, role, and model.
  */
-export type TeamAssistantInput = Pick<TeamAssistant, 'role' | 'assistant_name' | 'assistant_id' | 'model'>;
+export type TeamAssistantInput = Pick<
+  TeamAssistant,
+  'role' | 'assistant_name' | 'assistant_id' | 'model' | 'member_rules'
+>;
 
 export type ICreateTeamParams = {
   user_id: string;
@@ -154,6 +157,7 @@ export function fromBackendAssistant(raw: unknown): TeamAssistant {
     cli_path: r.cli_path as string | undefined,
     assistant_id: r.assistant_id as string | undefined,
     model: r.model as string | undefined,
+    ...(typeof r.member_rules === 'string' && r.member_rules.length > 0 ? { member_rules: r.member_rules } : {}),
     pending_confirmations: (r.pending_confirmations ?? r.pendingConfirmations ?? 0) as number,
     context_reset: toContextResetCapability(r.context_reset),
     ...(Array.isArray(r.skills) ? { skills: fromBackendMemberSkills(r.skills) } : {}),

@@ -117,6 +117,18 @@
     "single": "Single",
     "board": "Board"
   },
+  "memberRules": {
+    "edit": "Regeln bearbeiten",
+    "title": "Mitgliedsregeln",
+    "description": "Wird nach den Assistentenregeln dieses Mitglieds angehängt und gilt ab dessen nächster Runde. Mitgliedsregeln nutzen denselben Injektionskanal wie Assistentenregeln.",
+    "placeholder": "Regeln speziell für dieses Mitglied (leer speichern zum Löschen)",
+    "clearHint": "Zum Löschen der Mitgliedsregeln leer speichern.",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "noAssistant": "Dieses Mitglied hat keinen gebundenen Assistenten; Regeln können nicht bearbeitet werden.",
+    "saved": "Mitgliedsregeln gespeichert",
+    "saveFailed": "Speichern der Mitgliedsregeln fehlgeschlagen"
+  },
   "rulesStatus": {
     "pending": "Gilt ab dem nächsten Zug",
     "applied": "Angewendet",

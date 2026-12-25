@@ -7,7 +7,7 @@
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { CheckOne, CloseSmall, Drag, Edit, Lightning } from '@icon-park/react';
+import { CheckOne, CloseSmall, Drag, Edit, FileText, Lightning } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -53,6 +53,7 @@ type PanelRowProps = {
   onSelect: () => void;
   onRowKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
   onSetLeader?: () => void;
+  onEditRules?: () => void;
   onRemove?: () => void;
   onReorderStep: (direction: -1 | 1) => void;
   rowRef?: (node: HTMLElement | null) => void;
@@ -87,6 +88,7 @@ const PanelRow: React.FC<PanelRowProps> = ({
   onSelect,
   onRowKeyDown,
   onSetLeader,
+  onEditRules,
   onRemove,
   onReorderStep,
 }) => {
@@ -270,6 +272,28 @@ const PanelRow: React.FC<PanelRowProps> = ({
       )}
       {managing && (
         <span className={styles.rowActions}>
+          {onEditRules && (
+            <button
+              type='button'
+              data-testid={`team-panel-edit-rules-${assistant.slot_id}`}
+              className={styles.rowAction}
+              aria-label={t('team.memberRules.edit', { defaultValue: 'Edit rules' })}
+              title={
+                assistant.assistant_id
+                  ? t('team.memberRules.edit', { defaultValue: 'Edit rules' })
+                  : t('team.memberRules.noAssistant', {
+                      defaultValue: 'This member has no assistant bound, so its rules cannot be edited.',
+                    })
+              }
+              disabled={!assistant.assistant_id}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (assistant.assistant_id) onEditRules();
+              }}
+            >
+              <FileText theme='outline' size={14} fill='currentColor' />
+            </button>
+          )}
           <button
             type='button'
             data-testid={`team-tab-edit-${assistant.slot_id}`}
@@ -351,6 +375,7 @@ type TeamMembersPanelProps = {
   onRename?: (slot_id: string, new_name: string) => void;
   onRemove?: (slot_id: string) => void;
   onSetLeader?: (slot_id: string) => void;
+  onEditRules?: (slot_id: string) => void;
   onReorder: (fromSlotId: string, toSlotId: string) => void;
   onClose: (restoreFocus: boolean) => void;
 };
@@ -376,6 +401,7 @@ const TeamMembersPanel: React.FC<TeamMembersPanelProps> = ({
   onRename,
   onRemove,
   onSetLeader,
+  onEditRules,
   onReorder,
   onClose,
 }) => {
@@ -685,6 +711,7 @@ const TeamMembersPanel: React.FC<TeamMembersPanelProps> = ({
                     }
                   }}
                   onSetLeader={!isLeader && onSetLeader ? () => onSetLeader(assistant.slot_id) : undefined}
+                  onEditRules={onEditRules ? () => onEditRules(assistant.slot_id) : undefined}
                   onRemove={!isLeader && onRemove ? () => onRemove(assistant.slot_id) : undefined}
                   onReorderStep={(direction) => reorderStep(assistant.slot_id, direction)}
                 />

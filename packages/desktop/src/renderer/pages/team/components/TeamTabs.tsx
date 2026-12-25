@@ -325,6 +325,8 @@ type TeamTabsProps = {
   onOpenSkillRequests?: (anchor: HTMLButtonElement | null) => void;
   /** fork.80: align the inner row to the team content measure; absent keeps full width. */
   contentWidth?: ContentWidth;
+  /** P5-1572: open the member-rules editor for a slot. */
+  onEditRules?: (slot_id: string) => void;
 };
 
 type MenuState = { slot_id: string; x: number; y: number };
@@ -347,6 +349,7 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
   skillRequestsSupported,
   onOpenSkillRequests,
   contentWidth,
+  onEditRules,
 }) => {
   const { t } = useTranslation();
   const {
@@ -747,6 +750,15 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
           hasRename={Boolean(renameAssistant)}
           renameDisabled={!renameEnabled}
           renameDisabledReason={warmupReason}
+          editRulesDisabled={!menuAssistant.assistant_id}
+          editRulesDisabledReason={t('team.memberRules.noAssistant', {
+            defaultValue: 'This member has no assistant bound, so its rules cannot be edited.',
+          })}
+          onEditRules={() => {
+            const slot = menuState.slot_id;
+            setMenuState(null);
+            onEditRules?.(slot);
+          }}
           hasSetLeader={menuAssistant.role !== 'leader' && Boolean(setLeader)}
           setLeaderDisabled={setLeaderDisabled}
           setLeaderDisabledReason={setLeaderDisabledReason}
@@ -798,6 +810,7 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
           onRename={renameEnabled ? (slot, name) => void renameAssistant?.(slot, name) : undefined}
           onRemove={removeEnabled ? (slot) => removeAssistant?.(slot) : undefined}
           onSetLeader={setLeader ? (slot) => void handleSetLeader(slot) : undefined}
+          onEditRules={onEditRules}
           onReorder={reorderAssistants}
           onClose={handlePanelClose}
         />

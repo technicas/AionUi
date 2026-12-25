@@ -125,6 +125,18 @@
     "single": "Single",
     "board": "Board"
   },
+  "memberRules": {
+    "edit": "Edit rules",
+    "title": "Member rules",
+    "description": "Appended after this member's assistant rules and applied from its next turn. Member rules use the same injection channel as assistant rules.",
+    "placeholder": "Rules specific to this member (leave empty to clear)",
+    "clearHint": "Save an empty text to clear the member rules.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "noAssistant": "This member has no assistant bound, so its rules cannot be edited.",
+    "saved": "Member rules saved",
+    "saveFailed": "Failed to save member rules"
+  },
   "rulesStatus": {
     "pending": "Pending next turn",
     "applied": "Applied",

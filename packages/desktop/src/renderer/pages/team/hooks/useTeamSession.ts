@@ -233,6 +233,14 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
       void mutateTeam();
     });
 
+    // P5-1572: member rules are stored on the roster; refresh so a modal opened
+    // after a Lead-tool edit prefills the latest text. Team-scoped only.
+    const rulesUpdated = ipcBridge.team.assistantRulesUpdated;
+    const unsubRulesUpdated = rulesUpdated?.on?.((event) => {
+      if (event.team_id !== team.id) return;
+      void mutateTeam();
+    });
+
     return () => {
       unsubStatus();
       unsubSpawned();
@@ -243,6 +251,7 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
       unsubTaskChanged();
       unsubSessionChanged();
       unsubReconnected();
+      unsubRulesUpdated?.();
     };
   }, [team.id, mutateTeam]);
 
@@ -277,6 +286,14 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
     [team, mutateTeam]
   );
 
+  const updateAssistantRules = useCallback(
+    async (slot_id: string, rules: string) => {
+      await ipcBridge.team.updateAgentRules.invoke({ team_id: team.id, slot_id, rules });
+      await mutateTeam();
+    },
+    [team.id, mutateTeam]
+  );
+
   const setLeaderRequestRef = useRef<Promise<void> | null>(null);
   const setLeader = useCallback(
     async (slot_id: string) => {
@@ -303,5 +320,14 @@ export function useTeamSession(team: TTeam, warmupPhase?: TeamWarmupPhase) {
     [team.id, mutateTeam]
   );
 
-  return { statusMap, membershipMutationBusy, addAssistant, renameAssistant, removeAssistant, setLeader, mutateTeam };
+  return {
+    statusMap,
+    membershipMutationBusy,
+    addAssistant,
+    renameAssistant,
+    removeAssistant,
+    updateAssistantRules,
+    setLeader,
+    mutateTeam,
+  };
 }

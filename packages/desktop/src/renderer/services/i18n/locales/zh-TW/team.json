@@ -117,6 +117,18 @@
     "single": "單聊",
     "board": "看板"
   },
+  "memberRules": {
+    "edit": "編輯規則",
+    "title": "成員規則",
+    "description": "附加在該成員的助手規則之後，下一回合生效。成員規則與助手規則走同一注入通道。",
+    "placeholder": "僅作用於該成員的規則（留空儲存即清除）",
+    "clearHint": "留空儲存即可清除成員規則。",
+    "save": "儲存",
+    "cancel": "取消",
+    "noAssistant": "該成員未綁定助手，無法編輯成員規則。",
+    "saved": "成員規則已儲存",
+    "saveFailed": "儲存成員規則失敗"
+  },
   "rulesStatus": {
     "pending": "待下一回合生效",
     "applied": "已生效",

@@ -33,6 +33,7 @@ vi.mock('@icon-park/react', () => ({
   Crown: makeIcon('crown'),
   Drag: makeIcon('drag'),
   Edit: makeIcon('edit'),
+  FileText: makeIcon('file-text'),
   Peoples: makeIcon('peoples'),
   Plus: makeIcon('plus'),
 }));
@@ -90,6 +91,7 @@ const renderTabs = (
     assistants?: TeamAssistant[];
     failedSlotIds?: Set<string>;
     contentWidth?: ContentWidth;
+    onEditRules?: (slot_id: string) => void;
   }
 ) =>
   render(
@@ -112,6 +114,7 @@ const renderTabs = (
         onPendingClick={extra?.onPendingClick}
         failedSlotIds={extra?.failedSlotIds}
         contentWidth={extra?.contentWidth}
+        onEditRules={extra?.onEditRules}
       />
     </TeamTabsProvider>
   );
@@ -310,6 +313,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
       expect(items.map((item) => item.getAttribute('data-testid'))).toEqual([
         'team-tab-all-members-worker-slot',
         'team-tab-edit-worker-slot',
+        'team-tab-edit-rules-worker-slot',
         'team-tab-set-leader-worker-slot',
         'team-tab-remove-worker-slot',
       ]);
@@ -324,6 +328,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
       expect(leadItems.map((item) => item.getAttribute('data-testid'))).toEqual([
         'team-tab-all-members-lead-slot',
         'team-tab-edit-lead-slot',
+        'team-tab-edit-rules-lead-slot',
       ]);
     });
 
@@ -367,6 +372,32 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
       expect(screen.queryByTestId('team-member-menu')).not.toBeInTheDocument();
       expect(screen.getByTestId('team-members-panel')).toBeInTheDocument();
       expect(screen.getByTestId('team-members-launcher')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('opens the member rules editor from the menu when the member has an assistant bound', () => {
+      const onEditRules = vi.fn();
+      const assistants = baseAssistants().map((assistant) => ({
+        ...assistant,
+        assistant_id: `asst-${assistant.slot_id}`,
+      }));
+      renderTabs(false, undefined, new Map(), { assistants, onEditRules });
+      openMenu('worker-slot');
+      const item = screen.getByTestId('team-tab-edit-rules-worker-slot');
+      expect(item).not.toHaveAttribute('aria-disabled');
+      fireEvent.click(item);
+      expect(onEditRules).toHaveBeenCalledWith('worker-slot');
+      expect(screen.queryByTestId('team-member-menu')).not.toBeInTheDocument();
+    });
+
+    it('disables the member rules item with a reason when the member has no assistant bound', () => {
+      const onEditRules = vi.fn();
+      renderTabs(false, undefined, new Map(), { onEditRules });
+      openMenu('worker-slot');
+      const item = screen.getByTestId('team-tab-edit-rules-worker-slot');
+      expect(item).toHaveAttribute('aria-disabled', 'true');
+      expect(item).toHaveAttribute('title', 'This member has no assistant bound, so its rules cannot be edited.');
+      fireEvent.click(item);
+      expect(onEditRules).not.toHaveBeenCalled();
     });
 
     it('disables set leader with a reason while a member is working', () => {
@@ -619,6 +650,21 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
       expect(setLeaderMock).toHaveBeenCalledWith('worker-slot');
       fireEvent.click(screen.getByTestId('team-tab-remove-worker-slot'));
       expect(removeAssistantMock).toHaveBeenCalledWith('worker-slot');
+    });
+
+    it('opens the member rules editor from the panel manage actions', () => {
+      const onEditRules = vi.fn();
+      const assistants = threeAssistants().map((assistant) => ({
+        ...assistant,
+        assistant_id: `asst-${assistant.slot_id}`,
+      }));
+      renderTabs(false, undefined, new Map(), { assistants, onEditRules });
+      openPanel();
+      fireEvent.click(screen.getByTestId('team-panel-manage'));
+      const button = screen.getByTestId('team-panel-edit-rules-worker-slot');
+      expect(button).not.toBeDisabled();
+      fireEvent.click(button);
+      expect(onEditRules).toHaveBeenCalledWith('worker-slot');
     });
 
     it('disables set-leader with a reason while working and all member ops in warmup', () => {

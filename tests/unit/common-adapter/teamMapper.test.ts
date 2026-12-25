@@ -53,6 +53,30 @@ describe('teamMapper', () => {
     expect(assistant.status).toBe('active');
   });
 
+  it('maps optional member_rules and omits it when absent', () => {
+    const withRules = fromBackendAssistant({
+      ...contextResetReady,
+      slot_id: 'slot-1',
+      conversation_id: 'conversation-1',
+      role: 'teammate',
+      assistant_backend: 'claude',
+      assistant_name: 'Worker',
+      status: 'idle',
+      member_rules: 'Rule X',
+    });
+    expect(withRules.member_rules).toBe('Rule X');
+    const withoutRules = fromBackendAssistant({
+      ...contextResetReady,
+      slot_id: 'slot-1',
+      conversation_id: 'conversation-1',
+      role: 'teammate',
+      assistant_backend: 'claude',
+      assistant_name: 'Worker',
+      status: 'idle',
+    });
+    expect(withoutRules.member_rules).toBeUndefined();
+  });
+
   it('maps backend agent fields into assistant-first frontend runtime fields', () => {
     const assistant = fromBackendAssistant({
       ...contextResetReady,

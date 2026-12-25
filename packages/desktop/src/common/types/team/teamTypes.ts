@@ -95,6 +95,8 @@ export type TeamAssistant = {
   cli_path?: string;
   assistant_id?: string;
   model?: string;
+  /** P5-1572: member-specific rules appended after the assistant rules (absent when unset). */
+  member_rules?: string;
   pending_confirmations?: number;
   context_reset: TeamContextResetCapability;
   /**

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { CloseSmall, Crown, Edit, Peoples } from '@icon-park/react';
+import { CloseSmall, Crown, Edit, FileText, Peoples } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +17,10 @@ type TeamMemberContextMenuProps = {
   hasRename: boolean;
   renameDisabled: boolean;
   renameDisabledReason?: string;
+  hasEditRules?: boolean;
+  editRulesDisabled?: boolean;
+  editRulesDisabledReason?: string;
+  onEditRules?: () => void;
   hasSetLeader: boolean;
   setLeaderDisabled: boolean;
   setLeaderDisabledReason?: string;
@@ -50,6 +54,10 @@ const TeamMemberContextMenu: React.FC<TeamMemberContextMenuProps> = ({
   hasRename,
   renameDisabled,
   renameDisabledReason,
+  hasEditRules = true,
+  editRulesDisabled = false,
+  editRulesDisabledReason,
+  onEditRules,
   hasSetLeader,
   setLeaderDisabled,
   setLeaderDisabledReason,
@@ -87,6 +95,17 @@ const TeamMemberContextMenu: React.FC<TeamMemberContextMenuProps> = ({
         onSelect: onRename,
       });
     }
+    if (hasEditRules) {
+      list.push({
+        key: 'edit-rules',
+        testId: `team-tab-edit-rules-${slotId}`,
+        label: t('team.memberRules.edit', { defaultValue: 'Edit rules' }),
+        icon: <FileText theme='outline' size={15} fill='currentColor' />,
+        disabled: editRulesDisabled,
+        reason: editRulesDisabled ? editRulesDisabledReason : undefined,
+        onSelect: onEditRules ?? (() => {}),
+      });
+    }
     if (hasSetLeader) {
       list.push({
         key: 'set-leader',
@@ -118,6 +137,10 @@ const TeamMemberContextMenu: React.FC<TeamMemberContextMenuProps> = ({
     hasRename,
     renameDisabled,
     renameDisabledReason,
+    hasEditRules,
+    editRulesDisabled,
+    editRulesDisabledReason,
+    onEditRules,
     hasSetLeader,
     setLeaderDisabled,
     setLeaderDisabledReason,

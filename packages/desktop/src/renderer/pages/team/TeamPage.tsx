@@ -25,6 +25,7 @@ import { useAionrsModelSelection } from '@/renderer/pages/conversation/platforms
 import { CronJobManager } from '@/renderer/pages/cron';
 import { resolveCronJobId } from '@/renderer/pages/cron/cronUtils';
 import TeamTabs from './components/TeamTabs';
+import MemberRulesModal from './components/MemberRulesModal';
 import TeamChatView from './components/TeamChatView';
 import TeamAgentIdentity from './components/TeamAgentIdentity';
 import TeamViewToggle from './components/TeamViewToggle';
@@ -82,6 +83,8 @@ type TeamPageContentProps = {
   onRetryWarmup: () => void;
   /** Re-fetch the team (member skills refresh after approve/remove). */
   mutateTeam: () => Promise<unknown>;
+  /** P5-1572: open the member-rules editor for a slot. */
+  onEditRules: (slot_id: string) => void;
 };
 
 const configErrorMessageKey = (error: unknown) => {
@@ -560,6 +563,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   warmupRuntimeStatus,
   onRetryWarmup,
   mutateTeam,
+  onEditRules,
 }) => {
   const { t } = useTranslation();
   useActiveLease({ type: 'team', id: team.id });
@@ -988,6 +992,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
         warmingUp={isWarmingUp}
         failedSlotIds={warmupFailedSlotIds}
         contentWidth={contentWidth}
+        onEditRules={onEditRules}
       />
     ),
     [
@@ -1002,6 +1007,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
       isWarmingUp,
       warmupFailedSlotIds,
       contentWidth,
+      onEditRules,
     ]
   );
 
@@ -1232,8 +1238,16 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
 const TeamPage: React.FC<Props> = ({ team }) => {
   const { t } = useTranslation();
   const { phase: warmupPhase, runtimeStatus: warmupRuntimeStatus, retry: retryWarmup } = useTeamWarmup(team.id);
-  const { statusMap, membershipMutationBusy, addAssistant, renameAssistant, removeAssistant, setLeader, mutateTeam } =
-    useTeamSession(team, warmupPhase);
+  const {
+    statusMap,
+    membershipMutationBusy,
+    addAssistant,
+    renameAssistant,
+    removeAssistant,
+    updateAssistantRules,
+    setLeader,
+    mutateTeam,
+  } = useTeamSession(team, warmupPhase);
   const { user } = useAuth();
   const { mutate: globalMutate } = useSWRConfig();
   const defaultSlotId = team.assistants[0]?.slot_id ?? '';
@@ -1308,6 +1322,29 @@ const TeamPage: React.FC<Props> = ({ team }) => {
     [team.id, mutateTeam, globalMutate, user]
   );
 
+  const [rulesModalSlotId, setRulesModalSlotId] = useState<string | null>(null);
+  const handleEditRules = useCallback((slot_id: string) => setRulesModalSlotId(slot_id), []);
+  const rulesModalAssistant = rulesModalSlotId
+    ? team.assistants.find((assistant) => assistant.slot_id === rulesModalSlotId)
+    : undefined;
+  const noAssistantRulesReason = t('team.memberRules.noAssistant', {
+    defaultValue: 'This member has no assistant bound, so its rules cannot be edited.',
+  });
+  const handleSaveMemberRules = useCallback(
+    async (rules: string) => {
+      if (!rulesModalSlotId) return;
+      const slot_id = rulesModalSlotId;
+      try {
+        await updateAssistantRules(slot_id, rules);
+        Message.success(t('team.memberRules.saved', { defaultValue: 'Member rules saved' }));
+        setRulesModalSlotId(null);
+      } catch {
+        Message.error(t('team.memberRules.saveFailed', { defaultValue: 'Failed to save member rules' }));
+      }
+    },
+    [rulesModalSlotId, updateAssistantRules, t]
+  );
+
   return (
     <TeamTabsProvider
       assistants={team.assistants}
@@ -1327,6 +1364,14 @@ const TeamPage: React.FC<Props> = ({ team }) => {
         warmupRuntimeStatus={warmupRuntimeStatus}
         onRetryWarmup={retryWarmup}
         mutateTeam={mutateTeam}
+        onEditRules={handleEditRules}
+      />
+      <MemberRulesModal
+        open={rulesModalSlotId !== null}
+        initialRules={rulesModalAssistant?.member_rules ?? ''}
+        disabledReason={rulesModalSlotId && !rulesModalAssistant?.assistant_id ? noAssistantRulesReason : undefined}
+        onCancel={() => setRulesModalSlotId(null)}
+        onSave={(rules) => void handleSaveMemberRules(rules)}
       />
     </TeamTabsProvider>
   );

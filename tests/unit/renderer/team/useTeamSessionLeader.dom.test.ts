@@ -19,6 +19,7 @@ import type { TTeam, TeamAssistant } from '@/common/types/team/teamTypes';
 const mocks = vi.hoisted(() => {
   const mutateTeam = vi.fn().mockResolvedValue(undefined);
   const setAgentRoleInvoke = vi.fn();
+  const updateAgentRulesInvoke = vi.fn();
   const handlers: Record<string, (event: unknown) => void> = {};
   const emitter = (name: string) => ({
     on: (handler: (event: unknown) => void) => {
@@ -29,11 +30,13 @@ const mocks = vi.hoisted(() => {
   return {
     mutateTeam,
     setAgentRoleInvoke,
+    updateAgentRulesInvoke,
     handlers,
     ipcBridge: {
       team: {
         get: { invoke: vi.fn() },
         setAgentRole: { invoke: setAgentRoleInvoke },
+        updateAgentRules: { invoke: updateAgentRulesInvoke },
         agentStatusChanged: emitter('agentStatusChanged'),
         agentSpawned: emitter('agentSpawned'),
         agentRemoved: emitter('agentRemoved'),
@@ -42,6 +45,7 @@ const mocks = vi.hoisted(() => {
         sessionStatusChanged: emitter('sessionStatusChanged'),
         taskChanged: emitter('taskChanged'),
         sessionChanged: emitter('sessionChanged'),
+        assistantRulesUpdated: emitter('assistantRulesUpdated'),
       },
       realtime: { reconnected: emitter('reconnected') },
     },
@@ -399,5 +403,69 @@ describe('useTeamSession agentSpawned cache upsert (P5-1550)', () => {
     for (const call of mocks.mutateTeam.mock.calls) {
       expect(call).toEqual([]);
     }
+  });
+});
+
+describe('useTeamSession member rules (P5-1572)', () => {
+  beforeEach(() => {
+    mocks.mutateTeam.mockClear();
+    mocks.updateAgentRulesInvoke.mockReset();
+    for (const key of Object.keys(mocks.handlers)) delete mocks.handlers[key];
+  });
+
+  it('updateAssistantRules sends the rules PATCH and refetches the team once', async () => {
+    mocks.updateAgentRulesInvoke.mockResolvedValue(undefined);
+    const { result } = renderHook(() => useTeamSession(team, 'ready'));
+
+    await act(async () => {
+      await result.current.updateAssistantRules('worker', 'Only review pull requests');
+    });
+
+    expect(mocks.updateAgentRulesInvoke).toHaveBeenCalledTimes(1);
+    expect(mocks.updateAgentRulesInvoke).toHaveBeenCalledWith({
+      team_id: 'team-1',
+      slot_id: 'worker',
+      rules: 'Only review pull requests',
+    });
+    expect(mocks.mutateTeam).toHaveBeenCalledTimes(1);
+    expect(mocks.mutateTeam.mock.calls[0]).toEqual([]);
+  });
+
+  it('updateAssistantRules rejects without refetching when the backend call fails', async () => {
+    mocks.updateAgentRulesInvoke.mockRejectedValue(new Error('member has no assistant bound'));
+    const { result } = renderHook(() => useTeamSession(team, 'ready'));
+
+    await act(async () => {
+      await expect(result.current.updateAssistantRules('worker', 'Rule X')).rejects.toThrow(
+        'member has no assistant bound'
+      );
+    });
+
+    expect(mocks.mutateTeam).not.toHaveBeenCalled();
+  });
+
+  it('refetches the team when assistantRulesUpdated arrives for this team only', () => {
+    renderHook(() => useTeamSession(team, 'ready'));
+
+    act(() => {
+      mocks.handlers.assistantRulesUpdated?.({
+        team_id: 'team-other',
+        assistant_id: 'asst-1',
+        updated_at: 1,
+        members: [{ slot_id: 'worker', conversation_id: 'conv-worker', status: 'pending_next_turn' }],
+      });
+    });
+    expect(mocks.mutateTeam).not.toHaveBeenCalled();
+
+    act(() => {
+      mocks.handlers.assistantRulesUpdated?.({
+        team_id: 'team-1',
+        assistant_id: 'asst-1',
+        updated_at: 2,
+        members: [{ slot_id: 'worker', conversation_id: 'conv-worker', status: 'pending_next_turn' }],
+      });
+    });
+    expect(mocks.mutateTeam).toHaveBeenCalledTimes(1);
+    expect(mocks.mutateTeam.mock.calls[0]).toEqual([]);
   });
 });

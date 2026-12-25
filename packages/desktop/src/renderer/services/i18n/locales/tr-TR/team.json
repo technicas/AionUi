@@ -117,6 +117,18 @@
     "single": "Single",
     "board": "Pano"
   },
+  "memberRules": {
+    "edit": "Kuralları düzenle",
+    "title": "Üye kuralları",
+    "description": "Bu üyenin asistan kurallarının ardına eklenir ve bir sonraki turdan itibaren uygulanır. Üye kuralları asistan kurallarıyla aynı enjeksiyon kanalını kullanır.",
+    "placeholder": "Bu üyeye özel kurallar (temizlemek için boş kaydedin)",
+    "clearHint": "Üye kurallarını temizlemek için boş metin kaydedin.",
+    "save": "Kaydet",
+    "cancel": "İptal",
+    "noAssistant": "Bu üyeye bağlı bir asistan yok; kuralları düzenlenemez.",
+    "saved": "Üye kuralları kaydedildi",
+    "saveFailed": "Üye kuralları kaydedilemedi"
+  },
   "rulesStatus": {
     "pending": "Sonraki turu bekliyor",
     "applied": "Uygulandı",

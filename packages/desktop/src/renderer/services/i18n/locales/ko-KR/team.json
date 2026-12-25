@@ -117,6 +117,18 @@
     "single": "Single",
     "board": "보드"
   },
+  "memberRules": {
+    "edit": "규칙 편집",
+    "title": "멤버 규칙",
+    "description": "이 멤버의 어시스턴트 규칙 뒤에 추가되며 다음 턴부터 적용됩니다. 멤버 규칙은 어시스턴트 규칙과 같은 주입 채널을 사용합니다.",
+    "placeholder": "이 멤버 전용 규칙(비워 저장하면 제거)",
+    "clearHint": "비워 저장하면 멤버 규칙이 제거됩니다.",
+    "save": "저장",
+    "cancel": "취소",
+    "noAssistant": "이 멤버에는 어시스턴트가 연결되어 있지 않아 규칙을 편집할 수 없습니다.",
+    "saved": "멤버 규칙이 저장되었습니다",
+    "saveFailed": "멤버 규칙 저장에 실패했습니다"
+  },
   "rulesStatus": {
     "pending": "다음 턴 적용 대기",
     "applied": "적용됨",
