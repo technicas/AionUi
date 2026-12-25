@@ -83,17 +83,24 @@ const MessageToolCall: React.FC<{ message: IMessageToolCall }> = ({ message }) =
   }
 
   /**
-   * 直连工具结果的图片（AionCore `5c7c934a`）：只渲染 workspace 内的路径；workspace 外
-   * 降级为文本路径，不挂 FilePreview、不请求 `/api/fs/image-base64`（与 #4268 一致）。
+   * 直连工具结果的图片（AionCore `5c7c934a`；P5-1624 / BUG-218）：workspace 内路径渲染缩略图；
+   * 后端生成且带 `source === 'tool_result'` 的图片（如受限 workspace 回退到受管目录的 managed
+   * 绝对路径）同样渲染，读取端点仍按沙箱校验最终路径；其它 workspace 外路径降级为文本路径，
+   * 不挂 FilePreview、不请求 `/api/fs/image-base64`（与 #4268 一致）。
    *
-   * Direct tool-result images: render only paths inside the workspace. Out-of-workspace
-   * paths degrade to text and never mount FilePreview, so no image request is made.
+   * Direct tool-result images: render paths inside the workspace, plus backend-tagged
+   * `source === 'tool_result'` images (e.g. persisted in a managed fallback dir outside a
+   * read-only workspace; the read endpoint still validates the final path). Other
+   * out-of-workspace paths degrade to text and never mount FilePreview or make a request.
    */
+  const isBackendToolResultImage = normalized.imageSource === 'tool_result';
   const imagePath = normalized.imagePath
     ? resolveMessageFilePath(normalized.imagePath, conversationContext?.workspace)
     : undefined;
   const renderableImagePath =
-    imagePath && isPathInsideWorkspace(imagePath, conversationContext?.workspace) ? imagePath : undefined;
+    imagePath && (isPathInsideWorkspace(imagePath, conversationContext?.workspace) || isBackendToolResultImage)
+      ? imagePath
+      : undefined;
   const outsideImagePath = imagePath && !renderableImagePath ? imagePath : undefined;
 
   const formattedLabel = formatToolLabel(normalized.label, t);
@@ -132,7 +139,12 @@ const MessageToolCall: React.FC<{ message: IMessageToolCall }> = ({ message }) =
       </div>
       {renderableImagePath && (
         <div className='m-l-20px m-t-6px' data-testid='tool-call-image'>
-          <FilePreview path={renderableImagePath} onRemove={() => undefined} readonly />
+          <FilePreview
+            path={renderableImagePath}
+            workspace={conversationContext?.workspace}
+            onRemove={() => undefined}
+            readonly
+          />
         </div>
       )}
       {outsideImagePath && (

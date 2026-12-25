@@ -18,6 +18,11 @@ export interface NormalizedToolCall {
   messageId?: string;
   conversationId?: string;
   imagePath?: string;
+  /**
+   * P5-1624 (BUG-218): backend-generated `image.source` (e.g. `'tool_result'` for direct
+   * tool-result images). Absent on old messages, so rendering falls back to the workspace check.
+   */
+  imageSource?: string;
   /** REQ-035 Part 2 additive structured label; absent on old messages. */
   label?: ToolStepLabelDto;
   /** REQ-035 Part 2 stage B reserved structured progress (tool_call). */
@@ -239,6 +244,7 @@ export function normalizeToolCall(message: IMessageToolCall): NormalizedToolCall
     input: displayInput,
     output,
     imagePath: image?.path,
+    imageSource: image?.source,
     ...(label ? { label } : {}),
     ...(progress ? { progress } : {}),
     ...(subagent ? { subagent } : {}),

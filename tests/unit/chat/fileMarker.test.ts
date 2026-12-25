@@ -97,6 +97,25 @@ describe('resolveMessageFilePath', () => {
   it('returns the path unchanged without a workspace', () => {
     expect(resolveMessageFilePath('src/a.rs')).toBe('src/a.rs');
   });
+
+  it('keeps backend managed absolute paths verbatim, never joining them onto the workspace (BUG-218)', () => {
+    const workspace = 'C:\\Program Files (x86)\\Roland\\V-DrumsTutorDT1';
+    const managed = 'C:\\Users\\pyzn\\AppData\\Roaming\\AionUi\\aionui\\tool-images\\conv-1\\tool-1.png';
+    expect(resolveMessageFilePath(managed, workspace)).toBe(managed);
+    expect(resolveMessageFilePath('D:/AionUi/tool-images/conv-2/tool-2.png', workspace)).toBe(
+      'D:/AionUi/tool-images/conv-2/tool-2.png'
+    );
+    expect(resolveMessageFilePath('E:\\managed\\tool-images\\conv-3\\tool-3.jpg', '/workspace/demo')).toBe(
+      'E:\\managed\\tool-images\\conv-3\\tool-3.jpg'
+    );
+    expect(resolveMessageFilePath('\\\\server\\share\\tool-images\\tool-4.png', '/workspace/demo')).toBe(
+      '\\\\server\\share\\tool-images\\tool-4.png'
+    );
+    expect(resolveMessageFilePath('/managed/tool-images/tool-5.png', workspace)).toBe(
+      '/managed/tool-images/tool-5.png'
+    );
+    expect(isPathInsideWorkspace(managed, workspace)).toBe(false);
+  });
 });
 
 describe('parseAssistantImageMarker (#4268)', () => {

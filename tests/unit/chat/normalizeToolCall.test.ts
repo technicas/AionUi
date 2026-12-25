@@ -75,9 +75,25 @@ describe('normalizeToolCall label contract (REQ-035 Part 2 stage A)', () => {
       input: JSON.stringify({ file_path: 'src/service.rs' }, null, 2),
       output: 'ok',
       imagePath: undefined,
+      imageSource: undefined,
     });
     expect(normalized && 'label' in normalized).toBe(false);
     expect(normalized && 'progress' in normalized).toBe(false);
+  });
+
+  it('exposes the backend image source alongside imagePath (P5-1624 / BUG-218)', () => {
+    const managed = 'C:\\Users\\pyzn\\AppData\\Roaming\\AionUi\\aionui\\tool-images\\conv-1\\tool-1.png';
+    const withSource = normalizeToolCall(
+      baseToolCall({ image: { path: managed, mime_type: 'image/png', source: 'tool_result' } })
+    );
+    expect(withSource?.imagePath).toBe(managed);
+    expect(withSource?.imageSource).toBe('tool_result');
+
+    // Legacy messages: no image, or an image without a source → undefined (rendering unchanged).
+    const withoutSource = normalizeToolCall(baseToolCall({ image: { path: '/abs/tool.png', mime_type: 'image/png' } }));
+    expect(withoutSource?.imagePath).toBe('/abs/tool.png');
+    expect(withoutSource?.imageSource).toBeUndefined();
+    expect(normalizeToolCall(baseToolCall())?.imageSource).toBeUndefined();
   });
 
   it('preserves structured label and progress alongside legacy fields', () => {

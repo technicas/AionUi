@@ -294,4 +294,20 @@ describe('FilePreview — lazy image loading with a concurrency cap (#4264)', ()
     await flushTimers();
     expect(fsMocks.getImageBase64).not.toHaveBeenCalled();
   });
+
+  it('sends the workspace with getImageBase64 when provided and omits it otherwise (P5-1624)', async () => {
+    const first = render(<FilePreview path='/tmp/ws-shot.png' workspace='/workspace/demo' onRemove={vi.fn()} />);
+    await waitFor(() => expect(fsMocks.getImageBase64).toHaveBeenCalledTimes(1));
+    expect(fsMocks.getImageBase64.mock.calls[0][0]).toStrictEqual({
+      path: '/tmp/ws-shot.png',
+      workspace: '/workspace/demo',
+    });
+    first.unmount();
+
+    fsMocks.getImageBase64.mockClear();
+    render(<FilePreview path='/tmp/no-ws-shot.png' onRemove={vi.fn()} />);
+    await waitFor(() => expect(fsMocks.getImageBase64).toHaveBeenCalledTimes(1));
+    // Unchanged payload for callers that do not pass a workspace.
+    expect(fsMocks.getImageBase64.mock.calls[0][0]).toStrictEqual({ path: '/tmp/no-ws-shot.png' });
+  });
 });

@@ -42,9 +42,15 @@ interface FilePreviewProps {
    * 都不再为每个 chip 发 `/api/fs/metadata`。
    */
   size?: number;
+  /**
+   * P5-1624: conversation workspace forwarded to `/api/fs/image-base64` so the backend can
+   * validate the image path against the client root (e.g. tool images persisted in a managed
+   * fallback dir or a read-only workspace). Omit it to keep the legacy `{ path }` payload.
+   */
+  workspace?: string;
 }
 
-const FilePreview: React.FC<FilePreviewProps> = ({ path, onRemove, readonly = false, hint, size }) => {
+const FilePreview: React.FC<FilePreviewProps> = ({ path, onRemove, readonly = false, hint, size, workspace }) => {
   // Defensive check: ensure path is a string
   if (typeof path !== 'string') {
     console.error('[FilePreview] Invalid path type:', typeof path, path);
@@ -108,7 +114,10 @@ const FilePreview: React.FC<FilePreviewProps> = ({ path, onRemove, readonly = fa
 
     const loadImage = (retryCount = 0) => {
       if (cancelled || controller.signal.aborted) return;
-      scheduleImageBase64(() => ipcBridge.fs.getImageBase64.invoke({ path }), controller.signal)
+      // P5-1624: only include the workspace when the caller provides one, so existing callers
+      // keep sending the exact same `{ path }` body.
+      const request = workspace ? { path, workspace } : { path };
+      scheduleImageBase64(() => ipcBridge.fs.getImageBase64.invoke(request), controller.signal)
         .then((base64) => {
           if (cancelled) return;
           if (!base64) {
@@ -150,7 +159,7 @@ const FilePreview: React.FC<FilePreviewProps> = ({ path, onRemove, readonly = fa
       observer?.disconnect();
       if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [isImage, path]);
+  }, [isImage, path, workspace]);
 
   const handleRemove = (e: React.MouseEvent) => {
     e.stopPropagation();

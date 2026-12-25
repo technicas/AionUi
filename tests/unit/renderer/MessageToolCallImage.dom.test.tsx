@@ -19,7 +19,11 @@ import type { IMessageToolCall } from '@/common/chat/chatLib';
 import { normalizeToolCall } from '@/common/chat/normalizeToolCall';
 
 vi.mock('@/renderer/components/media/FilePreview', () => ({
-  default: ({ path }: { path: string }) => <div data-testid='file-preview'>{path}</div>,
+  default: ({ path, workspace }: { path: string; workspace?: string }) => (
+    <div data-testid='file-preview' data-workspace={workspace ?? ''}>
+      {path}
+    </div>
+  ),
 }));
 
 vi.mock('@arco-design/web-react', () => ({
@@ -64,13 +68,47 @@ describe('MessageToolCall direct image result (P5-335)', () => {
       buildMessage({ path: '/workspace/demo/out.png', mime_type: 'image/png', source: 'tool' })
     );
     expect(normalized?.imagePath).toBe('/workspace/demo/out.png');
+    expect(normalized?.imageSource).toBe('tool');
   });
 
   it('renders a thumbnail for an in-workspace image', () => {
     renderToolCall(buildMessage({ path: '/workspace/demo/out.png', mime_type: 'image/png', source: 'tool' }));
 
-    expect(screen.getByTestId('file-preview')).toHaveTextContent('/workspace/demo/out.png');
+    const preview = screen.getByTestId('file-preview');
+    expect(preview).toHaveTextContent('/workspace/demo/out.png');
+    // P5-1624: the conversation workspace travels to FilePreview for the sandboxed read.
+    expect(preview).toHaveAttribute('data-workspace', '/workspace/demo');
     expect(screen.queryByTestId('tool-call-image-path')).not.toBeInTheDocument();
+  });
+
+  it('renders a backend tool_result image outside the workspace and forwards the workspace (P5-1624)', () => {
+    const managed = 'C:\\Users\\pyzn\\AppData\\Roaming\\AionUi\\aionui\\tool-images\\conv-1\\tool-1.png';
+    renderToolCall(buildMessage({ path: managed, mime_type: 'image/png', source: 'tool_result' }));
+
+    expect(screen.getByTestId('tool-call-image')).toBeInTheDocument();
+    const preview = screen.getByTestId('file-preview');
+    expect(preview).toHaveTextContent(managed);
+    expect(preview).toHaveAttribute('data-workspace', '/workspace/demo');
+    expect(screen.queryByTestId('tool-call-image-path')).not.toBeInTheDocument();
+  });
+
+  it('renders a tool_result image on another drive without rewriting its path (P5-1624)', () => {
+    const managed = 'E:/managed/tool-images/conv-2/tool-2.png';
+    renderToolCall(buildMessage({ path: managed, mime_type: 'image/png', source: 'tool_result' }));
+
+    expect(screen.getByTestId('file-preview')).toHaveTextContent(managed);
+    expect(screen.queryByTestId('tool-call-image-path')).not.toBeInTheDocument();
+  });
+
+  it('keeps legacy out-of-workspace images without a source as text (P5-1624)', () => {
+    const managed = 'C:\\Users\\pyzn\\AppData\\Roaming\\AionUi\\aionui\\tool-images\\conv-1\\tool-1.png';
+    renderToolCall(buildMessage({ path: managed, mime_type: 'image/png' }));
+
+    expect(screen.queryByTestId('file-preview')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('tool-call-image')).not.toBeInTheDocument();
+    const path = screen.getByTestId('tool-call-image-path');
+    expect(path).toHaveTextContent(managed);
+    expect(path).toHaveAttribute('title', managed);
   });
 
   it('leaves cards without an image unchanged', () => {
