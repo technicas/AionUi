@@ -94,6 +94,18 @@
 
 ## 2026-12-25
 
+### 未发布（fork.83 候选）自动续跑显式触发（REQ-065 / P5-1576；AionCore 2 提交 + AionUi 1 提交；设计 p1576）
+
+- 状态：本地已实现并复核通过（P5-1601 通过 P0=0/P1=0/P2=1 已由 P5-1602 修复/P3=5；`%TEMP%\p1601\report.md`）；未 push、未出包、未真机、未跑全量门禁；本段为 P5-1603 台账登记，出包时按 fork-release 流程补正式包段与回填；不动 fork.82 正式包段与版本映射。
+- 基线：AionCore HEAD `bea7b7ce`（ahead 2：`253e100c`、`bea7b7ce`；origin `087f4e04`）；AionUi HEAD `4bacd5607`（ahead 3：`2c06ea9c1` fork.82 落仓 + `8fd859b7f` fork.82 回填 + `4bacd5607`；origin `58c2c0103`）；aionrs 无新提交（`0a63610`，tag `v0.2.34`=`e117d14`）；三仓新增提交未 push。
+- 内容（AionCore，2 提交，`087f4e04..bea7b7ce`，本地未 push）：
+  - `253e100c` feat(team): make auto-continue an explicit opt-in (P5-1599)（9 文件 +1080/−77：默认 `enabled=false`；`apply_stop` 与 evaluate 5 个自动 Stop 分支 + 脚本级停止置 `enabled=false`；`PATCH /autonomy` `{enabled:true}`/`{paused:false}` 显式开启，`{enabled:false}`/`{paused:true}` 停止，冲突 400；`decide_long_running` approve 置 `enabled=true`；`resume_autonomy_for_user_message` 仅保留长程退避清理；新增 `global_enabled` 响应字段；迁移 `053_disable_autonomy_by_default.sql`（既有 `enabled<>0` → 0）；`team_request_long_running` 描述更新（工具数仍 21）；用户可见）
+  - `bea7b7ce` test(db): simplify migration 053 test tuple type (P5-1602)（1 文件 +20/−14；仅测试类型别名修 `clippy::type_complexity`；无行为变化）
+- 内容（AionUi，1 提交，`8fd859b7f..4bacd5607`，本地未 push）：
+  - `4bacd5607` feat(team): make auto-continue opt-in with explicit enable entry (P5-1600)（25 文件 +887/−58：`global_enabled?` 类型；`deriveTeamAutonomyView` 新 `off` 视图（`global_enabled===false`→hidden、pending 优先、`!enabled`→off）；`useTeamAutonomy.enable`（`PATCH {team_id, enabled:true}`）+ `autonomy.stopped` 乐观 patch（declined 除外）；`TeamAutonomyStatus` off 胶囊 +「开启自动续跑」按钮 + 停止原因 + 一次性提示（localStorage `team.autonomy.optInNoticeSeen.<team_id>`）；13 locale 新 6 键 `offLabel`/`enable`/`enableTooltip`/`enableFailed`/`optInNotice`/`optInNoticeDismiss` + 改写 `pausedHint`；`i18n-keys.d.ts` +6；测试 5 文件 168 passed、team 目录 66 文件 646 passed；用户可见）
+- 随包状态（未出包）：REQ-065 → fixed（待验证；`2.2.2-fork.83` 起包含）；新增 MT-234（pending）；FEATURES 新增 REQ-065 行；`docs/fork/features/team-autonomy.md` 更新（§1/§2/状态 + §15）；设计 `design-drafts/p1576/design.md` + `plan.md`；`docs/fork` 登记 P5-1603。
+- 变更规模：AionCore `087f4e04..bea7b7ce`（2 提交）`9 文件 +1086/−77`；AionUi `8fd859b7f..4bacd5607`（1 提交）`25 文件 +887/−58`。
+
 ### 15:45 正式包 2.2.2-fork.82（团队成员专属规则（REQ-064）+ 内容宽度范围调整（REQ-062 修订，P5-1593））
 
 - 基线：AionUi 构建时 HEAD `2c06ea9c1`（单提交：版本号/占位 + 台账/文档落仓；代码基线 `9afb31c50..2c06ea9c1` 含门禁时 ahead 9 提交 = 代码 `2467802c3`/`6af61d808`/`95f4c64f1`/`bdf0aeb42`/`58c2c0103` + docs `abb255e9d`/`57775b603`/`83eb46bcb`/`19faaaa46` + 落仓提交 `2c06ea9c1`；已推 origin `9afb31c50..58c2c0103`；回填提交另计）+ AionCore `087f4e04`（已推 `16963899..087f4e04`，ahead 0；门禁 PASS `%TEMP%\aionui-gate-AionCore\gate-20261225-145222.log`：`Summary [ 902.108s] 11120 tests run: 11120 passed (8 leaky), 53 skipped`；push 15:17:32 `16963899..087f4e04`（push 后脚本挂起无 GATE_DONE，按约定不重跑）；含 `51fd57a3`/`940aa339`/`ead3fec0`/`a22d0579`/`ec88ef8a`/`68b50cbd`/`59cda738`/`71f0b20d`/`13f7baa2`/`087f4e04` 10 提交；复核 P5-1580/P5-1582、P5-1587 通过）+ aionrs `0a63610`（无新提交；tag `v0.2.34`=`e117d14`）
