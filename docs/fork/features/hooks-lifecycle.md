@@ -51,15 +51,27 @@
 - `permission_request` 仅 deny 且仅在 `needs_approval` 触发（不允许 hook 自动 allow/越过审批；`auto_approve`/Yolo 下不触发）。
 - `pre_compact`/`post_compact` 为 advisory，不可阻断压缩；`post_compact` 仅在压缩成功后触发，不提供消息/摘要内容。
 - `stop` 在 `cancel`/`kill`/`kill_and_wait`/删除时触发；turn 自然结束不触发（自然结束用 `turn_end`/`stop_failure`）。
-- **`hook_event` 可观测范围（修正）**：aionrs 已有 `ProtocolEvent::HookEvent` + `HookObserver` + `ProtocolSink::emit_hook_event`（`v0.2.24` `8dee137` 起；新 6 事件自动带新 `event` 名，`permission_denied` 带 `tool`），仅 CLI json-stream 可见；**AionCore `BackendOutputSink` 未实现 `emit_hook_event`（grep 0 命中）**，故新事件不进入 AionCore WS/DB/活动（设计 P0 不接，P1 可选）。
+- **`hook_event` 可观测范围（修正）**：aionrs 已有 `ProtocolEvent::HookEvent` + `HookObserver` + `ProtocolSink::emit_hook_event`（`v0.2.24` `8dee137` 起；新 6 事件自动带新 `event` 名，`permission_denied` 带 `tool`）；AionCore `BackendOutputSink` 已实现 `emit_hook_event`：aionrs hook 调用写 info/warn 结构化日志（target `aionui_ai_agent::hooks`，字段 conversation_id/event/hook/action/level/tool；无敏感载荷），不进入 WS/DB/TurnActivity（REQ-050 一期口径）；`BackendProtocolSink` 对 `ProtocolEvent::HookEvent` 有同款防御分支（AionCore `ea92ec0e`）。
 - 新 6 事件同步 `await`（advisory，默认 `timeout_ms=30000`；最坏给工具轮/压缩/回合末/通知注入/拒绝返回增加钩子耗时；建议观察类配短超时）；`notification` 在 drain 通知后、注入前 await（若 run future 在该窗口被宿主丢弃，通知可能丢失，协作式取消不受影响）；`permission_denied` 在返回拒绝结果/发出 `ToolCancelled` 前 await。
 - `permission_denied` 不覆盖 engine 层 `tool_policy`/fork/plan-mode 策略拒绝与 duplicate call_id；`permission_denied`/`task_*` 不设 `SESSION_ID`（与既有工具事件一致）。
 - `task_created`/`task_completed`：结果行 best-effort 解析（subject 含换行时截断）；重复 `completed` 再次触发；**fork 子代理共享任务板会触发，标准子代理不触发**；团队任务板（AionCore MCP）不触发。
 - 子代理继承 hooks（含 fork）；`/clear`、`/compact` 触发 `session_start`。
 - `user_prompt_submit` stdout 注入上下文上限 64 KiB。
 - 未真机验证（MT-164 旧事件、MT-209 新 6 事件均 pending）。
-- 其余三家 CLI（OpenCode/Codex/Gemini）hooks 未核实。
+- 其余三家 CLI（OpenCode/Codex/Gemini）hooks 已高层核实（2026-12-25，P5-1496）；与 aionrs 18 事件集不对齐，详见 §6。
 
 ## 5. 验收
 
 见 `docs/fork/MANUAL-TESTS.md` MT-164（旧事件，`2.2.2-fork.62` 起可验；pending）与 MT-209（新 6 事件，`2.2.2-fork.75` 起可验；pending）。
+
+## 6. 外部 CLI 对照（高层）
+
+- 取证口径（2026-12-25 只读公开仓库 + 本机 CLI 自描述；只记高层机制）：OpenCode `https://github.com/anomalyco/opencode` @ `1df3dca`（本机 CLI v2.0.32）；Codex `https://github.com/openai/codex` @ `1c48bf80`；Gemini CLI `https://github.com/google-gemini/gemini-cli` @ `65067659`。证据矩阵见 P5-1496（`design-drafts/p1496/hooks-evidence.md`，只读草稿）。
+- 三家事件模型（高层）：
+  - **OpenCode**：无固定事件名枚举；以插件回调挂接工具执行前后、权限评估、会话/提示/压缩、模型请求、通知推送等域，并可做配置变换；进程内回调，无 stdin/stdout/退出码协议。
+  - **Codex**：固定事件集约 14 个（模型请求前后、工具前后、权限请求、压缩前后、会话起止、用户提交、子代理起止、停止、中断）；`hooks.json` 或 config.toml `[hooks]`；handler 支持 command/mcpTool/prompt/agent、sync/async。
+  - **Gemini CLI**：固定事件集 11 个（会话起止、代理前后、模型前后、工具选择前、工具前后、压缩前、通知）；`settings.json` 分层；仅 command handler；stdin JSON + 退出码（0=输出 JSON，2=阻断，其他=继续）。
+- 与 aionrs 18 事件对照（近义覆盖）：工具前后三家均有近义（aionrs 另有独立 `post_tool_use_failure`）；用户提交/回合三家有近义（命名/时机不同）；压缩前三家近义（Gemini 仅建议性）；会话起止/子代理起止 Codex 覆盖最全；权限请求 OpenCode/Codex 有近义、Gemini 无。
+- 差异：aionrs 独有 `post_tool_use_failure`、`permission_denied`、`turn_end`、`stop_failure`、`task_created`、`task_completed` 等独立事件及 TOML+env 配置模型；三家独有 Codex 模型请求前后/中断、Gemini 工具选择前、OpenCode 权限评估与插件配置变换。
+- **结论**：不对齐三家事件集，**aionrs 18 事件为真源**；若未来需兼容外部 hooks 配置/命名，另立设计（映射表 + 兼容层），本期不做。
+- 待核实：Codex 各事件阻断语义与 command I/O 字段；Gemini 工具失败路径是否对应 `post_tool_use_failure`；OpenCode 部分域是否存在外部事件级 hook；OpenCode 本机 v2.0.32 与仓库 HEAD 对应关系；本机无 codex/gemini CLI 自描述。
