@@ -120,8 +120,9 @@
   "memberRules": {
     "edit": "Editar regras",
     "title": "Regras do membro",
+    "titleWithName": "Regras do membro · {{name}}",
     "description": "Anexadas após as regras do assistente deste membro e aplicadas a partir do próximo turno. As regras do membro usam o mesmo canal de injeção das regras do assistente.",
-    "placeholder": "Regras específicas deste membro (salve vazio para limpar)",
+    "placeholder": "Regras específicas deste membro",
     "placeholderOptional": "Regras (opcional)",
     "clearHint": "Salve um texto vazio para limpar as regras do membro.",
     "save": "Salvar",

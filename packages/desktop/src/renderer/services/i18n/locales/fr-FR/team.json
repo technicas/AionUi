@@ -154,8 +154,9 @@
   "memberRules": {
     "edit": "Modifier les règles",
     "title": "Règles du membre",
+    "titleWithName": "Règles du membre · {{name}}",
     "description": "Ajoutées après les règles de l'assistant de ce membre et appliquées dès son prochain tour. Les règles du membre utilisent le même canal d'injection que celles de l'assistant.",
-    "placeholder": "Règles propres à ce membre (enregistrer vide pour effacer)",
+    "placeholder": "Règles propres à ce membre",
     "placeholderOptional": "Règles (facultatif)",
     "clearHint": "Enregistrer un texte vide pour effacer les règles du membre.",
     "save": "Enregistrer",

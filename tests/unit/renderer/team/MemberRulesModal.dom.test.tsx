@@ -144,4 +144,70 @@ describe('MemberRulesModal (P5-1572)', () => {
     expect(modal).not.toBeNull();
     expect(modal?.style.maxWidth).toBe('calc(100vw - 32px)');
   });
+
+  it('shows the member name in the title and the textarea label when memberName is provided (P5-1609)', () => {
+    render(<MemberRulesModal open memberName='Alice' initialRules='' onSave={vi.fn()} onCancel={vi.fn()} />);
+
+    expect(screen.getByText('Member rules · Alice')).toBeInTheDocument();
+    expect(screen.getByTestId('member-rules-input')).toHaveAttribute('aria-label', 'Member rules · Alice');
+  });
+
+  it('falls back to the plain title when memberName is missing or blank (P5-1609)', () => {
+    const { rerender } = render(
+      <MemberRulesModal open memberName='   ' initialRules='' onSave={vi.fn()} onCancel={vi.fn()} />
+    );
+    expect(screen.getByText('Member rules')).toBeInTheDocument();
+    expect(screen.getByTestId('member-rules-input')).toHaveAttribute('aria-label', 'Member rules');
+
+    rerender(<MemberRulesModal open initialRules='' onSave={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByText('Member rules')).toBeInTheDocument();
+    expect(screen.queryByText(/Member rules ·/)).not.toBeInTheDocument();
+  });
+
+  it('focuses the textarea after the modal opens (P5-1609)', async () => {
+    const props = { initialRules: '', onSave: vi.fn(), onCancel: vi.fn() };
+    const { rerender } = render(<MemberRulesModal open={false} {...props} />);
+    rerender(<MemberRulesModal open {...props} />);
+
+    const textarea = screen.getByTestId('member-rules-input');
+    await waitFor(() => expect(textarea).toHaveFocus());
+  });
+
+  it('closes without saving when the trimmed rules are unchanged (P5-1609)', () => {
+    const onSave = vi.fn();
+    const onCancel = vi.fn();
+    render(<MemberRulesModal open initialRules='Existing rules' onSave={onSave} onCancel={onCancel} />);
+
+    fireEvent.click(screen.getByTestId('member-rules-save'));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats whitespace-only edits as unchanged and closes without saving (P5-1609)', () => {
+    const onSave = vi.fn();
+    const onCancel = vi.fn();
+    render(<MemberRulesModal open initialRules='Existing rules' onSave={onSave} onCancel={onCancel} />);
+
+    fireEvent.change(screen.getByTestId('member-rules-input'), { target: { value: '  Existing rules  ' } });
+    fireEvent.click(screen.getByTestId('member-rules-save'));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats an empty draft over empty stored rules as unchanged (P5-1609)', () => {
+    const onSave = vi.fn();
+    const onCancel = vi.fn();
+    render(<MemberRulesModal open initialRules='' onSave={onSave} onCancel={onCancel} />);
+
+    fireEvent.click(screen.getByTestId('member-rules-save'));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the bracket-free placeholder and the polished clear hint (P5-1609)', () => {
+    render(<MemberRulesModal open initialRules='' onSave={vi.fn()} onCancel={vi.fn()} />);
+
+    expect(screen.getByTestId('member-rules-input')).toHaveAttribute('placeholder', 'Rules specific to this member');
+    expect(screen.getByText('Save an empty field to clear the member rules.')).toBeInTheDocument();
+  });
 });

@@ -1332,6 +1332,7 @@ const TeamPage: React.FC<Props> = ({ team }) => {
   const {
     open: rulesModalOpen,
     initialRules: rulesModalInitialRules,
+    memberName: rulesModalMemberName,
     disabledReason: rulesModalDisabledReason,
     saving: rulesModalSaving,
     openForSlot: handleEditRules,
@@ -1363,6 +1364,7 @@ const TeamPage: React.FC<Props> = ({ team }) => {
       <MemberRulesModal
         open={rulesModalOpen}
         initialRules={rulesModalInitialRules}
+        memberName={rulesModalMemberName}
         disabledReason={rulesModalDisabledReason}
         submitting={rulesModalSaving}
         onCancel={closeRulesModal}

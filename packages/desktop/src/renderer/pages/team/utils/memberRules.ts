@@ -51,6 +51,8 @@ export type MemberRulesModalState = {
   /** Open only while the requested slot still exists in the roster. */
   open: boolean;
   initialRules: string;
+  /** P5-1609: display name of the open member (undefined when blank/closed). */
+  memberName?: string;
   disabledReason?: string;
   /** A save PATCH is in flight; the modal locks every dismiss/input path. */
   saving: boolean;
@@ -107,6 +109,11 @@ export function useMemberRulesModal({
     async (rules: string) => {
       if (savingRef.current) return;
       if (!slot_id || !assistant) return;
+      // P5-1609: unchanged after trimming → close without a PATCH (clearing still saves).
+      if (rules.trim() === (assistant.member_rules ?? '').trim()) {
+        setSlotId(null);
+        return;
+      }
       if (isMemberRulesOverLimit(rules)) return;
       savingRef.current = true;
       setSaving(true);
@@ -129,6 +136,7 @@ export function useMemberRulesModal({
   return {
     open,
     initialRules: assistant?.member_rules ?? '',
+    memberName: assistant?.assistant_name?.trim() || undefined,
     disabledReason,
     saving,
     openForSlot,

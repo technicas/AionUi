@@ -5,6 +5,7 @@
  */
 
 import { Button, Input, Modal } from '@arco-design/web-react';
+import type { RefTextAreaType } from '@arco-design/web-react/es/Input/textarea';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MEMBER_RULES_MAX_LENGTH, countMemberRulesChars, isMemberRulesOverLimit } from '../utils/memberRules';
@@ -13,6 +14,8 @@ type MemberRulesModalProps = {
   open: boolean;
   /** Latest saved member rules for the selected member (used as prefill when opening). */
   initialRules?: string;
+  /** P5-1609: member display name shown in the title and the textarea label (omitted when blank). */
+  memberName?: string;
   onCancel: () => void;
   /** Receives the raw textarea value; an empty string clears the member rules. */
   onSave: (rules: string) => void;
@@ -28,6 +31,7 @@ type MemberRulesModalProps = {
 const MemberRulesModal: React.FC<MemberRulesModalProps> = ({
   open,
   initialRules,
+  memberName,
   onCancel,
   onSave,
   disabledReason,
@@ -36,6 +40,11 @@ const MemberRulesModal: React.FC<MemberRulesModalProps> = ({
   const { t } = useTranslation();
   const [value, setValue] = useState(initialRules ?? '');
   const wasOpenRef = useRef(false);
+  const textareaRef = useRef<RefTextAreaType | null>(null);
+  const trimmedName = memberName?.trim();
+  const modalTitle = trimmedName
+    ? t('team.memberRules.titleWithName', { name: trimmedName, defaultValue: `Member rules · ${trimmedName}` })
+    : t('team.memberRules.title', { defaultValue: 'Member rules' });
   const disabled = Boolean(disabledReason);
   const charCount = countMemberRulesChars(value);
   const overLimit = isMemberRulesOverLimit(value);
@@ -51,9 +60,27 @@ const MemberRulesModal: React.FC<MemberRulesModalProps> = ({
     wasOpenRef.current = open;
   }, [open, initialRules]);
 
+  // P5-1609: move focus into the textarea on every open (after the modal's own focus pass).
+  useEffect(() => {
+    if (!open) return;
+    const raf = requestAnimationFrame(() => textareaRef.current?.focus());
+    return () => cancelAnimationFrame(raf);
+  }, [open]);
+
   const handleCancel = () => {
     if (submitting) return;
     onCancel();
+  };
+
+  const handleSave = () => {
+    if (saveDisabled) return;
+    // P5-1609: nothing changed after trimming (the same normalization the backend uses)
+    // → close without sending a PATCH. Clearing a non-empty draft still counts as a change.
+    if (value.trim() === (initialRules ?? '').trim()) {
+      onCancel();
+      return;
+    }
+    onSave(value);
   };
 
   return (
@@ -64,7 +91,7 @@ const MemberRulesModal: React.FC<MemberRulesModalProps> = ({
       maskClosable={!submitting}
       escToExit={!submitting}
       style={{ maxWidth: 'calc(100vw - 32px)' }}
-      title={t('team.memberRules.title', { defaultValue: 'Member rules' })}
+      title={modalTitle}
       footer={
         <div className='flex justify-end gap-8px'>
           <Button data-testid='member-rules-cancel' disabled={submitting} onClick={handleCancel}>
@@ -75,10 +102,7 @@ const MemberRulesModal: React.FC<MemberRulesModalProps> = ({
             data-testid='member-rules-save'
             loading={submitting}
             disabled={saveDisabled}
-            onClick={() => {
-              if (saveDisabled) return;
-              onSave(value);
-            }}
+            onClick={handleSave}
           >
             {t('team.memberRules.save', { defaultValue: 'Save' })}
           </Button>
@@ -98,20 +122,21 @@ const MemberRulesModal: React.FC<MemberRulesModalProps> = ({
           </div>
         )}
         <Input.TextArea
+          ref={textareaRef}
           value={value}
           onChange={setValue}
           disabled={inputsDisabled}
           autoSize={{ minRows: 6, maxRows: 14 }}
           placeholder={t('team.memberRules.placeholder', {
-            defaultValue: 'Rules specific to this member (leave empty to clear)',
+            defaultValue: 'Rules specific to this member',
           })}
-          aria-label={t('team.memberRules.title', { defaultValue: 'Member rules' })}
+          aria-label={modalTitle}
           aria-invalid={overLimit ? true : undefined}
           data-testid='member-rules-input'
         />
         <div className='flex items-center justify-between gap-8px'>
           <div className='text-12px leading-18px text-t-tertiary'>
-            {t('team.memberRules.clearHint', { defaultValue: 'Save an empty text to clear the member rules.' })}
+            {t('team.memberRules.clearHint', { defaultValue: 'Save an empty field to clear the member rules.' })}
           </div>
           <span
             data-testid='member-rules-count'

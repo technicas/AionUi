@@ -120,8 +120,9 @@
   "memberRules": {
     "edit": "Editar reglas",
     "title": "Reglas del miembro",
+    "titleWithName": "Reglas del miembro · {{name}}",
     "description": "Se añade después de las reglas del asistente de este miembro y se aplica desde su siguiente turno. Las reglas del miembro usan el mismo canal de inyección que las del asistente.",
-    "placeholder": "Reglas específicas de este miembro (guarda vacío para borrar)",
+    "placeholder": "Reglas específicas de este miembro",
     "placeholderOptional": "Reglas (opcional)",
     "clearHint": "Guarda vacío para borrar las reglas del miembro.",
     "save": "Guardar",

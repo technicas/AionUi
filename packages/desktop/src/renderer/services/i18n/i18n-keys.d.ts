@@ -3594,6 +3594,7 @@ export type I18nKey =
   | 'team.memberRules.saveFailed'
   | 'team.memberRules.saved'
   | 'team.memberRules.title'
+  | 'team.memberRules.titleWithName'
   | 'team.memberRules.tooLong'
   | 'team.newAgent'
   | 'team.noMessages'

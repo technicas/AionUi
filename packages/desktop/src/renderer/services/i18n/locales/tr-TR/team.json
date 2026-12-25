@@ -120,8 +120,9 @@
   "memberRules": {
     "edit": "Kuralları düzenle",
     "title": "Üye kuralları",
+    "titleWithName": "Üye kuralları · {{name}}",
     "description": "Bu üyenin asistan kurallarının ardına eklenir ve bir sonraki turdan itibaren uygulanır. Üye kuralları asistan kurallarıyla aynı enjeksiyon kanalını kullanır.",
-    "placeholder": "Bu üyeye özel kurallar (temizlemek için boş kaydedin)",
+    "placeholder": "Bu üyeye özel kurallar",
     "placeholderOptional": "Kurallar (isteğe bağlı)",
     "clearHint": "Üye kurallarını temizlemek için boş metin kaydedin.",
     "save": "Kaydet",

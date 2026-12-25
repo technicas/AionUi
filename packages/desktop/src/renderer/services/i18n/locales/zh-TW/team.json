@@ -120,8 +120,9 @@
   "memberRules": {
     "edit": "編輯規則",
     "title": "成員規則",
+    "titleWithName": "成員規則 · {{name}}",
     "description": "附加在該成員的助手規則之後，下一回合生效。成員規則與助手規則走同一注入通道。",
-    "placeholder": "僅作用於該成員的規則（留空儲存即清除）",
+    "placeholder": "僅作用於該成員的規則",
     "placeholderOptional": "成員專屬規則（可選）",
     "clearHint": "留空儲存即可清除成員規則。",
     "save": "儲存",

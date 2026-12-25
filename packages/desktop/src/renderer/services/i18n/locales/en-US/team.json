@@ -128,10 +128,11 @@
   "memberRules": {
     "edit": "Edit rules",
     "title": "Member rules",
+    "titleWithName": "Member rules · {{name}}",
     "description": "Appended after this member's assistant rules and applied from its next turn. Member rules use the same injection channel as assistant rules.",
-    "placeholder": "Rules specific to this member (leave empty to clear)",
+    "placeholder": "Rules specific to this member",
     "placeholderOptional": "Member rules (optional)",
-    "clearHint": "Save an empty text to clear the member rules.",
+    "clearHint": "Save an empty field to clear the member rules.",
     "save": "Save",
     "cancel": "Cancel",
     "noAssistant": "This member has no assistant bound, so its rules cannot be edited.",

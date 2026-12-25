@@ -193,4 +193,39 @@ describe('useMemberRulesModal (P5-1586)', () => {
     expect(updateAssistantRules).not.toHaveBeenCalled();
     expect(result.current.open).toBe(true);
   });
+
+  it('exposes the member display name for the modal title and omits it when blank (P5-1609)', () => {
+    const assistants = [member(), member({ slot_id: 'blank-slot', assistant_name: '   ' })];
+    const { result } = renderHook(() =>
+      useMemberRulesModal({ assistants, updateAssistantRules: vi.fn(async () => undefined) })
+    );
+
+    act(() => result.current.openForSlot('worker-slot'));
+    expect(result.current.memberName).toBe('Worker');
+
+    act(() => result.current.openForSlot('blank-slot'));
+    expect(result.current.memberName).toBeUndefined();
+  });
+
+  it('closes without PATCHing when the trimmed rules are unchanged, but still PATCHes a clear (P5-1609)', async () => {
+    const updateAssistantRules = vi.fn(async () => undefined);
+    const { result } = renderHook(() => useMemberRulesModal({ assistants: [member()], updateAssistantRules }));
+
+    act(() => result.current.openForSlot('worker-slot'));
+    await act(async () => {
+      await result.current.save('  Existing rules  ');
+    });
+    expect(updateAssistantRules).not.toHaveBeenCalled();
+    expect(result.current.open).toBe(false);
+    expect(messageSuccessMock).not.toHaveBeenCalled();
+
+    // Clearing (non-empty → empty) is a real change and must still send the PATCH.
+    act(() => result.current.openForSlot('worker-slot'));
+    await act(async () => {
+      await result.current.save('');
+    });
+    expect(updateAssistantRules).toHaveBeenCalledTimes(1);
+    expect(updateAssistantRules).toHaveBeenCalledWith('worker-slot', '');
+    expect(result.current.open).toBe(false);
+  });
 });

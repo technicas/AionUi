@@ -120,8 +120,9 @@
   "memberRules": {
     "edit": "규칙 편집",
     "title": "멤버 규칙",
+    "titleWithName": "멤버 규칙 · {{name}}",
     "description": "이 멤버의 어시스턴트 규칙 뒤에 추가되며 다음 턴부터 적용됩니다. 멤버 규칙은 어시스턴트 규칙과 같은 주입 채널을 사용합니다.",
-    "placeholder": "이 멤버 전용 규칙(비워 저장하면 제거)",
+    "placeholder": "이 멤버 전용 규칙",
     "placeholderOptional": "멤버 규칙(선택)",
     "clearHint": "비워 저장하면 멤버 규칙이 제거됩니다.",
     "save": "저장",
