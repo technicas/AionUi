@@ -1540,7 +1540,7 @@
   "teamParallelColumns": "Rôles par écran",
   "teamParallelColumnsDesc": "Vue parallèle : nombre de membres affichés côte à côte. Les autres défilent horizontalement.",
   "contentWidth": "Largeur du contenu des conversations",
-  "contentWidthDesc": "Largeur maximale du contenu de toutes les conversations et de la page Équipe : Étroit 720 / Moyen 960 / Large 1200 px, Pleine largeur sans limite. S'adapte automatiquement si la fenêtre est plus étroite ; la vue parallèle de l'équipe la répartit selon les rôles par écran. Les changements s'appliquent immédiatement et sont mémorisés.",
+  "contentWidthDesc": "Largeur maximale du contenu des conversations individuelles et de la vue conversation individuelle de l'équipe : Étroit 720 / Moyen 960 / Large 1200 px, Pleine largeur sans limite. S'adapte automatiquement si la fenêtre est plus étroite. Les changements s'appliquent immédiatement et sont mémorisés.",
   "contentWidthNarrow": "Étroit",
   "contentWidthMedium": "Moyen (par défaut)",
   "contentWidthWide": "Large",

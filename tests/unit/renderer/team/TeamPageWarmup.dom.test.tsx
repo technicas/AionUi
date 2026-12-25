@@ -250,7 +250,16 @@ vi.mock('@/renderer/pages/conversation/Preview/context/PreviewContext', () => ({
 }));
 
 import { ipcBridge } from '@/common';
+import { configService } from '@/common/config/configService';
 import TeamPage from '@/renderer/pages/team/TeamPage';
+
+/** True when any ancestor between `el` (inclusive) and `stop` (exclusive) carries an inline max-width cap. */
+const hasCappedAncestor = (el: HTMLElement | null, stop: HTMLElement): boolean => {
+  for (let node = el; node && node !== stop; node = node.parentElement) {
+    if (node.style.maxWidth) return true;
+  }
+  return false;
+};
 
 describe('TeamPage teammate warmup wiring', () => {
   beforeEach(() => {
@@ -272,6 +281,8 @@ describe('TeamPage teammate warmup wiring', () => {
     for (const key of Object.keys(teamEventHandlers)) delete teamEventHandlers[key];
     getConversationOrNullMock.mockImplementation(async (id: string) => conversation({ id, name: id }));
     localStorage.clear();
+    // Restore the default width tier; single-chat width cases override it.
+    configService.setLocal('chat.contentWidth', 'medium');
   });
 
   it('withholds the trigger while the team is warming (isWarmingUp)', async () => {
@@ -753,19 +764,26 @@ describe('TeamPage teammate warmup wiring', () => {
     expect(screen.queryByTestId('team-long-run-confirm-slot')).toBeNull();
   });
 
-  it('wraps the parallel and single views in the medium content measure by default', async () => {
+  it('limits only the single-chat view to the content measure and leaves the parallel view full width (P5-1593)', async () => {
     ensureSessionMock.mockResolvedValue(undefined);
+    // Parallel view (default): no measure wrapper, columns fill the stage, tabs row is uncapped.
     const first = render(
       <MemoryRouter>
         <TeamPage team={team()} />
       </MemoryRouter>
     );
-    await screen.findByTestId('team-content-measure');
-    expect(screen.getAllByTestId('team-content-measure')).toHaveLength(1);
-    expect(screen.getByTestId('team-content-stage')).toHaveAttribute('data-width-mode', 'medium');
-    expect(screen.getByTestId('team-content-measure')).toHaveAttribute('data-max-width', '960');
+    const parallelStage = await screen.findByTestId('team-content-stage');
+    const parallelScroller = parallelStage.querySelector('.overflow-x-auto') as HTMLElement | null;
+    expect(parallelScroller).not.toBeNull();
+    expect(screen.queryByTestId('team-content-measure')).toBeNull();
+    expect(parallelStage).toHaveAttribute('data-width-mode', 'full');
+    expect(hasCappedAncestor(parallelScroller, parallelStage)).toBe(false);
+    const parallelTabsRow = screen.getByTestId('team-tab-bar').firstElementChild as HTMLElement;
+    expect(parallelTabsRow.style.maxWidth).toBe('');
+    expect(parallelTabsRow.style.marginInline).toBe('');
     first.unmount();
 
+    // Single-chat view: keeps the measure at the stored tier (medium default) and aligns the tabs row.
     localStorage.setItem('team-view-mode-team-1', 'single');
     render(
       <MemoryRouter>
@@ -774,12 +792,38 @@ describe('TeamPage teammate warmup wiring', () => {
     );
     await screen.findByTestId('team-content-measure');
     expect(screen.getAllByTestId('team-content-measure')).toHaveLength(1);
-    expect(screen.getByTestId('team-content-measure')).toHaveAttribute('data-width-mode', 'medium');
+    expect(screen.getByTestId('team-content-stage')).toHaveAttribute('data-width-mode', 'medium');
+    const singleMeasure = screen.getByTestId('team-content-measure');
+    expect(singleMeasure).toHaveAttribute('data-width-mode', 'medium');
+    expect(singleMeasure).toHaveAttribute('data-max-width', '960');
+    expect(singleMeasure.style.maxWidth).toBe('960px');
     expect(screen.getByTestId('team-chat-view-leader-conv')).toBeInTheDocument();
+    const singleTabsRow = screen.getByTestId('team-tab-bar').firstElementChild as HTMLElement;
+    expect(singleTabsRow.style.maxWidth).toBe('960px');
+    expect(singleTabsRow.style.marginInline).toBe('auto');
   });
 
-  it('wraps the board view in a single content measure', async () => {
+  it('applies the stored narrow tier to the single-chat view only (P5-1593)', async () => {
     ensureSessionMock.mockResolvedValue(undefined);
+    configService.setLocal('chat.contentWidth', 'narrow');
+    localStorage.setItem('team-view-mode-team-1', 'single');
+    render(
+      <MemoryRouter>
+        <TeamPage team={team()} />
+      </MemoryRouter>
+    );
+    const measure = await screen.findByTestId('team-content-measure');
+    expect(measure).toHaveAttribute('data-width-mode', 'narrow');
+    expect(measure).toHaveAttribute('data-max-width', '720');
+    expect(measure.style.maxWidth).toBe('720px');
+    expect(screen.getByTestId('team-content-stage')).toHaveAttribute('data-width-mode', 'narrow');
+    expect((screen.getByTestId('team-tab-bar').firstElementChild as HTMLElement).style.maxWidth).toBe('720px');
+  });
+
+  it('renders the board view full width regardless of the stored tier (P5-1593)', async () => {
+    ensureSessionMock.mockResolvedValue(undefined);
+    // Even the narrow tier must not cap the board view.
+    configService.setLocal('chat.contentWidth', 'narrow');
     localStorage.setItem('team-view-mode-team-1', 'board');
     render(
       <MemoryRouter>
@@ -788,13 +832,23 @@ describe('TeamPage teammate warmup wiring', () => {
     );
     expect(await screen.findByTestId('team-activity-view')).toBeInTheDocument();
     expect(await screen.findByTestId('activity-board')).toBeInTheDocument();
-    expect(screen.getAllByTestId('team-content-measure')).toHaveLength(1);
-    expect(screen.getByTestId('team-content-measure')).toContainElement(screen.getByTestId('team-activity-view'));
+    expect(screen.queryByTestId('team-content-measure')).toBeNull();
+    const stage = screen.getByTestId('team-content-stage');
+    expect(stage).toHaveAttribute('data-width-mode', 'full');
+    expect(stage).toContainElement(screen.getByTestId('team-activity-view'));
+    // The board sits directly inside the stage: no wrapper applies a max-width cap.
+    expect(screen.getByTestId('team-activity-view').parentElement).toBe(stage);
+    expect(hasCappedAncestor(screen.getByTestId('team-activity-view'), stage)).toBe(false);
+    const boardTabsRow = screen.getByTestId('team-tab-bar').firstElementChild as HTMLElement;
+    expect(boardTabsRow.style.maxWidth).toBe('');
+    expect(boardTabsRow.style.marginInline).toBe('');
   });
 
-  it('forces full width on mobile regardless of the stored tier', async () => {
+  it('forces full width on mobile in the single-chat view regardless of the stored tier (P5-1593)', async () => {
     layoutState.isMobile = true;
     ensureSessionMock.mockResolvedValue(undefined);
+    configService.setLocal('chat.contentWidth', 'narrow');
+    localStorage.setItem('team-view-mode-team-1', 'single');
     render(
       <MemoryRouter>
         <TeamPage team={team()} />
@@ -802,33 +856,37 @@ describe('TeamPage teammate warmup wiring', () => {
     );
     await screen.findByTestId('team-content-measure');
     expect(screen.getByTestId('team-content-stage')).toHaveAttribute('data-width-mode', 'full');
+    expect(screen.getByTestId('team-content-measure')).toHaveAttribute('data-width-mode', 'full');
     expect(screen.getByTestId('team-content-measure')).toHaveAttribute('data-max-width', 'none');
+    expect((screen.getByTestId('team-tab-bar').firstElementChild as HTMLElement).style.maxWidth).toBe('');
   });
 
-  it('keeps the parallel scroll arrows inside the content measure', async () => {
+  it('keeps the parallel scroll arrows inside the full-width stage (P5-1593)', async () => {
     ensureSessionMock.mockResolvedValue(undefined);
     render(
       <MemoryRouter>
         <TeamPage team={team()} />
       </MemoryRouter>
     );
-    const measure = await screen.findByTestId('team-content-measure');
-    const scroller = measure.querySelector('.overflow-x-auto') as HTMLElement | null;
+    const stage = await screen.findByTestId('team-content-stage');
+    expect(screen.queryByTestId('team-content-measure')).toBeNull();
+    const scroller = stage.querySelector('.overflow-x-auto') as HTMLElement | null;
     expect(scroller).not.toBeNull();
     Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 2400 });
     Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 960 });
     scroller!.scrollLeft = 100;
     fireEvent.scroll(scroller!);
 
-    await waitFor(() => expect(measure.querySelector('.start-0')).not.toBeNull());
-    const startArrow = measure.querySelector('.start-0') as HTMLElement | null;
-    const endArrow = measure.querySelector('.end-0') as HTMLElement | null;
+    await waitFor(() => expect(stage.querySelector('.start-0')).not.toBeNull());
+    const startArrow = stage.querySelector('.start-0') as HTMLElement | null;
+    const endArrow = stage.querySelector('.end-0') as HTMLElement | null;
     expect(startArrow).not.toBeNull();
     expect(endArrow).not.toBeNull();
-    expect(startArrow!.closest('[data-testid="team-content-measure"]')).toBe(measure);
-    expect(endArrow!.closest('[data-testid="team-content-measure"]')).toBe(measure);
+    expect(startArrow!.closest('[data-testid="team-content-stage"]')).toBe(stage);
+    expect(endArrow!.closest('[data-testid="team-content-stage"]')).toBe(stage);
     expect(startArrow!.closest('.overflow-x-auto')).toBeNull();
     expect(endArrow!.closest('.overflow-x-auto')).toBeNull();
+    expect(hasCappedAncestor(scroller, stage)).toBe(false);
   });
 });
 

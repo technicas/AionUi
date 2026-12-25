@@ -1552,7 +1552,7 @@
   "teamParallelColumns": "一屏显示的角色数",
   "teamParallelColumnsDesc": "并行视图：同一屏显示几个团队成员，其余横向滚动查看。",
   "contentWidth": "会话内容宽度",
-  "contentWidthDesc": "所有会话与团队页中间内容的最大宽度：窄 720 / 中 960 / 宽 1200 px，满宽不限制；窗口较窄时自动铺满，团队并行视图按一屏显示的角色数均分。切换立即生效并会被记住。",
+  "contentWidthDesc": "单聊与团队单聊视图中内容的居中最大宽度：窄 720 / 中 960 / 宽 1200 px，满宽不限制；窗口更窄时自动占满。更改立即生效并记住。",
   "contentWidthNarrow": "窄",
   "contentWidthMedium": "中（默认）",
   "contentWidthWide": "宽",

@@ -91,13 +91,17 @@ describe('conversation content width i18n keys (P5-1467)', () => {
     expect(zhCN.contentWidthMedium).toContain('默认');
     expect(zhCN.contentWidthWide).toBe('宽');
     expect(zhCN.contentWidthFull).toBe('满宽');
-    expect(zhCN.contentWidthDesc).toContain('所有会话');
+    expect(zhCN.contentWidthDesc).toContain('单聊与团队单聊视图');
     expect(zhCN.contentWidthDesc).toContain('窄 720 / 中 960 / 宽 1200 px');
+    expect(zhCN.contentWidthDesc).not.toContain('所有会话');
+    expect(zhCN.contentWidthDesc).not.toContain('并行');
     expect(enUS.contentWidth).toBe('Conversation content width');
     expect(enUS.contentWidthMedium).toContain('(default)');
     expect(enUS.contentWidthFull).toBe('Full width');
-    expect(enUS.contentWidthDesc).toContain('all conversations');
+    expect(enUS.contentWidthDesc).toContain('single chats and the team single-chat view');
     expect(enUS.contentWidthDesc).toContain('Narrow 720 / Medium 960 / Wide 1200 px');
+    expect(enUS.contentWidthDesc).not.toContain('all conversations');
+    expect(enUS.contentWidthDesc).not.toContain('parallel');
   });
 
   it('never uses parentheses in content width descriptions across all locales', () => {
@@ -108,21 +112,83 @@ describe('conversation content width i18n keys (P5-1467)', () => {
 
   it('uses the final ru-RU and tr-TR wording', () => {
     expect(LOCALES['ru-RU'].contentWidth).toBe('Ширина содержимого беседы');
-    expect(LOCALES['ru-RU'].contentWidthDesc).toContain('всех бесед');
+    expect(LOCALES['ru-RU'].contentWidthDesc).toContain('личных чатов');
     expect(LOCALES['ru-RU'].contentWidthDesc).not.toContain('перепис');
     expect(LOCALES['tr-TR'].contentWidth).toBe('Sohbet içerik genişliği');
-    expect(LOCALES['tr-TR'].contentWidthDesc).toContain('Tüm sohbetlerin');
+    expect(LOCALES['tr-TR'].contentWidthDesc).toContain('Tekli sohbetlerde');
     expect(LOCALES['tr-TR'].contentWidthDesc).not.toContain('konuşma');
   });
 
   it('applies the final copy fixes for ko/ja/pt/de/es/uk', () => {
     expect(LOCALES['ko-KR'].contentWidthDesc).toContain('1200 px');
-    expect(LOCALES['ja-JP'].contentWidthDesc).toContain('1画面');
-    expect(LOCALES['ja-JP'].contentWidthDesc).not.toContain('1 画面');
-    expect(LOCALES['pt-BR'].contentWidthDesc).toContain('a divide conforme');
-    expect(LOCALES['de-DE'].contentWidthDesc).toContain('aufgeteilt');
+    expect(LOCALES['ja-JP'].contentWidthDesc).toContain('個別チャット');
+    expect(LOCALES['ja-JP'].contentWidthDesc).not.toContain('チームページ');
+    expect(LOCALES['ja-JP'].contentWidthDesc).not.toContain('並列');
+    expect(LOCALES['pt-BR'].contentWidthDesc).toContain('visão de chat individual');
+    expect(LOCALES['pt-BR'].contentWidthDesc).not.toContain('paralela');
+    expect(LOCALES['de-DE'].contentWidthDesc).toContain('Einzelgesprächen');
+    expect(LOCALES['de-DE'].contentWidthDesc).not.toContain('aufgeteilt');
     expect(LOCALES['de-DE'].contentWidthDesc).not.toContain('Aktivitätsboard');
     expect(LOCALES['es-ES'].contentWidthDesc).toContain('ancho completo sin límite');
+    expect(LOCALES['es-ES'].contentWidthDesc).not.toContain('paralela');
     expect(LOCALES['uk-UA'].contentWidthDesc).toContain('на всю ширину — без обмежень');
+    expect(LOCALES['uk-UA'].contentWidthDesc).not.toContain('паралельн');
+  });
+
+  it('scopes the description to single chats and the team single-chat view in every locale (P5-1593)', () => {
+    const legacyScopeWords = [
+      'all conversations',
+      '所有会话',
+      '所有會話',
+      'allen Unterhaltungen',
+      'todas las conversaciones',
+      'toutes les conversations',
+      'すべての会話',
+      '모든 대화',
+      'todas as conversas',
+      'всех бесед',
+      'всіх розмов',
+      'Tüm sohbetlerin',
+      'همهٔ گفتگوها',
+      'team page',
+      'Teamseite',
+      'página de equipo',
+      'página da equipe',
+      'page Équipe',
+      'チームページ',
+      '팀 페이지',
+      'страницы команды',
+      'сторінки команди',
+      'ekip sayfası',
+      'صفحهٔ تیم',
+    ];
+    const legacyViewWords = [
+      'parallel',
+      'Parallel',
+      'paralela',
+      'paralelo',
+      'parallelen',
+      'parallèle',
+      '並列',
+      '병렬',
+      'параллельн',
+      'paralel',
+      'موازی',
+      'board',
+      'Board',
+      '看板',
+      '1画面',
+      '1 画面',
+      'aufgeteilt',
+    ];
+    for (const [locale, messages] of Object.entries(LOCALES)) {
+      const desc = messages.contentWidthDesc;
+      for (const word of [...legacyScopeWords, ...legacyViewWords]) {
+        expect(desc, `${locale} still mentions ${word}`).not.toContain(word);
+      }
+      expect(desc, locale).toContain('720');
+      expect(desc, locale).toContain('960');
+      expect(desc, locale).toContain('1200');
+    }
   });
 });

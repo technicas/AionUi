@@ -1540,7 +1540,7 @@
   "teamParallelColumns": "Roles por pantalla",
   "teamParallelColumnsDesc": "Vista paralela: cuántos miembros del equipo comparten la pantalla. El resto se desplaza horizontalmente.",
   "contentWidth": "Ancho del contenido de las conversaciones",
-  "contentWidthDesc": "Ancho máximo del contenido de todas las conversaciones y de la página de equipo: Estrecho 720 / Medio 960 / Ancho 1200 px, ancho completo sin límite. Si la ventana es más estrecha, ocupa todo el espacio automáticamente; la vista paralela del equipo lo reparte según los roles por pantalla. Los cambios se aplican al instante y se recuerdan.",
+  "contentWidthDesc": "Ancho máximo del contenido en los chats individuales y en la vista de chat individual del equipo: Estrecho 720 / Medio 960 / Ancho 1200 px, ancho completo sin límite. Si la ventana es más estrecha, ocupa todo el espacio automáticamente. Los cambios se aplican al instante y se recuerdan.",
   "contentWidthNarrow": "Estrecho",
   "contentWidthMedium": "Medio (predeterminado)",
   "contentWidthWide": "Ancho",

@@ -10,10 +10,11 @@ import classNames from 'classnames';
 import React from 'react';
 
 /**
- * P5-1434 / P5-1467: centered max-width container for conversation content
- * (single chat, team page board / single chat / parallel columns). `full`
- * leaves no cap so the layout matches the pre-fork.80 behavior. Flex-basis 0 +
- * max-width + margin-inline:auto lets the flex row absorb the leftover space
+ * P5-1434 / P5-1467 / P5-1593: centered max-width container for conversation
+ * content. Since P5-1593 only standalone conversation pages and the team
+ * single-chat view use it; the team parallel and board views render full width.
+ * `full` leaves no cap so the layout matches the pre-fork.80 behavior. Flex-basis
+ * 0 + max-width + margin-inline:auto lets the flex row absorb the leftover space
  * as equal side gutters; the parent background shows through (no card/edges).
  * `w-full` makes the frame take min(100%, tier) inside a flex-col parent.
  */

@@ -1551,7 +1551,7 @@
   "teamParallelColumns": "Roles shown per screen",
   "teamParallelColumnsDesc": "Parallel view: how many team members share the viewport. Extra members scroll horizontally.",
   "contentWidth": "Conversation content width",
-  "contentWidthDesc": "Maximum width of the content in all conversations and on the team page: Narrow 720 / Medium 960 / Wide 1200 px, Full width unlimited. Fills the space automatically when the window is narrower; team parallel view splits it by roles shown per screen. Changes apply instantly and are remembered.",
+  "contentWidthDesc": "Maximum width of the content in single chats and the team single-chat view: Narrow 720 / Medium 960 / Wide 1200 px, Full width unlimited. Fills the space automatically when the window is narrower. Changes apply instantly and are remembered.",
   "contentWidthNarrow": "Narrow",
   "contentWidthMedium": "Medium (default)",
   "contentWidthWide": "Wide",

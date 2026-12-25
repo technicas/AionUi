@@ -992,7 +992,9 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
         onOpenSkillRequests={openSkillRequestsFromPanel}
         warmingUp={isWarmingUp}
         failedSlotIds={warmupFailedSlotIds}
-        contentWidth={contentWidth}
+        // P5-1593: only the single-chat view aligns its tab row to the content cap;
+        // parallel and board views span the full width.
+        contentWidth={isSingleView ? contentWidth : undefined}
         onEditRules={onEditRules}
       />
     ),
@@ -1007,6 +1009,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
       openSkillRequestsFromPanel,
       isWarmingUp,
       warmupFailedSlotIds,
+      isSingleView,
       contentWidth,
       onEditRules,
     ]
@@ -1085,18 +1088,18 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
             <div
               className='relative flex flex-1 min-h-0 min-w-0'
               data-testid='team-content-stage'
-              data-width-mode={contentWidth}
+              // P5-1593: the stored tier only applies to the single-chat view; the
+              // parallel and board views always render full width.
+              data-width-mode={isSingleView ? contentWidth : 'full'}
             >
               {viewMode === 'board' ? (
-                // 看板视图：只读展现全队 mailbox 与 task-board。
-                <ContentWidthFrame width={contentWidth} testId='team-content-measure'>
-                  <TeamActivityView
-                    team={team}
-                    canManageSkills
-                    onRemoveTaskSkill={handleRemoveTaskSkill}
-                    skillCatalog={skillCatalog}
-                  />
-                </ContentWidthFrame>
+                // 看板视图：只读展现全队 mailbox 与 task-board（P5-1593：满宽，不包内容宽度框）。
+                <TeamActivityView
+                  team={team}
+                  canManageSkills
+                  onRemoveTaskSkill={handleRemoveTaskSkill}
+                  skillCatalog={skillCatalog}
+                />
               ) : isSingleView ? (
                 // 单聊视图：全屏显示当前选中成员（activeSlotId），找不到时回退到 Leader。
                 (() => {
@@ -1134,7 +1137,8 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                   );
                 })()
               ) : (
-                <ContentWidthFrame width={contentWidth} testId='team-content-measure'>
+                // 并行视图：P5-1593 满宽（不再包内容宽度框），列容器直接占满 stage。
+                <div className='relative flex flex-col flex-1 h-full min-h-0 min-w-0 w-full'>
                   {showLeftArrow && (
                     <div
                       className='absolute start-0 top-0 bottom-0 w-48px z-20 flex items-center justify-center cursor-pointer opacity-80 hover:opacity-100 transition-opacity'
@@ -1217,7 +1221,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                       </div>
                     </div>
                   )}
-                </ContentWidthFrame>
+                </div>
               )}
             </div>
           </div>

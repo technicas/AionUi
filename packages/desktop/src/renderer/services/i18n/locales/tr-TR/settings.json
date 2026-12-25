@@ -1540,7 +1540,7 @@
   "teamParallelColumns": "Ekran başına rol",
   "teamParallelColumnsDesc": "Paralel görünüm: aynı ekranda kaç ekip üyesi gösterileceği. Fazlası yatay kaydırılır.",
   "contentWidth": "Sohbet içerik genişliği",
-  "contentWidthDesc": "Tüm sohbetlerin ve ekip sayfasının orta içeriğinin en fazla genişliği: Dar 720 / Orta 960 / Geniş 1200 px, tam genişlik sınırsız. Pencere daha darsa alanı otomatik doldurur; ekip paralel görünümü bunu ekran başına rol sayısına göre böler. Değişiklikler hemen uygulanır ve hatırlanır.",
+  "contentWidthDesc": "Tekli sohbetlerde ve ekibin tekli sohbet görünümünde içeriğin ortasının en fazla genişliği: Dar 720 / Orta 960 / Geniş 1200 px, tam genişlik sınırsız. Pencere daha darsa alanı otomatik doldurur. Değişiklikler hemen uygulanır ve hatırlanır.",
   "contentWidthNarrow": "Dar",
   "contentWidthMedium": "Orta (varsayılan)",
   "contentWidthWide": "Geniş",
