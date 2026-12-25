@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Message } from '@arco-design/web-react';
+import { Input, Message } from '@arco-design/web-react';
 import { useTranslation } from 'react-i18next';
 import type { TeamAssistant } from '@/common/types/team/teamTypes';
 import type { TeamAssistantInput } from '@/common/adapter/teamMapper';
@@ -25,6 +25,7 @@ const TeamAddMemberPopover: React.FC<Props> = ({ children, disabled = false }) =
   const { addAssistant, switchTab, assistants: teamMembers = [] } = useTeamTabs();
   const [visible, setVisible] = useState(false);
   const [pendingAssistantId, setPendingAssistantId] = useState<string | undefined>();
+  const [memberRules, setMemberRules] = useState('');
 
   // Leader 会话草稿：用于「告诉 Leader」预填提示词。Hook 必须无条件调用，
   // 未知 Leader 会话时传空串（不写入）。按 Leader 后端选 acp/aionrs 草稿。
@@ -59,13 +60,16 @@ const TeamAddMemberPopover: React.FC<Props> = ({ children, disabled = false }) =
         assistant_id: assistant.id,
         assistant_backend: assistant.backend,
       });
+      const rules = memberRules.trim();
       const input: TeamAssistantInput = {
         role: 'teammate',
         assistant_name: assistant.name,
         assistant_id: assistant.id,
         model,
+        ...(rules ? { member_rules: rules } : {}),
       };
       const created: TeamAssistant = await addAssistant(input);
+      setMemberRules('');
       setVisible(false);
       switchTab(created.slot_id);
     } catch (error) {
@@ -85,6 +89,18 @@ const TeamAddMemberPopover: React.FC<Props> = ({ children, disabled = false }) =
       pendingAssistantId={pendingAssistantId}
       testIdPrefix='team-add-member'
       panelTestId='team-add-member-panel'
+      headerExtra={
+        <Input.TextArea
+          value={memberRules}
+          onChange={setMemberRules}
+          autoSize={{ minRows: 1, maxRows: 3 }}
+          placeholder={t('team.memberRules.placeholder', {
+            defaultValue: 'Rules specific to this member (leave empty to clear)',
+          })}
+          aria-label={t('team.memberRules.title', { defaultValue: 'Member rules' })}
+          data-testid='team-add-member-rules-input'
+        />
+      }
       title={t('team.addMember.title', { defaultValue: 'Add member' })}
       subtitle={t('team.addMember.subtitle', { defaultValue: 'The same assistant can be added repeatedly' })}
       guidanceFooter={

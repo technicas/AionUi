@@ -32,6 +32,8 @@ type Props = {
   subtitle?: React.ReactNode;
   /** 列表底部的辅助说明（如“同一助手可重复添加”）。 */
   footer?: React.ReactNode;
+  /** 标题与列表之间的可选区域（如成员规则输入）。 */
+  headerExtra?: React.ReactNode;
   /** 列表下方常驻的引导区（带上分隔线），如「找 Leader 拉人」。 */
   guidanceFooter?: React.ReactNode;
   /** 助手列表为空时展示的文案；不传则由内部 picker 展示默认空状态。 */
@@ -53,6 +55,7 @@ const TeamAssistantPickerDropdown: React.FC<Props> = ({
   title,
   subtitle,
   footer,
+  headerExtra,
   guidanceFooter,
   emptyText,
   density = 'modal',
@@ -81,6 +84,11 @@ const TeamAssistantPickerDropdown: React.FC<Props> = ({
             >
               <div className='text-14px font-600 leading-20px text-t-primary'>{title}</div>
               {subtitle ? <div className='mt-2px text-12px leading-18px text-t-tertiary'>{subtitle}</div> : null}
+            </div>
+          ) : null}
+          {headerExtra ? (
+            <div className='shrink-0 px-4px pb-8px' data-testid={panelTestId ? `${panelTestId}-extra` : undefined}>
+              {headerExtra}
             </div>
           ) : null}
           {showEmpty ? (

@@ -185,6 +185,29 @@ describe('TeamAddMemberPopover', () => {
     expect(switchTabMock).toHaveBeenCalledWith('slot-new');
   });
 
+  it('passes optional member rules when adding a teammate (P5-1572)', async () => {
+    render(
+      <TeamAddMemberPopover>
+        <button type='button'>add</button>
+      </TeamAddMemberPopover>
+    );
+
+    fireEvent.change(screen.getByTestId('team-add-member-rules-input'), {
+      target: { value: 'Only review pull requests' },
+    });
+    fireEvent.click(screen.getAllByTestId('team-add-member-option-writer')[0]);
+
+    await waitFor(() => expect(addAssistantMock).toHaveBeenCalledTimes(1));
+    expect(addAssistantMock).toHaveBeenCalledWith({
+      role: 'teammate',
+      assistant_name: 'Writer',
+      assistant_id: 'writer',
+      model: 'claude-sonnet-4',
+      member_rules: 'Only review pull requests',
+    });
+    expect(switchTabMock).toHaveBeenCalledWith('slot-new');
+  });
+
   it('swaps the row plus icon for an inline spinner while pending, without Arco button-injected loading', async () => {
     // Hold model resolution so the pending state stays observable mid-flight.
     let releaseModel: (value: string) => void = () => {};

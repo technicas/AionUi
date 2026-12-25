@@ -326,6 +326,28 @@ describe('TeamCreateModal', () => {
     expect(within(rows[2]).getByRole('button', { name: 'Current Leader' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('submits prefilled member_rules for each draft and omits blank ones (P5-1572)', async () => {
+    render(<TeamCreateModal visible onClose={vi.fn()} onCreated={vi.fn()} />);
+
+    fireEvent.change(screen.getByPlaceholderText('Team name'), {
+      target: { value: 'Rules Team' },
+    });
+    fireEvent.click(screen.getByTestId('team-create-agent-option-bare-aionrs'));
+    fireEvent.click(screen.getByTestId('team-create-agent-option-remote-runner'));
+
+    const rulesInputs = screen.getAllByTestId(/^team-create-member-rules-/);
+    expect(rulesInputs).toHaveLength(2);
+    fireEvent.change(rulesInputs[0], { target: { value: '  Review every PR first  ' } });
+    fireEvent.change(rulesInputs[1], { target: { value: '   ' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Create' }));
+    await waitFor(() => expect(createTeamInvokeMock).toHaveBeenCalledTimes(1));
+
+    const payload = createTeamInvokeMock.mock.calls[0][0];
+    expect(payload.agents[0]).toMatchObject({ role: 'leader', member_rules: 'Review every PR first' });
+    expect(payload.agents[1]).not.toHaveProperty('member_rules');
+  });
+
   it('removing_leader_promotes_first_remaining_member', async () => {
     render(<TeamCreateModal visible onClose={vi.fn()} onCreated={vi.fn()} />);
 

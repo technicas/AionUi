@@ -70,6 +70,12 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated }) => {
     setLeaderSelectionId((current) => current ?? draft.selectionId);
   };
 
+  const handleDraftRulesChange = (selectionId: string, rules: string) => {
+    setSelectedMembers((members) =>
+      members.map((member) => (member.selectionId === selectionId ? { ...member, member_rules: rules } : member))
+    );
+  };
+
   const handleRemoveDraft = (selectionId: string) => {
     const nextMembers = selectedMembers.filter((member) => member.selectionId !== selectionId);
     setSelectedMembers(nextMembers);
@@ -111,12 +117,16 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated }) => {
         })
       );
       const modelBySelectionId = new Map(resolvedModels);
-      const agents: TeamAssistantInput[] = selectedMembers.map((member) => ({
-        role: member.selectionId === leaderSelectionId ? 'leader' : 'teammate',
-        assistant_name: member.assistant.name,
-        assistant_id: member.assistant.id,
-        model: modelBySelectionId.get(member.selectionId),
-      }));
+      const agents: TeamAssistantInput[] = selectedMembers.map((member) => {
+        const memberRules = member.member_rules?.trim();
+        return {
+          role: member.selectionId === leaderSelectionId ? 'leader' : 'teammate',
+          assistant_name: member.assistant.name,
+          assistant_id: member.assistant.id,
+          model: modelBySelectionId.get(member.selectionId),
+          ...(memberRules ? { member_rules: memberRules } : {}),
+        };
+      });
 
       const team = await ipcBridge.team.create.invoke({
         user_id,
@@ -222,6 +232,7 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated }) => {
           leaderSelectionId={leaderSelectionId}
           onLeaderChange={setLeaderSelectionId}
           onRemove={handleRemoveDraft}
+          onMemberRulesChange={handleDraftRulesChange}
         />
         <div className='mt-14px shrink-0 border-t border-arco-2 pt-14px'>{teamFields}</div>
       </section>
@@ -265,6 +276,7 @@ const TeamCreateModal: React.FC<Props> = ({ visible, onClose, onCreated }) => {
           leaderSelectionId={leaderSelectionId}
           onLeaderChange={setLeaderSelectionId}
           onRemove={handleRemoveDraft}
+          onMemberRulesChange={handleDraftRulesChange}
           headerAction={addMemberDropdown}
           listBoxClassName='!max-h-[38vh]'
         />
