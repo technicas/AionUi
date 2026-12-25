@@ -13,6 +13,7 @@ import { nextHorizontalScroll } from './teamTabScroll';
 import { useTeamTabs } from '../hooks/TeamTabsContext';
 import TeamAddMemberPopover from './memberPicker/TeamAddMemberPopover';
 import { teamSkillCount as countTeamSkills } from '../skills/skillModel';
+import { hasMemberRules } from '../utils/memberRules';
 import { contentWidthMaxWidth, type ContentWidth } from '@/renderer/hooks/config/useContentWidth';
 
 const TAB_OVERFLOW_THRESHOLD = 10;
@@ -750,6 +751,8 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
           hasRename={Boolean(renameAssistant)}
           renameDisabled={!renameEnabled}
           renameDisabledReason={warmupReason}
+          // P5-1609: persisted "rules set" badge comes from the roster, not live rules status.
+          editRulesConfigured={hasMemberRules(menuAssistant.member_rules)}
           editRulesDisabled={!menuAssistant.assistant_id}
           editRulesDisabledReason={t('team.memberRules.noAssistant', {
             defaultValue: 'This member has no assistant bound, so its rules cannot be edited.',

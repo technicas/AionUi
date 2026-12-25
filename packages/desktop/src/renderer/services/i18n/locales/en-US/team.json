@@ -127,6 +127,7 @@
   },
   "memberRules": {
     "edit": "Edit rules",
+    "configured": "Member rules set",
     "title": "Member rules",
     "titleWithName": "Member rules · {{name}}",
     "description": "Appended after this member's assistant rules and applied from its next turn. Member rules use the same injection channel as assistant rules.",

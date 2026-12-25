@@ -119,6 +119,7 @@
   },
   "memberRules": {
     "edit": "編輯規則",
+    "configured": "已設定成員規則",
     "title": "成員規則",
     "titleWithName": "成員規則 · {{name}}",
     "description": "附加在該成員的助手規則之後，下一回合生效。成員規則與助手規則走同一注入通道。",

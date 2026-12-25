@@ -119,6 +119,7 @@
   },
   "memberRules": {
     "edit": "Regeln bearbeiten",
+    "configured": "Mitgliedsregeln festgelegt",
     "title": "Mitgliedsregeln",
     "titleWithName": "Mitgliedsregeln · {{name}}",
     "description": "Wird nach den Assistentenregeln dieses Mitglieds angehängt und gilt ab dessen nächster Runde. Mitgliedsregeln nutzen denselben Injektionskanal wie Assistentenregeln.",

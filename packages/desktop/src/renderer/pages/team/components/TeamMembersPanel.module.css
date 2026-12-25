@@ -211,6 +211,15 @@
   border-radius: 50%;
 }
 
+/* P5-1609: persisted "rules set" badge (roster member_rules non-blank), independent of the live dot. */
+.rowRulesConfigured {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  line-height: 0;
+  color: var(--brand);
+}
+
 .rowCrown {
   flex: none;
   display: inline-flex;
@@ -353,6 +362,16 @@
   justify-content: center;
   width: 16px;
   height: 16px;
+}
+
+/* P5-1609: persisted "rules set" badge at the end of the edit-rules menu item. */
+.menuBadge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+  line-height: 0;
+  color: var(--brand);
 }
 
 .menuSeparator {

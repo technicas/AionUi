@@ -119,6 +119,7 @@
   },
   "memberRules": {
     "edit": "Editar regras",
+    "configured": "Regras do membro definidas",
     "title": "Regras do membro",
     "titleWithName": "Regras do membro · {{name}}",
     "description": "Anexadas após as regras do assistente deste membro e aplicadas a partir do próximo turno. As regras do membro usam o mesmo canal de injeção das regras do assistente.",

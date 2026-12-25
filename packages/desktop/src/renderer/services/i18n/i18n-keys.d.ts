@@ -3585,6 +3585,7 @@ export type I18nKey =
   | 'team.memberActions'
   | 'team.memberRules.cancel'
   | 'team.memberRules.clearHint'
+  | 'team.memberRules.configured'
   | 'team.memberRules.description'
   | 'team.memberRules.edit'
   | 'team.memberRules.noAssistant'

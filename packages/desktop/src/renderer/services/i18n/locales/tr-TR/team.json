@@ -119,6 +119,7 @@
   },
   "memberRules": {
     "edit": "Kuralları düzenle",
+    "configured": "Üye kuralları ayarlandı",
     "title": "Üye kuralları",
     "titleWithName": "Üye kuralları · {{name}}",
     "description": "Bu üyenin asistan kurallarının ardına eklenir ve bir sonraki turdan itibaren uygulanır. Üye kuralları asistan kurallarıyla aynı enjeksiyon kanalını kullanır.",

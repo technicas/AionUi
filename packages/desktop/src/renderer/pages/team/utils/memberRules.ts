@@ -30,6 +30,11 @@ export function isMemberRulesOverLimit(rules: string): boolean {
   return countMemberRulesChars(rules) > MEMBER_RULES_MAX_LENGTH;
 }
 
+/** P5-1609: a member counts as having saved rules only when the stored text is non-blank. */
+export function hasMemberRules(rules: string | null | undefined): boolean {
+  return typeof rules === 'string' && rules.trim().length > 0;
+}
+
 /**
  * Best-effort human-readable detail for a failed save. Prefers the backend's
  * structured `error` message (e.g. the 32,000-character rejection) so the toast

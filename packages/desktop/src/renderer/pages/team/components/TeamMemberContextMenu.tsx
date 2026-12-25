@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { CloseSmall, Crown, Edit, FileText, Peoples } from '@icon-park/react';
+import { CheckOne, CloseSmall, Crown, Edit, FileText, Peoples } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +18,8 @@ type TeamMemberContextMenuProps = {
   renameDisabled: boolean;
   renameDisabledReason?: string;
   hasEditRules?: boolean;
+  /** P5-1609: the member already has saved rules on the roster (persisted badge, not live status). */
+  editRulesConfigured?: boolean;
   editRulesDisabled?: boolean;
   editRulesDisabledReason?: string;
   onEditRules?: () => void;
@@ -38,6 +40,8 @@ type MenuItemSpec = {
   key: string;
   testId: string;
   label: string;
+  /** P5-1609: optional persisted-state badge shown at the end of the item (icon + accessible label). */
+  badge?: string;
   icon: React.ReactNode;
   disabled: boolean;
   reason?: string;
@@ -55,6 +59,7 @@ const TeamMemberContextMenu: React.FC<TeamMemberContextMenuProps> = ({
   renameDisabled,
   renameDisabledReason,
   hasEditRules = true,
+  editRulesConfigured = false,
   editRulesDisabled = false,
   editRulesDisabledReason,
   onEditRules,
@@ -100,6 +105,7 @@ const TeamMemberContextMenu: React.FC<TeamMemberContextMenuProps> = ({
         key: 'edit-rules',
         testId: `team-tab-edit-rules-${slotId}`,
         label: t('team.memberRules.edit', { defaultValue: 'Edit rules' }),
+        badge: editRulesConfigured ? t('team.memberRules.configured', { defaultValue: 'Member rules set' }) : undefined,
         icon: <FileText theme='outline' size={15} fill='currentColor' />,
         disabled: editRulesDisabled,
         reason: editRulesDisabled ? editRulesDisabledReason : undefined,
@@ -138,6 +144,7 @@ const TeamMemberContextMenu: React.FC<TeamMemberContextMenuProps> = ({
     renameDisabled,
     renameDisabledReason,
     hasEditRules,
+    editRulesConfigured,
     editRulesDisabled,
     editRulesDisabledReason,
     onEditRules,
@@ -255,6 +262,17 @@ const TeamMemberContextMenu: React.FC<TeamMemberContextMenuProps> = ({
               {item.icon}
             </span>
             <span>{item.label}</span>
+            {item.badge ? (
+              <span
+                data-testid={`${item.testId}-configured`}
+                className={styles.menuBadge}
+                role='img'
+                aria-label={item.badge}
+                title={item.badge}
+              >
+                <CheckOne theme='outline' size={12} fill='currentColor' aria-hidden='true' />
+              </span>
+            ) : null}
           </button>
         </React.Fragment>
       ))}

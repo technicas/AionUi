@@ -119,6 +119,7 @@
   },
   "memberRules": {
     "edit": "규칙 편집",
+    "configured": "멤버 규칙 설정됨",
     "title": "멤버 규칙",
     "titleWithName": "멤버 규칙 · {{name}}",
     "description": "이 멤버의 어시스턴트 규칙 뒤에 추가되며 다음 턴부터 적용됩니다. 멤버 규칙은 어시스턴트 규칙과 같은 주입 채널을 사용합니다.",

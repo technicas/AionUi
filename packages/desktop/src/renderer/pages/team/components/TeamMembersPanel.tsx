@@ -17,6 +17,7 @@ import AgentStatusBadge from './AgentStatusBadge';
 import TeamAgentIdentity from './TeamAgentIdentity';
 import styles from './TeamMembersPanel.module.css';
 import type { AssistantRulesStatus } from '../hooks/useTeamAssistantRulesStatus';
+import { hasMemberRules } from '../utils/memberRules';
 import { assistantSkillCount, teamSkillCount as countTeamSkills } from '../skills/skillModel';
 import skillsStyles from '../skills/skills.module.css';
 
@@ -94,6 +95,7 @@ const PanelRow: React.FC<PanelRowProps> = ({
 }) => {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
+  const configuredRulesLabel = t('team.memberRules.configured', { defaultValue: 'Member rules set' });
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: assistant.slot_id,
     disabled: !managing || isLeader,
@@ -179,6 +181,17 @@ const PanelRow: React.FC<PanelRowProps> = ({
         />
       )}
       {rowMain}
+      {hasMemberRules(assistant.member_rules) && (
+        <span
+          data-testid={`team-panel-rules-configured-${assistant.slot_id}`}
+          className={styles.rowRulesConfigured}
+          role='img'
+          aria-label={configuredRulesLabel}
+          title={configuredRulesLabel}
+        >
+          <CheckOne theme='outline' size={12} fill='currentColor' aria-hidden='true' />
+        </span>
+      )}
       {teamSkillCount > 0 && (
         <span
           className={skillsStyles.rowSkills}

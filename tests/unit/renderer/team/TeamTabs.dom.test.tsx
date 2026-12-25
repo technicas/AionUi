@@ -305,6 +305,57 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
     });
   });
 
+  describe('persisted member rules badge (P5-1609)', () => {
+    it('marks members with saved rules in the context menu without depending on live rules status', () => {
+      const assistants = baseAssistants().map((assistant) =>
+        assistant.slot_id === 'worker-slot' ? { ...assistant, member_rules: 'Only review pull requests' } : assistant
+      );
+      renderTabs(false, undefined, new Map(), { assistants });
+      openMenu('worker-slot');
+      const badge = screen.getByTestId('team-tab-edit-rules-worker-slot-configured');
+      expect(badge).toHaveAttribute('title', 'Member rules set');
+      expect(badge).toHaveAttribute('aria-label', 'Member rules set');
+      // The badge is not a menu item, so keyboard navigation order is unchanged.
+      expect(within(screen.getByTestId('team-member-menu')).getAllByRole('menuitem')).toHaveLength(5);
+      fireEvent.keyDown(screen.getByTestId('team-member-menu'), { key: 'Escape' });
+
+      fireEvent.contextMenu(screen.getByTestId('team-tab-lead-slot'), { clientX: 80, clientY: 40 });
+      expect(screen.queryByTestId('team-tab-edit-rules-lead-slot-configured')).not.toBeInTheDocument();
+    });
+
+    it('treats blank member_rules as unset in the context menu', () => {
+      const assistants = baseAssistants().map((assistant) => ({
+        ...assistant,
+        member_rules: '   ',
+      }));
+      renderTabs(false, undefined, new Map(), { assistants });
+      openMenu('worker-slot');
+      expect(screen.queryByTestId('team-tab-edit-rules-worker-slot-configured')).not.toBeInTheDocument();
+    });
+
+    it('shows the persisted badge on panel rows for saved rules only', () => {
+      const assistants = threeAssistants().map((assistant) => {
+        if (assistant.slot_id === 'worker-slot') return { ...assistant, member_rules: 'Only review pull requests' };
+        if (assistant.slot_id === 'lead-slot') return { ...assistant, member_rules: '   ' };
+        return assistant;
+      });
+      // No live rulesStatusBySlot is passed: the persisted badge must not rely on in-memory status.
+      renderTabs(false, undefined, new Map(), { assistants });
+      openPanel();
+      const configured = screen.getByTestId('team-panel-rules-configured-worker-slot');
+      expect(configured).toHaveAttribute('title', 'Member rules set');
+      expect(configured).toHaveAttribute('aria-label', 'Member rules set');
+      expect(configured).toHaveTextContent('');
+      expect(screen.queryByTestId('team-panel-rules-configured-lead-slot')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('team-panel-rules-configured-worker2-slot')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('team-panel-rules-worker-slot')).not.toBeInTheDocument();
+
+      // The persisted badge stays visible in manage mode too.
+      fireEvent.click(screen.getByTestId('team-panel-manage'));
+      expect(screen.getByTestId('team-panel-rules-configured-worker-slot')).toBeInTheDocument();
+    });
+  });
+
   describe('member context menu', () => {
     it('opens on right-click with all-members first and leaders have no leader/remove items', async () => {
       renderTabs(false);

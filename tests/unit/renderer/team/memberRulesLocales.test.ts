@@ -34,6 +34,7 @@ const TEAM_LOCALES: Record<string, TeamMessages> = {
 const MEMBER_RULES_KEYS = [
   'cancel',
   'clearHint',
+  'configured',
   'description',
   'edit',
   'noAssistant',
@@ -48,7 +49,7 @@ const MEMBER_RULES_KEYS = [
 ] as const;
 
 describe('member rules locale copy (P5-1572 / P5-1586 / P5-1609)', () => {
-  it.each(Object.keys(TEAM_LOCALES))('%s defines the 13 memberRules keys as non-empty translations', (locale) => {
+  it.each(Object.keys(TEAM_LOCALES))('%s defines the 14 memberRules keys as non-empty translations', (locale) => {
     const memberRules = TEAM_LOCALES[locale].memberRules ?? {};
     expect(Object.keys(memberRules).toSorted(), locale).toEqual([...MEMBER_RULES_KEYS].toSorted());
     for (const key of MEMBER_RULES_KEYS) {
@@ -94,7 +95,18 @@ describe('member rules locale copy (P5-1572 / P5-1586 / P5-1609)', () => {
   it('unifies the ja-JP member rules term as メンバールール (P5-1609)', () => {
     expect(jaJP.memberRules.title).toBe('メンバールール');
     expect(jaJP.memberRules.titleWithName).toBe('メンバールール · {{name}}');
+    expect(jaJP.memberRules.configured).toBe('メンバールール設定済み');
     expect(jaJP.memberRules.description).toContain('メンバールール');
     expect(jaJP.memberRules.title).not.toContain('メンバーのルール');
+  });
+
+  it('defines the persisted configured badge copy in zh-CN and en-US (P5-1609)', () => {
+    expect(zhCN.memberRules.configured).toBe('已设置成员规则');
+    expect(enUS.memberRules.configured).toBe('Member rules set');
+    for (const [locale, messages] of Object.entries(TEAM_LOCALES)) {
+      const configured = messages.memberRules?.configured ?? '';
+      expect(configured.trim().length, `${locale}.configured`).toBeGreaterThan(0);
+      expect(configured, `${locale}.configured`).not.toBe('configured');
+    }
   });
 });
