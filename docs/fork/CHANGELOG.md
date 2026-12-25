@@ -93,6 +93,28 @@
 
 ## 2026-12-25
 
+### 未发布（fork.82 候选）团队成员专属规则（REQ-064；AionUi 3 提交 + AionCore 10 提交；设计 p1572）
+
+- 状态：本地已实现并复核通过（P5-1577 不通过 → 修复 P5-1578/1579/1581 → P5-1580/P5-1582 通过 P0=0/P1=0）；未 push、未出包、未真机；本段为 P5-1583 台账登记，出包时按 fork-release 流程补正式包段与回填；不动 fork.81 已回填段。
+- 基线：AionUi HEAD `95f4c64f1`（ahead 5：`57775b603` fork.81 回填 + `abb255e9d` fork.81 落仓 + 本次 3 提交 `2467802c3`/`6af61d808`/`95f4c64f1`）；AionCore HEAD `087f4e04`（ahead 10：`51fd57a3..087f4e04`）；aionrs 无新提交（`0a63610`，tag `v0.2.34`=`e117d14`）；三仓均未 push。
+- 内容（AionUi，3 提交，`2467802c3..95f4c64f1`，均本地未 push）：
+  - `2467802c3` feat(team): edit per-member rules from the team page（P5-1572；27 文件 +645/−6；团队页成员菜单「编辑规则」+ 规则弹窗 + 事件刷新 + i18n；用户可见）
+  - `6af61d808` feat(team): allow prefilling member rules when creating a team（P5-1572；6 文件 +136/−37；创建团队/添加成员预填成员规则；用户可见）
+  - `95f4c64f1` fix(team): pass member_rules through backend assistant mapper（P5-1572；3 文件 +146；成员规则经后端助手映射透传；用户可见修复）
+- 内容（AionCore，10 提交，`51fd57a3..087f4e04`，均本地未 push）：
+  - `51fd57a3` feat(team): add member_rules field and effective-rules composer（P5-1572 Task 1；22 文件 +260）
+  - `940aa339` feat(team): add PATCH member rules endpoint and service update（P5-1572 Task 2；6 文件 +452/−1）
+  - `ead3fec0` feat(team): compose member rules into conversation effective rules（P5-1572 Task 3；8 文件 +498/−24）
+  - `a22d0579` feat(team): add team_set_member_rules MCP tool for Lead（P5-1572 Task 4；8 文件 +266/−10；工具注册 20→21）
+  - `ec88ef8a` feat(team): accept optional member_rules on team create and add agent（P5-1572 Task 5；2 文件 +164/−3）
+  - `68b50cbd` fix(app): wire team set-member-rules CLI subcommand（P5-1572 follow-up；2 文件 +2）
+  - `59cda738` test(app): cover PATCH member rules HTTP roundtrip and errors（P5-1572 follow-up；1 文件 +69）
+  - `71f0b20d` fix(team): return error when member rules live roster sync fails（P5-1579；1 文件 +48）
+  - `13f7baa2` fix(app): keep non-member assistant rule updates verbatim（P5-1579；1 文件 +70/−6）
+  - `087f4e04` fix(app): refresh assistant rules base for member conversations on rule edits（P5-1581；1 文件 +92/−1）
+- 随包状态（未出包）：新增 REQ-064（团队成员专属规则；fixed（待验证）；未真机未出包）；新增 REQ-065（自动续跑应显式触发；open 待设计确认/待排期；设计稿 `design-drafts/p1576/design.md`）；新增 MT-232（pending）；FEATURES 新行；设计 `design-drafts/p1572/design.md` + `plan.md`；`docs/fork` 登记 P5-1583。
+- 变更规模：AionUi `2467802c3..95f4c64f1`（3 提交）`34 文件 +927/−43`；AionCore `51fd57a3..087f4e04`（10 提交）`38 文件 +1902/−26`。
+
 ### 10:46 正式包 2.2.2-fork.81（内容宽度扩所有会话 + 移至外观（P5-1486）+ 团队页列身背景改 bg-1（P5-1491/BUG-213）+ 中文思考条款（P5-1454/REQ-063）+ 微信入站媒体（P5-1490/BUG-087 + P5-1530）+ 自动续跑中 pill（P5-1546/1545，BUG-214）+ 门禁与测试低项 + HookEvent 日志消费（P5-1508）+ ACP probe stderr 尾（P5-1531/BUG-079 B1）+ 负责人切换缓存与 BUG-099 S 批（P5-1550/P5-1556/P5-1543）+ BUG-070 A'（P5-1539/P5-1558）+ 门禁测试/健壮性修复（P5-1566/P5-1569，非用户向））
 
 - 基线：AionUi 构建时 HEAD `abb255e9d`（单提交：版本号/占位 + 台账/文档落仓；代码基线 `b4c825620..abb255e9d` 含 fork.80 落仓/回填 `c5f97287e`/`57f88af02` + `ec9a3bc14` P5-1480 + `851a4f951` P5-1491 + `3f3c3d242` P5-1486 + `47a6ef5c2` P5-1488 + `6da2777ba` P5-1494 + `e937f7cf9` P5-1510 + `e60edc2ab` 注释 + `553e71648` P5-1522 + `6c2b456c6` P5-1546/BUG-214 + `3a09a8542` P5-1550/BUG-099 L4 + `9afb31c50` P5-1556；已推 origin `b4c825620..9afb31c50`；回填提交另计）+ AionCore `16963899`（已推 `396cc0f7..16963899`，ahead 0；含 `1ed35535` P5-1454、`8b854597`/`81ea6fce`/`70adecdd`/`726f00c4` P5-1479、`7f9abf75`/`90f04cd7` P5-1478 首段、`6894aa53`/`66b3475e`/`f5538263` P5-1478 A3、`9826851a` P5-1489、`ad5aa952` P5-1490、`83254bf0` P5-1495、`ffdb06da` P5-1530、`ea92ec0e` P5-1508、`c833dd3d` P5-1531/BUG-079 B1、`d44ea80e` P5-1545/BUG-214、`fdb96914` P5-1539、`08c4ad50` P5-1543/BUG-099 S 批、`31e7acb2` P5-1558、`5e66ebac` P5-1566 测试修复、`16963899` P5-1569 测试/健壮性修复；复核 `P5-1485/P5-1504/P5-1505/P5-1514/P5-1518/P5-1526/P5-1529/P5-1533/P5-1549/P5-1552/P5-1554/P5-1557/P5-1559/P5-1560 接受；P5-1525 通过；P5-1528 需修 P1-1（已由 P5-1530 修复）`；门禁 PASS `%TEMP%\aionui-gate-AionCore\gate-20261225-094224.log`：`Summary [462.256s] 11088 tests run: 11088 passed (3 leaky), 53 skipped`，push 09:55:35 `396cc0f7..16963899`，ahead 0）+ aionrs `e117d14..0a63610`（`bbbe333` P5-1481、`1673334` P5-1498、`0a63610` P5-1500；tag `v0.2.34`=`e117d14` 保持（未发新 tag）；just push `%TEMP%\p1564\just-push.log`：`Summary [ 89.678s] 3240 tests run: 3240 passed, 2 skipped`，push `e117d14..0a63610`，JUST_EXIT=0）
