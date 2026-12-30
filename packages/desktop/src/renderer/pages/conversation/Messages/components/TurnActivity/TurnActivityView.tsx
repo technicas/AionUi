@@ -51,11 +51,16 @@ const TurnActivityView: React.FC<TurnActivityViewProps> = ({ activity, messages,
   // expanded panel should land on its latest rows, so follow after commit.
   const toggle = useCallback(
     (trigger: HTMLElement | null) => {
+      // Any frame still queued from a previous toggle is stale: a collapse (or
+      // another expand) before it runs must cancel it so it never scrolls.
+      if (followFrameRef.current !== null) {
+        cancelAnimationFrame(followFrameRef.current);
+        followFrameRef.current = null;
+      }
       const expanding = !expandedRef.current;
       const followToBottom = expanding && (outerScroll?.isPinnedToBottom() ?? false);
       captureScrollAnchor?.(trigger);
       if (followToBottom) {
-        if (followFrameRef.current !== null) cancelAnimationFrame(followFrameRef.current);
         followFrameRef.current = requestAnimationFrame(() => {
           followFrameRef.current = null;
           outerScroll?.scrollToBottom('auto');

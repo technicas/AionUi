@@ -67,7 +67,7 @@ type TurnActivityRowProps = {
   conversationId?: string;
   depth?: number;
   virtualized?: boolean;
-  /** Controlled expansion for windowed lists so state survives unmount. */
+  /** Controlled expansion so the parent owns which rows stay open across re-renders. */
   expanded?: boolean;
   onExpandedChange?: (blockId: string, open: boolean) => void;
   /** Step child rows render the compact non-interactive step appearance. */

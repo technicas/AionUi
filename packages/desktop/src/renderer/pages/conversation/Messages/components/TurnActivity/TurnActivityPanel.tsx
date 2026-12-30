@@ -49,7 +49,9 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
 
   const virtualized = blocks.length > VIRTUALIZE_BLOCK_THRESHOLD;
-  const trimmed = blocks.length > WINDOWING_BLOCK_THRESHOLD;
+  // Older rows still hidden below the mounted start. `data-trimmed="true"` and
+  // the show-earlier button appear only while this is positive, so a list
+  // mounted at ≤200 drops both even after the turn grows past the threshold.
   const hiddenCount = Math.min(visibleStart, blocks.length);
   const showCount = Math.min(EARLIER_BATCH_SIZE, hiddenCount);
   const visibleBlocks = useMemo(() => (hiddenCount > 0 ? blocks.slice(hiddenCount) : blocks), [blocks, hiddenCount]);
@@ -127,7 +129,7 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
               aria-label={listLabel}
               data-testid='turn-activity-list'
               data-scroll-mode='natural'
-              data-trimmed={trimmed ? 'true' : undefined}
+              data-trimmed={hiddenCount > 0 ? 'true' : undefined}
             >
               {renderedRows}
             </div>

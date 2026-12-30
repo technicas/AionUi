@@ -820,6 +820,8 @@ describe('stage 2 advanced blocks, details and windowing', () => {
     expect(rows[0].getAttribute('data-block-id')).toBe('blk-0');
     expect(screen.getByText('row-0')).toBeInTheDocument();
     expect(screen.queryByTestId('turn-activity-show-earlier')).not.toBeInTheDocument();
+    // All rows are visible now, so the trimmed marker is dropped.
+    expect(list.hasAttribute('data-trimmed')).toBe(false);
     huge.unmount();
   });
 });
@@ -1299,7 +1301,70 @@ describe('BUG-155 natural expansion without nested scrollbars', () => {
     expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(201);
     expect(screen.getAllByTestId('turn-activity-row')[0].getAttribute('data-block-id')).toBe('scroll-0');
     expect(screen.queryByTestId('turn-activity-show-earlier')).not.toBeInTheDocument();
+    // Nothing is hidden any more, so the trimmed marker is dropped.
+    expect(bigList.hasAttribute('data-trimmed')).toBe(false);
     big.unmount();
+  });
+});
+
+describe('P5-1668 BUG-220 cross-threshold rerenders keep the mounted trim decision', () => {
+  const makeSeries = (prefix: string, count: number): TurnActivityBlock[] =>
+    Array.from({ length: count }, (_, index) =>
+      makeBlock({ id: `${prefix}-${index}`, seq: index + 1, kind: 'status', title_text: `${prefix}-row-${index}` })
+    );
+
+  it('does not trim or show the earlier button when an untrimmed list grows past 200 blocks', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-16T10:00:00.000Z'));
+    const { rerender } = render(
+      <TurnActivityPanel id='p-grow' headerId='h-grow' activity={makeActivity({ blocks: makeSeries('grow', 180) })} />
+    );
+    let list = screen.getByTestId('turn-activity-list');
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(180);
+    expect(list.hasAttribute('data-trimmed')).toBe(false);
+    expect(screen.queryByTestId('turn-activity-show-earlier')).not.toBeInTheDocument();
+
+    rerender(
+      <TurnActivityPanel id='p-grow' headerId='h-grow' activity={makeActivity({ blocks: makeSeries('grow', 260) })} />
+    );
+    list = screen.getByTestId('turn-activity-list');
+    // Mounted at ≤200: every row stays shown once the turn crosses the threshold.
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(260);
+    expect(screen.getByText('grow-row-0')).toBeInTheDocument();
+    expect(screen.getByText('grow-row-259')).toBeInTheDocument();
+    expect(screen.queryByTestId('turn-activity-show-earlier')).not.toBeInTheDocument();
+    expect(list.getAttribute('data-scroll-mode')).toBe('natural');
+    expect(list.hasAttribute('data-trimmed')).toBe(false);
+  });
+
+  it('keeps the mounted trim offset when a trimmed list grows from 260 to 300 blocks', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-16T10:00:00.000Z'));
+    const { rerender } = render(
+      <TurnActivityPanel id='p-trim' headerId='h-trim' activity={makeActivity({ blocks: makeSeries('trim', 260) })} />
+    );
+    let list = screen.getByTestId('turn-activity-list');
+    let rows = screen.getAllByTestId('turn-activity-row');
+    expect(rows).toHaveLength(EARLIER_BATCH_SIZE);
+    expect(rows[0].getAttribute('data-block-id')).toBe('trim-200');
+    expect(rows[rows.length - 1].getAttribute('data-block-id')).toBe('trim-259');
+    expect(list.getAttribute('data-trimmed')).toBe('true');
+    const labelBefore = screen.getByTestId('turn-activity-show-earlier').textContent;
+
+    rerender(
+      <TurnActivityPanel id='p-trim' headerId='h-trim' activity={makeActivity({ blocks: makeSeries('trim', 300) })} />
+    );
+    list = screen.getByTestId('turn-activity-list');
+    rows = screen.getAllByTestId('turn-activity-row');
+    // Same hiddenCount (200): the original tail 60 plus the 40 appended blocks.
+    expect(rows).toHaveLength(100);
+    expect(rows[0].getAttribute('data-block-id')).toBe('trim-200');
+    expect(rows[rows.length - 1].getAttribute('data-block-id')).toBe('trim-299');
+    expect(screen.getByText('trim-row-299')).toBeInTheDocument();
+    expect(screen.queryByText('trim-row-0')).not.toBeInTheDocument();
+    expect(screen.getByTestId('turn-activity-show-earlier').textContent).toBe(labelBefore);
+    expect(screen.getByTestId('turn-activity-show-earlier')).toHaveTextContent('Show 60 earlier steps');
+    expect(list.getAttribute('data-trimmed')).toBe('true');
   });
 });
 
@@ -1384,13 +1449,57 @@ describe('P5-1665 BUG-220 outer follow on expand when the message list is alread
     expect(isPinnedToBottom).toHaveBeenCalledTimes(1);
     expect(capture).toHaveBeenCalledTimes(1);
     expect(capture).toHaveBeenLastCalledWith(toggle);
+    // The outer follow is deferred to the frame after the panel commits.
+    expect(scrollToBottom).not.toHaveBeenCalled();
     await waitFor(() => expect(scrollToBottom).toHaveBeenCalledWith('auto'));
+    expect(scrollToBottom).toHaveBeenCalledTimes(1);
+    await new Promise((resolve) => setTimeout(resolve, 30));
     expect(scrollToBottom).toHaveBeenCalledTimes(1);
 
     // Collapsing never asks the outer list to jump to the bottom.
     fireEvent.click(toggle);
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(scrollToBottom).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels the pending outer follow when the panel is collapsed before the next frame', async () => {
+    const capture = vi.fn();
+    const isPinnedToBottom = vi.fn(() => true);
+    const scrollToBottom = vi.fn();
+    render(
+      <TurnActivityOuterScrollContext.Provider value={{ isPinnedToBottom, scrollToBottom }}>
+        <TurnActivityScrollAnchorContext.Provider value={capture}>
+          <TurnActivityView activity={makeActivity()} messages={[]} conversationId='conv-1' />
+        </TurnActivityScrollAnchorContext.Provider>
+      </TurnActivityOuterScrollContext.Provider>
+    );
+    const toggle = screen.getByTestId('turn-activity-toggle');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(scrollToBottom).not.toHaveBeenCalled();
+    // Collapse in the same tick, before the scheduled frame runs.
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(scrollToBottom).not.toHaveBeenCalled();
+  });
+
+  it('does not run the pending outer follow after the view unmounts', async () => {
+    const capture = vi.fn();
+    const isPinnedToBottom = vi.fn(() => true);
+    const scrollToBottom = vi.fn();
+    const view = render(
+      <TurnActivityOuterScrollContext.Provider value={{ isPinnedToBottom, scrollToBottom }}>
+        <TurnActivityScrollAnchorContext.Provider value={capture}>
+          <TurnActivityView activity={makeActivity()} messages={[]} conversationId='conv-1' />
+        </TurnActivityScrollAnchorContext.Provider>
+      </TurnActivityOuterScrollContext.Provider>
+    );
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    expect(scrollToBottom).not.toHaveBeenCalled();
+    view.unmount();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(scrollToBottom).not.toHaveBeenCalled();
   });
 
   it('keeps BUG-160 anchoring and does not scroll when the outer list is not pinned', async () => {
