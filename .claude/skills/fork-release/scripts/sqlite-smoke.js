@@ -15,12 +15,13 @@
 // WARNING: never point argv[3] at an existing file — it is refused (exit 2) rather than deleted.
 // Exit codes: 0 ok; 2 refused (db path already exists) or missing args; 1 other error.
 const fs = require('fs');
-const Database = require(process.argv[2]);
+const modPath = process.argv[2];
 const dbPath = process.argv[3];
-if (!dbPath) {
+if (!modPath || !dbPath) {
   console.error('SMOKE_USAGE: sqlite-smoke.js <better-sqlite3 module dir> <new db path (must not exist)>');
   process.exit(2);
 }
+const Database = require(modPath);
 if (fs.existsSync(dbPath)) {
   console.error('SMOKE_REFUSED: db path already exists; refusing to delete it: ' + dbPath + ' (pass a path that does not exist yet)');
   process.exit(2);

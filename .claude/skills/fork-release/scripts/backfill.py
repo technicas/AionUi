@@ -20,7 +20,9 @@ is loaded; rules are applied in order (literal replace, all files); any rule who
 match (or is 0 when no count is given) fails the run; any residual token left after the rules fails the
 run. Only when everything is OK: dry-run prints the plan; --apply first copies every scanned .md into
 --backup-dir and then writes the changed files. --apply REQUIRES an explicit --backup-dir, and the
-backup dir must not be inside --docs (a backup inside docs would be scanned by later runs). Nothing
+backup dir must not be inside --docs (a backup inside docs would be scanned by later runs; the
+containment test compares both paths after os.path.normcase, so a different drive-letter / directory
+case or slash style cannot bypass it). Nothing
 is written on failure.
 
 stdout is forced to UTF-8 (errors=replace). With --apply every write happens BEFORE anything is
@@ -109,7 +111,10 @@ def main(argv=None):
         babs = os.path.abspath(args.backup_dir)
         dabs = os.path.abspath(args.docs)
         try:
-            inside = (os.path.commonpath([babs, dabs]) == dabs)
+            # normcase both sides: on Windows the containment test is case-insensitive and slash-style
+            # insensitive (os.path.commonpath is lexical and preserves the casing of its inputs, so
+            # '--docs D:\x\docs --backup-dir d:\x\DOCS\bk' would otherwise look "outside").
+            inside = (os.path.normcase(os.path.commonpath([babs, dabs])) == os.path.normcase(dabs))
         except ValueError:
             inside = False
         if inside:

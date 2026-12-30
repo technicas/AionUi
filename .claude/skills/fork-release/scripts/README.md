@@ -119,8 +119,9 @@ python -I $S\backfill.py --docs D:\AionUi\AionUi\docs\fork --map "$S\examples\fo
 
 - `rewrite-update-app.ps1` refuses CRLF/BOM files, a line22 that is not `set "PACKSRC=..."`, any line from line23 on
   that contains `set "PACKSRC=` without the `if not exist "%PACKSRC%\AionUi.exe" ` prefix (BUG-215 guard), and a
-  `-NewPackOut` whose last path segment is `win-unpacked` (any slash style or case: `win-unpacked`, `...\win-unpacked`,
-  `D:/.../win-unpacked`; pass the pack-out ROOT — the script appends `\win-unpacked` itself). It replaces line22 and inserts the old
+  `-NewPackOut` whose path has a `win-unpacked` segment anywhere (last or nested, any slash style or case:
+  `win-unpacked`, `...\win-unpacked`, `D:/.../win-unpacked`, `...\win-unpacked\sub`; pass the pack-out ROOT — the script
+  appends `\win-unpacked` itself). It replaces line22 and inserts the old
   line22 as guarded line23, asserts every other line is byte-identical, backs up to
   `%TEMP%\p<TaskId>\update-app.cmd.before` (refuses to overwrite an existing backup) and re-reads the written file to
   confirm the sha256.
@@ -162,13 +163,15 @@ python -I $S\backfill.py --docs D:\AionUi\AionUi\docs\fork --map "$S\examples\fo
   NOT EXIST yet: an existing path is refused with exit 2 (`SMOKE_REFUSED: ... refusing to delete it`) and the file
   is left untouched. On a fresh path it creates one row, prints `SMOKE_ROW=... SQLITE_VERSION=...` and `SMOKE_OK`,
   and removes only the db file it created itself. Always await it with `Start-Process -Wait` (a bare `&` returns
-  immediately); never pass an existing file (e.g. a user database) as the db path.
+  immediately); never pass an existing file (e.g. a user database) as the db path. A missing `<module dir>` or
+  `<db path>` argument prints `SMOKE_USAGE: ...` and exits 2 before the module is required.
 - `inventory.py` is read-only (`--out` is written before printing; stdout is forced to UTF-8). `backfill.py` is
   dry-run unless `--apply` is given. Rules are validated before any file is read: an empty/non-string `find`, a
   non-string `replace` or an invalid `count` exits 2 with nothing written (an empty `find` would corrupt every
-  file). With `--apply` an explicit `--backup-dir` is REQUIRED and must not be inside `--docs`; it first copies
-  every scanned `.md` there and then writes the changed files (all writes happen before anything is printed). On
-  any rule count mismatch or residual token it writes nothing and exits 1.
+  file). With `--apply` an explicit `--backup-dir` is REQUIRED and must not be inside `--docs` (containment is tested
+  with `os.path.normcase` on both sides, so a different drive-letter/directory case or slash style cannot bypass it);
+  it first copies every scanned `.md` there and then writes the changed files (all writes happen before anything is
+  printed). On any rule count mismatch or residual token it writes nothing and exits 1.
 - `extract-src.py` refuses to touch an existing `--dst` (never deletes a directory); use a fresh directory per pack.
 - Logs, probes, sims, backups and other evidence belong in a persistent own directory (`D:\AionUi\.build\tmp\p<TaskId>\`),
   not in the shared `%TEMP%` (which gets cleaned); `%TEMP%\p<TaskId>\` is a transport/scratch location only.

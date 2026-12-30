@@ -65,7 +65,7 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 ## E. update-app.cmd (必查 — before verify)
 
 - [ ] **Script (MVP-1)**: `pwsh -NoProfile -File .claude/skills/fork-release/scripts/rewrite-update-app.ps1 -NewPackOut "<PACK_OUT>" -TaskId <NNNN> -Sim` (dry-run first) → then `-Apply -Sim`; require `sims_all_pass=True` (5/5: S0 before control, S1 normal → new dir once built, S2 new missing → previous, S3 → next rollback, S4 → next), backup `%TEMP%\p<NNNN>\update-app.cmd.before` kept, before/after sha256 recorded. The script refuses CRLF/BOM or any unguarded `set "PACKSRC=` line from line 23 on.
-- [ ] `-NewPackOut` is the pack-out **ROOT** (e.g. `D:\AionUi\.build\pack-out-p<NNNN>-fork<NN>`); the script appends `\win-unpacked` itself — a value ending in `\win-unpacked` is refused (exit 1), it would otherwise produce `...\win-unpacked\win-unpacked`.
+- [ ] `-NewPackOut` is the pack-out **ROOT** (e.g. `D:\AionUi\.build\pack-out-p<NNNN>-fork<NN>`); the script appends `\win-unpacked` itself — a value whose path has a `win-unpacked` segment anywhere (last or nested, e.g. `...\win-unpacked` or `...\win-unpacked\sub`) is refused (exit 1); it would otherwise produce `...\win-unpacked\win-unpacked` or nest the new dir under a `win-unpacked` dir.
 - [ ] **Never insert** a new line above the old unconditional line 22 (BUG-215, fork.82: verify 149/0/0 PASS yet the double-click still installed fork.81); every line from line 23 on that sets `PACKSRC` carries the `if not exist "%PACKSRC%\AionUi.exe" ` prefix.
 - [ ] Line 22 `PACKSRC` → new `<PACK_OUT>\win-unpacked`.
 - [ ] Line 23 fallback → previous `<PREV_PACK_OUT>\win-unpacked`.
