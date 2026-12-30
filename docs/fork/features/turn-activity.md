@@ -349,7 +349,7 @@ CREATE INDEX IF NOT EXISTS idx_turn_activities_conv_started
 
 ### 16.1 BUG-220 follow-up（P5-1689 视觉走查 / P5-1695 设计 / P5-1696 `e413f246f`；fork.84 候选；复核 P5-1712 PASS（P0=0/P1=0/P2=0/P3=5））
 
-> 登记：`docs/fork/ISSUES.md#bug-220`、`docs/fork/bugs/BUG-220.md`、`docs/fork/BUGFIXES.md` BUG-220 行、MT-240（增补验收点）、CHANGELOG `## 2026-12-31` 第一条（P5-1711）。**复核 P5-1712 PASS（P0=0/P1=0/P2=0/P3=5），结论未回传，不预写。**
+> 登记：`docs/fork/ISSUES.md#bug-220`、`docs/fork/bugs/BUG-220.md`、`docs/fork/BUGFIXES.md` BUG-220 行、MT-240（增补验收点）、CHANGELOG `## 2026-12-31` 第一条（P5-1711）。**复核 P5-1712 PASS（P0=0/P1=0/P2=0/P3=5）。**
 
 - **状态**：AionUi `e413f246f` `fix(activity): fix show-earlier button specificity, focus handoff and plurals (BUG-220)`（P5-1696；18 文件 +257/−16；父 `c135e1e52`；fork.84 候选；未出包、未真机）。来源：P5-1689 视觉走查（`D:\AionUi\.build\tmp\p1689\review.md`，判 P2-1/P2-2/P2-3/P3-1/P3-2 修、P3-3 不改）→ P5-1695 设计（`design-drafts/p1695/fix-design.md` 405 行，Lead 审定）。
 - **改动**：
