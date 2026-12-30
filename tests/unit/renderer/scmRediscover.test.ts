@@ -136,3 +136,209 @@ describe('rediscoverRepos', () => {
     expect(store.getScmSnapshot().repositories.map((r) => r.repo_id)).toEqual(['scm:pe1']);
   });
 });
+
+const flushAsync = async (): Promise<void> => {
+  for (let i = 0; i < 10; i += 1) await Promise.resolve();
+};
+
+describe('removed repos release their scm/unsubscribe over the wire (P5-1738)', () => {
+  it('sends scm/unsubscribe once for the dropped worktree during rediscoverRepos', async () => {
+    const store = await loadFreshRuntime();
+    await openWith(store, [primary, worktree]);
+    wsSend.mockClear();
+
+    const done = store.rediscoverRepos();
+    await vi.waitFor(() => expect(frameFor('scm/listRepositories')).toBeDefined());
+    replyTo('scm/listRepositories', { repositories: [primary] });
+    await done;
+
+    const unsub = framesFor('scm/unsubscribe');
+    expect(unsub).toHaveLength(1);
+    expect(unsub[0].params).toEqual({ repositories: ['scm:pe1:wt'] });
+  });
+});
+
+describe('rediscoverUntilPresent (P5-1738)', () => {
+  const targetPath = 'D:\\repo\\.worktrees\\log-correlation-tracing';
+  // Wire shape from the backend: forward slashes, lowercase drive, trailing slash —
+  // exercises separator, trailing-slash and case normalization at once.
+  const wtWithRootPath: ScmRepository = {
+    ...worktree,
+    root_path: 'd:/repo/.worktrees/log-correlation-tracing/',
+  };
+
+  const openP1 = async (store: Store, repos: ScmRepository[]): Promise<void> => {
+    const open = store.openScmProject('proj_x');
+    await flushAsync();
+    replyTo('scm/listRepositories', { repositories: repos });
+    await flushAsync();
+    replyTo('scm/subscribe', { statuses: repos.map((r, i) => statusFor(r.repo_id, i + 1)) });
+    await flushAsync();
+    await open;
+  };
+
+  it('retries after 400 ms and stops once the new worktree appears (path normalization)', async () => {
+    vi.useFakeTimers();
+    try {
+      const store = await loadFreshRuntime();
+      await openP1(store, [primary]);
+      wsSend.mockClear();
+
+      const cancel = store.rediscoverUntilPresent({ path: targetPath });
+      await flushAsync();
+      expect(framesFor('scm/listRepositories')).toHaveLength(1);
+      replyTo('scm/listRepositories', { repositories: [primary] });
+      await flushAsync();
+      wsSend.mockClear();
+
+      await vi.advanceTimersByTimeAsync(399);
+      expect(framesFor('scm/listRepositories')).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+      await flushAsync();
+      expect(framesFor('scm/listRepositories')).toHaveLength(1);
+      replyTo('scm/listRepositories', { repositories: [primary, wtWithRootPath] });
+      await flushAsync();
+
+      expect(store.getScmSnapshot().repositories.map((r) => r.repo_id)).toEqual(['scm:pe1', 'scm:pe1:wt']);
+      wsSend.mockClear();
+      await vi.advanceTimersByTimeAsync(20_000);
+      await flushAsync();
+      expect(framesFor('scm/listRepositories')).toHaveLength(0);
+      cancel();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops after the immediate attempt when the worktree is already listed (repo_id match)', async () => {
+    vi.useFakeTimers();
+    try {
+      const store = await loadFreshRuntime();
+      await openP1(store, [primary]);
+      wsSend.mockClear();
+
+      const cancel = store.rediscoverUntilPresent({ repoId: 'scm:pe1:wt' });
+      await flushAsync();
+      expect(framesFor('scm/listRepositories')).toHaveLength(1);
+      replyTo('scm/listRepositories', { repositories: [primary, worktree] });
+      await flushAsync();
+
+      expect(store.getScmSnapshot().repositories.map((r) => r.repo_id)).toEqual(['scm:pe1', 'scm:pe1:wt']);
+      wsSend.mockClear();
+      await vi.advanceTimersByTimeAsync(20_000);
+      await flushAsync();
+      expect(framesFor('scm/listRepositories')).toHaveLength(0);
+      cancel();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives up after the immediate attempt plus three retries at 400/1200/2500 ms', async () => {
+    vi.useFakeTimers();
+    try {
+      const store = await loadFreshRuntime();
+      await openP1(store, [primary]);
+      wsSend.mockClear();
+
+      const cancel = store.rediscoverUntilPresent({ path: targetPath });
+      await flushAsync();
+      expect(framesFor('scm/listRepositories')).toHaveLength(1);
+      replyTo('scm/listRepositories', { repositories: [primary] });
+      await flushAsync();
+      for (const delay of [400, 1200, 2500]) {
+        wsSend.mockClear();
+        await vi.advanceTimersByTimeAsync(delay - 1);
+        expect(framesFor('scm/listRepositories')).toHaveLength(0);
+        await vi.advanceTimersByTimeAsync(1);
+        await flushAsync();
+        expect(framesFor('scm/listRepositories')).toHaveLength(1);
+        replyTo('scm/listRepositories', { repositories: [primary] });
+        await flushAsync();
+      }
+      wsSend.mockClear();
+      await vi.advanceTimersByTimeAsync(20_000);
+      await flushAsync();
+      expect(framesFor('scm/listRepositories')).toHaveLength(0);
+      cancel();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancel() stops the retry chain', async () => {
+    vi.useFakeTimers();
+    try {
+      const store = await loadFreshRuntime();
+      await openP1(store, [primary]);
+      wsSend.mockClear();
+
+      const cancel = store.rediscoverUntilPresent({ path: targetPath });
+      await flushAsync();
+      expect(framesFor('scm/listRepositories')).toHaveLength(1);
+      replyTo('scm/listRepositories', { repositories: [primary] });
+      await flushAsync();
+      cancel();
+
+      wsSend.mockClear();
+      await vi.advanceTimersByTimeAsync(20_000);
+      await flushAsync();
+      expect(framesFor('scm/listRepositories')).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops the retry chain when the project changes', async () => {
+    vi.useFakeTimers();
+    try {
+      const store = await loadFreshRuntime();
+      await openP1(store, [primary]);
+      wsSend.mockClear();
+
+      store.rediscoverUntilPresent({ path: targetPath });
+      await flushAsync();
+      expect(framesFor('scm/listRepositories')).toHaveLength(1);
+      replyTo('scm/listRepositories', { repositories: [primary] });
+      await flushAsync();
+
+      const reopen = store.openScmProject('proj_y');
+      await flushAsync();
+      replyTo('scm/listRepositories', { repositories: [primary] });
+      await flushAsync();
+      replyTo('scm/subscribe', { statuses: [statusFor('scm:pe1', 1)] });
+      await flushAsync();
+      await reopen;
+
+      wsSend.mockClear();
+      await vi.advanceTimersByTimeAsync(20_000);
+      await flushAsync();
+      expect(framesFor('scm/listRepositories')).toHaveLength(0);
+      expect(store.getScmSnapshot().projectId).toBe('proj_y');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does only the immediate rediscover when neither repoId nor path is provided', async () => {
+    vi.useFakeTimers();
+    try {
+      const store = await loadFreshRuntime();
+      await openP1(store, [primary]);
+      wsSend.mockClear();
+
+      store.rediscoverUntilPresent({});
+      await flushAsync();
+      expect(framesFor('scm/listRepositories')).toHaveLength(1);
+      replyTo('scm/listRepositories', { repositories: [primary] });
+      await flushAsync();
+
+      wsSend.mockClear();
+      await vi.advanceTimersByTimeAsync(20_000);
+      await flushAsync();
+      expect(framesFor('scm/listRepositories')).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -39,7 +39,7 @@ import {
   Undo,
   ViewList,
 } from '@icon-park/react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useInRouterContext, useNavigate } from 'react-router-dom';
@@ -60,7 +60,15 @@ import {
   type ScmResource,
 } from './scmModel';
 import { groupRepositories, type ScmRepoGroup } from './scmRepoTree';
-import { fetchScmDiff, openScmProject, rediscoverRepos, refreshAllRepos, setSelectedRepo, useScm } from './scmStore';
+import {
+  fetchScmDiff,
+  openScmProject,
+  rediscoverRepos,
+  rediscoverUntilPresent,
+  refreshAllRepos,
+  setSelectedRepo,
+  useScm,
+} from './scmStore';
 import { initScmRuntime } from './scmTransport';
 import {
   clearSectionHeight,
@@ -151,15 +159,28 @@ const ScmPanelBody: React.FC<ScmPanelBodyProps> = ({ projectId, projectDetail, o
   const worktreeApi = useScmWorktrees();
   const currentConversationId = useCurrentConversation();
   const [worktreeDialog, setWorktreeDialog] = useState<WorktreeDialogState>(null);
+  // Cancel handle for the bounded re-discovery retry started after a worktree
+  // create (P5-1738); the timer lives in the store, this ref lets the panel stop it.
+  const worktreeRetryCancelRef = useRef<(() => void) | null>(null);
+  const cancelWorktreeRetry = useCallback(() => {
+    worktreeRetryCancelRef.current?.();
+    worktreeRetryCancelRef.current = null;
+  }, []);
 
   // Wire the WS runtime (idempotent) and declare the project. Deliberately no
-  // cleanup: unmount here means "tab switched", not "project closed". The UI store
-  // is opened alongside so collapse/height/view-mode restore for this project.
+  // cleanup for the subscriptions: unmount here means "tab switched", not "project
+  // closed". The UI store is opened alongside so collapse/height/view-mode restore
+  // for this project. A pending create-retry belongs to the previous project/panel
+  // and is cancelled here.
   useEffect(() => {
+    cancelWorktreeRetry();
     initScmRuntime();
     void openScmProject(projectId);
     openScmUi(projectId);
-  }, [projectId]);
+  }, [projectId, cancelWorktreeRetry]);
+
+  // Stop the create-retry timer when the panel unmounts (no leaked re-lists).
+  useEffect(() => cancelWorktreeRetry, [cancelWorktreeRetry]);
 
   // Focus refresh — the only signal that catches an external editor's write and a
   // `.gitignore` edit.
@@ -197,17 +218,31 @@ const ScmPanelBody: React.FC<ScmPanelBodyProps> = ({ projectId, projectDetail, o
   const openCreateWorktree = useCallback((primary: ScmRepository) => {
     setWorktreeDialog({ kind: 'create', primary });
   }, []);
-  const openRemoveWorktree = useCallback((worktree: ScmRepository) => {
-    setWorktreeDialog({ kind: 'remove', worktree });
-  }, []);
+  const openRemoveWorktree = useCallback(
+    (worktree: ScmRepository) => {
+      setWorktreeDialog({ kind: 'remove', worktree });
+      // On-open refresh (P5-1738): ask for a fresh dirty summary and let the store
+      // write it back into the live repo the dialog reads. A failure keeps the
+      // list-provided status — the backend still refuses a dirty removal.
+      void worktreeApi.worktreeStatus(worktree.repo_id).catch(() => {});
+    },
+    [worktreeApi.worktreeStatus]
+  );
   const closeWorktreeDialog = useCallback(() => setWorktreeDialog(null), []);
   const refreshReposForWorktree = useCallback(() => {
+    cancelWorktreeRetry();
     void rediscoverRepos();
-  }, []);
+  }, [cancelWorktreeRetry]);
 
   const handleWorktreeCreated = useCallback(
     (result: ScmCreateWorktreeResult, intent: CreateWorktreeIntent) => {
-      void rediscoverRepos();
+      // The re-list can briefly lag the create reply: retry with backoff until the
+      // new worktree appears, bounded and cancellable (P5-1738).
+      cancelWorktreeRetry();
+      worktreeRetryCancelRef.current = rediscoverUntilPresent({
+        repoId: result.worktree?.repo_id,
+        path: result.path,
+      });
       if (intent !== 'create-and-open') return;
       const dialog = worktreeDialog;
       setWorktreeDialog(null);
@@ -225,7 +260,7 @@ const ScmPanelBody: React.FC<ScmPanelBodyProps> = ({ projectId, projectDetail, o
       };
       onNavigateGuid({ workspace: result.path, worktree: meta });
     },
-    [onNavigateGuid, projectDetail, projectId, worktreeDialog]
+    [cancelWorktreeRetry, onNavigateGuid, projectDetail, projectId, worktreeDialog]
   );
 
   const handleWorktreeRemoved = useCallback(() => {
@@ -260,7 +295,13 @@ const ScmPanelBody: React.FC<ScmPanelBodyProps> = ({ projectId, projectDetail, o
       />
     ) : null;
 
-  const removeDialogTarget = worktreeDialog?.kind === 'remove' ? worktreeDialog.worktree : null;
+  // Read the LIVE repo from the view so the on-open `scm/worktreeStatus`
+  // write-back (P5-1738) reaches the dialog; fall back to the clicked snapshot
+  // while the repo is still listed (it always is, until removed).
+  const removeDialogTarget =
+    worktreeDialog?.kind === 'remove'
+      ? (view.repositories.find((r) => r.repo_id === worktreeDialog.worktree.repo_id) ?? worktreeDialog.worktree)
+      : null;
   const removeDialogPrimary =
     removeDialogTarget && removeDialogTarget.worktree_of
       ? view.repositories.find((r) => r.repo_id === removeDialogTarget.worktree_of)

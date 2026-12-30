@@ -877,3 +877,54 @@ describe('A-1: a self-contradictory repositoriesChanged frame', () => {
     expect(getScmSnapshot().repositories.map((r) => r.repo_id)).toEqual(['scm:pe2']);
   });
 });
+
+describe('removed repos release their backend subscription (P5-1738)', () => {
+  beforeEach(async () => {
+    h.setRepos([repo()]);
+    await openScmProject('p1');
+  });
+
+  it('calls unsubscribe once with the removed repo that was subscribed', () => {
+    h.unsubscribeCalls.length = 0;
+    applyScmNotification('scm/repositoriesChanged', { project_id: 'p1', removed: ['scm:pe1'] });
+
+    expect(h.unsubscribeCalls).toEqual([['scm:pe1']]);
+    expect(getScmSnapshot().repositories).toEqual([]);
+    expect(getScmInternalsForTest().subscribed).toEqual([]);
+  });
+
+  it('does not unsubscribe a removed id that was never subscribed', () => {
+    h.unsubscribeCalls.length = 0;
+    applyScmNotification('scm/repositoriesChanged', { project_id: 'p1', removed: ['scm:ghost'] });
+
+    expect(h.unsubscribeCalls).toEqual([]);
+  });
+
+  it('still unsubscribes when a contradictory frame removes and re-adds the same repo', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    h.unsubscribeCalls.length = 0;
+    applyScmNotification('scm/repositoriesChanged', { project_id: 'p1', removed: ['scm:pe1'], added: [repo()] });
+    warn.mockRestore();
+
+    // Removal wins: the removed repo's declaration is released, and the re-added
+    // copy is not re-subscribed in the same frame.
+    expect(h.unsubscribeCalls).toEqual([['scm:pe1']]);
+    expect(getScmSnapshot().repositories).toEqual([]);
+  });
+
+  it('does not repeat the release on close after a removal already released it', () => {
+    h.unsubscribeCalls.length = 0;
+    applyScmNotification('scm/repositoriesChanged', { project_id: 'p1', removed: ['scm:pe1'] });
+    closeScmProject();
+
+    expect(h.unsubscribeCalls).toEqual([['scm:pe1']]);
+  });
+
+  it('never unsubscribes for a frame addressed to another project', () => {
+    h.unsubscribeCalls.length = 0;
+    applyScmNotification('scm/repositoriesChanged', { project_id: 'other-project', removed: ['scm:pe1'] });
+
+    expect(h.unsubscribeCalls).toEqual([]);
+    expect(getScmSnapshot().repositories.map((r) => r.repo_id)).toEqual(['scm:pe1']);
+  });
+});

@@ -290,11 +290,15 @@ const applyRepositoriesChanged = (delta: ScmRepositoriesChanged | undefined): vo
   }
   for (const repo of delta.added ?? []) byId.set(repo.repo_id, repo);
 
+  const dropped: string[] = [];
   for (const repoId of removed) {
     byId.delete(repoId);
     statuses.delete(repoId);
     appliedSeq.delete(repoId);
-    subscribed.delete(repoId);
+    // Release only what this connection actually declared to the backend. A removed
+    // id that was never subscribed (a duplicate frame, or a repo that never
+    // finished subscribing) has nothing to release.
+    if (subscribed.delete(repoId)) dropped.push(repoId);
   }
 
   // If the repo being shown was removed, drop the selection so the view falls back
@@ -320,6 +324,14 @@ const applyRepositoriesChanged = (delta: ScmRepositoriesChanged | undefined): vo
 
   repositories = [...byId.values()];
   commit();
+
+  // Declarations removed above must also be released on the backend — dropping
+  // only the local bookkeeping left the backend watching and pushing for a repo
+  // this store no longer lists (P5-1738). `scm/unsubscribe` is a notification and
+  // the backend handler is idempotent per repo_id, so a late/duplicate release is
+  // harmless. This covers both the re-list path and the `repositoriesChanged`
+  // push, since both reconcile through this function.
+  if (dropped.length > 0) port?.unsubscribe(dropped);
 
   // Newly added repos are not subscribed yet — declare them (the project is open).
   // Computed from the post-removal list on purpose: a removed repo must NOT be
@@ -435,6 +447,82 @@ export const rediscoverRepos = async (): Promise<void> => {
   } catch {
     // A failed re-list leaves the current repository list intact.
   }
+};
+
+/** Delays between retries after the immediate attempt (P5-1738; 1 + 3 attempts, ≈4.1 s). */
+const REDISCOVER_RETRY_DELAYS_MS: readonly number[] = [400, 1200, 2500];
+
+export type RediscoverTarget = {
+  /** Backend repo id of the created worktree, when the create result carried one. */
+  repoId?: string;
+  /** Absolute path returned by `scm/createWorktree`. */
+  path?: string;
+};
+
+/**
+ * Normalize a worktree path for comparison: forward slashes, no trailing slash.
+ * The extra lowercase fold is deliberate (Windows paths compare case-insensitively)
+ * and is a known limitation on case-sensitive POSIX filesystems: two paths differing
+ * only by case would be treated as the same target, which can only stop the retry
+ * chain early — the immediate re-list has already run and `rediscoverRepos` stays
+ * idempotent, so no wrong data is written.
+ */
+const normalizeWorktreePath = (value: string): string => value.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+
+const matchesRediscoverTarget = (repo: ScmRepository, target: RediscoverTarget, pathKey: string | null): boolean => {
+  if (target.repoId !== undefined && repo.repo_id === target.repoId) return true;
+  return pathKey !== null && repo.root_path !== undefined && normalizeWorktreePath(repo.root_path) === pathKey;
+};
+
+/**
+ * Re-discover the open project's repositories, retrying with backoff until the
+ * freshly created worktree shows up (P5-1738). The backend does not push
+ * `repositoriesChanged` for a new worktree inside an already-attached repo, and
+ * its next `scm/listRepositories` may briefly lag the create reply — a single
+ * immediate `rediscoverRepos()` can therefore miss it.
+ *
+ * Attempts: immediate, then `[400, 1200, 2500]` ms later (override with
+ * `opts.delaysMs`); each retry re-runs `rediscoverRepos()` and re-checks the list.
+ * Stops on: target present (matched by `repoId`, or by `root_path` normalized as
+ * forward slashes / no trailing slash / lowercase), attempts exhausted, `cancel()`,
+ * or the open project changing. When neither key is provided the immediate attempt
+ * is all that runs. Returns a `cancel()` that clears the pending timer.
+ */
+export const rediscoverUntilPresent = (
+  target: RediscoverTarget,
+  opts?: { delaysMs?: readonly number[] }
+): (() => void) => {
+  const pid = projectId;
+  const delays = opts?.delaysMs ?? REDISCOVER_RETRY_DELAYS_MS;
+  const pathKey = target.path ? normalizeWorktreePath(target.path) : null;
+  const hasKey = target.repoId !== undefined || pathKey !== null;
+  let cancelled = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const attempt = (retryIndex: number): void => {
+    if (cancelled || pid === null || projectId !== pid || !port) return;
+    void rediscoverRepos().then(() => {
+      if (cancelled || projectId !== pid) return;
+      // Nothing to match against (an older backend omitted both keys): the
+      // immediate attempt is all we can do.
+      if (!hasKey) return;
+      if (repositories.some((repo) => matchesRediscoverTarget(repo, target, pathKey))) return;
+      if (retryIndex >= delays.length) return;
+      timer = setTimeout(() => {
+        timer = null;
+        attempt(retryIndex + 1);
+      }, delays[retryIndex]);
+    });
+  };
+
+  attempt(0);
+  return () => {
+    cancelled = true;
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
 };
 
 /** Tell the backend to release every declared repo and forget the declarations. */
@@ -701,10 +789,28 @@ export const runRemoveWorktree = async (
   }
 };
 
-/** Optional `scm/worktreeStatus` (P5-1084 §2.3). */
+/**
+ * Optional `scm/worktreeStatus` (P5-1084 §2.3). On success the fresh dirty summary
+ * is written back into the open project's matching repository (P5-1738, on-open
+ * refresh for the remove dialog) so the list — and the dialog reading the live
+ * repo — show the current truth. Only `{ modified, untracked, dirty }` travel:
+ * `truncated` is a response-level flag, not part of `ScmRepository.worktree_status`.
+ * The project or the repo may have changed while the request was in flight; in
+ * that case the reply is returned untouched and the store is left alone.
+ */
 export const fetchWorktreeStatus = async (repoId: string): Promise<ScmWorktreeStatusResult> => {
   if (!port?.worktreeStatus) throw new Error('scm worktreeStatus unavailable');
-  return port.worktreeStatus(repoId);
+  const pid = projectId;
+  const result = await port.worktreeStatus(repoId);
+  if (projectId === pid && repositories.some((r) => r.repo_id === repoId)) {
+    repositories = repositories.map((r) =>
+      r.repo_id === repoId
+        ? { ...r, worktree_status: { modified: result.modified, untracked: result.untracked, dirty: result.dirty } }
+        : r
+    );
+    commit();
+  }
+  return result;
 };
 
 /**

@@ -18,6 +18,7 @@ import type {
   ScmRemoveWorktreeResult,
   ScmRepository,
   ScmStatus,
+  ScmWorktreeStatusResult,
 } from '@/renderer/pages/conversation/SourceControl/scmModel';
 import type { ScmPort } from '@/renderer/pages/conversation/SourceControl/scmStore';
 
@@ -66,7 +67,11 @@ vi.mock('@/renderer/pages/conversation/Preview', () => ({
 }));
 
 import { ScmPanel } from '@/renderer/pages/conversation/SourceControl/ScmPanel';
-import { configureScmStore, resetScmStoreForTest } from '@/renderer/pages/conversation/SourceControl/scmStore';
+import {
+  configureScmStore,
+  getScmSnapshot,
+  resetScmStoreForTest,
+} from '@/renderer/pages/conversation/SourceControl/scmStore';
 import { resetScmUiStoreForTest } from '@/renderer/pages/conversation/SourceControl/scmUiStore';
 import {
   resetCurrentConversationForTest,
@@ -110,6 +115,7 @@ type Setup = {
   repositories?: ScmRepository[];
   createWorktree?: (p: ScmCreateWorktreeParams) => Promise<ScmCreateWorktreeResult>;
   removeWorktree?: (p: ScmRemoveWorktreeParams) => Promise<ScmRemoveWorktreeResult>;
+  worktreeStatus?: (repoId: string) => Promise<ScmWorktreeStatusResult>;
 };
 
 const installPort = (setup: Setup) => {
@@ -118,6 +124,7 @@ const installPort = (setup: Setup) => {
   const createCalls: ScmCreateWorktreeParams[] = [];
   const removeCalls: ScmRemoveWorktreeParams[] = [];
   const unsubscribeCalls: string[][] = [];
+  const statusCalls: string[] = [];
   const port: ScmPort = {
     listRepositories: async (projectId) => {
       listCalls.push(projectId);
@@ -153,9 +160,21 @@ const installPort = (setup: Setup) => {
       repos = repos.filter((r) => r.repo_id !== p.repository);
       return { removed: true, repository: p.repository, branch_kept: 'x' };
     },
+    worktreeStatus: async (repoId) => {
+      statusCalls.push(repoId);
+      if (setup.worktreeStatus) return setup.worktreeStatus(repoId);
+      return { modified: 0, untracked: 0, dirty: false, truncated: false };
+    },
   };
   configureScmStore(port);
-  return { listCalls, createCalls, removeCalls, unsubscribeCalls, setRepos: (next: ScmRepository[]) => (repos = next) };
+  return {
+    listCalls,
+    createCalls,
+    removeCalls,
+    unsubscribeCalls,
+    statusCalls,
+    setRepos: (next: ScmRepository[]) => (repos = next),
+  };
 };
 
 const LocationProbe: React.FC = () => {
@@ -471,5 +490,164 @@ describe('ScmPanel worktree create/remove flows', () => {
       expect(document.querySelector('[data-scm-repo-item="scm:pe1/.worktrees/exp-cache"]')).toBeNull()
     );
     expect(document.querySelectorAll('[data-scm-repo-item]')).toHaveLength(2);
+  });
+});
+
+describe('ScmPanel worktree on-open status refresh (P5-1738)', () => {
+  it('asks for a fresh status when the remove dialog opens and shows the dirty warning from it', async () => {
+    const port = installPort({
+      repositories: [repo(), worktreeRepo('fix-login', { worktree_status: { dirty: false } })],
+      worktreeStatus: async () => ({ modified: 2, untracked: 1, dirty: true, truncated: false }),
+    });
+    render(<ScmPanel projectId='p1' />);
+    await waitFor(() => expect(document.querySelectorAll('[data-scm-repo-item]')).toHaveLength(2));
+
+    fireEvent.click(document.querySelector('[data-scm-worktree-remove="scm:pe1/.worktrees/fix-login"]') as HTMLElement);
+    await screen.findByTestId('worktree-remove-modal');
+    await waitFor(() => expect(port.statusCalls).toEqual(['scm:pe1/.worktrees/fix-login']));
+    await waitFor(() =>
+      expect(screen.getByTestId('worktree-remove-warning').textContent).toContain(
+        '2 uncommitted changes and 1 untracked files'
+      )
+    );
+
+    const stored = getScmSnapshot().repositories.find((r) => r.repo_id === 'scm:pe1/.worktrees/fix-login');
+    expect(stored?.worktree_status).toEqual({ modified: 2, untracked: 1, dirty: true });
+  });
+
+  it('a fresh clean status replaces a stale dirty status in the confirm step', async () => {
+    const port = installPort({
+      repositories: [
+        repo(),
+        worktreeRepo('fix-login', { worktree_status: { modified: 2, untracked: 0, dirty: true } }),
+      ],
+      worktreeStatus: async () => ({ modified: 0, untracked: 0, dirty: false, truncated: false }),
+    });
+    render(<ScmPanel projectId='p1' />);
+    await waitFor(() => expect(document.querySelectorAll('[data-scm-repo-item]')).toHaveLength(2));
+
+    fireEvent.click(document.querySelector('[data-scm-worktree-remove="scm:pe1/.worktrees/fix-login"]') as HTMLElement);
+    await screen.findByTestId('worktree-remove-modal');
+    await waitFor(() => expect(port.statusCalls).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByTestId('worktree-remove-warning')).toBeNull());
+    expect(screen.getByTestId('worktree-remove-modal').textContent).toContain(
+      'There are no uncommitted changes in this worktree.'
+    );
+  });
+
+  it('keeps the list-provided status when the on-open request fails', async () => {
+    const port = installPort({
+      repositories: [
+        repo(),
+        worktreeRepo('fix-login', { worktree_status: { modified: 2, untracked: 0, dirty: false } }),
+      ],
+      worktreeStatus: async () => {
+        throw new Error('status unavailable');
+      },
+    });
+    render(<ScmPanel projectId='p1' />);
+    await waitFor(() => expect(document.querySelectorAll('[data-scm-repo-item]')).toHaveLength(2));
+
+    fireEvent.click(document.querySelector('[data-scm-worktree-remove="scm:pe1/.worktrees/fix-login"]') as HTMLElement);
+    await screen.findByTestId('worktree-remove-modal');
+    await waitFor(() => expect(port.statusCalls).toHaveLength(1));
+    expect(screen.getByTestId('worktree-remove-warning').textContent).toContain('2 uncommitted changes');
+    expect(
+      getScmSnapshot().repositories.find((r) => r.repo_id === 'scm:pe1/.worktrees/fix-login')?.worktree_status
+    ).toEqual({ modified: 2, untracked: 0, dirty: false });
+  });
+
+  it('a status reply arriving after the dialog closed does not reopen it or throw', async () => {
+    let resolveStatus!: (value: ScmWorktreeStatusResult) => void;
+    const port = installPort({
+      repositories: [repo(), worktreeRepo('fix-login')],
+      worktreeStatus: () =>
+        new Promise<ScmWorktreeStatusResult>((resolve) => {
+          resolveStatus = resolve;
+        }),
+    });
+    render(<ScmPanel projectId='p1' />);
+    await waitFor(() => expect(document.querySelectorAll('[data-scm-repo-item]')).toHaveLength(2));
+
+    fireEvent.click(document.querySelector('[data-scm-worktree-remove="scm:pe1/.worktrees/fix-login"]') as HTMLElement);
+    await screen.findByTestId('worktree-remove-modal');
+    await waitFor(() => expect(port.statusCalls).toHaveLength(1));
+    fireEvent.click(screen.getByTestId('worktree-remove-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('worktree-remove-modal')).toBeNull());
+
+    await act(async () => {
+      resolveStatus({ modified: 1, untracked: 0, dirty: true });
+    });
+    expect(screen.queryByTestId('worktree-remove-modal')).toBeNull();
+  });
+});
+
+describe('ScmPanel worktree create re-discovery retry (P5-1738)', () => {
+  const created = worktreeRepo('exp-cache', { worktree_status: { dirty: false } });
+  const createdResult = (p: ScmCreateWorktreeParams): ScmCreateWorktreeResult => ({
+    worktree: created,
+    name: p.name,
+    branch: p.name,
+    from_ref: p.from_ref ?? 'main',
+    path: 'D:/repo/.worktrees/exp-cache',
+    relative_path: '.worktrees/exp-cache',
+    project_id: 'p1',
+  });
+
+  it('retries the re-list until the new worktree appears (lagging list)', async () => {
+    let port!: ReturnType<typeof installPort>;
+    port = installPort({
+      repositories: [repo()],
+      createWorktree: async (p) => {
+        // The backend's list only catches up after the immediate re-discovery.
+        setTimeout(() => port.setRepos([repo(), created]), 0);
+        return createdResult(p);
+      },
+    });
+    render(<ScmPanel projectId='p1' />);
+    await screen.findByText('No changes');
+
+    fireEvent.click(document.querySelector('[data-scm-worktree-new]') as HTMLElement);
+    await screen.findByTestId('worktree-create-modal');
+    fireEvent.change(document.getElementById('worktree-create-name') as HTMLInputElement, {
+      target: { value: 'exp-cache' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('worktree-create-only'));
+    });
+    expect(await screen.findByTestId('worktree-create-done')).toBeInTheDocument();
+
+    await waitFor(
+      () => expect(document.querySelector('[data-scm-repo-item="scm:pe1/.worktrees/exp-cache"]')).not.toBeNull(),
+      { timeout: 3000 }
+    );
+    // open + immediate rediscover + at least one delayed retry.
+    expect(port.listCalls.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('cancels the pending retry on unmount (no further list requests leak)', async () => {
+    const port = installPort({
+      repositories: [repo()],
+      createWorktree: async (p) => createdResult(p),
+    });
+    const { unmount } = render(<ScmPanel projectId='p1' />);
+    await screen.findByText('No changes');
+
+    fireEvent.click(document.querySelector('[data-scm-worktree-new]') as HTMLElement);
+    await screen.findByTestId('worktree-create-modal');
+    fireEvent.change(document.getElementById('worktree-create-name') as HTMLInputElement, {
+      target: { value: 'exp-cache' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('worktree-create-only'));
+    });
+    await screen.findByTestId('worktree-create-done');
+    await waitFor(() => expect(port.listCalls.length).toBeGreaterThanOrEqual(2));
+    const callsAtUnmount = port.listCalls.length;
+
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+
+    expect(port.listCalls.length).toBe(callsAtUnmount);
   });
 });

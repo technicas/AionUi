@@ -9,10 +9,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   ScmCreateWorktreeParams,
   ScmRemoveWorktreeParams,
+  ScmRepository,
+  ScmWorktreeStatusResult,
 } from '@/renderer/pages/conversation/SourceControl/scmModel';
 import {
+  applyScmNotification,
   configureScmStore,
   fetchWorktreeStatus,
+  getScmSnapshot,
+  openScmProject,
   resetScmStoreForTest,
   runCreateWorktree,
   runRemoveWorktree,
@@ -207,5 +212,120 @@ describe('runCreateWorktree / runRemoveWorktree', () => {
       truncated: false,
     });
     expect(worktreeStatus).toHaveBeenCalledWith('scm:pe1/.worktrees/wt');
+  });
+});
+
+describe('fetchWorktreeStatus on-open write-back (P5-1738)', () => {
+  const wtRepo = (over: Partial<ScmRepository> = {}): ScmRepository => ({
+    repo_id: 'scm:pe1/.worktrees/fix-login',
+    provider_id: 'git',
+    root: { pe_id: 'pe1', relative_path: '.worktrees/fix-login' },
+    label: 'fix-login',
+    head: { name: 'fix-login' },
+    is_worktree: true,
+    worktree_of: 'scm:pe1',
+    root_path: 'D:/repo/.worktrees/fix-login',
+    capabilities: { staging: true, local_branches: true, history_graph: false, remote_ops: false, worktree: true },
+    state: 'idle',
+    worktree_status: { dirty: false },
+    ...over,
+  });
+
+  const primaryRepo = (): ScmRepository => ({
+    repo_id: 'scm:pe1',
+    provider_id: 'git',
+    root: { pe_id: 'pe1', relative_path: '' },
+    label: 'main-repo',
+    head: { name: 'main' },
+    capabilities: { staging: true, local_branches: true, history_graph: false, remote_ops: false, worktree: true },
+    state: 'idle',
+  });
+
+  const portWith = (repos: ScmRepository[], worktreeStatus?: ScmPort['worktreeStatus']): ScmPort => ({
+    ...basePort(),
+    listRepositories: async () => ({ repositories: repos }),
+    subscribe: async (ids) => ({ statuses: ids.map((id) => ({ repository: { repo_id: id }, resources: [], seq: 1 })) }),
+    ...(worktreeStatus ? { worktreeStatus } : {}),
+  });
+
+  it('writes modified/untracked/dirty back into the matching repo and returns the full result', async () => {
+    const worktreeStatus = vi.fn(async () => ({ modified: 2, untracked: 1, dirty: true, truncated: false }));
+    configureScmStore(portWith([primaryRepo(), wtRepo()], worktreeStatus));
+    await openScmProject('p1');
+
+    const result = await fetchWorktreeStatus('scm:pe1/.worktrees/fix-login');
+    expect(result).toEqual({ modified: 2, untracked: 1, dirty: true, truncated: false });
+
+    const [primary, worktree] = getScmSnapshot().repositories;
+    expect(worktree.worktree_status).toEqual({ modified: 2, untracked: 1, dirty: true });
+    expect('truncated' in (worktree.worktree_status ?? {})).toBe(false);
+    expect(primary.worktree_status).toBeUndefined();
+  });
+
+  it('notifies store subscribers when the write-back changes the list', async () => {
+    configureScmStore(
+      portWith([primaryRepo(), wtRepo()], async () => ({ modified: 1, untracked: 0, dirty: true, truncated: false }))
+    );
+    await openScmProject('p1');
+    const before = getScmSnapshot().repositories[1].worktree_status;
+
+    await fetchWorktreeStatus('scm:pe1/.worktrees/fix-login');
+    const after = getScmSnapshot().repositories[1].worktree_status;
+    expect(after).not.toBe(before);
+    expect(after).toEqual({ modified: 1, untracked: 0, dirty: true });
+  });
+
+  it('does not write back when the project switched while the request was in flight', async () => {
+    let resolveStatus: ((value: ScmWorktreeStatusResult) => void) | undefined;
+    const worktreeStatus = vi.fn(
+      () =>
+        new Promise<ScmWorktreeStatusResult>((resolve) => {
+          resolveStatus = resolve;
+        })
+    );
+    const stale = { dirty: false };
+    configureScmStore(portWith([primaryRepo(), wtRepo({ worktree_status: stale })], worktreeStatus));
+    await openScmProject('p1');
+
+    const pending = fetchWorktreeStatus('scm:pe1/.worktrees/fix-login');
+    await openScmProject('p2');
+    resolveStatus?.({ modified: 5, untracked: 0, dirty: true, truncated: false });
+    expect(await pending).toEqual({ modified: 5, untracked: 0, dirty: true, truncated: false });
+
+    const after = getScmSnapshot().repositories.find((r) => r.repo_id === 'scm:pe1/.worktrees/fix-login');
+    expect(after?.worktree_status).toEqual(stale);
+  });
+
+  it('does not resurrect or write back a repo removed while the request was in flight', async () => {
+    let resolveStatus: ((value: ScmWorktreeStatusResult) => void) | undefined;
+    const worktreeStatus = vi.fn(
+      () =>
+        new Promise<ScmWorktreeStatusResult>((resolve) => {
+          resolveStatus = resolve;
+        })
+    );
+    configureScmStore(portWith([primaryRepo(), wtRepo()], worktreeStatus));
+    await openScmProject('p1');
+
+    const pending = fetchWorktreeStatus('scm:pe1/.worktrees/fix-login');
+    applyScmNotification('scm/repositoriesChanged', {
+      project_id: 'p1',
+      removed: ['scm:pe1/.worktrees/fix-login'],
+    });
+    resolveStatus?.({ modified: 1, untracked: 0, dirty: true, truncated: false });
+    await pending;
+
+    expect(getScmSnapshot().repositories.map((r) => r.repo_id)).toEqual(['scm:pe1']);
+  });
+
+  it('rethrows on failure and leaves the store untouched', async () => {
+    const worktreeStatus = vi.fn(async () => {
+      throw new Error('status boom');
+    });
+    configureScmStore(portWith([primaryRepo(), wtRepo()], worktreeStatus));
+    await openScmProject('p1');
+
+    await expect(fetchWorktreeStatus('scm:pe1/.worktrees/fix-login')).rejects.toThrow('status boom');
+    expect(getScmSnapshot().repositories[1].worktree_status).toEqual({ dirty: false });
   });
 });
