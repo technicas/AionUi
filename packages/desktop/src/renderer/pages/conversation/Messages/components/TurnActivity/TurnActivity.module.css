@@ -291,6 +291,14 @@
   padding: 0;
 }
 
+/* BUG-220 follow-up P2-2: the list only receives focus programmatically when the
+   last "show earlier" batch removes its button; suppress the UA ring on this
+   non-interactive container (the polite live region + next-Tab row ring carry
+   the keyboard feedback). */
+.list:focus-visible {
+  outline: none;
+}
+
 .earlierBar {
   display: flex;
   justify-content: center;
@@ -653,7 +661,11 @@
   color: var(--ta-meta);
 }
 
-.footerBtn {
+/* BUG-220 follow-up P2-1: Arco's text-button rules (.arco-btn-text:not(.arco-btn-disabled) =
+   (0,2,0); its hover/active/focus-visible = (0,4,0)) outrank a single local class. Scope to
+   .earlierBar and append the Arco marker classes through :global() so every state is (0,4,0)+
+   and independent of stylesheet order. Keep the Arco <Button> (AGENTS.md:70). */
+.earlierBar .footerBtn:global(.arco-btn.arco-btn-text) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -666,11 +678,28 @@
   font-size: 12px;
   font-weight: 500;
   line-height: 1;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
 }
 
-.footerBtn:hover {
+.earlierBar .footerBtn:global(.arco-btn.arco-btn-text):hover {
   background: var(--color-fill-2);
+  border-color: var(--ta-border);
   color: var(--color-text-1);
+}
+
+.earlierBar .footerBtn:global(.arco-btn.arco-btn-text):active {
+  background: var(--color-fill-3);
+  border-color: var(--ta-border);
+  color: var(--color-text-1);
+}
+
+.earlierBar .footerBtn:global(.arco-btn.arco-btn-text):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 .footerNote {
@@ -700,7 +729,8 @@
   .arrow,
   .rowHeader,
   .rowChevron,
-  .pulseDot {
+  .pulseDot,
+  .earlierBar .footerBtn:global(.arco-btn.arco-btn-text) {
     animation: none;
     transition: none;
   }

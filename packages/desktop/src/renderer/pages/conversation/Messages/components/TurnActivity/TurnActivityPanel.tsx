@@ -8,7 +8,7 @@ import type { TurnActivity } from '@/common/chat/turnActivity';
 import { isRenderableTurnActivityBlock } from '@/common/chat/turnActivity';
 import { Button } from '@arco-design/web-react';
 import { Info } from '@icon-park/react';
-import React, { useCallback, useContext, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import TurnActivityRow from './TurnActivityRow';
 import type { TurnActivityMessageLike } from './TurnActivityRowDetail';
@@ -47,6 +47,12 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
     blocks.length > WINDOWING_BLOCK_THRESHOLD ? Math.max(0, blocks.length - EARLIER_BATCH_SIZE) : 0
   );
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const pendingListFocusRef = useRef(false);
+  const [announcement, setAnnouncement] = useState('');
+  // Unique per panel (the View passes its panelId as `id`), so the earlier
+  // button can point aria-controls at this list (BUG-220 follow-up P2-2).
+  const listId = `${id}-list`;
 
   const virtualized = blocks.length > VIRTUALIZE_BLOCK_THRESHOLD;
   // Older rows still hidden below the mounted start. `data-trimmed="true"` and
@@ -56,8 +62,25 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
   const showCount = Math.min(EARLIER_BATCH_SIZE, hiddenCount);
   const visibleBlocks = useMemo(() => (hiddenCount > 0 ? blocks.slice(hiddenCount) : blocks), [blocks, hiddenCount]);
   const showEarlier = useCallback(() => {
-    setVisibleStart((value) => Math.max(0, value - EARLIER_BATCH_SIZE));
-  }, []);
+    const nextHidden = Math.max(0, hiddenCount - EARLIER_BATCH_SIZE);
+    const nextShown = blocks.length - nextHidden;
+    setVisibleStart(nextHidden);
+    setAnnouncement(
+      t('conversation.turnActivity.showingSteps', {
+        shown: nextShown,
+        total: blocks.length,
+        defaultValue: `Showing ${nextShown} of ${blocks.length} steps`,
+      })
+    );
+    // The final batch unmounts the button; hand focus to the list after commit.
+    if (nextHidden === 0) pendingListFocusRef.current = true;
+  }, [blocks.length, hiddenCount, t]);
+
+  useEffect(() => {
+    if (!pendingListFocusRef.current) return;
+    pendingListFocusRef.current = false;
+    listRef.current?.focus({ preventScroll: true });
+  }, [visibleStart]);
 
   const handleExpandedChange = useCallback((blockId: string, open: boolean) => {
     setExpandedIds((previous) => {
@@ -88,6 +111,13 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
     count: blocks.length,
     defaultValue: `${blocks.length} steps`,
   });
+  // Trimmed lists name the visible range (P3-1); it matches the live region's
+  // wording so a screen reader hears the same count from either source.
+  const showingLabel = t('conversation.turnActivity.showingSteps', {
+    shown: visibleBlocks.length,
+    total: blocks.length,
+    defaultValue: `Showing ${visibleBlocks.length} of ${blocks.length} steps`,
+  });
 
   return (
     <div
@@ -111,28 +141,40 @@ const TurnActivityPanel: React.FC<TurnActivityPanelProps> = ({ id, headerId, act
                   size='mini'
                   type='text'
                   className={styles.footerBtn}
+                  aria-controls={listId}
                   onClick={showEarlier}
                   data-testid='turn-activity-show-earlier'
                 >
                   <span>
                     {t('conversation.turnActivity.showEarlier', {
                       count: showCount,
-                      defaultValue: `Show ${showCount} earlier steps`,
+                      defaultValue: showCount === 1 ? 'Show 1 earlier step' : `Show ${showCount} earlier steps`,
                     })}
                   </span>
                 </Button>
               </div>
             )}
             <div
+              ref={listRef}
+              id={listId}
+              tabIndex={-1}
               className={styles.list}
               role='list'
-              aria-label={listLabel}
+              aria-label={hiddenCount > 0 ? showingLabel : listLabel}
               data-testid='turn-activity-list'
               data-scroll-mode='natural'
               data-trimmed={hiddenCount > 0 ? 'true' : undefined}
             >
               {renderedRows}
             </div>
+            <span
+              className={styles.srOnly}
+              aria-live='polite'
+              aria-atomic='true'
+              data-testid='turn-activity-show-earlier-status'
+            >
+              {announcement}
+            </span>
           </>
         )}
       </TurnActivityScrollAnchorContext.Provider>

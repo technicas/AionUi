@@ -779,6 +779,10 @@ describe('stage 2 advanced blocks, details and windowing', () => {
       <TurnActivityPanel id='panel-huge' headerId='h-huge' activity={makeActivity({ blocks: makeBlocks(260) })} />
     );
     const list = screen.getByTestId('turn-activity-list');
+    expect(list.getAttribute('tabindex')).toBe('-1');
+    expect(list.id).toBeTruthy();
+    expect(list.getAttribute('aria-label')).toBe('Showing 60 of 260 steps');
+    expect(screen.getByTestId('turn-activity-show-earlier-status').textContent).toBe('');
     // B2: >200 blocks open at the latest batch in a natural (unbounded) list.
     expect(list.getAttribute('data-scroll-mode')).toBe('natural');
     expect(list.getAttribute('data-trimmed')).toBe('true');
@@ -797,24 +801,37 @@ describe('stage 2 advanced blocks, details and windowing', () => {
     // The show-earlier button sits outside the list role and reports the batch size.
     const showEarlier = screen.getByTestId('turn-activity-show-earlier');
     expect(showEarlier).toHaveTextContent('Show 60 earlier steps');
+    expect(showEarlier.getAttribute('aria-controls')).toBe(list.id);
     expect(list.contains(showEarlier)).toBe(false);
 
     // Each click reveals one more batch (60 at a time) until every row is shown.
+    const status = screen.getByTestId('turn-activity-show-earlier-status');
+    showEarlier.focus();
     fireEvent.click(showEarlier);
     rows = screen.getAllByTestId('turn-activity-row');
     expect(rows).toHaveLength(120);
     expect(rows[0].getAttribute('data-block-id')).toBe('blk-140');
     expect(screen.getByText('row-140')).toBeInTheDocument();
     expect(screen.getByTestId('turn-activity-show-earlier')).toHaveTextContent('Show 60 earlier steps');
+    // Non-final batches keep the button mounted, so focus stays on it; the live
+    // region and the list label report the new range.
+    expect(showEarlier).toHaveFocus();
+    expect(status.textContent).toBe('Showing 120 of 260 steps');
+    expect(list.getAttribute('aria-label')).toBe('Showing 120 of 260 steps');
 
     fireEvent.click(screen.getByTestId('turn-activity-show-earlier'));
     expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(180);
+    expect(status.textContent).toBe('Showing 180 of 260 steps');
+    expect(list.getAttribute('aria-label')).toBe('Showing 180 of 260 steps');
     fireEvent.click(screen.getByTestId('turn-activity-show-earlier'));
     expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(240);
     // 20 rows remain hidden, so the final label reports 20.
     expect(screen.getByTestId('turn-activity-show-earlier')).toHaveTextContent('Show 20 earlier steps');
+    expect(status.textContent).toBe('Showing 240 of 260 steps');
 
-    fireEvent.click(screen.getByTestId('turn-activity-show-earlier'));
+    const finalButton = screen.getByTestId('turn-activity-show-earlier');
+    finalButton.focus();
+    fireEvent.click(finalButton);
     rows = screen.getAllByTestId('turn-activity-row');
     expect(rows).toHaveLength(260);
     expect(rows[0].getAttribute('data-block-id')).toBe('blk-0');
@@ -822,7 +839,52 @@ describe('stage 2 advanced blocks, details and windowing', () => {
     expect(screen.queryByTestId('turn-activity-show-earlier')).not.toBeInTheDocument();
     // All rows are visible now, so the trimmed marker is dropped.
     expect(list.hasAttribute('data-trimmed')).toBe(false);
+    // Final batch unmounts the button: focus moves to the list container, the
+    // live region announces the full range, and the list label falls back to the total.
+    expect(list).toHaveFocus();
+    expect(status.textContent).toBe('Showing 260 of 260 steps');
+    expect(list.getAttribute('aria-label')).toBe('260 steps');
     huge.unmount();
+  });
+
+  it('reveals a 241-block turn in 60/60/60/1 batches with a singular label and moves focus to the list on the final batch', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-16T10:00:00.000Z'));
+    const blocks = Array.from({ length: 241 }, (_, index) =>
+      makeBlock({ id: `s-${index}`, seq: index + 1, kind: 'status', title_text: `s-row-${index}` })
+    );
+    render(<TurnActivityPanel id='panel-241' headerId='h-241' activity={makeActivity({ blocks })} />);
+    const list = screen.getByTestId('turn-activity-list');
+    const status = screen.getByTestId('turn-activity-show-earlier-status');
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(60);
+    expect(screen.getByTestId('turn-activity-show-earlier')).toHaveTextContent('Show 60 earlier steps');
+    expect(list.getAttribute('aria-label')).toBe('Showing 60 of 241 steps');
+
+    fireEvent.click(screen.getByTestId('turn-activity-show-earlier'));
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(120);
+    expect(status.textContent).toBe('Showing 120 of 241 steps');
+    fireEvent.click(screen.getByTestId('turn-activity-show-earlier'));
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(180);
+    expect(status.textContent).toBe('Showing 180 of 241 steps');
+    fireEvent.click(screen.getByTestId('turn-activity-show-earlier'));
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(240);
+    expect(status.textContent).toBe('Showing 240 of 241 steps');
+
+    // One row remains hidden: the label uses the singular form.
+    const finalButton = screen.getByTestId('turn-activity-show-earlier');
+    expect(finalButton).toHaveTextContent('Show 1 earlier step');
+    expect(list.getAttribute('aria-label')).toBe('Showing 240 of 241 steps');
+    finalButton.focus();
+    fireEvent.click(finalButton);
+
+    const rows = screen.getAllByTestId('turn-activity-row');
+    expect(rows).toHaveLength(241);
+    expect(rows[0].getAttribute('data-block-id')).toBe('s-0');
+    expect(screen.queryByTestId('turn-activity-show-earlier')).not.toBeInTheDocument();
+    expect(status.textContent).toBe('Showing 241 of 241 steps');
+    expect(list.getAttribute('aria-label')).toBe('241 steps');
+    expect(list.hasAttribute('data-trimmed')).toBe(false);
+    expect(list).toHaveFocus();
   });
 });
 
@@ -1199,6 +1261,40 @@ describe('BUG-155 natural expansion without nested scrollbars', () => {
     const expandedRule = cssRule(".row[data-expanded='true']");
     expect(expandedRule).toContain('content-visibility: visible');
     expect(expandedRule).toContain('contain-intrinsic-size: none');
+  });
+
+  it('scopes the earlier button above Arco text-button specificity, covers reduced motion, and suppresses the list focus ring (BUG-220 follow-up)', () => {
+    const base = '.earlierBar .footerBtn:global(.arco-btn.arco-btn-text)';
+    const baseRule = cssRule(base);
+    expect(baseRule).toContain('background: var(--color-bg-1)');
+    expect(baseRule).toContain('border: 1px solid var(--ta-border)');
+    expect(baseRule).toContain('color: var(--color-text-2)');
+    expect(baseRule).toContain('border-radius: 999px');
+    expect(baseRule).toContain('height: 26px');
+    expect(baseRule).toContain('transition');
+
+    const hoverRule = cssRule(`${base}:hover`);
+    expect(hoverRule).toContain('background: var(--color-fill-2)');
+    expect(hoverRule).toContain('color: var(--color-text-1)');
+    expect(hoverRule).toContain('border-color: var(--ta-border)');
+    expect(cssRule(`${base}:active`)).toContain('background: var(--color-fill-3)');
+    const focusRule = cssRule(`${base}:focus-visible`);
+    expect(focusRule).toContain('outline: 2px solid var(--color-primary)');
+    expect(focusRule).toContain('box-shadow: none');
+
+    // The bare single-class rules (which lost to Arco's text-button rules) are gone.
+    expect(cssRule('.footerBtn')).toBe('');
+    expect(cssRule('.footerBtn:hover')).toBe('');
+
+    expect(cssRule('.list:focus-visible')).toContain('outline: none');
+
+    // The first reduced-motion block restates the boosted selector after the base
+    // rule so its `transition: none` wins for the Arco button too.
+    const reducedIndex = cssSource.indexOf('@media (prefers-reduced-motion: reduce)');
+    expect(reducedIndex).toBeGreaterThan(cssSource.indexOf(base));
+    const reducedSlice = cssSource.slice(reducedIndex, reducedIndex + 600);
+    expect(reducedSlice).toContain(base);
+    expect(reducedSlice).toContain('transition: none');
   });
 
   it('renders long expanded details in full in natural scroll mode and round-trips expand/collapse', () => {

@@ -64,6 +64,7 @@ describe('turnActivity i18n keys', () => {
       'hideDetails',
       'newSteps',
       'showEarlier',
+      'showingSteps',
       'truncated',
       'blockedHint',
       'running',
@@ -118,19 +119,45 @@ describe('turnActivity i18n keys', () => {
     }
   });
 
-  it('defines showEarlier with the agreed copy, count placeholder, and no plural variants', () => {
+  it('defines showEarlier plural forms following the subagent precedent', () => {
     const en = readTurnActivity('en-US');
     const zh = readTurnActivity('zh-CN');
     expect(en.showEarlier).toBe('Show {{count}} earlier steps');
+    expect(en.showEarlier_one).toBe('Show {{count}} earlier step');
+    expect(en.showEarlier_other).toBe('Show {{count}} earlier steps');
     expect(zh.showEarlier).toBe('显示更早的 {{count}} 个步骤');
     for (const locale of LOCALES) {
       const ta = readTurnActivity(locale);
-      expect(typeof ta.showEarlier, `${locale}:showEarlier`).toBe('string');
-      expect(ta.showEarlier.trim().length, `${locale}:showEarlier`).toBeGreaterThan(0);
-      expect(ta.showEarlier, `${locale}:showEarlier`).toContain('{{count}}');
-      expect(ta.showEarlier, `${locale}:showEarlier`).not.toBe('showEarlier');
-      expect(ta.showEarlier_one, `${locale}:showEarlier_one`).toBeUndefined();
-      expect(ta.showEarlier_other, `${locale}:showEarlier_other`).toBeUndefined();
+      for (const key of ['showEarlier', 'showEarlier_one', 'showEarlier_other']) {
+        expect(typeof ta[key], `${locale}:${key}`).toBe('string');
+        expect((ta[key] ?? '').trim().length, `${locale}:${key}`).toBeGreaterThan(0);
+        expect(ta[key] ?? '', `${locale}:${key}`).toContain('{{count}}');
+        expect(ta[key], `${locale}:${key}`).not.toBe(key);
+      }
+      const hasFewMany = locale === 'ru-RU' || locale === 'uk-UA';
+      for (const suffix of ['_few', '_many'] as const) {
+        const key = `showEarlier${suffix}`;
+        if (hasFewMany) {
+          expect(typeof ta[key], `${locale}:${key}`).toBe('string');
+          expect((ta[key] ?? '').trim().length, `${locale}:${key}`).toBeGreaterThan(0);
+          expect(ta[key] ?? '', `${locale}:${key}`).toContain('{{count}}');
+        } else {
+          expect(ta[key], `${locale}:${key}`).toBeUndefined();
+        }
+      }
+    }
+  });
+
+  it('defines showingSteps with the shown/total placeholders in every locale', () => {
+    expect(readTurnActivity('en-US').showingSteps).toBe('Showing {{shown}} of {{total}} steps');
+    expect(readTurnActivity('zh-CN').showingSteps).toBe('已显示 {{shown}} / {{total}} 个步骤');
+    for (const locale of LOCALES) {
+      const value = readTurnActivity(locale).showingSteps;
+      expect(typeof value, `${locale}:showingSteps`).toBe('string');
+      expect((value ?? '').trim().length, `${locale}:showingSteps`).toBeGreaterThan(0);
+      expect(value, `${locale}:showingSteps`).not.toBe('showingSteps');
+      const placeholders = [...(value ?? '').matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]).toSorted();
+      expect(placeholders, `${locale}:showingSteps`).toEqual(['shown', 'total']);
     }
   });
 });
