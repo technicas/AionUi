@@ -21,14 +21,20 @@ match (or is 0 when no count is given) fails the run; any residual token left af
 run. Only when everything is OK: dry-run prints the plan; --apply first copies every scanned .md into
 --backup-dir and then writes the changed files. --apply REQUIRES an explicit --backup-dir, and the
 backup dir must not be inside --docs (a backup inside docs would be scanned by later runs). Only
-local drive-letter paths are accepted: a --docs or --backup-dir value starting with a double
-backslash or a double slash (UNC / network / device / extended-length prefixes such as the admin
-share alias of this drive, the question-mark device form or its UNC form) is rejected outright
-(exit 2, nothing written). For local paths the containment test resolves both sides with
+local drive-letter paths are accepted: a --docs or --backup-dir value that is a UNC / network /
+device / extended-length path is rejected outright (exit 2, nothing written). The prefix test
+strips leading/trailing whitespace and normalises every '/' to a backslash first, so mixed-slash
+and leading-whitespace forms (two backslashes, two slashes, backslash-slash, slash-backslash, or
+blanks/tabs followed by any of these) are rejected too, as are the admin-share alias of this drive
+and the question-mark device form or its UNC form; a whitespace-only --backup-dir is rejected as
+blank (exit 2). Relative local paths (e.g. "bk" or ".\\bk") stay allowed and resolve against the
+current working directory. For local paths the containment test resolves both sides with
 os.path.realpath -- junctions / symlinks / existing 8.3 short names -- and compares them after
 os.path.normcase, so a different drive-letter / directory case, slash style or a directory alias
-pointing inside --docs cannot bypass it; if realpath raises OSError the run is refused (fail-closed,
-exit 2). Nothing is written on failure.
+pointing inside --docs cannot bypass it. Two fail-closed defences: if either realpath-resolved
+path still starts with two backslashes (it resolved to a UNC / network path) the run is refused
+(exit 2), and if realpath raises OSError the run is refused as well (exit 2). Nothing is written
+on failure.
 
 stdout is forced to UTF-8 (errors=replace). With --apply every write happens BEFORE anything is
 printed (a failing stdout must never lose the written state or the report).
@@ -59,7 +65,10 @@ def _real(p):
     """Resolve a path for the containment test: os.path.realpath (follows junctions / symlinks and
     expands existing 8.3 short names on Windows), strip a leading extended-length prefix (\\\\?\\UNC\\
     -> \\\\server\\share, \\\\?\\ -> plain) and normcase. Raises OSError when realpath cannot resolve
-    the path; the caller then refuses the run (fail-closed, exit 2). Entry paths starting with a double backslash are rejected before _real(); the strip below is kept as defense."""
+    the path; the caller then refuses the run (fail-closed, exit 2). UNC-like entry paths (any mixed
+    slash / leading-whitespace form) are rejected before _real(); the caller also refuses any result
+    that still starts with two backslashes (resolved to UNC / network) as a second line of defence;
+    the strip below is kept as defense."""
     r = os.path.realpath(p)
     if r.startswith('\\\\?\\UNC\\'):
         r = '\\\\' + r[8:]
@@ -69,12 +78,16 @@ def _real(p):
 
 
 def _is_unc_or_device(p):
-    """True for UNC / network / device / extended-length paths: anything starting with a double
-    backslash or a double slash (server share, admin share alias, question-mark device prefix and
-    its UNC form, dot device prefix, forward-slash UNC). Such paths are rejected by the containment
-    check because commonpath() cannot relate them to a local drive-letter --docs path (it raised
-    ValueError, which used to be read as "outside")."""
-    return p.startswith('\\\\') or p.startswith('//')
+    """True for UNC / network / device / extended-length paths in any mixed form. The value is
+    stripped of leading/trailing whitespace and every '/' is normalised to a backslash first, then a
+    leading double backslash means UNC / network / device / extended-length (server share, admin
+    share alias, question-mark device prefix and its UNC form, dot device prefix, forward-slash UNC,
+    and mixed forms such as backslash-slash or slash-backslash). Such paths are rejected by the
+    containment check because commonpath() cannot relate them to a local drive-letter --docs path
+    (it raised ValueError, which used to be read as "outside"). Relative local paths ('.\\bk', 'bk')
+    and single leading '/' root-relative forms are not UNC-like and stay allowed."""
+    q = p.strip().replace('/', '\\')
+    return q.startswith('\\\\')
 
 
 def validate_spec(spec):
@@ -112,11 +125,14 @@ def main(argv=None):
     ap.add_argument('--apply', action='store_true', help='write the changed files (after backing up all scanned .md)')
     args = ap.parse_args(argv)
 
+    if args.backup_dir and not args.backup_dir.strip():
+        sys.stderr.write('ERROR: --backup-dir is blank (whitespace only); give a real local directory path (nothing written)\n')
+        return 2
     if _is_unc_or_device(args.docs):
-        sys.stderr.write('ERROR: --docs must be a local drive-letter path; UNC / network / device / extended-length paths (a leading double-backslash or double-slash) are rejected (nothing written)\n')
+        sys.stderr.write('ERROR: --docs must be a local drive-letter path; UNC / network / device / extended-length paths (a leading double-backslash or double-slash in any slash mix, or leading whitespace before one) are rejected (nothing written)\n')
         return 2
     if args.backup_dir and _is_unc_or_device(args.backup_dir):
-        sys.stderr.write('ERROR: --backup-dir must be a local drive-letter path; UNC / network / device / extended-length paths (a leading double-backslash or double-slash, e.g. an admin-share alias of this drive or a question-mark device prefix) are rejected (nothing written)\n')
+        sys.stderr.write('ERROR: --backup-dir must be a local drive-letter path; UNC / network / device / extended-length paths (a leading double-backslash or double-slash in any slash mix, or leading whitespace before one, e.g. an admin-share alias of this drive or a question-mark device prefix) are rejected (nothing written)\n')
         return 2
 
     if not os.path.isdir(args.docs):
@@ -145,13 +161,19 @@ def main(argv=None):
         babs = os.path.abspath(args.backup_dir)
         dabs = os.path.abspath(args.docs)
         try:
-            # Local drive-letter paths only (UNC / device prefixes are rejected above). Resolve both
-            # sides first: os.path.realpath follows junctions / symlinks / existing 8.3 short names,
-            # then normcase; a different case, slash style or a directory alias pointing inside
-            # --docs cannot bypass the containment test. Different drives make commonpath raise
-            # ValueError -> not inside (decided below).
+            # Local drive-letter paths only (UNC / device prefixes in any mixed slash / leading
+            # whitespace form are rejected above). Resolve both sides first: os.path.realpath
+            # follows junctions / symlinks / existing 8.3 short names, then normcase; a different
+            # case, slash style or a directory alias pointing inside --docs cannot bypass the
+            # containment test. Second line of defence (catch-all): a resolved path that still
+            # starts with a double backslash resolved to a UNC / network path -> refuse (fail-closed).
+            # Different drives make commonpath raise ValueError -> not inside (decided below).
             br = _real(babs)
             dr = _real(dabs)
+            for label, res in (('--backup-dir', br), ('--docs', dr)):
+                if res.startswith('\\\\'):
+                    sys.stderr.write('ERROR: %s resolves to a UNC / network path (%s); refusing --backup-dir (fail-closed, nothing written)\n' % (label, res))
+                    return 2
             inside = (os.path.commonpath([br, dr]) == dr)
         except ValueError:
             inside = False

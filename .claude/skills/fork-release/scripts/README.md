@@ -190,12 +190,17 @@ python -I $S\backfill.py --docs D:\AionUi\AionUi\docs\fork --map "$S\examples\fo
   dry-run unless `--apply` is given. Rules are validated before any file is read: an empty/non-string `find`, a
   non-string `replace` or an invalid `count` exits 2 with nothing written (an empty `find` would corrupt every
   file). With `--apply` an explicit `--backup-dir` is REQUIRED and must not be inside `--docs`. Only local
-  drive-letter paths are accepted: a `--docs` or `--backup-dir` starting with `\\` or `//` (UNC / network / device /
-  extended-length, e.g. `\\localhost\d$\…`, `\\?\UNC\…`, `\\?\D:\…`) is rejected (exit 2, nothing written). For local
+  drive-letter paths are accepted: a `--docs` or `--backup-dir` that is a UNC / network / device /
+  extended-length path is rejected (exit 2, nothing written); the prefix test strips leading/trailing
+  whitespace and normalises `/` to `\` first, so mixed-slash and leading-whitespace forms (`\\`, `//`, `\/`,
+  `/\`, `" \\server\share"`, tab + UNC; e.g. `\\localhost\d$\…`, `\\?\UNC\…`, `\\?\D:\…`) are rejected too,
+  and a whitespace-only `--backup-dir` is rejected as blank; relative local paths (`bk`, `.\bk`) stay
+  allowed and resolve against the current working directory. For local
   paths containment resolves both sides with `os.path.realpath` — junctions / symlinks / existing 8.3 short names —
   and compares them after `os.path.normcase`, so a different drive-letter/directory case, slash style or a directory
-  alias pointing inside `--docs` cannot bypass it; if `realpath` raises `OSError` the run is refused (fail-closed,
-  exit 2);
+  alias pointing inside `--docs` cannot bypass it; as a second line of defence, a resolved (`realpath`) path that
+  still starts with `\\` (resolves to UNC / network) is refused (fail-closed, exit 2); if `realpath` raises `OSError`
+  the run is refused (fail-closed, exit 2);
   it first copies every scanned `.md` there and then writes the changed files (all writes happen before anything is
   printed). On any rule count mismatch or residual token it writes nothing and exits 1.
 - `extract-src.py` refuses to touch an existing `--dst` (never deletes a directory); use a fresh directory per pack.
