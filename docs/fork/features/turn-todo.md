@@ -1,6 +1,6 @@
 # 会话运行任务清单卡（REQ-043）
 
-关联：REQ-043（见 [ISSUES.md](../ISSUES.md#req-043)）、REQ-037（Turn Activity）、REQ-039（AI 对话折叠）、BUG-097（外部 CLI/ACP todo→Plan）。**状态：fixed（aionrs `v0.2.20` `ceef3c3`（`13d84b4` TodoWrite）+ AionCore `59659bb5`/`258515cb` + AionUi `4516bd597`；`2.2.2-fork.59` 起包含，fork.58 及更早不含；2026-12-30 TurnTodo 紧凑改版 AionUi `f72bf31da`（P5-1641；复核 P5-1644 PASS）已实施，`2.2.2-fork.83` 候选含，未出包、未真机；真机 MT-157 / MT-237 pending）**。
+关联：REQ-043（见 [ISSUES.md](../ISSUES.md#req-043)）、REQ-037（Turn Activity）、REQ-039（AI 对话折叠）、BUG-097（外部 CLI/ACP todo→Plan）。**状态：fixed（aionrs `v0.2.20` `ceef3c3`（`13d84b4` TodoWrite）+ AionCore `59659bb5`/`258515cb` + AionUi `4516bd597`；`2.2.2-fork.59` 起包含，fork.58 及更早不含；2026-12-30 TurnTodo 紧凑改版 AionUi `f72bf31da`（P5-1641；复核 P5-1644 PASS）已实施，`2.2.2-fork.83` 起包含（待验证）、未真机；真机 MT-157 / MT-237 pending）**。
 
 ## 1. 触发与默认行为
 
