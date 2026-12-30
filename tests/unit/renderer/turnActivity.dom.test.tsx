@@ -1646,6 +1646,135 @@ describe('P5-1665 BUG-220 outer follow on expand when the message list is alread
   });
 });
 
+describe('P5-1742 BUG-220 B2 hardening: triple toggle, StrictMode and block shrink', () => {
+  it('keeps one pending outer follow across a same-frame expand-collapse-expand triple toggle', async () => {
+    const capture = vi.fn();
+    const isPinnedToBottom = vi.fn(() => true);
+    const scrollToBottom = vi.fn();
+    render(
+      <TurnActivityOuterScrollContext.Provider value={{ isPinnedToBottom, scrollToBottom }}>
+        <TurnActivityScrollAnchorContext.Provider value={capture}>
+          <TurnActivityView activity={makeActivity()} messages={[]} conversationId='conv-1' />
+        </TurnActivityScrollAnchorContext.Provider>
+      </TurnActivityOuterScrollContext.Provider>
+    );
+    const toggle = screen.getByTestId('turn-activity-toggle');
+    // Three toggles in the same tick: expand → collapse (cancels the queued frame)
+    // → expand again (queues exactly one fresh frame). React 18 flushes each click
+    // synchronously, so `expandedRef` tracks true / false / true.
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    expect(capture).toHaveBeenCalledTimes(3);
+    // `isPinnedToBottom` is consulted only on the two expanding toggles.
+    expect(isPinnedToBottom).toHaveBeenCalledTimes(2);
+    // The outer follow is still deferred to the next frame.
+    expect(scrollToBottom).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(scrollToBottom).toHaveBeenCalledWith('auto'));
+    expect(scrollToBottom).toHaveBeenCalledTimes(1);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(scrollToBottom).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('turn-activity-list')).toBeInTheDocument();
+  });
+
+  it('schedules a single outer follow under StrictMode double mount and leaves no rAF behind on collapse', async () => {
+    const capture = vi.fn();
+    const isPinnedToBottom = vi.fn(() => true);
+    const scrollToBottom = vi.fn();
+    render(
+      <React.StrictMode>
+        <TurnActivityOuterScrollContext.Provider value={{ isPinnedToBottom, scrollToBottom }}>
+          <TurnActivityScrollAnchorContext.Provider value={capture}>
+            <TurnActivityView activity={makeActivity()} messages={[]} conversationId='conv-1' />
+          </TurnActivityScrollAnchorContext.Provider>
+        </TurnActivityOuterScrollContext.Provider>
+      </React.StrictMode>
+    );
+    const toggle = screen.getByTestId('turn-activity-toggle');
+    // StrictMode's dev double mount must neither schedule a follow nor expand.
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('turn-activity-panel')).not.toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(scrollToBottom).not.toHaveBeenCalled();
+    expect(capture).not.toHaveBeenCalled();
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    await waitFor(() => expect(scrollToBottom).toHaveBeenCalledWith('auto'));
+    expect(scrollToBottom).toHaveBeenCalledTimes(1);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(scrollToBottom).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await waitFor(() => expect(screen.queryByTestId('turn-activity-panel')).not.toBeInTheDocument());
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(scrollToBottom).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledTimes(2);
+  });
+
+  it('locks the current shrink semantics when a trimmed 260-block turn shrinks to 150 blocks while open', () => {
+    const blocksFor = (count: number): TurnActivityBlock[] =>
+      Array.from({ length: count }, (_, index) =>
+        makeBlock({ id: `shrink-${index}`, seq: index + 1, kind: 'status', title_text: `shrink-row-${index}` })
+      );
+    const outerScroll = { isPinnedToBottom: () => true, scrollToBottom: vi.fn() };
+    const capture = vi.fn();
+    const { rerender } = render(
+      <TurnActivityOuterScrollContext.Provider value={outerScroll}>
+        <TurnActivityScrollAnchorContext.Provider value={capture}>
+          <TurnActivityView activity={makeActivity({ blocks: blocksFor(260) })} messages={[]} conversationId='conv-1' />
+        </TurnActivityScrollAnchorContext.Provider>
+      </TurnActivityOuterScrollContext.Provider>
+    );
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    let list = screen.getByTestId('turn-activity-list');
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(EARLIER_BATCH_SIZE);
+    expect(list.getAttribute('data-trimmed')).toBe('true');
+    expect(screen.getByTestId('turn-activity-show-earlier')).toHaveTextContent('Show 60 earlier steps');
+
+    // Same view, same turn_id, only the renderable blocks shrink below the mount-time
+    // trim start (visibleStart was fixed at 200 when the panel mounted).
+    rerender(
+      <TurnActivityOuterScrollContext.Provider value={outerScroll}>
+        <TurnActivityScrollAnchorContext.Provider value={capture}>
+          <TurnActivityView activity={makeActivity({ blocks: blocksFor(150) })} messages={[]} conversationId='conv-1' />
+        </TurnActivityScrollAnchorContext.Provider>
+      </TurnActivityOuterScrollContext.Provider>
+    );
+    list = screen.getByTestId('turn-activity-list');
+    // Locked current semantics (P5-1685 P3-1): the start index is beyond the shrunk
+    // list, so zero rows render while the earlier button and trimmed marker remain.
+    expect(screen.queryAllByTestId('turn-activity-row')).toHaveLength(0);
+    expect(list.getAttribute('data-trimmed')).toBe('true');
+    expect(screen.getByTestId('turn-activity-show-earlier')).toHaveTextContent('Show 60 earlier steps');
+    expect(list.getAttribute('aria-label')).toBe('Showing 0 of 150 steps');
+
+    // Reveal batches from the mount-time start: 60, then 120, then the full 150.
+    fireEvent.click(screen.getByTestId('turn-activity-show-earlier'));
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(60);
+    expect(screen.getByTestId('turn-activity-show-earlier')).toHaveTextContent('Show 60 earlier steps');
+
+    fireEvent.click(screen.getByTestId('turn-activity-show-earlier'));
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(120);
+    expect(screen.getByTestId('turn-activity-show-earlier')).toHaveTextContent('Show 30 earlier steps');
+
+    fireEvent.click(screen.getByTestId('turn-activity-show-earlier'));
+    const rows = screen.getAllByTestId('turn-activity-row');
+    expect(rows).toHaveLength(150);
+    expect(rows[0].getAttribute('data-block-id')).toBe('shrink-0');
+    expect(rows[rows.length - 1].getAttribute('data-block-id')).toBe('shrink-149');
+    expect(screen.queryByTestId('turn-activity-show-earlier')).not.toBeInTheDocument();
+    expect(list.hasAttribute('data-trimmed')).toBe(false);
+    expect(list.getAttribute('aria-label')).toBe('150 steps');
+  });
+});
+
 describe('BUG-157 thinking detail exact matching', () => {
   it('shows thinking text for live thinking row beside a legacy tool row without tool detail or empty state', () => {
     const messages: TurnActivityMessageLike[] = [
