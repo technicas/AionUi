@@ -10,7 +10,11 @@
     the rest stay covered by -AionCoreCommits).
   - Never guesses: unresolved commits (or an underivable aionrs task / tag / ancestors or AionCore base) => exit 3, ready=false.
   - AionUi commit = -AionUiCommit or HEAD short; aionrs commits = <AionrsTag>..HEAD.
-  - AionCore base (for -AionCoreBaseCommits) = -AionCoreBaseCommits or short sha of origin/<Branch>.
+  - AionCore base (for -AionCoreBaseCommits) = -AionCoreBaseCommits or -Base or short sha of origin/<Branch>.
+    Post-push ("already pushed") review mode: pass -Base <previous baseline sha> (e.g. the previous release's last
+    AionCore commit). The AionCore commit/task range then becomes <Base>..HEAD instead of origin/<Branch>..HEAD
+    and -AionCoreBaseCommits defaults to that sha, so a pushed release range still yields a complete, ready command
+    (without -Base and after a push, origin..HEAD is empty => 0 commits => ready=False, as documented).
   - aionrs ancestors (for -AionrsAncestors) = -AionrsAncestors or commits <prevTag>..<AionrsTag> oldest -> newest
     (prevTag = `git describe --tags --abbrev=0 <AionrsTag>^`; at most 4 entries = A3..A6 slots). Underivable => exit 3.
   - Emits a ready-to-paste command line for the parameterized preflight-check.ps1 (all its mandatory parameters
@@ -37,6 +41,11 @@
 .PARAMETER AionCoreBaseCommits
   AionCore baseline shas for -AionCoreBaseCommits: comma-separated hex shas (4-40). Default = short sha of
   origin/<Branch> (the previous released tip).
+.PARAMETER Base
+  AionCore previous-baseline sha (hex, 4-40) for the post-push ("already pushed") review mode: when set, the
+  AionCore commit/task derivation range becomes <Base>..HEAD (instead of origin/<Branch>..HEAD) and
+  -AionCoreBaseCommits defaults to this value. Use it after the gate push to reproduce the pre-push argument set;
+  ready=True while <Base>..HEAD is non-empty.
 .PARAMETER PlaceholderPattern
   docs/fork placeholder pattern passed to preflight C5 (default 待回填（).
 .PARAMETER PreflightScript
@@ -57,6 +66,7 @@ param(
   [Parameter(Mandatory)][int]$TaskId,
   [string]$AionUiCommit = '',
   [string]$AionCoreBaseCommits = '',
+  [string]$Base = '',
   [string]$TaskAlias = '',
   [string]$AionrsTag = '',
   [string]$AionrsAncestors = '',
@@ -96,8 +106,15 @@ $core = Join-Path $Root 'AionCore'
 $aionrs = Join-Path $Root 'aionrs'
 $ui = Join-Path $Root 'AionUi'
 $alias = Parse-Alias $TaskAlias
-$coreBase = GitOut $core @('rev-parse', '--short', $originRef)
-$rawLog = GitOut $core @('log', '--reverse', '--format=%h%x09%s', ($originRef + '..HEAD'))
+$baseSource = 'origin-short'
+$rangeFrom = $originRef
+if ($Base) {
+  if ($Base -notmatch '^[0-9a-fA-F]{4,40}$') { throw "-Base expects a hex sha (4-40) (got: $Base)" }
+  $baseSource = 'param-base'
+  $rangeFrom = $Base.ToLowerInvariant()
+}
+$coreBase = if ($Base) { $Base.ToLowerInvariant() } else { GitOut $core @('rev-parse', '--short', $originRef) }
+$rawLog = GitOut $core @('log', '--reverse', '--format=%h%x09%s', ($rangeFrom + '..HEAD'))
 $lines = @($rawLog -split "`r?`n" | Where-Object { $_.Trim() })
 $commits = @(); $tasks = [System.Collections.Generic.List[string]]::new(); $taskShas = [ordered]@{}; $multi = [ordered]@{}; $unresolved = @(); $resolvedRows = @()
 foreach ($ln in $lines) {
@@ -173,7 +190,7 @@ $taskShasStr = (@($tasks | ForEach-Object { $_ + '=' + $taskShas[$_] }) -join ',
 $extraUnresolved = @()
 if (-not $AionUiCommit) { $extraUnresolved += 'AionUi HEAD 无法解析 -> pass -AionUiCommit <sha>' }
 $coreBaseStr = $coreBase
-$aionCoreBaseSource = 'origin-short'
+$aionCoreBaseSource = $baseSource
 if ($AionCoreBaseCommits) {
   $aionCoreBaseSource = 'param'
   $cbList = @($AionCoreBaseCommits -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })

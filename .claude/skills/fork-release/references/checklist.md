@@ -20,6 +20,7 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] `aionrs` tag/rev matches the task (fork.58 upgraded to `v0.2.19` = `0640155…`; earlier releases pinned `v0.2.18` = `9109ee0d…`).
 - [ ] **Script (MVP-1)**: `pwsh -NoProfile -File .claude/skills/fork-release/scripts/collect-release-state.ps1 -TaskId <NNNN> -Strict -OutFile "$env:TEMP\p<NNNN>\collect.md"` → exit 0 and `verdict` != `BLOCK` (blockers: residual compile/build process, update-app chain not guarded, D: < 200 GiB); warnings recorded as-is.
 - [ ] **Preflight args (MVP-1)**: `pwsh -NoProfile -File .claude/skills/fork-release/scripts/get-preflight-args.ps1 -Version <VERSION> -TaskId <NNNN> [-TaskAlias "P5-xxxx=<sha>[+<sha>]"]` → `ready=True` (exit 0); commits whose subject only carries a BUG id must be mapped with `-TaskAlias` (one task, several commits joined with `+`); unresolved → exit 3, never guess; the `PreflightScript` path exists.
+- [ ] **Preflight args — post-push review (MVP-2)**: after the gate push (`origin/<branch>` == HEAD) pass `-Base <previous baseline sha>` to `get-preflight-args.ps1` (AionCore range becomes `<Base>..HEAD`, `-AionCoreBaseCommits` defaults to it → same COMMAND as pre-push); without `-Base` the derivation yields 0 commits and `ready=False` (exit 3).
 
 ## B. Documentation consistency before build (必查, AGENTS #5)
 
@@ -47,6 +48,7 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] `managed-resources` copied from previous bundle (no redownload); `diff -rq` exit 0.
 - [ ] String regression vs previous: 5 design assistants (`frontend-design`, `hallmark`, `ux-ui-agent-skills`, `huashu-design`, `unslop`), `sloplint`, `design_lint.py`; old REQ-033 `ContextResetAdvisory`=0 and `AIONUI_TEAM_CONTEXT_ADVISORY`=0.
 - [ ] `enabled_skills` / `SKILL.md` / `9109ee0` are **non-regression metrics** — record deltas as info only (±1~6 seen on unchanged assets across fork.52→54 rebuilds).
+- [ ] **Script (MVP-2)**: archive → `git -C D:\AionUi\AionCore archive <sha> -o <src.tar>` → `python -I .claude/skills/fork-release/scripts/extract-src.py --tar <src.tar> --dst D:\AionUi\.build\aioncore-src-p<NNNN>` (UTF-8 names kept; refuses an existing dst); file-list diff `cmp-src.py --a <prev-src> --b <new-src>`; `gen-launchers.ps1 -TaskId <NNNN> -ForkShort fork<N> -OutDir <own dir>` writes `bundle.cmd`/`nsis.cmd` and prints the WMI detached-launch templates (run manually); after the bundle run `python -I .claude/skills/fork-release/scripts/probe-core.py --new <new aioncore.exe> --old <prev aioncore.exe> --candidates <core-candidates.json> --out <txt> --json-out <json>` (`new>0 & old==0` = OK; zero-new candidates reported, never silently dropped; exit 3 if a recommended id is not OK).
 
 ## D. NSIS package (必查)
 
@@ -58,10 +60,12 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] Build/package scripts did **not** `taskkill` running user processes (`AionUi.exe`/`aioncore.exe`/`electron.exe`); locked pack output is cleaned or aborts with an error (BUG-173 / `f5860ca55`), and the running app stayed alive during the build.
 - [ ] AfterPack accepted the N-API file-form prebuild (`Found existing N-API prebuild ... skipping rebuild` + `Binary verification passed`); packaged `app.asar.unpacked\node_modules\better-sqlite3\prebuilds\win32-x64.node` exists and passes a minimal `ELECTRON_RUN_AS_NODE=1` require/DB smoke (fork.59 `c722e5751`).
 - [ ] Migration file count recorded (`ls crates/aionui-db/migrations/*.sql | wc -l`) vs previous.
+- [ ] **Script (MVP-2)**: package strings measured with `python -I .claude/skills/fork-release/scripts/probe-asar.py --new <new app.asar> --old <prev app.asar> --candidates <asar-candidates.json> --out <txt> --json-out <json>` — check the `builtin checks` line (`toolSteps` etc.; `MISMATCH`/`--strict-builtin` exits 3) and the recommended verdict before verify; better-sqlite3 smoke with `.claude/skills/fork-release/scripts/sqlite-smoke.js` (`ELECTRON_RUN_AS_NODE=1` + `Start-Process -Wait`) → `SMOKE_ROW=...` + `SMOKE_OK`, empty stderr, exit 0.
 
 ## E. update-app.cmd (必查 — before verify)
 
 - [ ] **Script (MVP-1)**: `pwsh -NoProfile -File .claude/skills/fork-release/scripts/rewrite-update-app.ps1 -NewPackOut "<PACK_OUT>" -TaskId <NNNN> -Sim` (dry-run first) → then `-Apply -Sim`; require `sims_all_pass=True` (5/5: S0 before control, S1 normal → new dir once built, S2 new missing → previous, S3 → next rollback, S4 → next), backup `%TEMP%\p<NNNN>\update-app.cmd.before` kept, before/after sha256 recorded. The script refuses CRLF/BOM or any unguarded `set "PACKSRC=` line from line 23 on.
+- [ ] `-NewPackOut` is the pack-out **ROOT** (e.g. `D:\AionUi\.build\pack-out-p<NNNN>-fork<NN>`); the script appends `\win-unpacked` itself — a value ending in `\win-unpacked` is refused (exit 1), it would otherwise produce `...\win-unpacked\win-unpacked`.
 - [ ] **Never insert** a new line above the old unconditional line 22 (BUG-215, fork.82: verify 149/0/0 PASS yet the double-click still installed fork.81); every line from line 23 on that sets `PACKSRC` carries the `if not exist "%PACKSRC%\AionUi.exe" ` prefix.
 - [ ] Line 22 `PACKSRC` → new `<PACK_OUT>\win-unpacked`.
 - [ ] Line 23 fallback → previous `<PREV_PACK_OUT>\win-unpacked`.
@@ -80,6 +84,7 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] Script exit code 0; output archived in report/backfill.
 - [ ] New release strings included via `-Strings` (asar OR aioncore), `-AsarStrings`, `-AionCoreStrings` when built-in defaults miss them; array `@('a','b')` and comma string `"a,b"` / `'a','b'` are normalized identically (split, trim, strip quotes, drop empty, dedupe) — in-session `& .\scripts\verify-fork-pack.ps1 ... -AsarStrings @('a','b')` avoids quoting pitfalls.
 - [ ] **Cross-process args (fork.82)**: when invoking via `pwsh -NoProfile -File` from another shell, pass `-AsarStrings` / `-AionCoreStrings` as one comma-joined string (`$asarStr = ($asar -join ',')`) and assert item count / dedupe count / no ASCII comma first — a `string[]` splatted to child `pwsh` is split into positional args (`verify-fork-pack.ps1: 找不到接受自变量 'subagent_count' 的位置参数。`).
+- [ ] **Script (MVP-2)**: derive the string args from the candidates JSON + probe results with `pwsh -NoProfile -File .claude/skills/fork-release/scripts/gen-verify-args.ps1 -AsarCandidates <json> -CoreCandidates <json> -ProbeAsarJson <json> -ProbeCoreJson <json> -PackPath <exe> -BundlePath <bundle> -PrevPackOut <prev> -AionCoreCommit <sha> -WrapperOut <dir>\verify-run.ps1 -LogFile <dir>\verify.log -OutFile <dir>\verify-args.txt`: asserts counts / duplicates / no ASCII comma / probe OK (recommended ids only when `new>0 & old==0`); the wrapper embeds the arrays and runs `verify-fork-pack.ps1` (`-SkipRepoClean` emitted by default, `-KeepRepoClean` to omit).
 - [ ] Built-in exact counts are **release-coupled**: when a release legitimately changes `sessionDisplayMode` / `contextWindow` / key counts, update the default list in the script (and SKILL reference) or record use of `-LenientStrings`; never silently ignore a red result.
 - [ ] Optional lighter checks (default remains full): `-SkipPrev` (no previous-pack scan), `-SkipStrings` (skip string counts), `-OnlyGit` (repos only, no PackPath needed), `-LenientStrings` (string failures → WARN), `-AionCoreCommit <sha>` (replace the AionCore clean check with a build-commit-exists check when the AionCore worktree is concurrently dirty), `-SkipAionCoreClean` (skip only the AionCore clean check); every Summary (including `-OnlyGit`) prints `checks, failed, warned`.
 
@@ -102,6 +107,7 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 
 - [ ] CHANGELOG/VERSIONING placeholders fully replaced (search `<待 <TOPIC>` returns 0).
 - [ ] Backfill includes actual fingerprints, cargo/NSIS timings, warning comparison, verification summary, update-app lines, unpushed before/after, migration count.
+- [ ] **Script (MVP-2)**: `python -I .claude/skills/fork-release/scripts/inventory.py --root D:\AionUi\AionUi\docs\fork` (read-only placeholder inventory) → `python -I .claude/skills/fork-release/scripts/backfill.py --docs D:\AionUi\AionUi\docs\fork --map <mapping.json> --backup-dir <own dir>\before_docs` dry-run → `--apply` (backs up all scanned `.md` first; nothing written on any count mismatch / residual token; the mapping JSON carries every release value).
 - [ ] `bun x oxfmt` + `git diff --check`; backfill commit local only, Chinese, no AI signature.
 - [ ] `verify-fork-pack.ps1` re-run after backfill (`-OnlyGit` minimum, full recommended) shows clean repos and expected unpushed counts.
 - [ ] doc-center report written (conclusion / evidence / unverified + assumptions + 与你描述有出入 if any), explicit `git add`, Chinese commit, no AI signature, pushed to local Gitea.

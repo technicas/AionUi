@@ -13,7 +13,9 @@
 .PARAMETER File
   update-app.cmd path (default D:\AionUi\update-app.cmd).
 .PARAMETER NewPackOut
-  New pack-out directory (e.g. D:\AionUi\.build\pack-out-p1630-fork83); line22 becomes set "PACKSRC=<NewPackOut>\win-unpacked".
+  New pack-out ROOT directory (e.g. D:\AionUi\.build\pack-out-p1630-fork83) — do NOT append \win-unpacked: the script
+  appends it itself; line22 becomes set "PACKSRC=<NewPackOut>\win-unpacked". A value ending in \win-unpacked is
+  refused (it would otherwise produce ...\win-unpacked\win-unpacked).
 .PARAMETER TaskId
   Release task number; when > 0, default BackupDir = %TEMP%\p<TaskId> and default SimDir = %TEMP%\p<TaskId>\sim.
 .PARAMETER BackupDir
@@ -47,6 +49,7 @@ function Fail([string]$msg) { [Console]::Error.WriteLine('ERROR: ' + $msg); exit
 
 if (-not (Test-Path -LiteralPath $File)) { Fail "missing: $File" }
 $NewPackOut = $NewPackOut.TrimEnd('\')
+if ($NewPackOut -match '(?i)\\win-unpacked$') { Fail 'NewPackOut must be the pack-out ROOT (e.g. D:\AionUi\.build\pack-out-p<NNNN>-fork<NN>), not ...\win-unpacked: the script appends \win-unpacked itself (passing ...\win-unpacked would produce ...\win-unpacked\win-unpacked)' }
 $bytes = [IO.File]::ReadAllBytes($File)
 $shaBefore = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
 $text = [Text.Encoding]::UTF8.GetString($bytes)
