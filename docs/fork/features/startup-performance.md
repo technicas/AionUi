@@ -1,6 +1,6 @@
 # 启动性能：quick_check 条件化 / startup recovery 部分索引 / AgentRegistry 两阶段 hydrate / 退出优雅关闭联动（REQ-066）
 
-关联：REQ-066（见 [ISSUES.md](../ISSUES.md#req-066)）、BUG-073（启动自检原有保护 `8eca7738`）、MT-238 / MT-239。**状态：fixed（待验证；`2.2.2-fork.83` 起包含，未出包、未真机；AionCore 四提交 `45541354`/`da67f62c`/`e12fe7cf`/`9f5ebd4a` 已提交，独立复核 P5-1657 PASS（P0=0/P1=0/P2=2/P3=8）；AionUi `e6d2f4b8b` 复核 P5-1653 PASS）**。
+关联：REQ-066（见 [ISSUES.md](../ISSUES.md#req-066)）、BUG-073（启动自检原有保护 `8eca7738`）、MT-238 / MT-239。**状态：fixed（待验证；`2.2.2-fork.83` 起包含，未出包；真机部分已验证（2026-12-31，MT-238 partial；见 §8）；AionCore 四提交 `45541354`/`da67f62c`/`e12fe7cf`/`9f5ebd4a` 已提交，独立复核 P5-1657 PASS（P0=0/P1=0/P2=2/P3=8）；AionUi `e6d2f4b8b` 复核 P5-1653 PASS）**。
 
 > 行号为 AionCore `9f5ebd4a` / AionUi `6121048e1` 实测。
 
@@ -82,10 +82,41 @@
 
 - 复核 P5-1653（P1.2 `e6d2f4b8b`）：PASS，P0=0/P1=0/P2=1/P3=6（`%TEMP%\p1653\report.md`）；实跑 vitest 2 文件 120 passed、另 6 文件 36 passed、`tsc --noEmit` exit 0、oxlint/oxfmt exit 0。P2（不阻断）：docs 台账/CHANGELOG 未回写 P1.2（本落仓处理）。
 - P5-1646 + P5-1657 复核实跑数字一致（P5-1657 独立复跑；`%TEMP%\p1657\report.md`）：`aionui-db` nextest 837 passed；`aionui-ai-agent -E 'test(registry)'` 59 passed/1402 skipped（含 P3 新 5 条）；`aionui-conversation -E 'test(startup_recovery)'` 7 passed/852 skipped；`aionui-app --lib` 132 passed；最终 HEAD `aionui-app --build-jobs 1` 1060 passed (1 leaky)/32 skipped；`cargo fmt --all -- --check` exit 0；clippy（`-p aionui-db -p aionui-app --all-targets -- -D warnings` 与 `-p aionui-ai-agent -p aionui-app --all-targets`）exit 0；未跑全量 workspace/gate。复核细节：aionui-db 837 passed（27.264s）；`aionui-app` 全量（`--build-jobs 1`）1060 passed (1 leaky)/32 skipped（Summary 220.412s；leaky=`aionui-app::mcp_e2e get_agent_configs`）；fmt/clippy exit 0。
-- 未真机（MT-238 / MT-239 pending）；未出包、未跑全量门禁。
+- 真机部分验证（2026-12-31；MT-238 → partial；MT-239 仍 pending）：见 §8；未跑全量门禁。
 
 ## 7. 未核实 / 待补
 
-- 真机「优雅退出」成功率与耗时分布、`before-quit→quit` 实际间隔、clean 启动实测（`database initialized`、`Window ready-to-show`）、`reason=*` 日志实测 → MT-238 回写。
-- 真实 842 MB 库建索引（迁移 054）后的 EXPLAIN/耗时未实测；迁移一次性耗时未实测。
+- 真机（2026-12-31 部分验证，见 §8）：已验 `first_run`（迁移 054 一次性 2.3393102s + quick_check 4.4541106s）、正常退出联动（`/internal/shutdown`→graceful→clean 标记；`before-quit→quit` ≈74ms）、二次启动 `clean_fresh` 跳过 quick_check（DB init 35ms）、`SELECT c.user_id` 慢查询 0 次、path-only + 后台 `AgentRegistry hydrated`；**未验**：强杀后 `reason=unclean` 仍 quick_check、周期/次数/坏状态文件、`AIONUI_DB_STARTUP_CHECK=1/0`、MT-239 旧版 404 回退。
+- 真实 842 MB 库建索引（迁移 054）一次性耗时已实测 2.3393102s（2026-12-31 首启 slow statement；`rows_affected=1`）；建索引后的 EXPLAIN/后续耗时未实测。
 - 设计稿初版 `wal_residual`（clean + wal_bytes>0 → run）与「WAL 残留兜底」已由 `da67f62c` 取代；如后续有复用设计稿的文本需注明修正。
+
+## 8. 真机验证记录（2026-12-31）
+
+> 来源：用户 2026-12-31 更新到 `2.2.2-fork.83` 后反馈「已更，现在启动速度快多了。」；本记录由只读核实日志原文（`%APPDATA%\AionUi\logs\2026\12\31\2026-12-31.aioncore.log` 与 `2026-12-31.log`；aioncore 时间戳为 UTC，`2026-12-30T17:09Z` = 本地 12-31 01:09）与 `D:\AionUi\App\AionUi.exe` FileVersion `2.2.2-fork.83`（LastWriteTime 2026-12-31 00:45:17）后回写（台账 P5-1661）。**结果：部分验证**（MT-238 → `partial`；未验步骤见 §8.4，MT-239 仍 pending）。
+
+### 8.1 与 12-30 基线对比
+
+| 指标                                                    | 12-30 22:08:46 基线（fork.82；P5-1642） | 2026-12-31 首次启动（fork.83，`first_run`）                                                                                                                        | 2026-12-31 第二次启动（fork.83，`clean_fresh`）                            |
+| ------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `PRAGMA quick_check`                                    | 15,563ms                                | 4,454.1106ms（必查；另有迁移 054 建索引一次性 2,339.3102ms）                                                                                                       | 未执行（跳过）                                                             |
+| `startup: database initialized elapsed_ms`              | 15,769                                  | 6,878                                                                                                                                                              | **35**                                                                     |
+| `startup: module states built elapsed_ms`               | 1,939（其中启动慢查询 1,717ms）         | 265                                                                                                                                                                | 224                                                                        |
+| `Server listening … elapsed_ms`                         | 1,948                                   | 270                                                                                                                                                                | 228                                                                        |
+| `[AionUi:ready] start → Window ready-to-show`（主日志） | 19,564ms                                | 8,558ms（01:09:19.195 → 01:09:27.753）                                                                                                                             | **1,451ms**（01:09:50.551 → 01:09:52.002）                                 |
+| `before-quit → quit (exitCode=0)`（主日志）             | 5,437ms（22:06:40.003 → 22:06:45.442）  | —（本次退出在首启后的 01:09:44）                                                                                                                                   | 74ms（01:09:44.651 → 01:09:44.725）                                        |
+| 启动恢复 `SELECT c.user_id` 慢查询                      | 1.0–4.29s（本次 1,717ms）               | 今日日志命中 0（未再触发 slow statement）                                                                                                                          | 0                                                                          |
+| AgentRegistry                                           | `AgentRegistry hydrated` 1,272ms        | `AgentRegistry hydrated (path-only; version probes deferred) total=44 available=8 unavailable=36` 17:09:27.038104Z；后台 `AgentRegistry hydrated` 17:09:29.753731Z | path-only 17:09:51.390488Z；后台 `AgentRegistry hydrated` 17:09:53.814060Z |
+
+- 首启 `PRAGMA quick_check` 4.4541106s 低于 12-30 22:08 的 15.563s——具体原因未核实（可能与 DB/页缓存状态等有关），不作因果结论；首启总耗时仍高于二次启动，因 `first_run` 必查 + 迁移 054 一次性建索引（2.3393102s）。
+
+### 8.2 时间线（日志原文数字）
+
+- **首次启动（升级后；本地 01:09:19–27 / UTC 17:09:19–27）**：`startup: PATH ready` 17:09:19.350832Z → `startup: builtin skills materialized elapsed_ms="32"`（17:09:19.386184Z）→ 迁移 054 `CREATE INDEX … idx_messages_stale_runtime` slow statement `elapsed=2.3393102s`、`rows_affected=1`（17:09:21.743952Z）→ `Database startup self-check decision` `ran=true, reason="first_run", wal_bytes=0, starts_since_full_check=0`（17:09:21.776172Z）→ `PRAGMA quick_check` slow `elapsed 4.4541106s`（17:09:26.230343Z）→ `Database WAL checkpointed at startup`（`wal_frames=0, checkpointed_frames=0, wal_bytes_before=0, wal_bytes_after=0`，17:09:26.230748Z）→ `startup: database initialized elapsed_ms="6878"`（17:09:26.232219Z）→ `AgentRegistry hydrated (path-only; version probes deferred) total=44 available=8 unavailable=36`（17:09:27.038104Z）→ `startup: module states built elapsed_ms="265"`（17:09:27.395652Z）→ `Server listening on 127.0.0.1:60826 elapsed_ms="270"`（17:09:27.400180Z）→ 后台 `AgentRegistry hydrated total=44 available=8 unavailable=36`（17:09:29.753731Z）。主日志 `[AionUi:ready] start +0ms` 01:09:19.195 → `Window ready-to-show` 01:09:27.753（≈8,558ms）。
+- **正常退出（本地 01:09:44）**：主日志 `[AionUi] before-quit` 01:09:44.651 → `[aioncore] graceful shutdown completed in 33ms` 01:09:44.708 → `[AionUi] Main window closed` 01:09:44.723 → `[AionUi] quit (exitCode=0)` 01:09:44.725（before-quit→quit ≈74ms；fork.82 对照 5.437s）。aioncore：`local shutdown requested over HTTP; starting graceful shutdown`（`peer="127.0.0.1:53923"`, `path="/internal/shutdown"`，17:09:44.677224Z；`http response POST /internal/shutdown status 202 latency_ms=0`）→ `Received local shutdown request over HTTP, shutting down...`（17:09:44.677328Z）→ `conversation runtime shutdown prepared reason="graceful_shutdown" active_turn_count=0`（17:09:44.677357Z）→ `shutdown: database closed`（17:09:44.691655Z）→ `Database clean-shutdown marker recorded`（17:09:44.693688Z）→ `shutdown: clean-shutdown marker persisted stage="shutdown.database_close" clean_shutdown_marker=true`（17:09:44.693706Z）→ `Server shut down gracefully`（17:09:44.693715Z）；请求受理→`Server shut down gracefully` 约 16.5ms。
+- **第二次启动（本地 01:09:50–52 / UTC 17:09:50–51）**：`startup: PATH ready` 17:09:50.645249Z → `Database startup self-check decision ran=false, reason="clean_fresh", wal_bytes=0, starts_since_full_check=0, last_check_age_ms=28905`（17:09:50.681379Z）→ `Database WAL checkpointed at startup`（`wal_frames=0`，17:09:50.681609Z）→ `startup: database initialized elapsed_ms="35"`（17:09:50.682882Z）→ `AgentRegistry hydrated (path-only; version probes deferred)`（17:09:51.390488Z）→ `startup: module states built elapsed_ms="224"`（17:09:51.675290Z）→ `Server listening on 127.0.0.1:54693 elapsed_ms="228"`（17:09:51.679119Z）→ 后台 `AgentRegistry hydrated`（17:09:53.814060Z）。主日志 `[AionUi:ready] start +0ms` 01:09:50.551 → `Window ready-to-show` 01:09:52.002（≈1,451ms）。今日 `PRAGMA quick_check` 仅首启 1 次。
+- **P2/P3 观测**：今日日志 `SELECT c.user_id` 命中 0（启动恢复慢查询未再触发 slow statement）；path-only 日志到后台完成：首启 `database initialized`→path-only 约 806ms（17:09:26.232219Z→27.038104Z）、path-only→后台完成约 2,716ms（27.038104Z→29.753731Z）；次启 `database initialized`→path-only 约 708ms（50.682882Z→51.390488Z）、path-only→后台完成约 2,424ms（51.390488Z→53.814060Z）。
+
+### 8.3 已验 / 未验（与 MT-238 对齐）
+
+- **已验（通过）**：MT-238 步骤 1（升级后首启 `first_run` 必查 + 迁移 054 一次性建索引）；步骤 2（正常退出走 `/internal/shutdown` → graceful → `clean-shutdown marker persisted` → 下次启动 `clean_fresh` 跳过 quick_check）；步骤 2/3（二次启动 DB init 35ms、`Server listening` 228ms、`Window ready-to-show` 1,451ms）；步骤 6 部分（`SELECT c.user_id` 慢查询 0 次、迁移 054 已应用、`module states built` 265/224ms）；步骤 7（path-only + 后台 `AgentRegistry hydrated` 日志均出现，后台探测不阻塞 backend ready/窗口）。
+- **未验（保留 pending，不得视为已验证）**：步骤 3 强杀保护（`taskkill /F` 后应 `reason=unclean` 仍 quick_check；今日日志 `"reason":"unclean"` 命中 0）；步骤 4 周期/次数/坏状态文件；步骤 5 `AIONUI_DB_STARTUP_CHECK=1/0`（今日 `AIONUI_DB_STARTUP_CHECK`/`forced_by_env`/`disabled_by_env` 命中 0）；步骤 8 回归全面核对与旧版 AionCore 404 回退（MT-239 仍 pending）。
