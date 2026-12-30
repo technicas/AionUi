@@ -189,11 +189,13 @@ python -I $S\backfill.py --docs D:\AionUi\AionUi\docs\fork --map "$S\examples\fo
 - `inventory.py` is read-only (`--out` is written before printing; stdout is forced to UTF-8). `backfill.py` is
   dry-run unless `--apply` is given. Rules are validated before any file is read: an empty/non-string `find`, a
   non-string `replace` or an invalid `count` exits 2 with nothing written (an empty `find` would corrupt every
-  file). With `--apply` an explicit `--backup-dir` is REQUIRED and must not be inside `--docs` (containment resolves
-  both paths with `os.path.realpath` — junctions / symlinks / existing 8.3 short names — strips a leading `\\?\`
-  (or `\\?\UNC\`) prefix via `_real()` and compares them after `os.path.normcase`, so a different
-  drive-letter/directory case, slash style, extended-length prefix or a directory alias pointing inside `--docs`
-  cannot bypass it; if `realpath` raises `OSError` it falls back to the lexical `normcase` comparison);
+  file). With `--apply` an explicit `--backup-dir` is REQUIRED and must not be inside `--docs`. Only local
+  drive-letter paths are accepted: a `--docs` or `--backup-dir` starting with `\\` or `//` (UNC / network / device /
+  extended-length, e.g. `\\localhost\d$\…`, `\\?\UNC\…`, `\\?\D:\…`) is rejected (exit 2, nothing written). For local
+  paths containment resolves both sides with `os.path.realpath` — junctions / symlinks / existing 8.3 short names —
+  and compares them after `os.path.normcase`, so a different drive-letter/directory case, slash style or a directory
+  alias pointing inside `--docs` cannot bypass it; if `realpath` raises `OSError` the run is refused (fail-closed,
+  exit 2);
   it first copies every scanned `.md` there and then writes the changed files (all writes happen before anything is
   printed). On any rule count mismatch or residual token it writes nothing and exits 1.
 - `extract-src.py` refuses to touch an existing `--dst` (never deletes a directory); use a fresh directory per pack.
