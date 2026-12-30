@@ -9,6 +9,7 @@
  */
 
 import { type ChildProcess, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdirSync, statSync } from 'node:fs';
 import { connect, createServer, type Socket } from 'node:net';
 import { StringDecoder } from 'node:string_decoder';
@@ -227,7 +228,11 @@ export function buildSpawnArgs(config: SpawnConfig): string[] {
  * backend's `/api/system/info` matches what Electron main persists in
  * ProcessEnv('aionui.dir').
  */
-export function buildSpawnEnv(dirs?: BackendDirConfig, bootstrapSecret?: string): NodeJS.ProcessEnv {
+export function buildSpawnEnv(
+  dirs?: BackendDirConfig,
+  bootstrapSecret?: string,
+  shutdownToken?: string
+): NodeJS.ProcessEnv {
   // PREBUILDS_ONLY protects the packaged Electron process's own node-gyp-build
   // natives (see desktop process/index.ts) and must stay scoped to it. Agent
   // CLIs spawned under aioncore (e.g. cursor-agent) ship natives under
@@ -235,10 +240,12 @@ export function buildSpawnEnv(dirs?: BackendDirConfig, bootstrapSecret?: string)
   // non-empty value, aborting the agent before the ACP handshake (#4070).
   //
   // Drop any inherited bootstrap secret first; only the explicit per-launch
-  // secret for an authenticated backend may reach the child process.
+  // secret for an authenticated backend may reach the child process. The same
+  // rule applies to the per-spawn graceful-shutdown token.
   const {
     PREBUILDS_ONLY: _prebuildsOnly,
     AIONCORE_BOOTSTRAP_SECRET: _inheritedBootstrapSecret,
+    AIONCORE_SHUTDOWN_TOKEN: _inheritedShutdownToken,
     ...parentEnv
   } = process.env;
   const env: NodeJS.ProcessEnv = { ...parentEnv };
@@ -250,6 +257,9 @@ export function buildSpawnEnv(dirs?: BackendDirConfig, bootstrapSecret?: string)
   if (bootstrapSecret) {
     env.AIONCORE_BOOTSTRAP_SECRET = bootstrapSecret;
   }
+  if (shutdownToken) {
+    env.AIONCORE_SHUTDOWN_TOKEN = shutdownToken;
+  }
   return env;
 }
 
@@ -260,6 +270,15 @@ const AIONCORE_LISTENING_PREFIX = 'AIONCORE_LISTENING ';
 // the earlier AIONCORE_LISTENING line, so this marker carries no payload.
 const AIONCORE_READY_MARKER = 'AIONCORE_READY';
 const BACKEND_PORT_REPORT_TIMEOUT_MS = 60_000;
+
+// Local graceful-shutdown contract with aioncore: POST /internal/shutdown.
+// The launcher hands a per-spawn token to the child via AIONCORE_SHUTDOWN_TOKEN
+// and echoes it in the request header. aioncore only mounts the route when the
+// env is non-empty, so older builds answer 404 and the launcher force-kills.
+const LOCAL_SHUTDOWN_PATH = '/internal/shutdown';
+const LOCAL_SHUTDOWN_TOKEN_HEADER = 'x-aioncore-shutdown-token';
+const LOCAL_SHUTDOWN_REQUEST_TIMEOUT_MS = 500;
+const LOCAL_SHUTDOWN_EXIT_BUDGET_MS = 4_000;
 
 // Benign boundary code emitted by an aioncore instance that yielded the
 // data-dir instance guard to a peer that already owns it (Sentry 135525166).
@@ -437,6 +456,35 @@ function waitForChildProcessEnd(childProcess: ChildProcess): Promise<void> {
   });
 }
 
+/**
+ * Wait for the child process to exit on its own, bounded by `timeoutMs`.
+ * Resolves true once the process has exited (or had already exited), false
+ * when the budget expires first. Listeners are removed on both outcomes.
+ */
+function waitForChildProcessExit(childProcess: ChildProcess, timeoutMs: number): Promise<boolean> {
+  if (typeof childProcess.exitCode === 'number' || typeof childProcess.signalCode === 'string') {
+    return Promise.resolve(true);
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (exited: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      childProcess.removeListener('error', onExit);
+      childProcess.removeListener('exit', onExit);
+      childProcess.removeListener('close', onExit);
+      resolve(exited);
+    };
+    const onExit = () => finish(true);
+    childProcess.once('error', onExit);
+    childProcess.once('exit', onExit);
+    childProcess.once('close', onExit);
+    timer = setTimeout(() => finish(false), Math.max(0, timeoutMs));
+  });
+}
+
 function killBackendProcessTree(childProcess: ChildProcess | null, signal: 'SIGTERM' | 'SIGKILL'): Promise<void> {
   if (!childProcess?.pid) return Promise.resolve();
 
@@ -530,6 +578,10 @@ export class BackendLifecycleManager {
   private readonly restartWindowMs = 60_000;
   private readonly local: boolean;
   private readonly bootstrapSecret?: string;
+  /** Per-spawn token for the loopback graceful-shutdown endpoint; never logged. */
+  private shutdownToken?: string;
+  /** In-flight stop() promise so concurrent callers share one shutdown. */
+  private stopPromise: Promise<void> | null = null;
 
   constructor(
     private readonly appMeta: AppMetadata,
@@ -715,9 +767,12 @@ export class BackendLifecycleManager {
     }
 
     try {
+      // Fresh per-spawn token for the loopback graceful-shutdown endpoint; it
+      // reaches the child through env only and is never logged.
+      this.shutdownToken = randomBytes(32).toString('hex');
       this.childProcess = spawn(binaryPath, args, {
         stdio: ['pipe', 'pipe', 'pipe'],
-        env: buildSpawnEnv(dirs, this.local ? undefined : this.bootstrapSecret),
+        env: buildSpawnEnv(dirs, this.local ? undefined : this.bootstrapSecret, this.shutdownToken),
         cwd: dirs?.workDir ?? dbPath,
         detached: process.platform !== 'win32',
       });
@@ -933,26 +988,92 @@ export class BackendLifecycleManager {
     return this._port;
   }
 
-  async stop(): Promise<void> {
+  stop(): Promise<void> {
     this.restartCount = 0;
     this.restartWindowStart = 0;
-    if (!this.childProcess) return;
+    if (this.stopPromise) return this.stopPromise;
+    if (!this.childProcess) return Promise.resolve();
+    const promise = this.performStop().finally(() => {
+      if (this.stopPromise === promise) this.stopPromise = null;
+    });
+    this.stopPromise = promise;
+    return promise;
+  }
+
+  private async performStop(): Promise<void> {
     const childProcess = this.childProcess;
+    if (!childProcess) return;
     this._status = 'stopped';
     const dataDir = this._lastDbPath;
 
-    const gracefulKill = killBackendProcessTree(childProcess, 'SIGTERM');
-    await new Promise<void>((resolve) => {
-      const timeout = setTimeout(() => {
-        void killBackendProcessTree(childProcess, 'SIGKILL').finally(resolve);
-      }, 5000);
-      childProcess.on('exit', () => {
-        clearTimeout(timeout);
-        void gracefulKill.finally(resolve);
+    if (process.platform === 'win32') {
+      await this.stopWindowsBackend(childProcess);
+    } else {
+      const gracefulKill = killBackendProcessTree(childProcess, 'SIGTERM');
+      await new Promise<void>((resolve) => {
+        const timeout = setTimeout(() => {
+          void killBackendProcessTree(childProcess, 'SIGKILL').finally(resolve);
+        }, 5000);
+        childProcess.on('exit', () => {
+          clearTimeout(timeout);
+          void gracefulKill.finally(resolve);
+        });
       });
-    });
+    }
     await cleanupRegisteredAgentProcesses(dataDir);
     this.childProcess = null;
+  }
+
+  /**
+   * Windows: ask aioncore to shut down gracefully over its loopback endpoint
+   * (POST /internal/shutdown with the per-spawn token), then wait up to the
+   * total budget for the child to exit. Any failure or an expired budget falls
+   * back to the force-kill path (`taskkill /F /PID <pid> /T`); the plain
+   * SIGTERM taskkill cannot stop a console-subsystem child on Windows.
+   */
+  private async stopWindowsBackend(childProcess: ChildProcess): Promise<void> {
+    const token = this.shutdownToken;
+    const port = this._port;
+    if (port <= 0 || !token) {
+      console.info('[aioncore] local shutdown endpoint unavailable (missing port or token); force-killing');
+      await killBackendProcessTree(childProcess, 'SIGKILL');
+      return;
+    }
+
+    const startedAt = Date.now();
+    let status: number | undefined;
+    let failureName: string | undefined;
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}${LOCAL_SHUTDOWN_PATH}`, {
+        method: 'POST',
+        headers: { [LOCAL_SHUTDOWN_TOKEN_HEADER]: token },
+        signal: AbortSignal.timeout(LOCAL_SHUTDOWN_REQUEST_TIMEOUT_MS),
+        credentials: 'omit',
+        redirect: 'error',
+      });
+      status = response.status;
+      void response.body?.cancel().catch(() => {});
+    } catch (error) {
+      failureName = getErrorName(error);
+    }
+
+    if (status !== 202) {
+      console.warn(
+        `[aioncore] local shutdown request not accepted (${status ?? failureName ?? 'error'}); force-killing`
+      );
+      await killBackendProcessTree(childProcess, 'SIGKILL');
+      return;
+    }
+
+    const elapsedMs = Date.now() - startedAt;
+    const remainingMs = Math.max(0, LOCAL_SHUTDOWN_EXIT_BUDGET_MS - elapsedMs);
+    const exited = await waitForChildProcessExit(childProcess, remainingMs);
+    if (exited) {
+      console.info(`[aioncore] graceful shutdown completed in ${Date.now() - startedAt}ms`);
+      return;
+    }
+    console.warn(`[aioncore] graceful shutdown did not exit within ${LOCAL_SHUTDOWN_EXIT_BUDGET_MS}ms; force-killing`);
+    await killBackendProcessTree(childProcess, 'SIGKILL');
   }
 
   private async waitForHealth(

@@ -273,6 +273,33 @@ describe('buildSpawnEnv', () => {
     }
   });
 
+  it('strips an inherited AIONCORE_SHUTDOWN_TOKEN and injects the supplied launch token', () => {
+    const prev = process.env.AIONCORE_SHUTDOWN_TOKEN;
+    process.env.AIONCORE_SHUTDOWN_TOKEN = 'inherited-shutdown-token';
+    try {
+      expect(buildSpawnEnv({ cacheDir: '/c', workDir: '/w', logDir: '/l' })).not.toHaveProperty(
+        'AIONCORE_SHUTDOWN_TOKEN'
+      );
+      const localEnv = buildSpawnEnv(
+        { cacheDir: '/c', workDir: '/w', logDir: '/l' },
+        undefined,
+        'launch-shutdown-token'
+      );
+      expect(localEnv.AIONCORE_SHUTDOWN_TOKEN).toBe('launch-shutdown-token');
+      expect(localEnv).not.toHaveProperty('AIONCORE_BOOTSTRAP_SECRET');
+      const authEnv = buildSpawnEnv(
+        { cacheDir: '/c', workDir: '/w', logDir: '/l' },
+        'launch-bootstrap-secret',
+        'launch-shutdown-token-2'
+      );
+      expect(authEnv.AIONCORE_BOOTSTRAP_SECRET).toBe('launch-bootstrap-secret');
+      expect(authEnv.AIONCORE_SHUTDOWN_TOKEN).toBe('launch-shutdown-token-2');
+    } finally {
+      if (prev === undefined) delete process.env.AIONCORE_SHUTDOWN_TOKEN;
+      else process.env.AIONCORE_SHUTDOWN_TOKEN = prev;
+    }
+  });
+
   it('strips PREBUILDS_ONLY and injects no dir vars when no dir config is provided', () => {
     const keys = ['PREBUILDS_ONLY', 'AIONUI_CACHE_DIR', 'AIONUI_WORK_DIR', 'AIONUI_LOG_DIR'] as const;
     const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
@@ -1231,7 +1258,7 @@ describe('BackendLifecycleManager.stop', () => {
     platformSpy.mockRestore();
   }, 7_000);
 
-  it('waits for Windows taskkill to finish before cleaning registered agent processes', async () => {
+  it('waits for the Windows force-kill taskkill to finish before cleaning registered agent processes', async () => {
     const platformSpy = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
     vi.mocked(createServer).mockImplementation(
       () => makeFakeServer(22224) as unknown as ReturnType<typeof createServer>
@@ -1242,6 +1269,7 @@ describe('BackendLifecycleManager.stop', () => {
       .mockReturnValueOnce(child as unknown as ChildProcess)
       .mockReturnValueOnce(taskkillChild as unknown as ChildProcess);
 
+    // A 200 (not the 202 contract) means the endpoint is unavailable on this backend.
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response('ok', { status: 200 }) as unknown as Response);
@@ -1261,7 +1289,7 @@ describe('BackendLifecycleManager.stop', () => {
     taskkillChild.emit('close', 0);
     await stopPromise;
 
-    expect(spawn).toHaveBeenLastCalledWith('taskkill', ['/PID', '99999', '/T'], {
+    expect(spawn).toHaveBeenLastCalledWith('taskkill', ['/F', '/PID', '99999', '/T'], {
       stdio: 'ignore',
       windowsHide: true,
     });
@@ -1271,23 +1299,23 @@ describe('BackendLifecycleManager.stop', () => {
     platformSpy.mockRestore();
   });
 
-  it('waits for forced Windows taskkill before cleanup when graceful stop times out', async () => {
+  it('waits for forced Windows taskkill before cleanup when graceful shutdown times out', async () => {
     vi.useFakeTimers();
     const platformSpy = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
     vi.mocked(createServer).mockImplementation(
       () => makeSyncFakeServer(22225) as unknown as ReturnType<typeof createServer>
     );
     const child = makeFakeChild();
-    const gracefulTaskkillChild = makeFakeTaskkillChild();
     const forcedTaskkillChild = makeFakeTaskkillChild();
     vi.mocked(spawn)
       .mockReturnValueOnce(child as unknown as ChildProcess)
-      .mockReturnValueOnce(gracefulTaskkillChild as unknown as ChildProcess)
       .mockReturnValueOnce(forcedTaskkillChild as unknown as ChildProcess);
 
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response('ok', { status: 200 }) as unknown as Response);
+      .mockResolvedValue(
+        new Response(JSON.stringify({ status: 'shutting_down' }), { status: 202 }) as unknown as Response
+      );
 
     const mgr = new BackendLifecycleManager(APP_META, () => '/x');
     const startPromise = mgr.start('/db');
@@ -1296,8 +1324,12 @@ describe('BackendLifecycleManager.stop', () => {
     await startPromise;
 
     const stopPromise = mgr.stop();
-    gracefulTaskkillChild.emit('close', 0);
-    await vi.advanceTimersByTimeAsync(5_000);
+    // Let the mocked 202 response resolve and arm the 4s exit-wait budget.
+    await vi.advanceTimersByTimeAsync(10);
+    expect(cleanupRegisteredAgentProcesses).not.toHaveBeenCalledWith('/db');
+
+    // Budget expired without a child exit: force-kill starts, cleanup still waits for it.
+    await vi.advanceTimersByTimeAsync(4_000);
     await Promise.resolve();
 
     expect(cleanupRegisteredAgentProcesses).not.toHaveBeenCalledWith('/db');
@@ -1313,6 +1345,404 @@ describe('BackendLifecycleManager.stop', () => {
 
     fetchSpy.mockRestore();
     platformSpy.mockRestore();
+  });
+
+  it('posts to /internal/shutdown with the launch token and skips force-kill when aioncore exits after 202', async () => {
+    const platformSpy = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+    vi.mocked(createServer).mockImplementation(
+      () => makeSyncFakeServer(22226) as unknown as ReturnType<typeof createServer>
+    );
+    const child = makeFakeChild();
+    vi.mocked(spawn).mockReturnValue(child as unknown as ChildProcess);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      if (String(input).endsWith('/health')) {
+        return Promise.resolve(new Response('ok', { status: 200 }) as unknown as Response);
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ status: 'shutting_down' }), { status: 202 }) as unknown as Response
+      );
+    });
+
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x');
+    const startPromise = mgr.start('/db');
+    await Promise.resolve();
+    emitListening(child, 22226);
+    await startPromise;
+
+    const spawnOptions = vi.mocked(spawn).mock.calls[0][2] as { env?: NodeJS.ProcessEnv } | undefined;
+    const token = spawnOptions?.env?.AIONCORE_SHUTDOWN_TOKEN;
+    expect(typeof token).toBe('string');
+    expect(token).not.toBe('');
+
+    const stopPromise = mgr.stop();
+    await vi.waitFor(() => {
+      expect(fetchSpy.mock.calls.filter(([url]) => String(url).includes('/internal/shutdown'))).toHaveLength(1);
+    });
+
+    const shutdownCall = fetchSpy.mock.calls.find(([url]) => String(url).includes('/internal/shutdown'));
+    expect(shutdownCall?.[0]).toBe('http://127.0.0.1:22226/internal/shutdown');
+    const init = shutdownCall?.[1] as RequestInit | undefined;
+    expect(init?.method).toBe('POST');
+    expect(new Headers(init?.headers).get('x-aioncore-shutdown-token')).toBe(token);
+    expect(init?.credentials).toBe('omit');
+    expect(init?.redirect).toBe('error');
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+
+    // aioncore exits on its own after accepting the shutdown request.
+    child.emit('exit', 0);
+    await stopPromise;
+
+    // Only the initial spawn happened; no taskkill /F was needed.
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(cleanupRegisteredAgentProcesses).toHaveBeenCalledWith('/db');
+    expect(mgr.status).toBe('stopped');
+
+    fetchSpy.mockRestore();
+    platformSpy.mockRestore();
+  });
+
+  it('force-kills immediately when the shutdown endpoint returns 404 on an older aioncore', async () => {
+    vi.useFakeTimers();
+    const platformSpy = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+    vi.mocked(createServer).mockImplementation(
+      () => makeSyncFakeServer(22227) as unknown as ReturnType<typeof createServer>
+    );
+    const child = makeFakeChild();
+    const taskkillChild = makeFakeTaskkillChild();
+    vi.mocked(spawn)
+      .mockReturnValueOnce(child as unknown as ChildProcess)
+      .mockReturnValueOnce(taskkillChild as unknown as ChildProcess);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      if (String(input).endsWith('/health')) {
+        return Promise.resolve(new Response('ok', { status: 200 }) as unknown as Response);
+      }
+      return Promise.resolve(new Response('{}', { status: 404 }) as unknown as Response);
+    });
+
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x');
+    const startPromise = mgr.start('/db');
+    await Promise.resolve();
+    emitListening(child, 22227);
+    await startPromise;
+
+    const stopPromise = mgr.stop();
+    // Only microtasks and 10ms pass: the fallback must not wait for any 5s timer.
+    await vi.advanceTimersByTimeAsync(10);
+
+    expect(spawn).toHaveBeenLastCalledWith('taskkill', ['/F', '/PID', '99999', '/T'], {
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    expect(cleanupRegisteredAgentProcesses).not.toHaveBeenCalledWith('/db');
+
+    taskkillChild.emit('close', 0);
+    await stopPromise;
+
+    expect(cleanupRegisteredAgentProcesses).toHaveBeenCalledWith('/db');
+
+    fetchSpy.mockRestore();
+    platformSpy.mockRestore();
+  });
+
+  it('force-kills immediately when the shutdown request is refused', async () => {
+    vi.useFakeTimers();
+    const platformSpy = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+    vi.mocked(createServer).mockImplementation(
+      () => makeSyncFakeServer(22228) as unknown as ReturnType<typeof createServer>
+    );
+    const child = makeFakeChild();
+    const taskkillChild = makeFakeTaskkillChild();
+    vi.mocked(spawn)
+      .mockReturnValueOnce(child as unknown as ChildProcess)
+      .mockReturnValueOnce(taskkillChild as unknown as ChildProcess);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      if (String(input).endsWith('/health')) {
+        return Promise.resolve(new Response('ok', { status: 200 }) as unknown as Response);
+      }
+      return Promise.reject(new TypeError('fetch failed'));
+    });
+
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x');
+    const startPromise = mgr.start('/db');
+    await Promise.resolve();
+    emitListening(child, 22228);
+    await startPromise;
+
+    const stopPromise = mgr.stop();
+    await vi.advanceTimersByTimeAsync(10);
+
+    expect(spawn).toHaveBeenLastCalledWith('taskkill', ['/F', '/PID', '99999', '/T'], {
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    expect(cleanupRegisteredAgentProcesses).not.toHaveBeenCalledWith('/db');
+
+    taskkillChild.emit('close', 0);
+    await stopPromise;
+
+    expect(cleanupRegisteredAgentProcesses).toHaveBeenCalledWith('/db');
+
+    fetchSpy.mockRestore();
+    platformSpy.mockRestore();
+  });
+
+  it('force-kills after the shutdown request times out', async () => {
+    const platformSpy = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+    vi.mocked(createServer).mockImplementation(
+      () => makeSyncFakeServer(22229) as unknown as ReturnType<typeof createServer>
+    );
+    const child = makeFakeChild();
+    const taskkillChild = makeFakeTaskkillChild();
+    vi.mocked(spawn)
+      .mockReturnValueOnce(child as unknown as ChildProcess)
+      .mockReturnValueOnce(taskkillChild as unknown as ChildProcess);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (String(input).endsWith('/health')) {
+        return Promise.resolve(new Response('ok', { status: 200 }) as unknown as Response);
+      }
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason ?? new Error('aborted')));
+      });
+    });
+
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x');
+    const startPromise = mgr.start('/db');
+    await Promise.resolve();
+    emitListening(child, 22229);
+    await startPromise;
+
+    const startedAt = Date.now();
+    const stopPromise = mgr.stop();
+    await vi.waitFor(
+      () => {
+        expect(spawn).toHaveBeenLastCalledWith('taskkill', ['/F', '/PID', '99999', '/T'], {
+          stdio: 'ignore',
+          windowsHide: true,
+        });
+      },
+      { timeout: 2000 }
+    );
+    expect(Date.now() - startedAt).toBeLessThan(2000);
+
+    taskkillChild.emit('close', 0);
+    await stopPromise;
+
+    expect(cleanupRegisteredAgentProcesses).toHaveBeenCalledWith('/db');
+
+    fetchSpy.mockRestore();
+    platformSpy.mockRestore();
+  });
+
+  it('skips the shutdown request when the port or token is unavailable and force-kills', async () => {
+    const platformSpy = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x');
+    const internals = mgr as unknown as {
+      childProcess: ChildProcess | null;
+      _port: number;
+      shutdownToken?: string;
+      _lastDbPath: string;
+    };
+
+    // No token: the launcher never generated one for this child.
+    const childWithoutToken = makeFakeChild();
+    const taskkillWithoutToken = makeFakeTaskkillChild();
+    vi.mocked(spawn).mockReturnValueOnce(taskkillWithoutToken as unknown as ChildProcess);
+    internals.childProcess = childWithoutToken;
+    internals._port = 22301;
+    internals._lastDbPath = '/db';
+    const firstStop = mgr.stop();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(spawn).toHaveBeenLastCalledWith('taskkill', ['/F', '/PID', '99999', '/T'], {
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    taskkillWithoutToken.emit('close', 0);
+    await firstStop;
+    expect(cleanupRegisteredAgentProcesses).toHaveBeenCalledWith('/db');
+
+    // Port unknown.
+    const childWithoutPort = makeFakeChild();
+    const taskkillWithoutPort = makeFakeTaskkillChild();
+    vi.mocked(spawn).mockReturnValueOnce(taskkillWithoutPort as unknown as ChildProcess);
+    internals.childProcess = childWithoutPort;
+    internals._port = 0;
+    internals.shutdownToken = 'launch-shutdown-token';
+    internals._lastDbPath = '/db2';
+    const secondStop = mgr.stop();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(spawn).toHaveBeenLastCalledWith('taskkill', ['/F', '/PID', '99999', '/T'], {
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    taskkillWithoutPort.emit('close', 0);
+    await secondStop;
+    expect(cleanupRegisteredAgentProcesses).toHaveBeenCalledWith('/db2');
+
+    fetchSpy.mockRestore();
+    platformSpy.mockRestore();
+  });
+
+  it('deduplicates concurrent stop calls into one shutdown request and one cleanup', async () => {
+    const platformSpy = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+    vi.mocked(createServer).mockImplementation(
+      () => makeFakeServer(22230) as unknown as ReturnType<typeof createServer>
+    );
+    const child = makeFakeChild();
+    vi.mocked(spawn).mockReturnValue(child as unknown as ChildProcess);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      if (String(input).endsWith('/health')) {
+        return Promise.resolve(new Response('ok', { status: 200 }) as unknown as Response);
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ status: 'shutting_down' }), { status: 202 }) as unknown as Response
+      );
+    });
+
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x');
+    const startPromise = mgr.start('/db');
+    await Promise.resolve();
+    emitListening(child, 22230);
+    await startPromise;
+
+    const firstStop = mgr.stop();
+    const secondStop = mgr.stop();
+    expect(secondStop).toBe(firstStop);
+
+    await vi.waitFor(() => {
+      expect(fetchSpy.mock.calls.filter(([url]) => String(url).includes('/internal/shutdown'))).toHaveLength(1);
+    });
+
+    child.emit('exit', 0);
+    await Promise.all([firstStop, secondStop]);
+
+    expect(fetchSpy.mock.calls.filter(([url]) => String(url).includes('/internal/shutdown'))).toHaveLength(1);
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(cleanupRegisteredAgentProcesses).toHaveBeenCalledTimes(1);
+    expect(mgr.status).toBe('stopped');
+
+    fetchSpy.mockRestore();
+    platformSpy.mockRestore();
+  });
+
+  it('keeps the POSIX SIGTERM path without calling the shutdown endpoint', async () => {
+    const platformSpy = vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin');
+    vi.mocked(createServer).mockImplementation(
+      () => makeFakeServer(22231) as unknown as ReturnType<typeof createServer>
+    );
+    const child = makeFakeChild();
+    vi.mocked(spawn).mockReturnValue(child as unknown as ChildProcess);
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('ok', { status: 200 }) as unknown as Response);
+    const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true);
+
+    const mgr = new BackendLifecycleManager(APP_META, () => '/x');
+    const startPromise = mgr.start('/db');
+    await Promise.resolve();
+    emitListening(child, 22231);
+    await startPromise;
+
+    const stopPromise = mgr.stop();
+    child.emit('exit', 0);
+    await stopPromise;
+
+    expect(fetchSpy.mock.calls.filter(([url]) => String(url).includes('/internal/shutdown'))).toHaveLength(0);
+    expect(killSpy.mock.calls).toEqual(expect.arrayContaining([[expect.any(Number), 'SIGTERM']]));
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(cleanupRegisteredAgentProcesses).toHaveBeenCalledWith('/db');
+
+    fetchSpy.mockRestore();
+    killSpy.mockRestore();
+    platformSpy.mockRestore();
+  });
+
+  it('injects a fresh non-empty AIONCORE_SHUTDOWN_TOKEN on every spawn and never logs it', async () => {
+    const prevToken = process.env.AIONCORE_SHUTDOWN_TOKEN;
+    process.env.AIONCORE_SHUTDOWN_TOKEN = 'inherited-shutdown-token';
+    vi.mocked(createServer).mockImplementation(
+      () => makeSyncFakeServer(22232) as unknown as ReturnType<typeof createServer>
+    );
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('ok', { status: 200 }) as unknown as Response);
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const childLocal = makeFakeChild();
+      const childAuth = makeFakeChild();
+      const childLocalRestart = makeFakeChild();
+      vi.mocked(spawn)
+        .mockReturnValueOnce(childLocal as unknown as ChildProcess)
+        .mockReturnValueOnce(childAuth as unknown as ChildProcess)
+        .mockReturnValueOnce(childLocalRestart as unknown as ChildProcess);
+      const mgrLocal = new BackendLifecycleManager(APP_META, () => '/x');
+      const localStart = mgrLocal.start('/db');
+      await Promise.resolve();
+      emitListening(childLocal, 22232);
+      await localStart;
+      const localEnv = (vi.mocked(spawn).mock.calls[0][2] as { env?: NodeJS.ProcessEnv } | undefined)?.env ?? {};
+      const localToken = localEnv.AIONCORE_SHUTDOWN_TOKEN;
+      expect(typeof localToken).toBe('string');
+      expect(localToken).not.toBe('');
+      expect(localToken).not.toBe('inherited-shutdown-token');
+      expect(localEnv.AIONCORE_BOOTSTRAP_SECRET).toBeUndefined();
+
+      const mgrAuth = new BackendLifecycleManager(APP_META, () => '/x', {
+        local: false,
+        bootstrapSecret: 'launch-bootstrap-secret',
+      });
+      const authStart = mgrAuth.start('/db');
+      await Promise.resolve();
+      emitListening(childAuth, 22233);
+      await authStart;
+      const authEnv = (vi.mocked(spawn).mock.calls[1][2] as { env?: NodeJS.ProcessEnv } | undefined)?.env ?? {};
+      const authToken = authEnv.AIONCORE_SHUTDOWN_TOKEN;
+      expect(typeof authToken).toBe('string');
+      expect(authToken).not.toBe('');
+      expect(authToken).not.toBe(localToken);
+      expect(authEnv.AIONCORE_BOOTSTRAP_SECRET).toBe('launch-bootstrap-secret');
+
+      // A later spawn through the same manager rotates the token again.
+      const restart = mgrLocal.start('/db');
+      await Promise.resolve();
+      emitListening(childLocalRestart, 22234);
+      await restart;
+      const restartEnv = (vi.mocked(spawn).mock.calls[2][2] as { env?: NodeJS.ProcessEnv } | undefined)?.env ?? {};
+      const restartToken = restartEnv.AIONCORE_SHUTDOWN_TOKEN;
+      expect(typeof restartToken).toBe('string');
+      expect(restartToken).not.toBe('');
+      expect(restartToken).not.toBe(localToken);
+
+      const logged = [...logSpy.mock.calls, ...infoSpy.mock.calls, ...warnSpy.mock.calls, ...errorSpy.mock.calls]
+        .flat()
+        .map((arg) => {
+          if (typeof arg === 'string') return arg;
+          if (arg instanceof Error) return arg.message;
+          return JSON.stringify(arg);
+        })
+        .join('\n');
+      expect(logged).not.toContain(String(localToken));
+      expect(logged).not.toContain(String(authToken));
+      expect(logged).not.toContain(String(restartToken));
+      expect(logged).not.toContain('inherited-shutdown-token');
+    } finally {
+      if (prevToken === undefined) delete process.env.AIONCORE_SHUTDOWN_TOKEN;
+      else process.env.AIONCORE_SHUTDOWN_TOKEN = prevToken;
+      logSpy.mockRestore();
+      infoSpy.mockRestore();
+      warnSpy.mockRestore();
+      errorSpy.mockRestore();
+      fetchSpy.mockRestore();
+    }
   });
 });
 

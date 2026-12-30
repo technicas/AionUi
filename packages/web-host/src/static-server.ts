@@ -540,6 +540,15 @@ export async function startStaticServer(opts: StaticServerOptions): Promise<Stat
         return;
       }
 
+      // Defense in depth: `/internal/*` is aioncore's loopback-only internal
+      // route family (e.g. POST /internal/shutdown). It has no WebUI client,
+      // so never reverse-proxy it and never fall back to the SPA shell.
+      if (req.url === '/internal' || req.url.startsWith('/internal/') || req.url.startsWith('/internal?')) {
+        res.writeHead(404, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'NOT_FOUND' }));
+        return;
+      }
+
       // /api/* — reverse proxy to backend (includes /api/auth/*).
       // /login and /logout are aionui-auth's top-level auth endpoints: proxy them too
       // so WebUI browser clients reach the backend without a path-rewrite.

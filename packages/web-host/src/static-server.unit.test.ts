@@ -396,6 +396,30 @@ describe('static-server', () => {
     expect(json.path).toBe('/api/anything');
   });
 
+  it('/internal/* is rejected locally and never reaches the backend', async () => {
+    let backendHits = 0;
+    const backend = await startMockBackend((req, res) => {
+      backendHits += 1;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ path: req.url, method: req.method }));
+    });
+    stopBackend = backend.close;
+    handle = await startStaticServer({ staticDir, backendPort: backend.port, port: 0 });
+
+    const shutdown = await fetch(`${handle.localUrl}/internal/shutdown`, { method: 'POST' });
+    expect(shutdown.status).toBe(404);
+    expect(await shutdown.json()).toEqual({ error: 'NOT_FOUND' });
+
+    const other = await fetch(`${handle.localUrl}/internal/anything`);
+    expect(other.status).toBe(404);
+    expect(backendHits).toBe(0);
+
+    // Normal /api/* proxying is unaffected.
+    const proxied = await fetch(`${handle.localUrl}/api/anything`);
+    expect(proxied.status).toBe(200);
+    expect(backendHits).toBe(1);
+  });
+
   it('strips local-trust and forwarding headers, overwrites x-forwarded-for, and keeps Host/auth/cookie/origin', async () => {
     let seenHeaders: http.IncomingHttpHeaders = {};
     const backend = await startMockBackend((req, res) => {
