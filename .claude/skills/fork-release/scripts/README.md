@@ -30,6 +30,10 @@ checks (`examples/fork83-asar-candidates.json`, `examples/fork83-core-candidates
 | `inventory.py`              | Step 6 backfill prep (before editing docs)            | read-only (writes only `--out`)                                              | `--root <docs/fork> [--token "待回填（"] [--extra-token <literal>]... [--extra-scope fork.] [--out <txt>]`                                                                                                                                                                                      | 0 ok; 2 input error; stdout forced UTF-8 (errors=replace), `--out` written before printing                                                                                                                                             |
 | `backfill.py`               | Step 6 backfill                                       | dry-run by default; `--apply` backs up then writes                           | `--docs <docs/fork> --map <mapping.json> --backup-dir <dir> [--apply]` (`--backup-dir` is REQUIRED with `--apply` and must not be inside `--docs`)                                                                                                                                              | 0 ok (dry-run OK / APPLIED); 1 validation failed (nothing written); 2 usage/input error: invalid rule (empty/non-string `find`, non-string `replace`, invalid `count`), missing/inside backup dir — nothing written                    |
 
+## Templates (`references/`)
+
+MVP-3 document templates live in `references/` (no fork-specific values; fill every `<PLACEHOLDER>`; keep the header comment, and the report's fixed first line): `references/prep-template.md` (pre-announcement prep), `references/runbook-template.md` (per-release runbook: stage table, per-step commands with expected output / exit codes, preflight ×2, Go/No-Go G1–G8), `references/report-template.md` (delivery report + doc-center archive), `references/notice-template.md` (rule-19 release notice draft), `references/first-run-acceptance.md` (fork.84 first-run scorecard K1–K6). Generic tick list: `references/checklist.md`.
+
 ## Examples
 
 ```powershell

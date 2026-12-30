@@ -113,4 +113,15 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] doc-center report written (conclusion / evidence / unverified + assumptions + 与你描述有出入 if any), explicit `git add`, Chinese commit, no AI signature, pushed to local Gitea.
 - [ ] Memory index line appended with topic + conclusion + doc-center path.
 - [ ] Lead report sent with fixed first line + all fingerprints + unverified items + skill/script gaps found.
+- [ ] **Templates (MVP-3)**: `prep` / `runbook` / `report` / `notice` follow `references/*-template.md` (fill every `<PLACEHOLDER>`, keep the header comment and the report's fixed first line; templates carry zero fork/version-specific values); doc-center report uses `references/report-template.md` (frontmatter `title/date/area/summary`), notice draft uses `references/notice-template.md` (AGENTS #19; `update-app.cmd` inline code, no fenced block; Lead verifies before sending).
 - [ ] No push to GitHub, no `just push`, no tag unless milestone explicitly declared.
+
+## I. First-run acceptance (only the first release on the new toolchain: fork.84)
+
+- [ ] **Scorecard (MVP-3)**: fill `references/first-run-acceptance.md` (K1–K6: definition, baseline, target, measured value, evidence, verdict) as the release proceeds; stage 8 writes the verdict into the report §② row「首跑验收（仅 fork.84 首版）」and runbook G8; scorecard + evidence are archived with the doc-center report, never into `docs/fork` ledgers.
+- [ ] K1 new one-off executable scripts under `<WORK_DIR>` ≤3 (only data/rule JSON may be new files; repo scripts, script-generated files — `bundle.cmd`/`nsis.cmd`, `verify-run*.ps1`, `sim-*.cmd` — data JSON and evidence are not counted); record the source-classification table.
+- [ ] K2 actual preflight command line == `get-preflight-args.ps1` `COMMAND:` (only `-OutFile` differs), for #1 and #2; `ready=True`.
+- [ ] K3 update-app only via `rewrite-update-app.ps1` with `sims (all_pass=True)` 5/5 and `APPLIED backup=…`.
+- [ ] K4 verify first run exit 0 (`0 failed, 0 warned`, `RESULT: PASS`, `VERIFY_EXIT=0`) with no re-run.
+- [ ] K5 backfill residual 0 (`RESULT: APPLIED`, residual 0, `inventory.py` 0 tokens, grep 0).
+- [ ] K6 primary metric: hand-written one-off scripts (baseline fork.82 ≥15 per design.md §1.4 — statistical value, originals lost) → ≤3 (≥50% ⇔ ≤7); secondary metric: prep + runbook bytes recorded as-is (fork.82 68.9 KB); any miss is escalated to Lead, the definition is never changed.

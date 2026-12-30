@@ -77,7 +77,19 @@ Fourteen helper scripts live in `.claude/skills/fork-release/scripts/` (details,
 | 5    | verify 首跑（A/C 定稿、`N=70+A+C`；`pwsh -File` 传逗号串）                                                                                          | 任一串 new=0 / verify FAIL → **停下原文回报 Lead**（不删项、不改 `-LenientStrings`、不重跑掩盖） |
 | 6    | 回填 `--dry-run` → `--apply` → oxfmt → `git diff --check` → 显式 `git add` → 本地 commit                                                            | 写者本地提交；**不 push**                                                                        |
 | 7    | preflight #2（FAIL 仅 C4/D3 post-build）+ verify post（同参）                                                                                       | —                                                                                                |
-| 8    | 报告 → doc-center（显式 add + commit + push 本机 Gitea）→ memory → 规则 19 通知                                                                     | **Lead 核验后发用户**；归档只推本机 Gitea                                                        |
+| 8    | 报告（`report-template.md`）→ doc-center（显式 add + commit + push 本机 Gitea）→ memory → 通知草案（`notice-template.md`）                          | **Lead 核验后发用户**；归档只推本机 Gitea                                                        |
+
+## 文档模板（MVP-3，`references/`）
+
+Five templates live in `.claude/skills/fork-release/references/` (templates only — zero fork/version-specific values; fill every `<PLACEHOLDER>`, keep the header comment and the report's fixed first line). They are the single skeleton source for the per-release prose; `checklist.md` stays the generic tick list.
+
+| Template                             | When                                              | What it is                                                                                                                                                                                                                                                        |
+| ------------------------------------ | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `references/prep-template.md`        | Before the release is announced (prep, read-only) | `design-drafts/fork<N>-prep.md`: three-repo snapshot, candidate commit table, A/C/N initial estimate + prev probe targets, gate push range, review/unverified notes (placeholder → source card at the end)                                                        |
+| `references/runbook-template.md`     | After announcement, before gate/pack              | `fork<N>-runbook.md`: stage table, per-step commands with expected output / exit codes / evidence files (every parameter as in `scripts/README.md`), preflight ×2, Go/No-Go G1–G8, red lines, applicable incident clauses (placeholder → source mapping inline)   |
+| `references/report-template.md`      | Step 8                                            | `$W\report.md` + doc-center archive: frontmatter (`title/date/area/summary`), fixed first line, ① conclusions ② stage evidence table ③ three questions ④ rule-19 notice draft; archive rules (explicit `git add`, local Gitea only, `INDEX.md` never hand-edited) |
+| `references/notice-template.md`      | Step 8 / report ④                                 | Rule-19 release notice draft (AGENTS.md #19): `update-app.cmd` inline code only, no fenced block, unpushed counts measured; Lead verifies before sending                                                                                                          |
+| `references/first-run-acceptance.md` | fork.84 first run (G8 + report ②)                 | First-run acceptance scorecard K1–K6 (definition, baseline, target, measured value, evidence, verdict) for the six thresholds in the design draft §F; measured values go into the report, never into `docs/fork` ledgers                                          |
 
 ## Workflow
 
@@ -176,6 +188,7 @@ pwsh -NoProfile -File scripts/verify-fork-pack.ps1 `
 
 ### 8. doc-center archive
 
+- Use `references/report-template.md` for both `$W\report.md` and `<DOC_REPORT>` (same skeleton); the rule-19 notice draft in ④ comes from `references/notice-template.md`.
 - Write report to `<DOC_REPORT>`: ① conclusions + fingerprints ② evidence tables (timings, warnings, verification outputs, consistency check) ③ unverified/risks + assumptions and "与你描述有出入" if any.
 - Add explicit path only: `git -C D:\doc-center add <file>`; Chinese commit; no AI signature; push to local Gitea (`origin`, localhost:3000). Never `git add -A`.
 - Append one memory index line (topic + conclusion + doc-center path), not a second full copy.
