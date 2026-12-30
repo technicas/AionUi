@@ -122,7 +122,7 @@ describe('Turn Activity performance characteristics', () => {
     expect(rowRenderState.propsById.get('perf-block-1')?.expanded).toBe(false);
   });
 
-  it('renders a 220-block payload with a bounded DOM window starting at the tail under a generous budget', () => {
+  it('renders a 220-block payload as a trimmed natural list with only the latest 60 rows under a generous budget', () => {
     const blocks = makeBlocks(220);
     const started = performance.now();
     const rendered = render(
@@ -130,16 +130,39 @@ describe('Turn Activity performance characteristics', () => {
     );
     const elapsed = performance.now() - started;
     const renderedRows = screen.getAllByTestId('mock-activity-row');
-    // Windowing keeps the DOM far below the 220-block payload.
-    expect(renderedRows.length).toBeGreaterThan(0);
-    expect(renderedRows.length).toBeLessThan(80);
-    expect(rowRenderState.total).toBe(renderedRows.length);
-    const list = rendered.container.querySelector('[data-testid="turn-activity-list"]') as HTMLElement;
-    // Initial mount targets the latest steps (tail window) instead of the top.
-    expect(Number(list.getAttribute('data-window-start'))).toBeGreaterThan(0);
-    expect(list.getAttribute('data-window-end')).toBe('220');
+    // Trimmed tail keeps the DOM far below the 220-block payload.
+    expect(renderedRows).toHaveLength(60);
+    expect(rowRenderState.total).toBe(60);
+    expect(renderedRows[0].getAttribute('data-block-id')).toBe('perf-block-160');
     expect(renderedRows[renderedRows.length - 1].getAttribute('data-block-id')).toBe('perf-block-219');
+    const list = rendered.container.querySelector('[data-testid="turn-activity-list"]') as HTMLElement;
+    expect(list.getAttribute('data-scroll-mode')).toBe('natural');
+    expect(list.getAttribute('data-trimmed')).toBe('true');
+    expect(list.hasAttribute('data-window-start')).toBe(false);
+    expect(list.hasAttribute('data-window-end')).toBe(false);
+    expect(screen.getByTestId('turn-activity-show-earlier')).toHaveTextContent('Show 60 earlier steps');
     // Generous budget to avoid CI flakiness while still catching accidental full renders.
+    expect(elapsed).toBeLessThan(5000);
+  });
+
+  it('renders a 503-block payload with only the latest 60 rows mounted', () => {
+    const blocks = makeBlocks(503);
+    const started = performance.now();
+    const rendered = render(
+      <TurnActivityPanel id='perf-panel-503' headerId='perf-header-503' activity={makeActivity(blocks)} />
+    );
+    const elapsed = performance.now() - started;
+    const renderedRows = screen.getAllByTestId('mock-activity-row');
+    expect(renderedRows).toHaveLength(60);
+    expect(rowRenderState.total).toBe(60);
+    expect(renderedRows[0].getAttribute('data-block-id')).toBe('perf-block-443');
+    expect(renderedRows[renderedRows.length - 1].getAttribute('data-block-id')).toBe('perf-block-502');
+    const list = rendered.container.querySelector('[data-testid="turn-activity-list"]') as HTMLElement;
+    expect(list.getAttribute('data-scroll-mode')).toBe('natural');
+    expect(list.getAttribute('data-trimmed')).toBe('true');
+    expect(list.hasAttribute('data-window-start')).toBe(false);
+    expect(list.hasAttribute('data-window-end')).toBe(false);
+    expect(screen.getByTestId('turn-activity-show-earlier')).toHaveTextContent('Show 60 earlier steps');
     expect(elapsed).toBeLessThan(5000);
   });
 });

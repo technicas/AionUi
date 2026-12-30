@@ -25,6 +25,11 @@ const state = vi.hoisted(() => ({
   listeners: new Set<() => void>(),
 }));
 
+const autoScroll = vi.hoisted(() => ({
+  pinnedToBottom: false,
+  scrollToBottom: vi.fn(),
+}));
+
 vi.mock('@/renderer/hooks/chat/useSessionDisplayMode', async () => {
   const ReactModule = await import('react');
   return {
@@ -110,9 +115,10 @@ vi.mock('@/renderer/pages/conversation/Messages/useAutoScroll', () => ({
     handleWheel: () => {},
     handlePointerDown: () => {},
     showScrollButton: false,
-    scrollToBottom: () => {},
+    scrollToBottom: autoScroll.scrollToBottom,
     scrollElementIntoView: () => {},
     hideScrollButton: () => {},
+    isPinnedToBottom: () => autoScroll.pinnedToBottom,
   }),
 }));
 
@@ -292,6 +298,8 @@ beforeEach(() => {
   state.activities = { 'turn-1': activity };
   state.lastEnabled = undefined;
   state.listeners.clear();
+  autoScroll.pinnedToBottom = false;
+  autoScroll.scrollToBottom.mockClear();
 });
 
 const expectLegacyRowsShown = () => {
@@ -358,6 +366,28 @@ describe('MessageList dual display mode (REQ-037)', () => {
     expect(screen.queryByTestId('turn-activity-item')).not.toBeInTheDocument();
     expectLegacyRowsShown();
     expect(state.lastEnabled).toBe(false);
+  });
+
+  it('expands the activity panel and scrolls the outer list to the bottom only when it is pinned', async () => {
+    state.mode = 'activity';
+    autoScroll.pinnedToBottom = true;
+    render(<MessageList />, { wrapper: ({ children }) => <Wrapper>{children}</Wrapper> });
+    const toggle = screen.getByTestId('turn-activity-toggle');
+    fireEvent.click(toggle);
+    expect(screen.getByTestId('turn-activity-panel')).toBeInTheDocument();
+    await vi.waitFor(() => expect(autoScroll.scrollToBottom).toHaveBeenCalledWith('auto'));
+    expect(autoScroll.scrollToBottom).toHaveBeenCalledTimes(1);
+
+    // Collapse, then expand again while the outer list is no longer pinned:
+    // the panel opens without asking the outer list to jump to the bottom.
+    autoScroll.scrollToBottom.mockClear();
+    autoScroll.pinnedToBottom = false;
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId('turn-activity-panel')).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(screen.getByTestId('turn-activity-panel')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(autoScroll.scrollToBottom).not.toHaveBeenCalled();
   });
 });
 

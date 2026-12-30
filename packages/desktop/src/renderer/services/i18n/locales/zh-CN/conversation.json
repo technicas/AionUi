@@ -999,6 +999,7 @@
     "showDetails": "显示详情",
     "hideDetails": "隐藏详情",
     "newSteps": "新步骤",
+    "showEarlier": "显示更早的 {{count}} 个步骤",
     "truncated": "详情已截断",
     "truncatedTail": "后续 {{count}} 步过长未纳入摘要，以下为原始记录",
     "loadMore": "加载更多",

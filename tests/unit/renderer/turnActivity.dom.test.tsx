@@ -31,12 +31,16 @@ vi.mock('react-i18next', () => ({
 
 import TurnActivityView from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityView';
 import TurnActivityPanel, {
-  computeActivityWindow,
+  EARLIER_BATCH_SIZE,
+  WINDOWING_BLOCK_THRESHOLD,
 } from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityPanel';
 import TurnActivityRowDetail, {
   findDetailMessage,
 } from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityRowDetail';
-import { TurnActivityScrollAnchorContext } from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityScrollAnchorContext';
+import {
+  TurnActivityOuterScrollContext,
+  TurnActivityScrollAnchorContext,
+} from '@/renderer/pages/conversation/Messages/components/TurnActivity/TurnActivityScrollAnchorContext';
 
 const makeBlock = (overrides: Partial<TurnActivityBlock>): TurnActivityBlock => ({
   id: 'block-1',
@@ -315,7 +319,7 @@ describe('TurnActivity rows and details', () => {
 });
 
 describe('TurnActivityPanel auto-follow', () => {
-  it('follows appends only while pinned to the bottom; scroll-up shows newSteps', () => {
+  it('renders no new-steps control on manual scroll; only the truncation note stays', () => {
     const initialBlocks = [
       makeBlock({ id: 'b1', seq: 1, kind: 'thinking', title_text: 'one' }),
       makeBlock({ id: 'b2', seq: 2, kind: 'thinking', title_text: 'two' }),
@@ -324,7 +328,7 @@ describe('TurnActivityPanel auto-follow', () => {
       <TurnActivityPanel
         id='panel-1'
         headerId='header-1'
-        activity={makeActivity({ revision: 1, blocks: initialBlocks })}
+        activity={makeActivity({ revision: 1, truncated: true, blocks: initialBlocks })}
       />
     );
     const list = screen.getByTestId('turn-activity-list');
@@ -341,17 +345,26 @@ describe('TurnActivityPanel auto-follow', () => {
         headerId='header-1'
         activity={makeActivity({
           revision: 2,
+          truncated: true,
           blocks: [...initialBlocks, makeBlock({ id: 'b3', seq: 3, kind: 'thinking', title_text: 'three' })],
         })}
       />
     );
-    const newSteps = screen.getByTestId('turn-activity-new-steps');
-    expect(newSteps).toBeInTheDocument();
-    expect(list.scrollTop).toBe(0);
-
-    fireEvent.click(newSteps);
-    expect(list.scrollTop).toBe(700);
     expect(screen.queryByTestId('turn-activity-new-steps')).not.toBeInTheDocument();
+    expect(screen.getByTestId('turn-activity-truncated')).toBeInTheDocument();
+    // The list is natural (no inner scroll), so the manual scroll position is untouched.
+    expect(list.scrollTop).toBe(0);
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(3);
+
+    rerender(
+      <TurnActivityPanel
+        id='panel-1'
+        headerId='header-1'
+        activity={makeActivity({ revision: 3, truncated: false, blocks: initialBlocks })}
+      />
+    );
+    expect(screen.queryByTestId('turn-activity-new-steps')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('turn-activity-truncated')).not.toBeInTheDocument();
   });
 });
 
@@ -746,7 +759,7 @@ describe('stage 2 advanced blocks, details and windowing', () => {
     expect(text).toBe('Phase A 1/2');
   });
 
-  it('marks >50 blocks for content-visibility and windows >200 blocks with scroll updates', () => {
+  it('marks >50 blocks for content-visibility and trims >200 blocks to the latest batch without inner scrolling', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-16T10:00:00.000Z'));
     const makeBlocks = (count: number) =>
@@ -766,24 +779,47 @@ describe('stage 2 advanced blocks, details and windowing', () => {
       <TurnActivityPanel id='panel-huge' headerId='h-huge' activity={makeActivity({ blocks: makeBlocks(260) })} />
     );
     const list = screen.getByTestId('turn-activity-list');
-    Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 260 * 32 });
-    Object.defineProperty(list, 'clientHeight', { configurable: true, value: 360 });
-    // L6: first mount of a >200 block panel targets the latest steps (tail), not the top.
-    const initialStart = Number(list.getAttribute('data-window-start'));
-    expect(initialStart).toBeGreaterThan(0);
-    expect(list.getAttribute('data-window-end')).toBe('260');
+    // B2: >200 blocks open at the latest batch in a natural (unbounded) list.
+    expect(list.getAttribute('data-scroll-mode')).toBe('natural');
+    expect(list.getAttribute('data-trimmed')).toBe('true');
+    expect(list.hasAttribute('data-window-start')).toBe(false);
+    expect(list.hasAttribute('data-window-end')).toBe(false);
+    expect(list.querySelector('[data-testid="turn-activity-window-top"]')).toBeNull();
+    expect(list.querySelector('[data-testid="turn-activity-window-bottom"]')).toBeNull();
+
+    // Initial mount renders only the latest EARLIER_BATCH_SIZE (60) rows.
+    let rows = screen.getAllByTestId('turn-activity-row');
+    expect(rows).toHaveLength(EARLIER_BATCH_SIZE);
+    expect(rows[0].getAttribute('data-block-id')).toBe('blk-200');
+    expect(rows[rows.length - 1].getAttribute('data-block-id')).toBe('blk-259');
     expect(screen.getByText('row-259')).toBeInTheDocument();
     expect(screen.queryByText('row-0')).not.toBeInTheDocument();
-    expect(screen.getAllByTestId('turn-activity-row').length).toBeLessThan(260);
+    // The show-earlier button sits outside the list role and reports the batch size.
+    const showEarlier = screen.getByTestId('turn-activity-show-earlier');
+    expect(showEarlier).toHaveTextContent('Show 60 earlier steps');
+    expect(list.contains(showEarlier)).toBe(false);
 
-    list.scrollTop = 4000;
-    fireEvent.scroll(list);
-    const scrolledStart = Number(list.getAttribute('data-window-start'));
-    expect(scrolledStart).toBeGreaterThan(0);
-    expect(scrolledStart).toBeLessThan(initialStart);
-    const visibleAfter = screen.getAllByTestId('turn-activity-row');
-    expect(visibleAfter.length).toBeLessThan(260);
-    expect(visibleAfter.length).toBeGreaterThan(0);
+    // Each click reveals one more batch (60 at a time) until every row is shown.
+    fireEvent.click(showEarlier);
+    rows = screen.getAllByTestId('turn-activity-row');
+    expect(rows).toHaveLength(120);
+    expect(rows[0].getAttribute('data-block-id')).toBe('blk-140');
+    expect(screen.getByText('row-140')).toBeInTheDocument();
+    expect(screen.getByTestId('turn-activity-show-earlier')).toHaveTextContent('Show 60 earlier steps');
+
+    fireEvent.click(screen.getByTestId('turn-activity-show-earlier'));
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(180);
+    fireEvent.click(screen.getByTestId('turn-activity-show-earlier'));
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(240);
+    // 20 rows remain hidden, so the final label reports 20.
+    expect(screen.getByTestId('turn-activity-show-earlier')).toHaveTextContent('Show 20 earlier steps');
+
+    fireEvent.click(screen.getByTestId('turn-activity-show-earlier'));
+    rows = screen.getAllByTestId('turn-activity-row');
+    expect(rows).toHaveLength(260);
+    expect(rows[0].getAttribute('data-block-id')).toBe('blk-0');
+    expect(screen.getByText('row-0')).toBeInTheDocument();
+    expect(screen.queryByTestId('turn-activity-show-earlier')).not.toBeInTheDocument();
     huge.unmount();
   });
 });
@@ -822,28 +858,8 @@ describe('stage 2 accessibility: row detail keyboard', () => {
   });
 });
 
-describe('P5-819 L1 window clamp and expanded-height resilience', () => {
-  it('clamps start/end into [0,total] and guarantees a non-empty window at boundaries', () => {
-    expect(computeActivityWindow(0, 0, 360)).toEqual({ start: 0, end: 0 });
-    expect(computeActivityWindow(5, 0, 360)).toEqual({ start: 0, end: 5 });
-    expect(computeActivityWindow(220, 0, 360)).toEqual({ start: 0, end: 20 });
-    // Inputs from P5-817: oversized scrollTop / exactly at estimated end.
-    expect(computeActivityWindow(220, 7800, 360)).toEqual({ start: 200, end: 220 });
-    expect(computeActivityWindow(220, 7296, 360)).toEqual({ start: 200, end: 220 });
-    expect(computeActivityWindow(220, -500, 360).start).toBe(0);
-    expect(computeActivityWindow(220, 0, 100000)).toEqual({ start: 0, end: 220 });
-    expect(computeActivityWindow(220, Number.NaN, 360).start).toBe(0);
-    for (const scrollTop of [-100, 0, 100, 4000, 7040, 7296, 7800, 99999]) {
-      for (const viewportHeight of [0, 360, 120, 2000]) {
-        const { start, end } = computeActivityWindow(220, scrollTop, viewportHeight);
-        expect(start).toBeGreaterThanOrEqual(0);
-        expect(end).toBeLessThanOrEqual(220);
-        expect(end).toBeGreaterThan(start);
-      }
-    }
-  });
-
-  it('keeps a non-empty clamped window when an expanded row makes scrollTop exceed the estimate', () => {
+describe('P5-819 / BUG-220 expanded-row resilience in the trimmed natural list', () => {
+  it('keeps the expanded tail row detail mounted without window attributes or negative heights', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-16T10:00:00.000Z'));
     const blocks = Array.from({ length: 260 }, (_, index) =>
@@ -857,28 +873,23 @@ describe('P5-819 L1 window clamp and expanded-height resilience', () => {
     );
     render(<TurnActivityPanel id='panel-exp' headerId='h-exp' activity={makeActivity({ blocks })} />);
     const list = screen.getByTestId('turn-activity-list');
-    Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 260 * 32 });
-    Object.defineProperty(list, 'clientHeight', { configurable: true, value: 360 });
     expect(screen.getByText('exp-row-259')).toBeInTheDocument();
+    expect(list.hasAttribute('data-window-start')).toBe(false);
+    expect(list.hasAttribute('data-window-end')).toBe(false);
 
-    // Expand a visible tail row (its height grows past the 32px estimate).
+    // Expand a visible tail row (its height grows freely in the natural list).
     const toggles = screen.getAllByTestId('turn-activity-row-toggle');
     fireEvent.click(toggles[toggles.length - 1]);
     expect(screen.getAllByTestId('turn-activity-row-detail').length).toBeGreaterThan(0);
+    const detailTexts = screen.getAllByTestId('turn-activity-detail-text').map((el) => el.textContent ?? '');
+    expect(detailTexts.some((text) => text.includes('detail-259'))).toBe(true);
 
-    // Simulate the browser reporting scrollTop far beyond the fixed-height estimate.
+    // A stray scroll event on the natural list changes nothing and never yields spacers.
     list.scrollTop = 99999;
     fireEvent.scroll(list);
-    const start = Number(list.getAttribute('data-window-start'));
-    const end = Number(list.getAttribute('data-window-end'));
-    expect(start).toBeGreaterThanOrEqual(0);
-    expect(end).toBeLessThanOrEqual(260);
-    expect(end).toBeGreaterThan(start);
-    expect(screen.getAllByTestId('turn-activity-row').length).toBeGreaterThan(0);
-    const topSpacer = list.querySelector('[data-testid="turn-activity-window-top"]') as HTMLElement | null;
-    const bottomSpacer = list.querySelector('[data-testid="turn-activity-window-bottom"]') as HTMLElement | null;
-    if (topSpacer) expect(topSpacer.style.height.endsWith('px')).toBe(true);
-    if (bottomSpacer) expect(bottomSpacer.style.height.endsWith('px')).toBe(true);
+    expect(list.querySelector('[data-testid="turn-activity-window-top"]')).toBeNull();
+    expect(list.querySelector('[data-testid="turn-activity-window-bottom"]')).toBeNull();
+    expect(screen.getAllByTestId('turn-activity-row').length).toBe(EARLIER_BATCH_SIZE);
     expect(list.innerHTML).not.toContain('height: -');
   });
 });
@@ -1154,15 +1165,24 @@ describe('BUG-155 natural expansion without nested scrollbars', () => {
     return match?.[1] ?? '';
   };
 
-  it('keeps the list and details unbounded in natural mode and scrolls only the windowed list', () => {
+  it('keeps the list and details unbounded in natural mode and drops the inner windowed scroll rule', () => {
     const listRule = cssRule('.list');
     expect(listRule).toContain('display: flex');
     expect(listRule).not.toMatch(/max-height/);
     expect(listRule).not.toMatch(/overflow(-[xy])?\s*:/);
 
-    const listWindowedRule = cssRule('.listWindowed');
-    expect(listWindowedRule).toContain('max-height: 360px');
-    expect(listWindowedRule).toContain('overflow-y: auto');
+    // B2: the 360px inner-window rule is gone; nothing caps the list at 360px.
+    expect(cssSource).not.toMatch(/\.listWindowed\b/);
+    expect(cssRule('.listWindowed')).toBe('');
+    expect(cssSource).not.toMatch(/max-height:\s*360px/);
+
+    // Virtualized rows keep content-visibility and estimate at the real root row height.
+    const virtualizedRule = cssRule('.virtualizedRow');
+    expect(virtualizedRule).toContain('content-visibility: auto');
+    expect(virtualizedRule).toContain('contain-intrinsic-size: auto 36px');
+
+    const earlierBarRule = cssRule('.earlierBar');
+    expect(earlierBarRule).toContain('padding');
 
     const detailRule = cssRule('.detail');
     expect(detailRule).not.toMatch(/max-height/);
@@ -1222,26 +1242,63 @@ describe('BUG-155 natural expansion without nested scrollbars', () => {
     expect(screen.getByTestId('turn-activity-detail-text').textContent).toBe(longText);
   });
 
-  it('switches the list to windowed scroll mode only above the 200-block threshold', () => {
+  it('trims the natural list to the latest batch only above the 200-block threshold', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-16T10:00:00.000Z'));
     const makeBlocks = (count: number) =>
       Array.from({ length: count }, (_, index) =>
         makeBlock({ id: `scroll-${index}`, seq: index + 1, kind: 'status', title_text: `s-${index}` })
       );
+    expect(WINDOWING_BLOCK_THRESHOLD).toBe(200);
+
     const small = render(
       <TurnActivityPanel id='p-small' headerId='h-small' activity={makeActivity({ blocks: makeBlocks(20) })} />
     );
-    expect(screen.getByTestId('turn-activity-list').getAttribute('data-scroll-mode')).toBe('natural');
+    const smallList = screen.getByTestId('turn-activity-list');
+    expect(smallList.getAttribute('data-scroll-mode')).toBe('natural');
+    expect(smallList.hasAttribute('data-trimmed')).toBe(false);
+    expect(screen.queryByTestId('turn-activity-show-earlier')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(20);
     small.unmount();
 
+    // Exactly at the threshold: still the full natural list, no trim.
+    const atThreshold = render(
+      <TurnActivityPanel id='p-at' headerId='h-at' activity={makeActivity({ blocks: makeBlocks(200) })} />
+    );
+    const atList = screen.getByTestId('turn-activity-list');
+    expect(atList.getAttribute('data-scroll-mode')).toBe('natural');
+    expect(atList.hasAttribute('data-trimmed')).toBe(false);
+    expect(screen.queryByTestId('turn-activity-show-earlier')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(200);
+    atThreshold.unmount();
+
+    // 201 blocks: trimmed natural list starting at index 141 (201 - 60).
     const big = render(
       <TurnActivityPanel id='p-big' headerId='h-big' activity={makeActivity({ blocks: makeBlocks(201) })} />
     );
     const bigList = screen.getByTestId('turn-activity-list');
-    expect(bigList.getAttribute('data-scroll-mode')).toBe('windowed');
-    expect(bigList.getAttribute('data-window-start')).toBeTruthy();
-    expect(bigList.getAttribute('data-window-end')).toBeTruthy();
+    expect(bigList.getAttribute('data-scroll-mode')).toBe('natural');
+    expect(bigList.getAttribute('data-trimmed')).toBe('true');
+    expect(bigList.hasAttribute('data-window-start')).toBe(false);
+    expect(bigList.hasAttribute('data-window-end')).toBe(false);
+    const rows = screen.getAllByTestId('turn-activity-row');
+    expect(rows).toHaveLength(EARLIER_BATCH_SIZE);
+    expect(rows[0].getAttribute('data-block-id')).toBe('scroll-141');
+    expect(rows[rows.length - 1].getAttribute('data-block-id')).toBe('scroll-200');
+    expect(screen.getByTestId('turn-activity-show-earlier')).toHaveTextContent('Show 60 earlier steps');
+
+    // 141 hidden rows: 60 -> 60 -> 21 (label 21) -> button gone.
+    fireEvent.click(screen.getByTestId('turn-activity-show-earlier'));
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(120);
+    expect(screen.getAllByTestId('turn-activity-row')[0].getAttribute('data-block-id')).toBe('scroll-81');
+    expect(screen.getByTestId('turn-activity-show-earlier')).toHaveTextContent('Show 60 earlier steps');
+    fireEvent.click(screen.getByTestId('turn-activity-show-earlier'));
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(180);
+    expect(screen.getByTestId('turn-activity-show-earlier')).toHaveTextContent('Show 21 earlier steps');
+    fireEvent.click(screen.getByTestId('turn-activity-show-earlier'));
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(201);
+    expect(screen.getAllByTestId('turn-activity-row')[0].getAttribute('data-block-id')).toBe('scroll-0');
+    expect(screen.queryByTestId('turn-activity-show-earlier')).not.toBeInTheDocument();
     big.unmount();
   });
 });
@@ -1274,7 +1331,8 @@ describe('BUG-156 anchored expand/collapse', () => {
     expect(rowToggle.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('compensates the windowed inner scroll list and keeps the window start aligned', () => {
+  it('forwards row anchor capture to the outer list without inner scroll compensation', () => {
+    const capture = vi.fn();
     const blocks = Array.from({ length: 201 }, (_, index) =>
       makeBlock({
         id: `anchor-${index}`,
@@ -1284,27 +1342,102 @@ describe('BUG-156 anchored expand/collapse', () => {
         description: `detail-${index}`,
       })
     );
-    render(<TurnActivityPanel id='panel-anchor' headerId='h-anchor' activity={makeActivity({ blocks })} />);
+    render(
+      <TurnActivityScrollAnchorContext.Provider value={capture}>
+        <TurnActivityPanel id='panel-anchor' headerId='h-anchor' activity={makeActivity({ blocks })} />
+      </TurnActivityScrollAnchorContext.Provider>
+    );
     const list = screen.getByTestId('turn-activity-list');
-    expect(list.getAttribute('data-scroll-mode')).toBe('windowed');
-    Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 201 * 32 });
-    Object.defineProperty(list, 'clientHeight', { configurable: true, value: 360 });
-    list.scrollTop = 5000;
-    fireEvent.scroll(list);
-
+    expect(list.getAttribute('data-scroll-mode')).toBe('natural');
+    expect(list.getAttribute('data-trimmed')).toBe('true');
     const toggles = screen.getAllByTestId('turn-activity-row-toggle');
     const targetToggle = toggles[Math.min(4, toggles.length - 1)];
-    let rectCalls = 0;
+    list.scrollTop = 40;
     list.getBoundingClientRect = () => ({ top: 100 }) as DOMRect;
+    let rectCalls = 0;
     targetToggle.getBoundingClientRect = () => ({ top: rectCalls++ === 0 ? 200 : 260 }) as DOMRect;
 
     fireEvent.click(targetToggle);
 
-    // Capture measured offset 100; post-expand layout offset 160 => drift +60.
-    expect(list.scrollTop).toBe(5060);
-    expect(list.getAttribute('data-window-start')).toBe(String(computeActivityWindow(201, 5060, 360).start));
-    expect(list.getAttribute('data-window-end')).toBe(String(computeActivityWindow(201, 5060, 360).end));
+    expect(capture).toHaveBeenLastCalledWith(targetToggle);
+    expect(capture).toHaveBeenCalledTimes(1);
+    // No inner scroll compensation: the natural list leaves anchoring to the outer list.
+    expect(list.scrollTop).toBe(40);
     expect(screen.getAllByTestId('turn-activity-row-detail').length).toBeGreaterThan(0);
+  });
+});
+
+describe('P5-1665 BUG-220 outer follow on expand when the message list is already pinned', () => {
+  it('scrolls the outer list to the bottom after expanding when the outer list reports pinned', async () => {
+    const capture = vi.fn();
+    const isPinnedToBottom = vi.fn(() => true);
+    const scrollToBottom = vi.fn();
+    render(
+      <TurnActivityOuterScrollContext.Provider value={{ isPinnedToBottom, scrollToBottom }}>
+        <TurnActivityScrollAnchorContext.Provider value={capture}>
+          <TurnActivityView activity={makeActivity()} messages={[]} conversationId='conv-1' />
+        </TurnActivityScrollAnchorContext.Provider>
+      </TurnActivityOuterScrollContext.Provider>
+    );
+    const toggle = screen.getByTestId('turn-activity-toggle');
+    fireEvent.click(toggle);
+    expect(isPinnedToBottom).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenLastCalledWith(toggle);
+    await waitFor(() => expect(scrollToBottom).toHaveBeenCalledWith('auto'));
+    expect(scrollToBottom).toHaveBeenCalledTimes(1);
+
+    // Collapsing never asks the outer list to jump to the bottom.
+    fireEvent.click(toggle);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(scrollToBottom).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps BUG-160 anchoring and does not scroll when the outer list is not pinned', async () => {
+    const capture = vi.fn();
+    const isPinnedToBottom = vi.fn(() => false);
+    const scrollToBottom = vi.fn();
+    render(
+      <TurnActivityOuterScrollContext.Provider value={{ isPinnedToBottom, scrollToBottom }}>
+        <TurnActivityScrollAnchorContext.Provider value={capture}>
+          <TurnActivityView activity={makeActivity()} messages={[]} conversationId='conv-1' />
+        </TurnActivityScrollAnchorContext.Provider>
+      </TurnActivityOuterScrollContext.Provider>
+    );
+    const toggle = screen.getByTestId('turn-activity-toggle');
+    fireEvent.click(toggle);
+    expect(isPinnedToBottom).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenLastCalledWith(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(scrollToBottom).not.toHaveBeenCalled();
+
+    // Collapsing (also not pinned) stays silent as well.
+    fireEvent.click(toggle);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(scrollToBottom).not.toHaveBeenCalled();
+  });
+
+  it('expands a trimmed >200-block panel at the latest batch and scrolls the outer list to the bottom when pinned', async () => {
+    const capture = vi.fn();
+    const isPinnedToBottom = vi.fn(() => true);
+    const scrollToBottom = vi.fn();
+    const blocks = Array.from({ length: 230 }, (_, index) =>
+      makeBlock({ id: `follow-${index}`, seq: index + 1, kind: 'status', title_text: `follow-row-${index}` })
+    );
+    render(
+      <TurnActivityOuterScrollContext.Provider value={{ isPinnedToBottom, scrollToBottom }}>
+        <TurnActivityScrollAnchorContext.Provider value={capture}>
+          <TurnActivityView activity={makeActivity({ blocks })} messages={[]} conversationId='conv-1' />
+        </TurnActivityScrollAnchorContext.Provider>
+      </TurnActivityOuterScrollContext.Provider>
+    );
+    fireEvent.click(screen.getByTestId('turn-activity-toggle'));
+    expect(screen.getAllByTestId('turn-activity-row')).toHaveLength(EARLIER_BATCH_SIZE);
+    expect(screen.getByText('follow-row-229')).toBeInTheDocument();
+    expect(screen.getByTestId('turn-activity-show-earlier')).toBeInTheDocument();
+    await waitFor(() => expect(scrollToBottom).toHaveBeenCalledWith('auto'));
   });
 });
 

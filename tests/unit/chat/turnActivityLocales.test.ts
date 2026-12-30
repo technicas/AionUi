@@ -63,6 +63,7 @@ describe('turnActivity i18n keys', () => {
       'showDetails',
       'hideDetails',
       'newSteps',
+      'showEarlier',
       'truncated',
       'blockedHint',
       'running',
@@ -114,6 +115,22 @@ describe('turnActivity i18n keys', () => {
           expect(keys, locale).toContain(key);
         }
       }
+    }
+  });
+
+  it('defines showEarlier with the agreed copy, count placeholder, and no plural variants', () => {
+    const en = readTurnActivity('en-US');
+    const zh = readTurnActivity('zh-CN');
+    expect(en.showEarlier).toBe('Show {{count}} earlier steps');
+    expect(zh.showEarlier).toBe('显示更早的 {{count}} 个步骤');
+    for (const locale of LOCALES) {
+      const ta = readTurnActivity(locale);
+      expect(typeof ta.showEarlier, `${locale}:showEarlier`).toBe('string');
+      expect(ta.showEarlier.trim().length, `${locale}:showEarlier`).toBeGreaterThan(0);
+      expect(ta.showEarlier, `${locale}:showEarlier`).toContain('{{count}}');
+      expect(ta.showEarlier, `${locale}:showEarlier`).not.toBe('showEarlier');
+      expect(ta.showEarlier_one, `${locale}:showEarlier_one`).toBeUndefined();
+      expect(ta.showEarlier_other, `${locale}:showEarlier_other`).toBeUndefined();
     }
   });
 });

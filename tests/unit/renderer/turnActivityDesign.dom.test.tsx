@@ -436,8 +436,14 @@ describe('P5-843 Turn Ledger v2 CSS invariants', () => {
     expect(cssSource).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.pulseDot/);
     const clipRule = cssRule('.clip');
     expect(clipRule).toContain('max-height: 132px');
-    const windowedRule = cssRule('.listWindowed');
-    expect(windowedRule).toContain('max-height: 360px');
+    // B2: the 360px inner-window rule is gone from the stylesheet.
+    expect(cssSource).not.toMatch(/\.listWindowed\b/);
+    const listRule = cssRule('.list');
+    expect(listRule).not.toMatch(/max-height/);
+    expect(listRule).not.toMatch(/overflow(-[xy])?\s*:/);
+    const virtualizedRule = cssRule('.virtualizedRow');
+    expect(virtualizedRule).toContain('content-visibility: auto');
+    expect(virtualizedRule).toContain('contain-intrinsic-size: auto 36px');
   });
 });
 

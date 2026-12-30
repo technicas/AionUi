@@ -994,6 +994,7 @@
     "showDetails": "Afficher les détails",
     "hideDetails": "Masquer les détails",
     "newSteps": "Nouvelles étapes",
+    "showEarlier": "Afficher {{count}} étapes précédentes",
     "truncated": "Détails tronqués",
     "truncatedTail": "{{count}} étapes suivantes étaient trop longues pour être incluses dans le résumé ; voici les enregistrements bruts ci-dessous",
     "loadMore": "Charger plus",

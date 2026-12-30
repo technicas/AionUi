@@ -1103,6 +1103,7 @@ export type I18nKey =
   | 'conversation.turnActivity.running'
   | 'conversation.turnActivity.runningAgents'
   | 'conversation.turnActivity.showDetails'
+  | 'conversation.turnActivity.showEarlier'
   | 'conversation.turnActivity.showRaw'
   | 'conversation.turnActivity.status'
   | 'conversation.turnActivity.steps'

@@ -994,6 +994,7 @@
     "showDetails": "顯示詳情",
     "hideDetails": "隱藏詳情",
     "newSteps": "新步驟",
+    "showEarlier": "顯示更早的 {{count}} 個步驟",
     "truncated": "詳情已截斷",
     "truncatedTail": "後續 {{count}} 步過長未納入摘要，以下為原始記錄",
     "loadMore": "載入更多",

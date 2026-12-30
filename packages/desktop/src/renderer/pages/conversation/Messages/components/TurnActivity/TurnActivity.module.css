@@ -291,15 +291,16 @@
   padding: 0;
 }
 
-.listWindowed {
-  max-height: 360px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+.earlierBar {
+  display: flex;
+  justify-content: center;
+  padding: 6px 10px;
+  border-block-end: 1px solid var(--ta-rule);
 }
 
 .virtualizedRow {
   content-visibility: auto;
-  contain-intrinsic-size: auto 32px;
+  contain-intrinsic-size: auto 36px;
 }
 
 .row {

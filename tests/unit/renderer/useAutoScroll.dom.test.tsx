@@ -633,4 +633,30 @@ describe('useAutoScroll', () => {
     expect(scroller.scrollTo).toHaveBeenCalledWith({ top: 660, behavior: 'auto' });
     expect(scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop).toBe(0);
   });
+
+  it('exposes isPinnedToBottom reflecting the outer auto-scroll pinned state', () => {
+    const scroller = createScroller({ scrollTop: 600, scrollHeight: 1000, clientHeight: 400 });
+    const content = createContent();
+    const { result } = renderHook(() =>
+      useAutoScroll({
+        messages: [createLeftMessage('hello')],
+        itemCount: 1,
+      })
+    );
+
+    attachElements(result, scroller, content);
+    expect(result.current.isPinnedToBottom()).toBe(false);
+    act(() => {
+      vi.runAllTimers();
+    });
+    // Initial mount scrolls to the bottom and marks the list pinned (gap 0).
+    expect(result.current.isPinnedToBottom()).toBe(true);
+
+    vi.setSystemTime(new Date('2026-05-26T12:00:00.250Z'));
+    fireScroll(result.current.handleScroll, scroller, 480);
+    expect(result.current.isPinnedToBottom()).toBe(false);
+
+    fireScroll(result.current.handleScroll, scroller, 600);
+    expect(result.current.isPinnedToBottom()).toBe(true);
+  });
 });

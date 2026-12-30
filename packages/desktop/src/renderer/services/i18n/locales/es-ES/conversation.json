@@ -995,6 +995,7 @@
     "showDetails": "Mostrar detalles",
     "hideDetails": "Ocultar detalles",
     "newSteps": "Nuevos pasos",
+    "showEarlier": "Mostrar {{count}} pasos anteriores",
     "truncated": "Detalles truncados",
     "truncatedTail": "{{count}} pasos posteriores eran demasiado largos para incluirlos en el resumen; a continuación se muestran los registros sin procesar",
     "loadMore": "Cargar más",

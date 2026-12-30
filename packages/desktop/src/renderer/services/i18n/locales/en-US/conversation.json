@@ -999,6 +999,7 @@
     "showDetails": "Show details",
     "hideDetails": "Hide details",
     "newSteps": "New steps",
+    "showEarlier": "Show {{count}} earlier steps",
     "truncated": "Details truncated",
     "truncatedTail": "{{count}} later steps were too long to include in the summary; showing the raw records below",
     "loadMore": "Load more",

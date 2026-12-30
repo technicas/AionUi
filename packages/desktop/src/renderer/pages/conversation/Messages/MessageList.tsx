@@ -60,7 +60,10 @@ import {
 import { useTurnActivities } from './hooks/useTurnActivities';
 import TurnActivityView from './components/TurnActivity/TurnActivityView';
 import SubagentLiveAnnouncer from './components/TurnActivity/SubagentLiveAnnouncer';
-import { TurnActivityScrollAnchorContext } from './components/TurnActivity/TurnActivityScrollAnchorContext';
+import {
+  TurnActivityOuterScrollContext,
+  TurnActivityScrollAnchorContext,
+} from './components/TurnActivity/TurnActivityScrollAnchorContext';
 import TurnTodoView from './components/TurnTodo/TurnTodoView';
 import MessageAgentStatus from './components/MessageAgentStatus';
 import MessageTips from './components/MessageTips';
@@ -850,12 +853,23 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode; t
     beginScrollAnchor,
     showScrollButton,
     scrollToBottom,
+    isPinnedToBottom,
     scrollElementIntoView,
     hideScrollButton,
   } = useAutoScroll({
     messages: list,
     itemCount: processedList.length,
   });
+
+  // BUG-220: lets an expanding turn activity panel follow its latest rows when
+  // the reader is already at the bottom of the outer message list.
+  const outerActivityScroll = useMemo(
+    () => ({
+      isPinnedToBottom: () => (typeof isPinnedToBottom === 'function' ? isPinnedToBottom() : false),
+      scrollToBottom,
+    }),
+    [isPinnedToBottom, scrollToBottom]
+  );
 
   const setScrollerRef = useCallback(
     (element: HTMLDivElement | null) => {
@@ -1202,35 +1216,37 @@ const MessageList: React.FC<{ className?: string; emptySlot?: React.ReactNode; t
               onScroll={handleMessageListScroll}
               onWheel={handleWheel}
             >
-              <TurnActivityScrollAnchorContext.Provider value={beginScrollAnchor ?? null}>
-                <div
-                  ref={setContentRef}
-                  data-testid='message-list-content'
-                  style={{
-                    overflowAnchor: 'none',
-                    fontFamily: 'var(--chat-font-family, inherit)',
-                    fontWeight: 'var(--chat-font-weight, inherit)',
-                  }}
-                >
-                  <div className='h-10px' />
-                  {processedList.map((item, index) => (
-                    <React.Fragment key={getProcessedItemAnchorId(item) || index}>
-                      {index === firstFoldableIndex && foldableTeammateIds.length >= 2 && (
-                        <div className={`${rowWidthClass} min-w-0 message-item px-8px m-t-10px`}>
-                          <TeammateFoldToolbar
-                            bodyIds={foldableTeammateIds.map(teammateFoldBodyId)}
-                            allOpen={foldAllOpen}
-                            onToggleAll={setAllTeammateFold}
-                          />
-                        </div>
-                      )}
-                      {renderItem(index, item)}
-                    </React.Fragment>
-                  ))}
-                  {trailingSlotRow}
-                  <div className='h-20px' />
-                </div>
-              </TurnActivityScrollAnchorContext.Provider>
+              <TurnActivityOuterScrollContext.Provider value={outerActivityScroll}>
+                <TurnActivityScrollAnchorContext.Provider value={beginScrollAnchor ?? null}>
+                  <div
+                    ref={setContentRef}
+                    data-testid='message-list-content'
+                    style={{
+                      overflowAnchor: 'none',
+                      fontFamily: 'var(--chat-font-family, inherit)',
+                      fontWeight: 'var(--chat-font-weight, inherit)',
+                    }}
+                  >
+                    <div className='h-10px' />
+                    {processedList.map((item, index) => (
+                      <React.Fragment key={getProcessedItemAnchorId(item) || index}>
+                        {index === firstFoldableIndex && foldableTeammateIds.length >= 2 && (
+                          <div className={`${rowWidthClass} min-w-0 message-item px-8px m-t-10px`}>
+                            <TeammateFoldToolbar
+                              bodyIds={foldableTeammateIds.map(teammateFoldBodyId)}
+                              allOpen={foldAllOpen}
+                              onToggleAll={setAllTeammateFold}
+                            />
+                          </div>
+                        )}
+                        {renderItem(index, item)}
+                      </React.Fragment>
+                    ))}
+                    {trailingSlotRow}
+                    <div className='h-20px' />
+                  </div>
+                </TurnActivityScrollAnchorContext.Provider>
+              </TurnActivityOuterScrollContext.Provider>
             </div>
           </ImagePreviewContext.Provider>
         </PreviewImageIndexProvider>

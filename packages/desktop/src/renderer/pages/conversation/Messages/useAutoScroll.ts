@@ -54,6 +54,7 @@ interface UseAutoScrollReturn {
   beginScrollAnchor: (element: HTMLElement | null) => void;
   showScrollButton: boolean;
   scrollToBottom: (behavior?: ScrollBehavior) => void;
+  isPinnedToBottom: () => boolean;
   scrollElementIntoView: (element: HTMLElement | null, options?: ScrollElementIntoViewOptions) => void;
   hideScrollButton: () => void;
 }
@@ -356,6 +357,9 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
     setShowScrollButton(false);
   }, []);
 
+  /** Whether the outer list currently counts as pinned to the bottom (BUG-220 seam for TurnActivity). */
+  const isPinnedToBottom = useCallback(() => pinnedToBottomRef.current, []);
+
   return {
     handleScrollerRef,
     handleContentRef,
@@ -365,6 +369,7 @@ export function useAutoScroll({ messages, itemCount }: UseAutoScrollOptions): Us
     beginScrollAnchor,
     showScrollButton,
     scrollToBottom,
+    isPinnedToBottom,
     scrollElementIntoView,
     hideScrollButton,
   };

@@ -1000,6 +1000,7 @@
     "showDetails": "Mostrar detalhes",
     "hideDetails": "Ocultar detalhes",
     "newSteps": "Novas etapas",
+    "showEarlier": "Mostrar {{count}} etapas anteriores",
     "truncated": "Detalhes truncados",
     "truncatedTail": "{{count}} etapas posteriores eram longas demais para entrar no resumo; abaixo estão os registros brutos",
     "loadMore": "Carregar mais",
