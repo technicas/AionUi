@@ -304,7 +304,7 @@ const SkillMarketPane: React.FC<SkillMarketPaneProps> = ({
                   {t(kindKey)}
                 </span>
               ) : null}
-              {item.installed ? (
+              {item.installed && !updateAvailable ? (
                 <span className={`${CHIP_BASE} ${CHIP_SUCCESS}`} data-testid={`market-skill-installed-${testIdName}`}>
                   {t('settings.installed', { defaultValue: 'Installed' })}
                 </span>
@@ -463,32 +463,38 @@ const SkillMarketPane: React.FC<SkillMarketPaneProps> = ({
           </p>
           <div className='flex flex-wrap items-center gap-8px'>
             {sources.length > 1 ? (
+              // Arco's Select drops aria-label (it only forwards data-* and a few handlers),
+              // so the accessible name lives on a wrapping group instead (P5-1760 ①).
+              <span role='group' aria-label={t('settings.skillsHub.marketFilterAllSources')}>
+                <Select
+                  size='small'
+                  value={sourceFilter}
+                  onChange={(value) => setSourceFilter(String(value ?? ''))}
+                  style={{ width: 140 }}
+                  aria-label={t('settings.skillsHub.marketFilterAllSources')}
+                  data-testid='market-filter-source'
+                  options={[
+                    { label: t('settings.skillsHub.marketFilterAllSources'), value: '' },
+                    ...sources.map((source) => ({ label: source.name, value: source.id })),
+                  ]}
+                />
+              </span>
+            ) : null}
+            <span role='group' aria-label={t('settings.skillsHub.marketFilterAll')}>
               <Select
                 size='small'
-                value={sourceFilter}
-                onChange={(value) => setSourceFilter(String(value ?? ''))}
-                style={{ width: 140 }}
-                aria-label={t('settings.skillsHub.marketFilterAllSources')}
-                data-testid='market-filter-source'
+                value={installedFilter}
+                onChange={(value) => setInstalledFilter(value as SkillMarketInstalledFilter)}
+                style={{ width: 120 }}
+                aria-label={t('settings.skillsHub.marketFilterAll')}
+                data-testid='market-filter-installed'
                 options={[
-                  { label: t('settings.skillsHub.marketFilterAllSources'), value: '' },
-                  ...sources.map((source) => ({ label: source.name, value: source.id })),
+                  { label: t('settings.skillsHub.marketFilterAll'), value: 'all' },
+                  { label: t('settings.skillsHub.marketFilterInstalled'), value: 'installed' },
+                  { label: t('settings.skillsHub.marketFilterNotInstalled'), value: 'not_installed' },
                 ]}
               />
-            ) : null}
-            <Select
-              size='small'
-              value={installedFilter}
-              onChange={(value) => setInstalledFilter(value as SkillMarketInstalledFilter)}
-              style={{ width: 120 }}
-              aria-label={t('settings.skillsHub.marketFilterAll')}
-              data-testid='market-filter-installed'
-              options={[
-                { label: t('settings.skillsHub.marketFilterAll'), value: 'all' },
-                { label: t('settings.skillsHub.marketFilterInstalled'), value: 'installed' },
-                { label: t('settings.skillsHub.marketFilterNotInstalled'), value: 'not_installed' },
-              ]}
-            />
+            </span>
             <Button
               size='mini'
               type='text'

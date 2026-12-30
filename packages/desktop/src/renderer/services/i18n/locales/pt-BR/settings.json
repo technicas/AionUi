@@ -115,6 +115,7 @@
     "importHistorySizeLine": "Size: {{actual}}, limit: {{limit}}",
     "importHistoryLocationLine": "Location: line {{line}}, column {{column}}",
     "importHistorySourceLine": "Source: {{source}}",
+    "importHistoryUrlSource": "Importado da URL",
     "addSkill": "Adicionar skill",
     "tabCustom": "Minhas habilidades",
     "tabOfficial": "Habilidades oficiais",

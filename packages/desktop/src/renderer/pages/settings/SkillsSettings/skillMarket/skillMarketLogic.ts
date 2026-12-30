@@ -73,10 +73,13 @@ export const validateSkillImportUrl = (raw: string): SkillImportUrlValidation =>
   if (IPV4_LITERAL_RE.test(bareHost) || bareHost.includes(':')) {
     return { status: 'invalid', errorKey: 'settings.skillsHub.urlImportErrorPrivateHost' };
   }
+  // Trailing dots are equivalent in DNS (`localhost.` → `localhost`), so classify
+  // on the dot-stripped host (P5-1760 ⑦). The original URL is kept untouched.
+  const checkHost = bareHost.replace(/\.+$/, '');
   if (
-    bareHost === 'localhost' ||
-    !bareHost.includes('.') ||
-    FORBIDDEN_HOST_SUFFIXES.some((suffix) => bareHost.endsWith(suffix))
+    checkHost === 'localhost' ||
+    !checkHost.includes('.') ||
+    FORBIDDEN_HOST_SUFFIXES.some((suffix) => checkHost.endsWith(suffix))
   ) {
     return { status: 'invalid', errorKey: 'settings.skillsHub.urlImportErrorPrivateHost' };
   }

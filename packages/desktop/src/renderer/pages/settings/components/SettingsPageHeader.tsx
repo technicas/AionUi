@@ -63,7 +63,7 @@ const SettingsPageHeader: React.FC<SettingsPageHeaderProps> = ({
       {description ? <p className='m-0 mt-8px text-13px leading-relaxed text-t-secondary'>{description}</p> : null}
 
       {tabs && tabs.length > 0 ? (
-        <div className='mt-18px flex gap-26px border-b border-arco-2' role='tablist'>
+        <div className='mt-18px flex gap-26px border-b border-arco-2 overflow-x-auto' role='tablist'>
           {tabs.map((tab) => {
             const isActive = tab.key === activeTab;
             return (
@@ -75,7 +75,7 @@ const SettingsPageHeader: React.FC<SettingsPageHeaderProps> = ({
                 data-testid={`settings-tab-${tab.key}`}
                 onClick={() => onTabChange?.(tab.key)}
                 className={classNames(
-                  'relative inline-flex cursor-pointer items-center border-none bg-transparent px-2px pb-12px text-14px leading-none transition-colors',
+                  'relative inline-flex shrink-0 whitespace-nowrap cursor-pointer items-center border-none bg-transparent px-2px pb-12px text-14px leading-none transition-colors',
                   isActive ? 'font-600 text-t-primary' : 'font-500 text-t-tertiary hover:text-t-secondary'
                 )}
               >

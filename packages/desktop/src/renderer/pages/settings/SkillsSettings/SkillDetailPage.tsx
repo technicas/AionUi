@@ -29,29 +29,13 @@ import useSWR, { mutate as swrMutate } from 'swr';
 import SettingsPageWrapper from '../components/SettingsPageWrapper';
 import SkillFileBrowser from './SkillFileBrowser';
 import { getAssistantsUsingSkill } from './SkillUsedByStack';
+import { getSkillAvatarColorClass } from './skillMarket/skillMarketLogic';
 import { isThirdPartySkill, type SkillListItem } from './skillMarket/skillMarketTypes';
 import { openExternalUrl } from '@/renderer/utils/platform';
 
 interface SkillInfo extends SkillListItem {
   source?: 'builtin' | 'custom' | 'cron' | 'extension';
 }
-
-const getAvatarColorClass = (name: string) => {
-  if (!name) return 'bg-[#165DFF] text-white';
-  const colors = [
-    'bg-[#165DFF] text-white', // Blue
-    'bg-[#00B42A] text-white', // Green
-    'bg-[#722ED1] text-white', // Purple
-    'bg-[#F5319D] text-white', // Pink
-    'bg-[#F77234] text-white', // Orange
-    'bg-[#14C9C9] text-white', // Cyan
-  ];
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return colors[Math.abs(hash) % colors.length];
-};
 
 const SectionCard: React.FC<{
   title: React.ReactNode;
@@ -214,7 +198,7 @@ const SkillDetailPage: React.FC = () => {
             >
               <div className='flex gap-16px'>
                 <div
-                  className={`h-48px w-48px shrink-0 rounded-12px flex items-center justify-center text-18px font-bold shadow-sm text-transform-uppercase ${getAvatarColorClass(skill.name)}`}
+                  className={`h-48px w-48px shrink-0 rounded-12px flex items-center justify-center text-18px font-bold shadow-sm text-transform-uppercase ${getSkillAvatarColorClass(skill.name)}`}
                 >
                   {skill.name.charAt(0).toUpperCase()}
                 </div>

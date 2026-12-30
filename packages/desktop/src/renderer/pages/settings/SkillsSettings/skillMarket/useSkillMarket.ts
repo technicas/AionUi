@@ -67,7 +67,9 @@ export const useSkillMarket = (onSkillsChanged?: () => void | Promise<void>) => 
       setError(null);
     } catch (err) {
       if (seq !== loadSeqRef.current) return;
-      if (refresh && marketRef.current) {
+      if (marketRef.current) {
+        // Any failure once a catalog is on screen is a refresh failure: keep the
+        // catalog and toast instead of replacing it with an error block (P5-1760 ⑥).
         Message.error(
           tRef.current('settings.skillsHub.marketLoadErrorToast', {
             defaultValue: 'Failed to refresh the skills market',

@@ -17,7 +17,7 @@ import { openExternalUrl } from '@/renderer/utils/platform';
 import { buildSkillImportNotice, getSkillImportErrorMessage } from './skillImportMessages';
 import SkillMarketPane from './skillMarket/SkillMarketPane';
 import UrlImportModal from './skillMarket/UrlImportModal';
-import { stripUrlProtocol } from './skillMarket/skillMarketLogic';
+import { getSkillAvatarColorClass, stripUrlProtocol } from './skillMarket/skillMarketLogic';
 
 // Skill 信息类型 / Skill info type
 interface SkillInfo {
@@ -87,23 +87,6 @@ interface SkillImportHistoryGroup {
 // Normalize skill name for data-testid usage
 const normalizeTestId = (name: string): string => {
   return name.replace(/[:/\s<>"'|?*]/g, '-');
-};
-
-const getAvatarColorClass = (name: string) => {
-  if (!name) return 'bg-[#165DFF] text-white';
-  const colors = [
-    'bg-[#165DFF] text-white', // Blue
-    'bg-[#00B42A] text-white', // Green
-    'bg-[#722ED1] text-white', // Purple
-    'bg-[#F5319D] text-white', // Pink
-    'bg-[#F77234] text-white', // Orange
-    'bg-[#14C9C9] text-white', // Cyan
-  ];
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return colors[Math.abs(hash) % colors.length];
 };
 
 const formatBytes = (bytes?: number): string | null => {
@@ -644,6 +627,9 @@ const SkillsHubSettings: React.FC<SkillsHubSettingsProps> = ({ withWrapper = tru
                   .map((record) => record.skill_name || record.source_name)
                   .filter(Boolean)
                   .join(', ');
+                // URL imports carry the canonical URL as source_label; show a friendly
+                // title while keeping the full URL in `title` and the external link (P5-1760 ⑤).
+                const isUrlLabel = !!group.sourceUrl && group.sourceLabel.startsWith('https://');
 
                 return (
                   <div
@@ -659,7 +645,7 @@ const SkillsHubSettings: React.FC<SkillsHubSettingsProps> = ({ withWrapper = tru
                       <div className='min-w-0'>
                         <div className='flex flex-wrap items-center gap-8px min-w-0'>
                           <span className='text-13px font-semibold text-t-primary truncate' title={group.sourceLabel}>
-                            {group.sourceLabel}
+                            {isUrlLabel ? t('settings.skillsHub.importHistoryUrlSource') : group.sourceLabel}
                           </span>
                           <span
                             className={`shrink-0 border text-11px px-6px py-1px rd-4px font-medium ${getImportHistoryStatusClass(group)}`}
@@ -746,7 +732,7 @@ const SkillsHubSettings: React.FC<SkillsHubSettingsProps> = ({ withWrapper = tru
             </div>
           ) : (
             <div
-              className={`w-40px h-40px rd-10px flex items-center justify-center font-bold text-16px shadow-sm text-transform-uppercase ${getAvatarColorClass(skill.name)}`}
+              className={`w-40px h-40px rd-10px flex items-center justify-center font-bold text-16px shadow-sm text-transform-uppercase ${getSkillAvatarColorClass(skill.name)}`}
             >
               {skill.name.charAt(0).toUpperCase()}
             </div>
@@ -930,7 +916,7 @@ const SkillsHubSettings: React.FC<SkillsHubSettingsProps> = ({ withWrapper = tru
               )}
               <div className='shrink-0 flex items-start sm:mt-2px'>
                 <div
-                  className={`w-40px h-40px rd-10px flex items-center justify-center font-bold text-16px shadow-sm text-transform-uppercase ${getAvatarColorClass(skill.name)}`}
+                  className={`w-40px h-40px rd-10px flex items-center justify-center font-bold text-16px shadow-sm text-transform-uppercase ${getSkillAvatarColorClass(skill.name)}`}
                 >
                   {skill.name.charAt(0).toUpperCase()}
                 </div>

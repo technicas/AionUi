@@ -238,6 +238,36 @@ describe('UrlImportModal', () => {
     expect(await screen.findByTestId('url-import-success')).toBeInTheDocument();
   });
 
+  it('clears the inline submit error when the URL is edited and allows a fresh submit', async () => {
+    importSkillFromUrlMock
+      .mockRejectedValueOnce(
+        new BackendHttpError({
+          method: 'POST',
+          path: '/api/skills/import-url',
+          status: 502,
+          body: { code: 'SKILL_IMPORT_URL_FETCH_FAILED', error: 'fetch failed' },
+        })
+      )
+      .mockResolvedValueOnce({
+        skill_name: 'other-skill',
+        skill_names: ['other-skill'],
+        skills: [{ name: 'other-skill', has_scripts: false }],
+      } satisfies SkillImportUrlResponse);
+    const props = defaultProps();
+    render(<UrlImportModal {...props} />);
+    fireEvent.change(getInput(), { target: { value: 'https://example.com/big.zip' } });
+    fireEvent.click(screen.getByTestId('btn-url-import-submit'));
+
+    expect(await screen.findByTestId('url-import-error-box')).toBeInTheDocument();
+    // Editing the URL dismisses the stale submit error (P5-1760 ④).
+    fireEvent.change(getInput(), { target: { value: 'https://example.com/other.zip' } });
+    expect(screen.queryByTestId('url-import-error-box')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('btn-url-import-submit'));
+    expect(await screen.findByTestId('url-import-success')).toBeInTheDocument();
+    expect(importSkillFromUrlMock).toHaveBeenNthCalledWith(2, { url: 'https://example.com/other.zip' });
+  });
+
   it('maps shared import errors (disallowed file type detail, timeout, unknown fallback)', async () => {
     importSkillFromUrlMock.mockRejectedValueOnce(
       new BackendHttpError({

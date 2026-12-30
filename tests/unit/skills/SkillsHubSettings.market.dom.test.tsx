@@ -185,6 +185,18 @@ describe('SkillsHubSettings REQ-056 market tab & URL import entry', () => {
     expect(customTab).toHaveTextContent('1');
   });
 
+  it('keeps the tab strip scrollable and tabs non-shrinking on narrow widths', async () => {
+    render(<SkillsHubSettings withWrapper={false} />);
+    await waitFor(() => expect(mocks.listAvailableSkills).toHaveBeenCalled());
+    const tablist = screen.getByRole('tablist');
+    expect(tablist.className).toContain('overflow-x-auto');
+    for (const key of ['custom', 'official', 'market']) {
+      const tab = screen.getByTestId(`settings-tab-${key}`);
+      expect(tab.className).toContain('shrink-0');
+      expect(tab.className).toContain('whitespace-nowrap');
+    }
+  });
+
   it('places the Import from URL text action between Import history and Add Skill', async () => {
     render(<SkillsHubSettings withWrapper={false} />);
     await waitFor(() => expect(mocks.listAvailableSkills).toHaveBeenCalled());

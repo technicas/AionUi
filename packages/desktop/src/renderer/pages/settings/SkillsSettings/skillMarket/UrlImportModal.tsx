@@ -60,6 +60,8 @@ const UrlImportModal: React.FC<UrlImportModalProps> = ({ visible, onCancel, onIm
   const handleChange = useCallback((value: string) => {
     setUrl(value);
     setFieldError((prev) => (prev ? null : prev));
+    // Editing the URL dismisses a stale submit error (P5-1760 ④).
+    setSubmitError((prev) => (prev ? null : prev));
   }, []);
 
   const handleBlur = useCallback(() => {

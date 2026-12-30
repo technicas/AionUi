@@ -115,6 +115,7 @@
     "importHistorySizeLine": "Size: {{actual}}, limit: {{limit}}",
     "importHistoryLocationLine": "Location: line {{line}}, column {{column}}",
     "importHistorySourceLine": "Source: {{source}}",
+    "importHistoryUrlSource": "URL'den içe aktarıldı",
     "addSkill": "Beceri ekle",
     "tabCustom": "Becerilerim",
     "tabOfficial": "Resmi beceriler",

@@ -3083,6 +3083,7 @@ export type I18nKey =
   | 'settings.skillsHub.importHistorySymlinkEntryDescription'
   | 'settings.skillsHub.importHistoryTitle'
   | 'settings.skillsHub.importHistoryTotalTooLargeDescription'
+  | 'settings.skillsHub.importHistoryUrlSource'
   | 'settings.skillsHub.importPartialSuccess'
   | 'settings.skillsHub.importSuccess'
   | 'settings.skillsHub.importSuccessDetailed'

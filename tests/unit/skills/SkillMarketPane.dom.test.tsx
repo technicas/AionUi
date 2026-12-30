@@ -228,6 +228,15 @@ describe('SkillMarketPane', () => {
     expect(openExternalUrlMock).toHaveBeenCalledWith('https://github.com/anthropics/skills/tree/main/skills/pdf');
   });
 
+  it('exposes both filter selects with accessible group names (Arco drops aria-label on Select)', async () => {
+    renderPane();
+    await screen.findByTestId('market-hint');
+    const sourceGroup = screen.getByRole('group', { name: 'settings.skillsHub.marketFilterAllSources' });
+    const installedGroup = screen.getByRole('group', { name: 'settings.skillsHub.marketFilterAll' });
+    expect(sourceGroup.querySelector('[data-testid="market-filter-source"]')).not.toBeNull();
+    expect(installedGroup.querySelector('[data-testid="market-filter-installed"]')).not.toBeNull();
+  });
+
   it('hides the source filter when there is only one source and shows marketHintNoTime without fetched_at', async () => {
     listSkillMarketMock.mockResolvedValue(
       market({
@@ -260,6 +269,8 @@ describe('SkillMarketPane', () => {
     expect(screen.getByTestId('market-skill-update-update-skill')).toHaveTextContent(
       'settings.skillsHub.marketUpdateAvailable'
     );
+    // P5-1760 ②: an update-available row shows only the update chip, not both.
+    expect(screen.queryByTestId('market-skill-installed-update-skill')).toBeNull();
     expect(screen.getByTestId('btn-market-update-update-skill')).toBeInTheDocument();
     // null installed_version => no update available
     expect(screen.queryByTestId('market-skill-update-null-version-skill')).toBeNull();

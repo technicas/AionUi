@@ -115,6 +115,7 @@
     "importHistorySizeLine": "Size: {{actual}}, limit: {{limit}}",
     "importHistoryLocationLine": "Location: line {{line}}, column {{column}}",
     "importHistorySourceLine": "Source: {{source}}",
+    "importHistoryUrlSource": "URL에서 가져오기",
     "addSkill": "스킬 추가",
     "tabCustom": "내 스킬",
     "tabOfficial": "공식 스킬",

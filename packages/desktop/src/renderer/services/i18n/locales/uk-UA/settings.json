@@ -123,6 +123,7 @@
     "importHistorySizeLine": "Size: {{actual}}, limit: {{limit}}",
     "importHistoryLocationLine": "Location: line {{line}}, column {{column}}",
     "importHistorySourceLine": "Source: {{source}}",
+    "importHistoryUrlSource": "Імпортовано за URL",
     "addSkill": "Додати навичку",
     "tabCustom": "Мої навички",
     "tabOfficial": "Офіційні навички",

@@ -107,6 +107,10 @@ describe('SkillsHubSettings import history provenance (design §3.3 / S7)', () =
     // Defensive: an https-looking source_label is still treated as an external link.
     const urlLabelRecord = screen.getByTestId('skill-import-history-record-https---example.com-skill.zip');
     expect(urlLabelRecord).toHaveTextContent('settings.skillsHub.skillSourceThirdParty');
+    // P5-1760 ⑤: an https-looking label is shown with the friendly title; the full
+    // URL stays in the title attribute and the external link.
+    expect(urlLabelRecord).toHaveTextContent('settings.skillsHub.importHistoryUrlSource');
+    expect(urlLabelRecord.querySelector('span[title="https://example.com/skill.zip"]')).not.toBeNull();
     expect(urlLabelRecord.querySelector('a')).toHaveAttribute('href', 'https://example.com/skill.zip');
     await waitFor(() => expect(openExternalUrlMock).toHaveBeenCalledTimes(1));
   });

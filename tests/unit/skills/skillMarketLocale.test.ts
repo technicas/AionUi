@@ -117,6 +117,15 @@ describe('REQ-056 skills market i18n (68 keys × 13 locales)', () => {
     }
   });
 
+  it('defines importHistoryUrlSource in every locale (P5-1760)', () => {
+    for (const file of localeFiles) {
+      const hub = JSON.parse(fs.readFileSync(file, 'utf8')).skillsHub as Record<string, unknown>;
+      const value = hub.importHistoryUrlSource;
+      expect(typeof value, `${file}:importHistoryUrlSource`).toBe('string');
+      expect((value as string).trim().length, `${file}:importHistoryUrlSource`).toBeGreaterThan(0);
+    }
+  });
+
   it('never contains the removed {{source}} placeholder', () => {
     for (const file of localeFiles) {
       const hub = JSON.parse(fs.readFileSync(file, 'utf8')).skillsHub as Record<string, string>;

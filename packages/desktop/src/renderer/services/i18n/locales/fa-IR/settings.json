@@ -115,6 +115,7 @@
     "importHistorySizeLine": "اندازه: {{actual}}، محدودیت: {{limit}}",
     "importHistoryLocationLine": "مکان: خط {{line}}، ستون {{column}}",
     "importHistorySourceLine": "منبع: {{source}}",
+    "importHistoryUrlSource": "واردشده از URL",
     "addSkill": "افزودن مهارت",
     "tabCustom": "مهارت‌های من",
     "tabOfficial": "مهارت‌های رسمی",

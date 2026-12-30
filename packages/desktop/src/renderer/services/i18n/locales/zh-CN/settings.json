@@ -115,6 +115,7 @@
     "importHistorySizeLine": "大小：{{actual}}，限制：{{limit}}",
     "importHistoryLocationLine": "位置：第 {{line}} 行，第 {{column}} 列",
     "importHistorySourceLine": "来源：{{source}}",
+    "importHistoryUrlSource": "从 URL 导入",
     "addSkill": "添加技能",
     "tabCustom": "我的技能",
     "tabOfficial": "官方技能",

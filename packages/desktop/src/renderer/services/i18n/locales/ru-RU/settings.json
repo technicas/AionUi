@@ -123,6 +123,7 @@
     "importHistorySizeLine": "Размер: {{actual}}, лимит: {{limit}}",
     "importHistoryLocationLine": "Место: строка {{line}}, столбец {{column}}",
     "importHistorySourceLine": "Источник: {{source}}",
+    "importHistoryUrlSource": "Импортировано по URL",
     "addSkill": "Добавить навык",
     "tabCustom": "Мои навыки",
     "tabOfficial": "Официальные навыки",

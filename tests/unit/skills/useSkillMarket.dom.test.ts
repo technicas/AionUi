@@ -124,6 +124,17 @@ describe('useSkillMarket', () => {
     expect(result.current.refreshing).toBe(false);
   });
 
+  it('reloadMarket failure after the catalog loaded toasts and keeps the catalog (no error block)', async () => {
+    const { result } = renderHook(() => useSkillMarket());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    listSkillMarketMock.mockRejectedValueOnce(httpError(502, 'SKILL_MARKET_FETCH_FAILED'));
+    act(() => result.current.reloadMarket());
+    await waitFor(() => expect(messageErrorMock).toHaveBeenCalledWith('settings.skillsHub.marketLoadErrorToast'));
+    expect(result.current.market).toEqual(market());
+    expect(result.current.error).toBeNull();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+  });
+
   it('initial failure exposes the error block info (code + backend message)', async () => {
     listSkillMarketMock.mockRejectedValueOnce(httpError(503, 'SKILL_MARKET_UNAVAILABLE', 'no cache'));
     const { result } = renderHook(() => useSkillMarket());

@@ -115,6 +115,7 @@
     "importHistorySizeLine": "Size: {{actual}}, limit: {{limit}}",
     "importHistoryLocationLine": "Location: line {{line}}, column {{column}}",
     "importHistorySourceLine": "Source: {{source}}",
+    "importHistoryUrlSource": "URL からインポート",
     "addSkill": "スキルを追加",
     "tabCustom": "マイスキル",
     "tabOfficial": "公式スキル",

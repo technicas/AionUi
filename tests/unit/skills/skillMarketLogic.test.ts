@@ -109,6 +109,25 @@ describe('validateSkillImportUrl (design §3.2)', () => {
   });
 
   it.each([
+    'https://localhost./skill.zip',
+    'https://foo.local./skill.zip',
+    'https://api.internal./skill.zip',
+    'https://printer.home.arpa./skill.zip',
+  ])('rejects trailing-dot private hosts %s', (url) => {
+    expect(validateSkillImportUrl(url)).toEqual({
+      status: 'invalid',
+      errorKey: 'settings.skillsHub.urlImportErrorPrivateHost',
+    });
+  });
+
+  it('accepts a trailing-dot public host and keeps the original URL', () => {
+    expect(validateSkillImportUrl('https://example.com./skill.zip')).toEqual({
+      status: 'valid',
+      url: 'https://example.com./skill.zip',
+    });
+  });
+
+  it.each([
     'https://github.com/owner',
     'https://github.com/owner/repo/tree',
     'https://github.com/owner/repo/tree/main/skills/pdf',
