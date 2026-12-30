@@ -1,6 +1,6 @@
 # 平台级 Worktree（REQ-053）
 
-关联：REQ-053（见 [ISSUES.md](../ISSUES.md#req-053)）、P5-1084（契约评估/拍板 §5 #20）、P5-1058（前后端实施）、P5-1060（UI 稿）。**状态：partial（AionUi 前端 `1af9798d3` + AionCore 后端 `42db3bf5`；`2.2.2-fork.64` 起包含，`2.2.2-fork.63` 及更早不含；未联调/未真机）**。
+关联：REQ-053（见 [ISSUES.md](../ISSUES.md#req-053)）、P5-1084（契约评估/拍板 §5 #20）、P5-1058（前后端实施）、P5-1060（UI 稿）。**状态：partial（AionUi 前端 `1af9798d3` + AionCore 后端 `42db3bf5`；`2.2.2-fork.64` 起包含，`2.2.2-fork.63` 及更早不含；未联调/未真机）；fork.87 候选 C4 `583e29d5`（AionCore `fork87-wip`，未 push/未落仓；复核 P5-1769 PASS（可接受）0/0/0/3）已修后端两条边界（workspace 绑定 realpath 优先回退词法 / `.worktrees` 悬空 symlink → `worktree_out_of_scope`），状态保持 partial（MT-168 待真机）**。
 
 ## 1. 触发与默认行为
 
@@ -30,7 +30,7 @@
 - 未联调、未真机、未在 Linux/macOS 实跑；不做会话内 Enter/Exit（不改 aionrs 工具面）。
 - 分支名=worktree 名；remove 保留分支（`branch_kept`）；from_ref 缺省 primary HEAD（unborn → `worktree_invalid_ref`）；一期无 detached。
 - `listRepositories` 附带 `worktree_status`（扫描成本）；`worktree_locked` 前端未单列（按 -32053 fallback）。
-- 悬空 symlink 返回 `worktree_operation_failed` 而非 `worktree_out_of_scope`；词法 canonical 绑定；Windows 占用文件 prune 失败路径未构造样本。
+- 悬空 symlink 返回 `worktree_operation_failed` 而非 `worktree_out_of_scope`；词法 canonical 绑定 → **已由 fork.87 候选 C4 `583e29d5`（AionCore `fork87-wip`，未 push/未落仓；复核 P5-1769 PASS（可接受）0/0/0/3，报告 `.build/tmp/p1769/report.md` 58 行 18,114 B sha256 `3c6977b6…`）修复**：A=`match_workspace_in_project` 两侧 `std::fs::canonicalize` 成功才用 realpath（`IGNORE_PATH_CASING` 折叠）、否则回退词法；B=`.worktrees` 悬空 symlink → `worktree_out_of_scope`。**未核实：unix-only 端到端测试本机 Windows 未编译未运行（unix 行为为代码推演 + helper/Windows 回归佐证）；Windows junction 未实测（悬空 junction 仍走旧 `OperationFailed`，非更糟）**；P3×3 仅记录不修（`service_test.rs:5-6` 注释误称 `aionui-conversation` 有 unix symlink 测试实际无；junction 未测；unix-only 未运行）；其余已知限制维持（Windows 占用文件 prune 失败路径未构造样本）。
 - P5-1738（未 push/未真机）：antigravity 文案**不做**（设计原意不可考，无行为缺陷证据；0 新 i18n key）；`rediscoverUntilPresent` 路径匹配含全小写归一化——POSIX 大小写敏感文件系统上仅大小写不同的路径可能提前停止重试（只减少重试机会，不影响已执行的 rediscover 正确性）；`root_path` 缺失且 create 结果无 `worktree.repo_id` 时只做一次立即 rediscover 不重试；on-open `scm/worktreeStatus` 为打开移除弹窗时的一次额外 WS 往返，返回前/失败时弹窗显示列表自带 `worktree_status`；未改 `RemoveWorktreeModal.tsx`/`useScmWorktrees.ts`/13 locale/AionCore；真实 `scm/worktreeStatus` 时延与 `listRepositories` 滞后窗口未实测。
 
 ## 5. 台账与关联
