@@ -8,9 +8,14 @@
     must be mapped explicitly via -TaskAlias "P5-1623=d6ec24e6,P5-1626=09d24ec6+72214b88"
     (task=sha[,sha...]; several commits of one task are joined with '+'; TaskShas keeps the first,
     the rest stay covered by -AionCoreCommits).
-  - Never guesses: unresolved commits (or an underivable aionrs task) => exit 3, ready=false.
+  - Never guesses: unresolved commits (or an underivable aionrs task / tag / ancestors or AionCore base) => exit 3, ready=false.
   - AionUi commit = -AionUiCommit or HEAD short; aionrs commits = <AionrsTag>..HEAD.
-  - Emits a ready-to-paste preflight command line + JSON / text. Writes nothing except -OutFile.
+  - AionCore base (for -AionCoreBaseCommits) = -AionCoreBaseCommits or short sha of origin/<Branch>.
+  - aionrs ancestors (for -AionrsAncestors) = -AionrsAncestors or commits <prevTag>..<AionrsTag> oldest -> newest
+    (prevTag = `git describe --tags --abbrev=0 <AionrsTag>^`; at most 4 entries = A3..A6 slots). Underivable => exit 3.
+  - Emits a ready-to-paste command line for the parameterized preflight-check.ps1 (all its mandatory parameters
+    -ExpectedVersion/-ForkShort/-AionrsTag/-AionrsAncestors/-AionCoreBaseCommits are included) + JSON / text.
+    Writes nothing except -OutFile.
 .PARAMETER Root
   Release root (default D:\AionUi).
 .PARAMETER Version
@@ -23,12 +28,20 @@
   Explicit task mapping for commits without "(P5-xxxx)" in the subject: "P5-xxxx=<sha>[+<sha>]".
 .PARAMETER AionrsTag
   aionrs tag; default = `git -C aionrs describe --tags --abbrev=0` (latest tag reachable from HEAD).
+.PARAMETER AionrsAncestors
+  aionrs ancestor shas for -AionrsAncestors: comma-separated, oldest -> newest, 1..4 entries (e.g.
+  "45e3c40,9b90a90,e117d14"). Default = commits <prevTag>..<AionrsTag> (prevTag = latest tag reachable from
+  <AionrsTag>^). Underivable (no prev tag / 0 commits / more than 4 commits) => unresolved + exit 3.
 .PARAMETER AionrsTasks
   aionrs task id(s) for -AionrsTasks; default = "(P5-xxxx)" found in aionrs HEAD subject.
+.PARAMETER AionCoreBaseCommits
+  AionCore baseline shas for -AionCoreBaseCommits: comma-separated hex shas (4-40). Default = short sha of
+  origin/<Branch> (the previous released tip).
 .PARAMETER PlaceholderPattern
   docs/fork placeholder pattern passed to preflight C5 (default 待回填（).
 .PARAMETER PreflightScript
-  Path to the preflight script passed in the emitted command (default %TEMP%\p<TaskId>\preflight-check-<forkShort>.fixed.ps1).
+  Path to the preflight script passed in the emitted command (default: preflight-check.ps1 next to this script — the
+  parameterized .claude/skills/fork-release/scripts/preflight-check.ps1).
 .PARAMETER Branch
   Upstream branch name (default maintain/v2.2.x).
 .PARAMETER OutFile
@@ -43,8 +56,10 @@ param(
   [Parameter(Mandatory)][string]$Version,
   [Parameter(Mandatory)][int]$TaskId,
   [string]$AionUiCommit = '',
+  [string]$AionCoreBaseCommits = '',
   [string]$TaskAlias = '',
   [string]$AionrsTag = '',
+  [string]$AionrsAncestors = '',
   [string]$AionrsTasks = '',
   [string]$PlaceholderPattern = '待回填（',
   [string]$PreflightScript = '',
@@ -102,9 +117,11 @@ foreach ($ln in $lines) {
   } else { $unresolved += ('{0}  [{1}]' -f $sha, $subj) }
 }
 
+$aionrsUnresolved = @()
 # aionrs tag: param or latest tag reachable from HEAD
 $aionrsTagSource = 'param'
 if (-not $AionrsTag) { $AionrsTag = GitOut $aionrs @('describe', '--tags', '--abbrev=0'); $aionrsTagSource = 'git-describe' }
+if (-not $AionrsTag) { $aionrsTagSource = 'unresolved'; $aionrsUnresolved += 'aionrs tag 无法从 git describe 推导 -> pass -AionrsTag <tag>' }
 $rsCommits = @()
 if ($AionrsTag) {
   $rsRaw = GitOut $aionrs @('log', '--reverse', '--format=%h', ($AionrsTag + '..HEAD'))
@@ -112,9 +129,37 @@ if ($AionrsTag) {
 }
 if ($rsCommits.Count -eq 0) { $rsCommits = @((GitOut $aionrs @('log', '--reverse', '--format=%h', ($originRef + '..HEAD'))) -split "`r?`n" | Where-Object { $_.Trim() }) }
 
+# aionrs ancestors: param or commits <prevTag>..<AionrsTag> (oldest -> newest; 1..4 entries = A3..A6 slots)
+$aionrsAncestorsSource = 'param'
+$aionrsAncestorList = @()
+if ($AionrsAncestors) {
+  $aionrsAncestorList = @($AionrsAncestors -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
+  $badAnc = @($aionrsAncestorList | Where-Object { $_ -notmatch '^[0-9a-f]{4,40}$' })
+  if ($aionrsAncestorList.Count -eq 0 -or $badAnc.Count -gt 0 -or $aionrsAncestorList.Count -gt 4) { throw "-AionrsAncestors expects 1..4 comma-separated hex shas (4-40) (got: $AionrsAncestors)" }
+} else {
+  $aionrsAncestorsSource = 'git-log'
+  if ($AionrsTag) {
+    $prevTag = GitOut $aionrs @('describe', '--tags', '--abbrev=0', ($AionrsTag + '^'))
+    if ($prevTag) {
+      $ancRaw = GitOut $aionrs @('log', '--reverse', '--format=%h', ($prevTag + '..' + $AionrsTag))
+      $aionrsAncestorList = @($ancRaw -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+      if ($aionrsAncestorList.Count -eq 0) {
+        $aionrsAncestorsSource = 'unresolved'
+        $aionrsUnresolved += ('aionrs ' + $prevTag + '..' + $AionrsTag + ' 无提交，无法推导 -AionrsAncestors -> pass -AionrsAncestors "<sha,...>"')
+      } elseif ($aionrsAncestorList.Count -gt 4) {
+        $aionrsAncestorsSource = 'unresolved'
+        $aionrsUnresolved += ('aionrs ' + $prevTag + '..' + $AionrsTag + ' 有 ' + $aionrsAncestorList.Count + ' 个提交，超过 A3..A6 的 4 个槽位 -> pass -AionrsAncestors "<sha,...>"（<=4 项）')
+        $aionrsAncestorList = @()
+      }
+    } else {
+      $aionrsAncestorsSource = 'unresolved'
+      $aionrsUnresolved += ('aionrs 上一 tag（' + $AionrsTag + '^ 的 git describe）不存在，无法推导 -AionrsAncestors -> pass -AionrsAncestors "<sha,...>"')
+    }
+  }
+}
+
 # aionrs task: param or "(P5-xxxx)" in aionrs HEAD subject
 $aionrsTasksSource = 'param'
-$aionrsUnresolved = @()
 if (-not $AionrsTasks) {
   $rsSubj = GitOut $aionrs @('log', '-1', '--format=%s', 'HEAD')
   $rm = [regex]::Match($rsSubj, '\((P5-\d+)\)')
@@ -122,20 +167,33 @@ if (-not $AionrsTasks) {
 }
 
 if (-not $AionUiCommit) { $AionUiCommit = GitOut $ui @('rev-parse', '--short', 'HEAD') }
-if (-not $PreflightScript) { $PreflightScript = Join-Path $env:TEMP ("p{0}\preflight-check-{1}.fixed.ps1" -f $TaskId, $forkShort) }
+if (-not $PreflightScript) { $PreflightScript = Join-Path $PSScriptRoot 'preflight-check.ps1' }
 $outPath = Join-Path $env:TEMP ("p{0}\preflight-1.out.txt" -f $TaskId)
 $taskShasStr = (@($tasks | ForEach-Object { $_ + '=' + $taskShas[$_] }) -join ',')
-$ready = ($unresolved.Count -eq 0 -and $aionrsUnresolved.Count -eq 0 -and $commits.Count -gt 0)
-$cmdLine = 'pwsh -NoProfile -File "' + $PreflightScript + '" -OutFile "' + $outPath + '" -PackTaskId ' + $TaskId + ' -AionUiCommit ' + $AionUiCommit + ' -AionCoreCommits "' + ($commits -join ',') + '" -AionCoreTasks "' + (($tasks.ToArray()) -join ',') + '" -AionCoreTaskShas "' + $taskShasStr + '" -AionrsCommits "' + ($rsCommits -join ',') + '" -AionrsTag ' + $AionrsTag + ' -AionrsTasks ' + $AionrsTasks + ' -AionrsTaskRef HEAD -PlaceholderPattern "' + $PlaceholderPattern + '"'
+$extraUnresolved = @()
+if (-not $AionUiCommit) { $extraUnresolved += 'AionUi HEAD 无法解析 -> pass -AionUiCommit <sha>' }
+$coreBaseStr = $coreBase
+$aionCoreBaseSource = 'origin-short'
+if ($AionCoreBaseCommits) {
+  $aionCoreBaseSource = 'param'
+  $cbList = @($AionCoreBaseCommits -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
+  $cbBad = @($cbList | Where-Object { $_ -notmatch '^[0-9a-f]{4,40}$' })
+  if ($cbList.Count -eq 0 -or $cbBad.Count -gt 0) { throw "-AionCoreBaseCommits expects comma-separated hex shas (4-40) (got: $AionCoreBaseCommits)" }
+  $coreBaseStr = ($cbList -join ',')
+}
+if (-not $coreBaseStr) { $aionCoreBaseSource = 'unresolved'; $extraUnresolved += ('AionCore origin/' + $Branch + ' 无法解析，无法推导 -AionCoreBaseCommits -> pass -AionCoreBaseCommits "<sha,...>"') }
+$ready = ($unresolved.Count -eq 0 -and $aionrsUnresolved.Count -eq 0 -and $extraUnresolved.Count -eq 0 -and $commits.Count -gt 0)
+$cmdLine = 'pwsh -NoProfile -File "' + $PreflightScript + '" -ExpectedVersion "' + $Version + '" -ForkShort "' + $forkShort + '" -OutFile "' + $outPath + '" -PackTaskId ' + $TaskId + ' -AionUiCommit "' + $AionUiCommit + '" -AionCoreBaseCommits "' + $coreBaseStr + '" -AionCoreCommits "' + ($commits -join ',') + '" -AionCoreTasks "' + (($tasks.ToArray()) -join ',') + '" -AionCoreTaskShas "' + $taskShasStr + '" -AionrsCommits "' + ($rsCommits -join ',') + '" -AionrsTag "' + $AionrsTag + '" -AionrsAncestors "' + ($aionrsAncestorList -join ',') + '" -AionrsTasks "' + $AionrsTasks + '" -AionrsTaskRef HEAD -PlaceholderPattern "' + $PlaceholderPattern + '" -Root "' + $Root + '" -Branch "' + $Branch + '"'
 
 $result = [ordered]@{
   time = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss zzz')
   version = $Version; fork_short = $forkShort; task_id = $TaskId; branch = $Branch
   aionui_commit = $AionUiCommit
-  aion_core = [ordered]@{ base_origin = $coreBase; commit_count = $commits.Count; commits = $commits; tasks = @($tasks.ToArray()); task_shas = $taskShasStr; multi_commit_tasks = $multi; resolved = $resolvedRows; unresolved = $unresolved }
-  aionrs = [ordered]@{ tag = $AionrsTag; tag_source = $aionrsTagSource; tasks = $AionrsTasks; tasks_source = $aionrsTasksSource; commits = $rsCommits; unresolved = $aionrsUnresolved }
+  aion_core = [ordered]@{ base_origin = $coreBase; base_commits = $coreBaseStr; base_source = $aionCoreBaseSource; commit_count = $commits.Count; commits = $commits; tasks = @($tasks.ToArray()); task_shas = $taskShasStr; multi_commit_tasks = $multi; resolved = $resolvedRows; unresolved = $unresolved }
+  aionrs = [ordered]@{ tag = $AionrsTag; tag_source = $aionrsTagSource; ancestors = $aionrsAncestorList; ancestors_source = $aionrsAncestorsSource; tasks = $AionrsTasks; tasks_source = $aionrsTasksSource; commits = $rsCommits; unresolved = $aionrsUnresolved }
   placeholder_pattern = $PlaceholderPattern
   preflight_script = $PreflightScript; preflight_script_exists = (Test-Path -LiteralPath $PreflightScript); out_path = $outPath
+  unresolved_extra = $extraUnresolved
   ready = $ready
   command = $cmdLine
 }
@@ -150,9 +208,12 @@ if ($Json) { $outText = ($result | ConvertTo-Json -Depth 8) } else {
   if ($unresolved.Count -gt 0) { $L.Add('UNRESOLVED (need -TaskAlias P5-xxxx=<sha>[+<sha>]):'); foreach ($u in $unresolved) { $L.Add('  ' + $u) } }
   if ($multi.Count -gt 0) { $L.Add('multi-commit tasks (TaskShas keeps first; others covered by -AionCoreCommits): ' + (($multi.Keys | ForEach-Object { $_ + '=' + (@($multi[$_]) -join '/') }) -join ' ')) }
   foreach ($u in $aionrsUnresolved) { $L.Add('AIONRS UNRESOLVED: ' + $u) }
+  foreach ($u in $extraUnresolved) { $L.Add('UNRESOLVED: ' + $u) }
   $L.Add('')
   $L.Add('AionCoreTasks   = ' + (@($tasks.ToArray()) -join ','))
   $L.Add('AionCoreTaskShas= ' + $taskShasStr)
+  $L.Add('AionCoreBaseCommits = ' + $coreBaseStr + ' (' + $aionCoreBaseSource + ')')
+  $L.Add('AionrsAncestors = ' + ($aionrsAncestorList -join ',') + ' (' + $aionrsAncestorsSource + ')')
   $L.Add('')
   $L.Add('ready=' + $ready + '  preflight_script_exists=' + $result.preflight_script_exists)
   $L.Add('COMMAND: ' + $cmdLine)

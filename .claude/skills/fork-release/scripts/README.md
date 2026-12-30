@@ -2,13 +2,13 @@
 
 Four helper scripts for the `fork-release` skill. They only **collect / derive / validate** — they never replace the
 manual gates in `SKILL.md` (user announces the milestone, Lead dispatches gates and the pack, the release owner
-applies and reports). All three are **read-only or dry-run by default** and never touch `D:\AionUi\App` or run
+applies and reports). All four are **read-only or dry-run by default** and never touch `D:\AionUi\App` or run
 `update-app.cmd` itself.
 
 | Script                      | When                                     | Mode                               | Key parameters                                                                                                                                                                                                                                                                                  | Exit codes                                                                                                   |
 | --------------------------- | ---------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `collect-release-state.ps1` | Before a gate or a pack (SKILL step 1)   | read-only (writes only `-OutFile`) | `-TaskId <NNNN>`, `-Strict`, `-Json`, `-SkipNet`                                                                                                                                                                                                                                                | 0 ok; 2 blockers with `-Strict` (residual compile process, unguarded/missing update-app chain, D: < 200 GiB) |
-| `get-preflight-args.ps1`    | Before preflight #1/#2 (SKILL step 3/7)  | read-only (writes only `-OutFile`) | `-Version 2.2.2-fork.N`, `-TaskId <NNNN>`, `-TaskAlias "P5-xxxx=<sha>[+<sha>]"`, `-AionUiCommit <sha>`, `-AionrsTag`, `-AionrsTasks`, `-Json`                                                                                                                                                   | 0 ready; 3 unresolved commits/tasks (never guesses)                                                          |
+| `get-preflight-args.ps1`    | Before preflight #1/#2 (SKILL step 3/7)  | read-only (writes only `-OutFile`) | `-Version 2.2.2-fork.N`, `-TaskId <NNNN>`, `-TaskAlias "P5-xxxx=<sha>[+<sha>]"`, `-AionUiCommit <sha>`, `-AionrsTag`, `-AionrsAncestors <shas>`, `-AionCoreBaseCommits <shas>`, `-AionrsTasks`, `-PreflightScript <path>`, `-Json`                                                              | 0 ready; 3 unresolved commits/tasks/ancestors/base (never guesses)                                           |
 | `rewrite-update-app.ps1`    | SKILL step 5 (update-app, before verify) | dry-run; writes only with `-Apply` | `-NewPackOut <PACK_OUT>`, `-TaskId <NNNN>`, `-Sim`, `-Apply`, `-Json`                                                                                                                                                                                                                           | 0 ok; 1 validation error; 4 `-Sim` failed                                                                    |
 | `preflight-check.ps1`       | Preflight #1/#2 (SKILL steps 3, 7)       | read-only (writes only `-OutFile`) | `-ExpectedVersion 2.2.2-fork.N`, `-ForkShort fork<N>`, `-TaskId P5-xxxx`, `-AionrsTag <tag>`, `-AionrsAncestors "sha,..."`, `-AionCoreBaseCommits "sha,..."`, `-AionUiCommit`, `-AionCoreCommits`, `-AionCoreTasks`, `-AionrsCommits`, `-PlaceholderPattern`, `-PackTaskId`, `-Root`, `-TbdTag` | 0 all PASS; 1 any FAIL; 2 missing mandatory parameters (no OutFile written)                                  |
 
@@ -19,6 +19,8 @@ applies and reports). All three are **read-only or dry-run by default** and neve
 pwsh -NoProfile -File .claude/skills/fork-release/scripts/collect-release-state.ps1 -TaskId <NNNN> -Strict -OutFile "$env:TEMP\p<NNNN>\collect.md"
 
 # 2) derive preflight args; map BUG-only commits with -TaskAlias (task=sha[+sha])
+#    COMMAND defaults to the in-repo scripts/preflight-check.ps1 and includes all mandatory parameters
+#    (-AionrsAncestors = <prevTag>..<AionrsTag>, -AionCoreBaseCommits = origin/<Branch> short sha; both overridable)
 pwsh -NoProfile -File .claude/skills/fork-release/scripts/get-preflight-args.ps1 `
   -Version 2.2.2-fork.<NN> -TaskId <NNNN> -TaskAlias "P5-1623=d6ec24e6,P5-1626=09d24ec6+72214b88" `
   -OutFile "$env:TEMP\p<NNNN>\preflight-args.txt"
@@ -51,3 +53,9 @@ pwsh -NoProfile -File .claude/skills/fork-release/scripts/preflight-check.ps1 `
   `-OutFile`. It is strictly read-only (git queries, file reads, `Get-PSDrive`, `Test-NetConnection`,
   `Get-Process`/`Get-CimInstance`) and writes only `-OutFile`. `-TbdTag` defaults to the `fork.NN` segment of
   `-ExpectedVersion`; unset optional inputs still produce `FAIL` + `待填（fork.NN）` notes.
+- `get-preflight-args.ps1` emits `COMMAND` for the in-repo `scripts/preflight-check.ps1` by default (`-PreflightScript`
+  overrides) with every mandatory parameter: `-ExpectedVersion`/`-ForkShort` from `-Version`, `-AionrsAncestors` =
+  commits `<prevTag>..<AionrsTag>` (`prevTag` = `git describe --tags --abbrev=0 <AionrsTag>^`; 1..4 entries = A3..A6),
+  `-AionCoreBaseCommits` = short sha of `origin/<Branch>`; both can be overridden on the command line. Underivable
+  (no tag / no prev tag, 0 or >4 commits, unresolved origin) → `ready=False` + exit 3 instead of a command with
+  missing parameters.
