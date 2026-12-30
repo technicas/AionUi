@@ -27,6 +27,9 @@ type AtSessionMenuProps = {
   /** Relative time renderer, injected so this component stays presentational
    *  and the caller keeps the i18n dependency. */
   formatRelativeTime: (modifiedAt: number) => string;
+  /** Optional secondary-line renderer. Defaults to `project · relative time`;
+   *  the team-member lane passes `role · backend` (REQ-027 A). */
+  getSubtitle?: (item: SessionMentionTarget) => string;
 };
 
 /**
@@ -50,6 +53,7 @@ const AtSessionMenu: React.FC<AtSessionMenuProps> = ({
   onSelectItem,
   onReachEnd,
   formatRelativeTime,
+  getSubtitle,
 }) => {
   return (
     <MentionMenuShell
@@ -67,7 +71,9 @@ const AtSessionMenu: React.FC<AtSessionMenuProps> = ({
         <>
           {items.map((item, index) => {
             const isActive = index === activeIndex;
-            const subtitle = [item.project, formatRelativeTime(item.modified_at)].filter(Boolean).join(' · ');
+            const subtitle = getSubtitle
+              ? getSubtitle(item)
+              : [item.project, formatRelativeTime(item.modified_at)].filter(Boolean).join(' · ');
             return (
               <div
                 key={item.id}

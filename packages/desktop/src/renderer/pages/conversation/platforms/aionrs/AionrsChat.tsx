@@ -39,7 +39,7 @@ const AionrsChat: React.FC<{
   loadedMcpServers?: string[];
   loadedMcpStatuses?: IConversationMcpStatus[];
   agent_name?: string;
-  teamSendMessage?: (payload: { input: string; files: ChatFileRef[] }) => Promise<void>;
+  teamSendMessage?: (payload: { input: string; files: ChatFileRef[]; mentions?: string[] }) => Promise<void>;
   teamRuntime?: TeamSendBoxRuntime;
   assistantId?: string;
   forkCapability?: { at_turn: boolean };

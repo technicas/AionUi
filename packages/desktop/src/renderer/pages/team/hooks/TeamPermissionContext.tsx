@@ -1,4 +1,5 @@
 import { ipcBridge } from '@/common';
+import type { TeamMentionMember } from '@/common/types/team/teamTypes';
 import React, { createContext, useCallback, useContext, useMemo, useRef } from 'react';
 import { createTeamConfigOptionsPort, type TeamConfigOptionsPort } from './teamConfigOptions';
 
@@ -17,9 +18,14 @@ type TeamPermissionContextValue = {
   warmupSession: () => Promise<void>;
   /** Read/write runtime config options through the team-owned session */
   configOptionsPort: TeamConfigOptionsPort;
+  /** REQ-027 A: roster members the team-conversation `@@` picker offers. */
+  mentionMembers: TeamMentionMember[];
 };
 
 const TeamPermissionContext = createContext<TeamPermissionContextValue | null>(null);
+
+/** Stable empty default: a fresh `[]` per render would rebuild the context value. */
+const EMPTY_MENTION_MEMBERS: TeamMentionMember[] = [];
 
 export const TeamPermissionProvider: React.FC<{
   children: React.ReactNode;
@@ -28,6 +34,7 @@ export const TeamPermissionProvider: React.FC<{
   leaderConversationId: string;
   allConversationIds: string[];
   runtimeStartingConversationIds: ReadonlySet<string>;
+  mentionMembers?: TeamMentionMember[];
 }> = ({
   children,
   team_id,
@@ -35,6 +42,7 @@ export const TeamPermissionProvider: React.FC<{
   leaderConversationId,
   allConversationIds,
   runtimeStartingConversationIds,
+  mentionMembers = EMPTY_MENTION_MEMBERS,
 }) => {
   const warmupPromiseRef = useRef<Promise<void> | null>(null);
   // BUG-158: read the latest starting set through a ref so set changes from
@@ -96,8 +104,17 @@ export const TeamPermissionProvider: React.FC<{
       propagateMode,
       warmupSession,
       configOptionsPort,
+      mentionMembers,
     }),
-    [isLeaderAgent, leaderConversationId, allConversationIds, propagateMode, warmupSession, configOptionsPort]
+    [
+      isLeaderAgent,
+      leaderConversationId,
+      allConversationIds,
+      propagateMode,
+      warmupSession,
+      configOptionsPort,
+      mentionMembers,
+    ]
   );
 
   return <TeamPermissionContext.Provider value={value}>{children}</TeamPermissionContext.Provider>;

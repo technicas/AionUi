@@ -614,7 +614,8 @@
     "attachmentsUploading": "Ekler hâlâ yükleniyor. Lütfen bekleyin.",
     "replySuggestMaterialize": "Girdiye dönüştür",
     "immediateUnsupported": "Bu ajan anında eklemeyi desteklemiyor; mesaj kuyruğa alındı.",
-    "hintWithSessions": "Komutlar için /, dosyalar için @, sohbetler için @@, geçmiş için ↑/↓"
+    "hintWithSessions": "Komutlar için /, dosyalar için @, sohbetler için @@, geçmiş için ↑/↓",
+    "hintWithTeamMentions": "Komutlar için /, dosyalar için @, ekip üyeleri için @@, geçmiş için ↑/↓ yazın"
   },
   "agentTip": {
     "codes": {

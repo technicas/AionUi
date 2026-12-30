@@ -77,6 +77,7 @@ vi.mock('@/renderer/components/chat/SendBox', () => ({
     onSelectedSessionsChange,
     crossSessionEnabled,
     isTeamConversation,
+    teamMentionMembers,
   }: {
     onSend: (message: string) => Promise<void>;
     onChange?: (value: string) => void;
@@ -93,6 +94,13 @@ vi.mock('@/renderer/components/chat/SendBox', () => ({
     onSelectedSessionsChange?: (sessions: Array<{ id: string }>) => void;
     crossSessionEnabled?: boolean;
     isTeamConversation?: boolean;
+    teamMentionMembers?: Array<{
+      slot_id: string;
+      conversation_id: string;
+      name: string;
+      role: string;
+      backend?: string;
+    }>;
   }) => {
     sendBoxPropsSpy({
       active,
@@ -105,6 +113,7 @@ vi.mock('@/renderer/components/chat/SendBox', () => ({
       onSelectedSessionsChange,
       crossSessionEnabled,
       isTeamConversation,
+      teamMentionMembers,
     });
     return (
       <div>
@@ -743,5 +752,126 @@ describe('AionrsSendBox team runtime failure handling (BUG-158)', () => {
       await Promise.resolve();
     });
     expect(warmupSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('AionrsSendBox team member mentions (REQ-027 A)', () => {
+  // This describe sits outside the main `AionrsSendBox` describe, so it resets
+  // the shared refs/mocks the same way that describe's beforeEach does.
+  beforeEach(() => {
+    vi.clearAllMocks();
+    runtimeViewIsProcessingRef.current = false;
+    runtimeSupportsMidturnRef.current = false;
+    sendModeRef.current = 'queue';
+    draftContentRef.current = '';
+    usageRef.current = null;
+    useTeamPermissionMock.mockReturnValue(null);
+  });
+
+  const ROSTER = [
+    { slot_id: 'slot-a', conversation_id: 'conv-1', name: 'Member A', role: 'teammate' as const, backend: 'aionrs' },
+    { slot_id: 'slot-b', conversation_id: 'conv-b', name: 'Member B', role: 'teammate' as const, backend: 'codex' },
+    { slot_id: 'slot-lead', conversation_id: 'conv-lead', name: 'Lead', role: 'leader' as const, backend: 'claude' },
+  ];
+
+  const teamPermission = (members = ROSTER) => ({
+    isTeamMode: true as const,
+    isLeaderAgent: false,
+    leaderConversationId: 'conv-lead',
+    allConversationIds: ['conv-1', 'conv-b', 'conv-lead'],
+    propagateMode: vi.fn(),
+    warmupSession: vi.fn().mockResolvedValue(undefined),
+    mentionMembers: members,
+  });
+
+  type MentionProps = {
+    teamMentionMembers?: unknown[];
+    isTeamConversation?: boolean;
+    selectedSessions?: Array<{ id: string }>;
+    onSelectedSessionsChange?: (sessions: Array<{ id: string }>) => void;
+  };
+
+  it('passes the roster to SendBox and sends selected member slots as mentions', async () => {
+    useTeamPermissionMock.mockReturnValue(teamPermission());
+    const teamSendMessage = vi.fn().mockResolvedValue(undefined);
+    draftContentRef.current = 'hello team';
+
+    render(
+      <AionrsSendBox
+        conversation_id='conv-1'
+        modelSelection={modelSelection}
+        teamRuntime={{ loading: false, startedAtMs: null } as unknown as TeamSendBoxRuntime}
+        teamSendMessage={teamSendMessage}
+      />
+    );
+
+    const latest = (): MentionProps => sendBoxPropsSpy.mock.calls.at(-1)?.[0] as MentionProps;
+    expect(latest().isTeamConversation).toBe(true);
+    expect(latest().teamMentionMembers).toEqual(ROSTER);
+
+    await act(async () => {
+      latest().onSelectedSessionsChange?.([{ id: 'slot-a' }]);
+    });
+    await act(async () => {
+      screen.getByRole('button', { name: 'send' }).click();
+    });
+
+    await waitFor(() => expect(teamSendMessage).toHaveBeenCalledTimes(1));
+    expect(teamSendMessage).toHaveBeenCalledWith({ input: 'Hello', files: [], mentions: ['slot-a'] });
+    expect(sendMessageInvokeMock).not.toHaveBeenCalled();
+    expect(latest().selectedSessions).toEqual([]);
+  });
+
+  it('filters out member slots that are no longer in the roster and omits mentions when none remain', async () => {
+    useTeamPermissionMock.mockReturnValue(teamPermission());
+    const teamSendMessage = vi.fn().mockResolvedValue(undefined);
+    draftContentRef.current = 'hello team';
+
+    const first = render(
+      <AionrsSendBox
+        conversation_id='conv-1'
+        modelSelection={modelSelection}
+        teamRuntime={{ loading: false, startedAtMs: null } as unknown as TeamSendBoxRuntime}
+        teamSendMessage={teamSendMessage}
+      />
+    );
+
+    const latest = (): MentionProps => sendBoxPropsSpy.mock.calls.at(-1)?.[0] as MentionProps;
+    await act(async () => {
+      latest().onSelectedSessionsChange?.([{ id: 'slot-a' }, { id: 'slot-removed' }]);
+    });
+    await act(async () => {
+      screen.getByRole('button', { name: 'send' }).click();
+    });
+    await waitFor(() => expect(teamSendMessage).toHaveBeenCalledTimes(1));
+    expect(teamSendMessage).toHaveBeenLastCalledWith({ input: 'Hello', files: [], mentions: ['slot-a'] });
+    first.unmount();
+
+    render(
+      <AionrsSendBox
+        conversation_id='conv-1'
+        modelSelection={modelSelection}
+        teamRuntime={{ loading: false, startedAtMs: null } as unknown as TeamSendBoxRuntime}
+        teamSendMessage={teamSendMessage}
+      />
+    );
+    await act(async () => {
+      latest().onSelectedSessionsChange?.([{ id: 'slot-removed' }]);
+    });
+    await act(async () => {
+      screen.getByRole('button', { name: 'send' }).click();
+    });
+    await waitFor(() => expect(teamSendMessage).toHaveBeenCalledTimes(2));
+    const lastPayload = teamSendMessage.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(lastPayload).toMatchObject({ input: 'Hello', files: [] });
+    expect(lastPayload).not.toHaveProperty('mentions');
+  });
+
+  it('does not offer team mentions in a standalone conversation', () => {
+    useTeamPermissionMock.mockReturnValue(null);
+    render(<AionrsSendBox conversation_id='conv-1' modelSelection={modelSelection} />);
+    const props = sendBoxPropsSpy.mock.calls.at(-1)?.[0] as MentionProps;
+    expect(props.isTeamConversation).toBe(false);
+    expect(props.teamMentionMembers).toEqual([]);
   });
 });

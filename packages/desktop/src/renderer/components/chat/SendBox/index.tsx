@@ -24,6 +24,8 @@ import {
   resolveAtFileMenuKey,
 } from '@/renderer/utils/chat/atFileQuery';
 import type { SessionMentionTarget, SessionRef } from '@/common/adapter/ipcBridge';
+import type { TeamMentionMember } from '@/common/types/team/teamTypes';
+import { filterTeamMentionMembers, type TeamMentionItem } from '@/renderer/utils/chat/teamMention';
 import { useSessionMentionSearch } from '@/renderer/hooks/chat/useSessionMentionSearch';
 import {
   buildAtSessionInsertion,
@@ -286,8 +288,12 @@ const SendBox: React.FC<{
    *  otherwise the user picks a target the agent cannot deliver to. */
   crossSessionEnabled?: boolean;
   /** Team conversations must not be senders (spec §9.2), so `@@` is unavailable
-   *  there. Both conditions gate the trigger. */
+   *  there for other conversations. REQ-027 A: with `teamMentionMembers` the
+   *  `@@` lane lists the team's own roster members instead. */
   isTeamConversation?: boolean;
+  /** REQ-027 A: roster members the `@@` picker offers in a team conversation.
+   *  An empty list keeps the team `@@` lane off. */
+  teamMentionMembers?: TeamMentionMember[];
   onSelectedWorkspaceItemsChange?: (items: FileSelectionItem[]) => void;
   bottomHint?: React.ReactNode;
   /**
@@ -347,6 +353,7 @@ const SendBox: React.FC<{
   // never reaches the agent. Opt in explicitly.
   crossSessionEnabled = false,
   isTeamConversation = false,
+  teamMentionMembers,
   onSelectedWorkspaceItemsChange,
   bottomHint,
   onMobilePlusClick,
@@ -573,9 +580,14 @@ const SendBox: React.FC<{
     return `${conversationContext.workspace}:${activeAtFileQuery.start}`;
   }, [activeAtFileQuery, conversationContext?.workspace]);
   const allAtFileQueries = useMemo(() => getAllAtFileQueries(input), [input]);
-  // `@@` lane. Gated on BOTH the master switch and "not a team conversation"
-  // (spec §5.7 rule 4): a picker the agent cannot act on is worse than none.
-  const canMentionSessions = crossSessionEnabled && !isTeamConversation;
+  // `@@` lane. The cross-session master switch gates the lane everywhere (off
+  // means no `@@` anywhere, and the file lane's `@@` short-circuit keeps
+  // matching the same text). REQ-027 A: in a team conversation the lane lists
+  // the team's own roster members instead of other conversations, and stays
+  // off while the roster is empty.
+  const hasTeamMentionMembers = Boolean(teamMentionMembers && teamMentionMembers.length > 0);
+  const isTeamMentionLane = isTeamConversation && hasTeamMentionMembers;
+  const canMentionSessions = crossSessionEnabled && (!isTeamConversation || hasTeamMentionMembers);
   const activeAtSessionQuery = useMemo(() => {
     if (!canMentionSessions) {
       return null;
@@ -761,8 +773,23 @@ const SendBox: React.FC<{
   const sessionMentionSearch = useSessionMentionSearch({
     query: activeAtSessionQuery?.query ?? '',
     conversationId: conversationContext?.conversation_id ?? '',
-    enabled: isAtSessionMenuOpen && Boolean(conversationContext?.conversation_id),
+    // Team lanes never query the cross-conversation candidate route: the
+    // roster is local (REQ-027 A).
+    enabled: isAtSessionMenuOpen && !isTeamMentionLane && Boolean(conversationContext?.conversation_id),
   });
+  const teamMentionItems = useMemo<TeamMentionItem[]>(
+    () =>
+      isTeamMentionLane
+        ? filterTeamMentionMembers(
+            teamMentionMembers ?? [],
+            conversationContext?.conversation_id ?? '',
+            activeAtSessionQuery?.query ?? ''
+          )
+        : [],
+    [activeAtSessionQuery, conversationContext?.conversation_id, isTeamMentionLane, teamMentionMembers]
+  );
+  const sessionMenuItems: SessionMentionTarget[] = isTeamMentionLane ? teamMentionItems : sessionMentionSearch.items;
+  const sessionMenuLoading = isTeamMentionLane ? false : sessionMentionSearch.loading;
   const isOverlayOpen = isCommandMenuOpen || btwCommand.isOpen || isAtFileMenuOpen || isAtSessionMenuOpen;
 
   const getTextareaElement = useCallback((): HTMLTextAreaElement | null => {
@@ -1031,12 +1058,12 @@ const SendBox: React.FC<{
   }, [activeAtSessionTokenKey]);
 
   useEffect(() => {
-    if (!sessionMentionSearch.items.length) {
+    if (!sessionMenuItems.length) {
       setAtSessionMenuActiveIndex(0);
       return;
     }
-    setAtSessionMenuActiveIndex((previous) => Math.min(previous, sessionMentionSearch.items.length - 1));
-  }, [sessionMentionSearch.items]);
+    setAtSessionMenuActiveIndex((previous) => Math.min(previous, sessionMenuItems.length - 1));
+  }, [sessionMenuItems]);
 
   useEffect(() => {
     if (!visibleAtFileMenuItems.length) {
@@ -1312,6 +1339,10 @@ const SendBox: React.FC<{
    */
   const mentionSessionFromMessage = useCallback(
     (target: { id: string; name: string }) => {
+      // Team lanes attach slot ids, never conversation ids: ignore the
+      // conversation-chip event there defensively (the backend already refuses
+      // the lookup for team-owned senders).
+      if (isTeamConversation) return;
       if (!canMentionSessions || !onSelectedSessionsChange) {
         return;
       }
@@ -1336,7 +1367,16 @@ const SendBox: React.FC<{
         setCaretPosition(nextCaret);
       });
     },
-    [canMentionSessions, caretPosition, getTextareaElement, input, onSelectedSessionsChange, selectedSessions, setInput]
+    [
+      canMentionSessions,
+      caretPosition,
+      getTextareaElement,
+      input,
+      isTeamConversation,
+      onSelectedSessionsChange,
+      selectedSessions,
+      setInput,
+    ]
   );
 
   useAddEventListener(
@@ -1512,7 +1552,7 @@ const SendBox: React.FC<{
         return false;
       }
       // Key→action contract lives in the pure `resolveAtSessionMenuKey`.
-      const items = sessionMentionSearch.items;
+      const items = sessionMenuItems;
       const action = resolveAtSessionMenuKey(event.key, items.length > 0);
       if (!action) {
         return false;
@@ -1537,13 +1577,7 @@ const SendBox: React.FC<{
       insertSelectedAtSession(selectedItem);
       return true;
     },
-    [
-      activeAtSessionTokenKey,
-      atSessionMenuActiveIndex,
-      insertSelectedAtSession,
-      isAtSessionMenuOpen,
-      sessionMentionSearch.items,
-    ]
+    [activeAtSessionTokenKey, atSessionMenuActiveIndex, insertSelectedAtSession, isAtSessionMenuOpen, sessionMenuItems]
   );
 
   const handleAtFileMenuKeyDown = useCallback(
@@ -1950,11 +1984,15 @@ const SendBox: React.FC<{
    * truncate. The `@@` variant is phrased tighter instead, so it is no longer —
    * in most locales shorter — than the one it replaces.
    */
-  const sendboxHint = canMentionSessions
-    ? t('conversation.sendbox.hintWithSessions', {
-        defaultValue: 'Type / for commands, @ for files, @@ for conversations, ↑/↓ for history',
+  const sendboxHint = isTeamMentionLane
+    ? t('conversation.sendbox.hintWithTeamMentions', {
+        defaultValue: 'Type / for commands, @ for files, @@ for team members, ↑/↓ for history',
       })
-    : t('conversation.sendbox.hint', { defaultValue: 'Type / for commands, @ to reference files' });
+    : canMentionSessions
+      ? t('conversation.sendbox.hintWithSessions', {
+          defaultValue: 'Type / for commands, @ for files, @@ for conversations, ↑/↓ for history',
+        })
+      : t('conversation.sendbox.hint', { defaultValue: 'Type / for commands, @ to reference files' });
 
   const mobilePlusButton = isMobileCompact ? (
     <Button
@@ -2073,20 +2111,41 @@ const SendBox: React.FC<{
             <AtSessionMenu
               activeIndex={atSessionMenuActiveIndex}
               emptyText={
-                activeAtSessionQuery?.query
-                  ? t('messages.atSession.empty', { defaultValue: 'No conversations found' })
-                  : t('messages.atSession.hint', { defaultValue: 'Type to search your conversations' })
+                isTeamMentionLane
+                  ? activeAtSessionQuery?.query
+                    ? t('messages.atTeam.empty', { defaultValue: 'No team members found' })
+                    : t('messages.atTeam.hint', { defaultValue: 'Type to mention a team member' })
+                  : activeAtSessionQuery?.query
+                    ? t('messages.atSession.empty', { defaultValue: 'No conversations found' })
+                    : t('messages.atSession.hint', { defaultValue: 'Type to search your conversations' })
               }
-              items={sessionMentionSearch.items}
-              label={t('messages.atSession.menuLabel', { defaultValue: 'Conversation mentions' })}
-              loading={sessionMentionSearch.loading}
+              items={sessionMenuItems}
+              label={
+                isTeamMentionLane
+                  ? t('messages.atTeam.menuLabel', { defaultValue: 'Team member mentions' })
+                  : t('messages.atSession.menuLabel', { defaultValue: 'Conversation mentions' })
+              }
+              loading={sessionMenuLoading}
               loadingText={t('messages.atFile.loading', { defaultValue: 'Loading...' })}
               onHoverItem={setAtSessionMenuActiveIndex}
               onSelectItem={insertSelectedAtSession}
               // Cursor paging: one page is 20, so without this the picker could
-              // only ever reach the 20 highest-ranked conversations.
-              onReachEnd={sessionMentionSearch.loadMore}
+              // only ever reach the 20 highest-ranked conversations. The team
+              // roster is fully local and never pages.
+              onReachEnd={isTeamMentionLane ? undefined : sessionMentionSearch.loadMore}
               formatRelativeTime={(modifiedAt) => formatRelativeTime(modifiedAt, i18n.language)}
+              getSubtitle={
+                isTeamMentionLane
+                  ? (item) => {
+                      const teamItem = item as TeamMentionItem;
+                      const roleLabel =
+                        teamItem.role === 'leader'
+                          ? t('team.create.teamLeader', { defaultValue: 'Team Leader' })
+                          : t('team.create.teammate', { defaultValue: 'Teammate' });
+                      return [roleLabel, teamItem.backend].filter(Boolean).join(' · ');
+                    }
+                  : undefined
+              }
             />
           </div>
         )}

@@ -122,6 +122,49 @@ describe('ipcBridge team adapter', () => {
     });
   });
 
+  it('puts `@@` team-member mentions on the team send wire and omits them when empty (REQ-027)', async () => {
+    const { team } = await import('@/common/adapter/ipcBridge');
+
+    await team.sendMessage.invoke({
+      team_id: 'team-1',
+      input: 'check this',
+      mentions: ['slot-a', 'slot-b'],
+    });
+
+    const withMentions = httpBridgeMocks.calls.find((entry) => entry.path === '/api/teams/team-1/messages');
+    expect(withMentions?.body).toMatchObject({ content: 'check this', mentions: ['slot-a', 'slot-b'] });
+
+    await team.sendMessage.invoke({ team_id: 'team-1', input: 'plain' });
+
+    const withoutMentions = httpBridgeMocks.calls.filter((entry) => entry.path === '/api/teams/team-1/messages').at(-1);
+    expect(withoutMentions?.body).toMatchObject({ content: 'plain' });
+    expect(withoutMentions?.body).not.toHaveProperty('mentions');
+  });
+
+  it('puts `@@` team-member mentions on the sendMessageToAgent wire and omits them when empty (REQ-027)', async () => {
+    const { team } = await import('@/common/adapter/ipcBridge');
+
+    await team.sendMessageToAgent.invoke({
+      team_id: 'team-1',
+      slot_id: 'slot-a',
+      input: 'hi',
+      mentions: ['slot-b'],
+    });
+
+    const withMentions = httpBridgeMocks.calls.find(
+      (entry) => entry.path === '/api/teams/team-1/agents/slot-a/messages'
+    );
+    expect(withMentions?.body).toMatchObject({ content: 'hi', mentions: ['slot-b'] });
+
+    await team.sendMessageToAgent.invoke({ team_id: 'team-1', slot_id: 'slot-a', input: 'plain' });
+
+    const withoutMentions = httpBridgeMocks.calls
+      .filter((entry) => entry.path === '/api/teams/team-1/agents/slot-a/messages')
+      .at(-1);
+    expect(withoutMentions?.body).toMatchObject({ content: 'plain' });
+    expect(withoutMentions?.body).not.toHaveProperty('mentions');
+  });
+
   it('team.create posts canonical agents payload', async () => {
     const { team } = await import('@/common/adapter/ipcBridge');
 

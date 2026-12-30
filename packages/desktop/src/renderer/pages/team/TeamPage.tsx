@@ -6,7 +6,13 @@ import useSWR, { useSWRConfig } from 'swr';
 import { useAuth } from '@renderer/hooks/context/AuthContext';
 import { useLayoutContext } from '@/renderer/hooks/context/LayoutContext';
 import { ipcBridge } from '@/common';
-import type { ITeamSlotWork, TeamAssistant, TeamContextResetAvailability, TTeam } from '@/common/types/team/teamTypes';
+import type {
+  ITeamSlotWork,
+  TeamAssistant,
+  TeamContextResetAvailability,
+  TeamMentionMember,
+  TTeam,
+} from '@/common/types/team/teamTypes';
 import type { IProvider, TChatConversation, TProviderWithModel } from '@/common/config/storage';
 import {
   classifyConfigSetError,
@@ -571,6 +577,19 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   const layout = useLayoutContext();
   const isMobile = layout?.isMobile ?? false;
   const { assistants, activeSlotId, switchTab, colorOf, colorOfConversation } = useTeamTabs();
+  // REQ-027 A: the roster the team-conversation `@@` picker lists; stable per
+  // tab-roster snapshot so the permission context value only moves with it.
+  const mentionMembers = useMemo<TeamMentionMember[]>(
+    () =>
+      assistants.map((assistant) => ({
+        slot_id: assistant.slot_id,
+        conversation_id: assistant.conversation_id,
+        name: assistant.assistant_name,
+        role: assistant.role,
+        backend: assistant.assistant_backend,
+      })),
+    [assistants]
+  );
   const [, messageContext] = Message.useMessage({ maxCount: 1 });
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -1022,6 +1041,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
       leaderConversationId={leaderConversationId}
       allConversationIds={allConversationIds}
       runtimeStartingConversationIds={runtimeStartingConversationIds}
+      mentionMembers={mentionMembers}
     >
       <TeamIdentityProvider colorOfConversation={colorOfConversation}>
         {messageContext}

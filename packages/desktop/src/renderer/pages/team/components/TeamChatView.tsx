@@ -31,7 +31,7 @@ const LegacyReadOnlyConversation = React.lazy(
 
 // Narrow to Aionrs conversations so model field is always available
 type AionrsConversation = Extract<TChatConversation, { type: 'aionrs' }>;
-type TeamSendOverride = (payload: { input: string; files: ChatFileRef[] }) => Promise<void>;
+type TeamSendOverride = (payload: { input: string; files: ChatFileRef[]; mentions?: string[] }) => Promise<void>;
 type TeamConversationCapabilitySnapshot = {
   skills?: string[];
   mcp_servers?: string[];
@@ -166,7 +166,7 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
     />
   ) : undefined;
   const teamSendMessage = useCallback<TeamSendOverride>(
-    async ({ input, files }) => {
+    async ({ input, files, mentions }) => {
       if (!effectiveTeamId) throw new Error('Missing team id for team send');
       // Team sends write the right bubble without broadcasting a local
       // new-message event; explicitly ask the slot list to pin to bottom.
@@ -178,8 +178,16 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
         if (hintKey) Message.success(t(hintKey, { defaultValue: 'Inserted into the current turn' }));
         onTeamRunAck?.(ack);
       };
+      // REQ-027 A: the field only appears when member slots were selected, so
+      // requests without mentions keep their original wire shape.
+      const mentionsField = mentions && mentions.length > 0 ? { mentions } : {};
       if (isLeader) {
-        const ack = await ipcBridge.team.sendMessage.invoke({ team_id: effectiveTeamId, input, files });
+        const ack = await ipcBridge.team.sendMessage.invoke({
+          team_id: effectiveTeamId,
+          input,
+          files,
+          ...mentionsField,
+        });
         dispatchChatPinBottom({ conversation_id: conversation.id });
         announceAck(ack);
         return;
@@ -190,6 +198,7 @@ const TeamChatView: React.FC<TeamChatViewProps> = ({
         slot_id,
         input,
         files,
+        ...mentionsField,
       });
       dispatchChatPinBottom({ conversation_id: conversation.id });
       announceAck(ack);

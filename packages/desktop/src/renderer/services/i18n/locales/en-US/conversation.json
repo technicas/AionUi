@@ -614,7 +614,8 @@
     "attachmentsUploading": "Attachments are still uploading. Please wait.",
     "replySuggestMaterialize": "Turn into input",
     "immediateUnsupported": "This agent cannot accept an immediate insert; queued instead.",
-    "hintWithSessions": "Type / for commands, @ for files, @@ for conversations, ↑/↓ for history"
+    "hintWithSessions": "Type / for commands, @ for files, @@ for conversations, ↑/↓ for history",
+    "hintWithTeamMentions": "Type / for commands, @ for files, @@ for team members, ↑/↓ for history"
   },
   "agentTip": {
     "codes": {

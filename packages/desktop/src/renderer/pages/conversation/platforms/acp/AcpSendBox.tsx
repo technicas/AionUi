@@ -113,7 +113,7 @@ const AcpSendBox: React.FC<{
   session_mode?: string;
   agent_name?: string;
   messageState: UseAcpMessageReturn;
-  teamSendMessage?: (payload: { input: string; files: ChatFileRef[] }) => Promise<void>;
+  teamSendMessage?: (payload: { input: string; files: ChatFileRef[]; mentions?: string[] }) => Promise<void>;
   teamRuntime?: TeamSendBoxRuntime;
 }> = ({ conversation_id, backend, session_mode, agent_name, messageState, teamSendMessage, teamRuntime }) => {
   const {
@@ -130,6 +130,8 @@ const AcpSendBox: React.FC<{
   } = messageState;
   const { t } = useTranslation();
   const teamPermission = useTeamPermission();
+  // REQ-027 A: roster the team-conversation `@@` picker offers; empty outside a team.
+  const teamMentionMembers = teamPermission?.mentionMembers ?? [];
   // In team mode, all agents show the permission mode selector (members don't propagate)
   const showModeSelector = true;
   const isLeaderInTeam = teamPermission && conversation_id === teamPermission.leaderConversationId;
@@ -297,7 +299,11 @@ const AcpSendBox: React.FC<{
         if (teamPermission) await teamPermission.warmupSession();
         void checkAndUpdateTitle(conversation_id, input);
         if (teamSendMessage) {
-          await teamSendMessage({ input, files });
+          // REQ-027 A: the team lane's `sessions` are team-member slots. Forward
+          // only slots still in the roster — the server rejects removed ones.
+          const activeMemberSlots = new Set(teamMentionMembers.map((member) => member.slot_id));
+          const mentions = sessions?.map((ref) => ref.id).filter((slotId) => activeMemberSlots.has(slotId));
+          await teamSendMessage({ input, files, ...(mentions && mentions.length > 0 ? { mentions } : {}) });
           emitter.emit('chat.history.refresh');
           if (files.length > 0) {
             emitter.emit('acp.workspace.refresh');
@@ -409,6 +415,7 @@ Please check your local CLI tool authentication status`,
       t,
       teamPermission,
       teamSendMessage,
+      teamMentionMembers,
     ]
   );
 
@@ -838,6 +845,7 @@ Please check your local CLI tool authentication status`,
         onSelectedSessionsChange={setSelectedSessions}
         crossSessionEnabled={crossSessionEnabled}
         isTeamConversation={Boolean(teamRuntime)}
+        teamMentionMembers={teamMentionMembers}
         loading={teamRuntime?.loading ?? isBusy}
         active={teamRuntime?.isActive}
         onFocused={teamRuntime?.onFocus}

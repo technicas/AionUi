@@ -677,4 +677,106 @@ describe('TeamChatView', () => {
     expect(screen.getByTestId('mock-legacy-trailing')).toContainElement(screen.getByTestId('confirm-card'));
     expect(screen.queryByTestId('team-long-run-confirm-slot')).toBeNull();
   });
+
+  it('forwards `@@` team-member mentions on the leader send path (REQ-027)', async () => {
+    usePresetAssistantInfoMock.mockReturnValue({ info: null });
+    const invoke = vi.spyOn(ipcBridge.team.sendMessage, 'invoke').mockResolvedValue({
+      enqueue_status: 'accepted',
+      message_id: 'msg-1',
+      run: {
+        team_id: 'team-1',
+        team_run_id: 'run-1',
+        source: 'user_message',
+        has_user_intervention: false,
+        target_slot_id: 'lead',
+        target_role: 'lead',
+        status: 'running',
+        queued_intent_count: 0,
+        starting_batch_count: 0,
+        running_batch_count: 1,
+        active_enqueue_lease_count: 0,
+        slot_work: [],
+      },
+    });
+    render(
+      <TeamChatView
+        team_id='team-1'
+        isLeader
+        conversation={{
+          id: 'conv-1',
+          type: 'acp',
+          name: 'Team leader',
+          created_at: Date.now(),
+          updated_at: Date.now(),
+          extra: { workspace: '/tmp' },
+        }}
+      />
+    );
+    expect(await screen.findByTestId('mock-acp-chat')).toBeInTheDocument();
+    const props = acpChatMock.mock.calls.at(-1)?.[0] as {
+      teamSendMessage: (payload: { input: string; files: []; mentions?: string[] }) => Promise<void>;
+    };
+    await act(async () => {
+      await props.teamSendMessage({ input: 'hi', files: [], mentions: ['slot-b'] });
+    });
+    expect(invoke).toHaveBeenCalledWith(
+      expect.objectContaining({ team_id: 'team-1', input: 'hi', files: [], mentions: ['slot-b'] })
+    );
+
+    // Without mentions the request keeps its original shape (no `mentions` key).
+    await act(async () => {
+      await props.teamSendMessage({ input: 'plain', files: [] });
+    });
+    const plainCall = invoke.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(plainCall).toMatchObject({ team_id: 'team-1', input: 'plain', files: [] });
+    expect(plainCall).not.toHaveProperty('mentions');
+    invoke.mockRestore();
+  });
+
+  it('forwards `@@` team-member mentions on the teammate send path (REQ-027)', async () => {
+    usePresetAssistantInfoMock.mockReturnValue({ info: null });
+    const invoke = vi.spyOn(ipcBridge.team.sendMessageToAgent, 'invoke').mockResolvedValue({
+      enqueue_status: 'accepted',
+      message_id: 'msg-2',
+      run: {
+        team_id: 'team-1',
+        team_run_id: 'run-2',
+        source: 'user_message',
+        has_user_intervention: false,
+        target_slot_id: 'slot-a',
+        target_role: 'teammate',
+        status: 'running',
+        queued_intent_count: 0,
+        starting_batch_count: 0,
+        running_batch_count: 1,
+        active_enqueue_lease_count: 0,
+        slot_work: [],
+      },
+    });
+    render(
+      <TeamChatView
+        team_id='team-1'
+        slot_id='slot-a'
+        conversation={{
+          id: 'conv-a',
+          type: 'acp',
+          name: 'Member A',
+          created_at: Date.now(),
+          updated_at: Date.now(),
+          extra: { workspace: '/tmp' },
+        }}
+      />
+    );
+    expect(await screen.findByTestId('mock-acp-chat')).toBeInTheDocument();
+    const props = acpChatMock.mock.calls.at(-1)?.[0] as {
+      teamSendMessage: (payload: { input: string; files: []; mentions?: string[] }) => Promise<void>;
+    };
+    await act(async () => {
+      await props.teamSendMessage({ input: 'hi', files: [], mentions: ['slot-b'] });
+    });
+    expect(invoke).toHaveBeenCalledWith(
+      expect.objectContaining({ team_id: 'team-1', slot_id: 'slot-a', input: 'hi', files: [], mentions: ['slot-b'] })
+    );
+    invoke.mockRestore();
+  });
 });

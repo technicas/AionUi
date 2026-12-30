@@ -112,6 +112,7 @@ vi.mock('@/renderer/components/chat/SendBox', () => ({
     onSelectedSessionsChange,
     crossSessionEnabled,
     isTeamConversation,
+    teamMentionMembers,
   }: {
     onSend: (message: string) => Promise<void>;
     onChange?: (value: string) => void;
@@ -128,6 +129,13 @@ vi.mock('@/renderer/components/chat/SendBox', () => ({
     onSelectedSessionsChange?: (sessions: Array<{ id: string }>) => void;
     crossSessionEnabled?: boolean;
     isTeamConversation?: boolean;
+    teamMentionMembers?: Array<{
+      slot_id: string;
+      conversation_id: string;
+      name: string;
+      role: string;
+      backend?: string;
+    }>;
   }) => {
     sendBoxPropsSpy({
       active,
@@ -139,6 +147,7 @@ vi.mock('@/renderer/components/chat/SendBox', () => ({
       selectedSessions,
       crossSessionEnabled,
       isTeamConversation,
+      teamMentionMembers,
     });
     return (
       <div>
@@ -151,6 +160,15 @@ vi.mock('@/renderer/components/chat/SendBox', () => ({
         {/* Stands in for choosing a conversation in the `@@` picker. */}
         <button type='button' onClick={() => onSelectedSessionsChange?.([{ id: 'conv_target' }])}>
           pick-session
+        </button>
+        <button type='button' onClick={() => onSelectedSessionsChange?.([{ id: 'slot-a' }])}>
+          pick-slot-a
+        </button>
+        <button type='button' onClick={() => onSelectedSessionsChange?.([{ id: 'slot-a' }, { id: 'slot-removed' }])}>
+          pick-slot-a-and-removed
+        </button>
+        <button type='button' onClick={() => onSelectedSessionsChange?.([{ id: 'slot-removed' }])}>
+          pick-slot-removed
         </button>
         <button type='button' onClick={() => onAddToDraft?.()}>
           add-to-draft
@@ -1176,5 +1194,156 @@ describe('AcpSendBox', () => {
       };
       expect(props.isTeamConversation).toBe(true);
     });
+  });
+});
+
+describe('AcpSendBox team member mentions (REQ-027 A)', () => {
+  const ROSTER = [
+    { slot_id: 'slot-a', conversation_id: 'conv-1', name: 'Member A', role: 'teammate' as const, backend: 'claude' },
+    { slot_id: 'slot-b', conversation_id: 'conv-b', name: 'Member B', role: 'teammate' as const, backend: 'codex' },
+    { slot_id: 'slot-lead', conversation_id: 'conv-lead', name: 'Lead', role: 'leader' as const, backend: 'claude' },
+  ];
+
+  const teamPermission = (members = ROSTER) => ({
+    isTeamMode: true as const,
+    isLeaderAgent: false,
+    leaderConversationId: 'conv-lead',
+    allConversationIds: ['conv-1', 'conv-b', 'conv-lead'],
+    propagateMode: vi.fn(),
+    warmupSession: vi.fn().mockResolvedValue(undefined),
+    mentionMembers: members,
+  });
+
+  it('passes the roster to SendBox and sends selected member slots as mentions', async () => {
+    useTeamPermissionMock.mockReturnValue(teamPermission());
+    const teamSendMessage = vi.fn().mockResolvedValue(undefined);
+    draftContentRef.current = 'hello team';
+
+    render(
+      <AcpSendBox
+        conversation_id='conv-1'
+        backend='claude'
+        workspacePath='/tmp/workspace'
+        messageState={makeMessageState()}
+        teamRuntime={{ loading: false, startedAtMs: null } as unknown as TeamSendBoxRuntime}
+        teamSendMessage={teamSendMessage}
+      />
+    );
+
+    const initialProps = sendBoxPropsSpy.mock.calls.at(-1)?.[0] as {
+      teamMentionMembers?: unknown[];
+      isTeamConversation?: boolean;
+    };
+    expect(initialProps.isTeamConversation).toBe(true);
+    expect(initialProps.teamMentionMembers).toEqual(ROSTER);
+
+    await act(async () => {
+      screen.getByText('pick-slot-a').click();
+    });
+    await act(async () => {
+      screen.getByRole('button', { name: 'send' }).click();
+    });
+
+    await waitFor(() => expect(teamSendMessage).toHaveBeenCalledTimes(1));
+    expect(teamSendMessage).toHaveBeenCalledWith({ input: 'Hello', files: [], mentions: ['slot-a'] });
+    expect(sendMessageInvokeMock).not.toHaveBeenCalled();
+    const propsAfterSend = sendBoxPropsSpy.mock.calls.at(-1)?.[0] as { selectedSessions?: unknown[] };
+    expect(propsAfterSend.selectedSessions).toEqual([]);
+  });
+
+  it('filters out member slots that are no longer in the roster and omits mentions when none remain', async () => {
+    useTeamPermissionMock.mockReturnValue(teamPermission());
+    const teamSendMessage = vi.fn().mockResolvedValue(undefined);
+    draftContentRef.current = 'hello team';
+
+    const first = render(
+      <AcpSendBox
+        conversation_id='conv-1'
+        backend='claude'
+        workspacePath='/tmp/workspace'
+        messageState={makeMessageState()}
+        teamRuntime={{ loading: false, startedAtMs: null } as unknown as TeamSendBoxRuntime}
+        teamSendMessage={teamSendMessage}
+      />
+    );
+
+    await act(async () => {
+      screen.getByText('pick-slot-a-and-removed').click();
+    });
+    await act(async () => {
+      screen.getByRole('button', { name: 'send' }).click();
+    });
+    await waitFor(() => expect(teamSendMessage).toHaveBeenCalledTimes(1));
+    expect(teamSendMessage).toHaveBeenLastCalledWith({ input: 'Hello', files: [], mentions: ['slot-a'] });
+    first.unmount();
+
+    render(
+      <AcpSendBox
+        conversation_id='conv-1'
+        backend='claude'
+        workspacePath='/tmp/workspace'
+        messageState={makeMessageState()}
+        teamRuntime={{ loading: false, startedAtMs: null } as unknown as TeamSendBoxRuntime}
+        teamSendMessage={teamSendMessage}
+      />
+    );
+    await act(async () => {
+      screen.getByText('pick-slot-removed').click();
+    });
+    await act(async () => {
+      screen.getByRole('button', { name: 'send' }).click();
+    });
+    await waitFor(() => expect(teamSendMessage).toHaveBeenCalledTimes(2));
+    const lastPayload = teamSendMessage.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(lastPayload).toMatchObject({ input: 'Hello', files: [] });
+    expect(lastPayload).not.toHaveProperty('mentions');
+  });
+
+  it('maps queued session slots to mentions when a team command drains', async () => {
+    useTeamPermissionMock.mockReturnValue(teamPermission());
+    const teamSendMessage = vi.fn().mockResolvedValue(undefined);
+    draftContentRef.current = 'queued text';
+
+    render(
+      <AcpSendBox
+        conversation_id='conv-1'
+        backend='claude'
+        workspacePath='/tmp/workspace'
+        messageState={makeMessageState()}
+        teamRuntime={{ loading: false, startedAtMs: null } as unknown as TeamSendBoxRuntime}
+        teamSendMessage={teamSendMessage}
+      />
+    );
+
+    const queueArgs = useConversationCommandQueueSpy.mock.calls.at(-1)?.[0] as {
+      onExecute: (item: { input: string; files: unknown[]; sessions?: Array<{ id: string }> }) => Promise<void>;
+    };
+    await act(async () => {
+      await queueArgs.onExecute({
+        input: 'queued text',
+        files: [],
+        sessions: [{ id: 'slot-b' }, { id: 'slot-removed' }],
+      });
+    });
+    await waitFor(() => expect(teamSendMessage).toHaveBeenCalledTimes(1));
+    expect(teamSendMessage).toHaveBeenCalledWith({ input: 'queued text', files: [], mentions: ['slot-b'] });
+  });
+
+  it('does not offer team mentions in a standalone conversation', () => {
+    useTeamPermissionMock.mockReturnValue(null);
+    render(
+      <AcpSendBox
+        conversation_id='conv-1'
+        backend='claude'
+        workspacePath='/tmp/workspace'
+        messageState={makeMessageState()}
+      />
+    );
+    const props = sendBoxPropsSpy.mock.calls.at(-1)?.[0] as {
+      teamMentionMembers?: unknown[];
+      isTeamConversation?: boolean;
+    };
+    expect(props.isTeamConversation).toBe(false);
+    expect(props.teamMentionMembers).toEqual([]);
   });
 });

@@ -2742,6 +2742,9 @@ export const team = {
     (p) => ({
       content: p.input,
       files: p.files,
+      // REQ-027 A: only an actual selection adds the field, so requests without
+      // mentions keep their original wire shape.
+      ...(p.mentions && p.mentions.length > 0 ? { mentions: p.mentions } : {}),
     }),
     // #3418: bound the wait so a wedged backend surfaces an error instead of
     // leaving the send button spinning forever.
@@ -2752,6 +2755,7 @@ export const team = {
     (p) => ({
       content: p.input,
       files: p.files,
+      ...(p.mentions && p.mentions.length > 0 ? { mentions: p.mentions } : {}),
     }),
     { timeoutMs: 60_000 }
   ),

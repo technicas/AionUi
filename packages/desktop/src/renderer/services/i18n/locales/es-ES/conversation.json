@@ -613,7 +613,8 @@
     "attachmentsUploading": "Los archivos adjuntos aún se están subiendo. Espera, por favor.",
     "replySuggestMaterialize": "Convertir en entrada",
     "immediateUnsupported": "Este agente no admite inserción inmediata; se puso en cola.",
-    "hintWithSessions": "/ para comandos, @ para archivos, @@ para conversaciones, ↑/↓ para el historial"
+    "hintWithSessions": "/ para comandos, @ para archivos, @@ para conversaciones, ↑/↓ para el historial",
+    "hintWithTeamMentions": "Escribe / para comandos, @ para archivos, @@ para miembros del equipo, ↑/↓ para historial"
   },
   "agentTip": {
     "codes": {

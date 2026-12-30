@@ -613,7 +613,8 @@
     "attachmentsUploading": "Anhänge werden noch hochgeladen. Bitte warten.",
     "replySuggestMaterialize": "Als Eingabe übernehmen",
     "immediateUnsupported": "Dieser Agent kann nicht sofort eingefügt werden; stattdessen eingereiht.",
-    "hintWithSessions": "/ für Befehle, @ für Dateien, @@ für Unterhaltungen, ↑/↓ für Verlauf"
+    "hintWithSessions": "/ für Befehle, @ für Dateien, @@ für Unterhaltungen, ↑/↓ für Verlauf",
+    "hintWithTeamMentions": "Tippe / für Befehle, @ für Dateien, @@ für Teammitglieder, ↑/↓ für Verlauf"
   },
   "agentTip": {
     "codes": {

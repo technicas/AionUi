@@ -132,6 +132,20 @@ export type ISendTeamMessageParams = {
   /** Source-tagged file refs; the backend resolves each to an absolute path and
    *  injects it into the message. See {@link ChatFileRef}. */
   files?: ChatFileRef[];
+  /** REQ-027 A: team-member slot ids picked via `@@`; the server validates them
+   *  against the current roster (unknown/removed slots are rejected). */
+  mentions?: string[];
+};
+
+/** One member offered by the team-conversation `@@` picker (REQ-027 A). */
+export type TeamMentionMember = {
+  slot_id: string;
+  conversation_id: string;
+  /** Display name (the member's `assistant_name`). */
+  name: string;
+  role: TeammateRole;
+  /** Secondary-line label only (`role · backend`). */
+  backend?: string;
 };
 
 export type ISendTeamAgentMessageParams = ISendTeamMessageParams & {

@@ -612,7 +612,8 @@
     "attachmentsUploading": "添付ファイルをアップロード中です。しばらくお待ちください。",
     "replySuggestMaterialize": "入力欄に反映",
     "immediateUnsupported": "このエージェントは即時挿入に対応していないため、キューに追加しました。",
-    "hintWithSessions": "/ でコマンド、@ でファイル、@@ で会話を参照、↑/↓ で履歴"
+    "hintWithSessions": "/ でコマンド、@ でファイル、@@ で会話を参照、↑/↓ で履歴",
+    "hintWithTeamMentions": "入力 / でコマンド、@ でファイル、@@ でチームメンバー、↑/↓ で履歴"
   },
   "agentTip": {
     "codes": {

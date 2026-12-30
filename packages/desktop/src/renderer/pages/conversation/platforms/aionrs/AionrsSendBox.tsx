@@ -123,7 +123,7 @@ const AionrsSendBox: React.FC<{
   modelSelection: AionrsModelSelection;
   session_mode?: string;
   agent_name?: string;
-  teamSendMessage?: (payload: { input: string; files: ChatFileRef[] }) => Promise<void>;
+  teamSendMessage?: (payload: { input: string; files: ChatFileRef[]; mentions?: string[] }) => Promise<void>;
   teamRuntime?: TeamSendBoxRuntime;
 }> = ({ conversation_id, modelSelection, session_mode, agent_name, teamSendMessage, teamRuntime }) => {
   const [dynamicModes, setDynamicModes] = useState<AgentModeOption[]>([]);
@@ -144,6 +144,8 @@ const AionrsSendBox: React.FC<{
   const { checkAndUpdateTitle } = useAutoTitle();
   const { current_model } = modelSelection;
   const teamPermission = useTeamPermission();
+  // REQ-027 A: roster the team-conversation `@@` picker offers; empty outside a team.
+  const teamMentionMembers = teamPermission?.mentionMembers ?? [];
   const propagateMode = teamPermission?.propagateMode;
   const teamWarmupSession = teamPermission?.warmupSession;
   const isTeamConversation = Boolean(teamPermission);
@@ -308,7 +310,11 @@ const AionrsSendBox: React.FC<{
       try {
         void checkAndUpdateTitle(conversation_id, input);
         if (teamSendMessage) {
-          await teamSendMessage({ input, files });
+          // REQ-027 A: the team lane's `sessions` are team-member slots. Forward
+          // only slots still in the roster — the server rejects removed ones.
+          const activeMemberSlots = new Set(teamMentionMembers.map((member) => member.slot_id));
+          const mentions = sessions?.map((ref) => ref.id).filter((slotId) => activeMemberSlots.has(slotId));
+          await teamSendMessage({ input, files, ...(mentions && mentions.length > 0 ? { mentions } : {}) });
           emitter.emit('chat.history.refresh');
           if (files.length > 0) {
             emitter.emit('aionrs.workspace.refresh');
@@ -365,6 +371,7 @@ const AionrsSendBox: React.FC<{
       t,
       teamPermission,
       teamSendMessage,
+      teamMentionMembers,
     ]
   );
 
@@ -823,6 +830,7 @@ const AionrsSendBox: React.FC<{
         onSelectedSessionsChange={setSelectedSessions}
         crossSessionEnabled={crossSessionEnabled}
         isTeamConversation={Boolean(teamRuntime)}
+        teamMentionMembers={teamMentionMembers}
         loading={teamRuntime?.loading ?? isBusy}
         active={teamRuntime?.isActive}
         onFocused={teamRuntime?.onFocus}

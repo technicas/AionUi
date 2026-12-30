@@ -612,7 +612,8 @@
     "attachmentsUploading": "Les pièces jointes sont en cours de téléversement. Veuillez patienter.",
     "replySuggestMaterialize": "Convertir en saisie",
     "immediateUnsupported": "Cet agent n’accepte pas d’insertion immédiate ; message mis en file.",
-    "hintWithSessions": "/ pour les commandes, @ pour les fichiers, @@ pour les conversations, ↑/↓ pour l’historique"
+    "hintWithSessions": "/ pour les commandes, @ pour les fichiers, @@ pour les conversations, ↑/↓ pour l’historique",
+    "hintWithTeamMentions": "Saisissez / pour les commandes, @ pour les fichiers, @@ pour les membres de l’équipe, ↑/↓ pour l’historique"
   },
   "agentTip": {
     "codes": {
