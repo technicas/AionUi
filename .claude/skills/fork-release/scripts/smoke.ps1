@@ -16,6 +16,8 @@
       sqlite-smoke.js must exist.
     - -WorkDir is a valid directory path (file => refused; missing => created only with -Run); -DbName is a plain file
       name under -WorkDir; the db path MUST NOT EXIST yet (an existing path is refused, never deleted).
+    - No involved path (pack-out, module dir, sqlite-smoke.js, -WorkDir or the -DbName file name) may contain a space
+      (the documented Start-Process -ArgumentList array form does not quote elements) => exit 2.
 
   With -Run: saves the previous ELECTRON_RUN_AS_NODE value, sets it to '1', reads it back (not '1' / empty => exit 2,
   nothing launched), launches
@@ -61,9 +63,8 @@ $js = Join-Path $PSScriptRoot 'sqlite-smoke.js'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { Fail ('packaged AionUi.exe not found (is -PackOut the pack-out ROOT that already contains win-unpacked?): ' + $exe) }
 if (-not (Test-Path -LiteralPath $modDir -PathType Container)) { Fail ('better-sqlite3 module dir not found: ' + $modDir) }
 if (-not (Test-Path -LiteralPath $js -PathType Leaf)) { Fail ('sqlite-smoke.js not found next to this script: ' + $js) }
-if (($exe + '|' + $modDir + '|' + $js + '|' + $WorkDir) -match ' ') { Fail 'paths contain spaces; the documented Start-Process -ArgumentList array form does not quote elements — pass a pack-out / -WorkDir under a no-space root (e.g. D:\AionUi\.build\tmp\p<NNNN>\smoke)' }
-
 $dbPath = Join-Path $wdFull $DbName
+if (($exe + '|' + $modDir + '|' + $js + '|' + $WorkDir + '|' + $dbPath) -match ' ') { Fail 'paths (including the -DbName file name) contain spaces; the documented Start-Process -ArgumentList array form does not quote elements — pass a pack-out / -WorkDir / -DbName without spaces (e.g. D:\AionUi\.build\tmp\p<NNNN>\smoke)' }
 if (Test-Path -LiteralPath $dbPath) { Fail ('SMOKE_DB_EXISTS: db path already exists; refusing to delete it: ' + $dbPath + ' (pass a fresh -WorkDir or -DbName; nothing launched)') }
 $outPath = Join-Path $wdFull 'smoke.out'
 $errPath = Join-Path $wdFull 'smoke.err'
