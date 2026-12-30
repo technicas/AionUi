@@ -14,17 +14,17 @@
 ## 2. 服务端行为（AionCore `0b9b78f5`）
 
 - 字段：`SendTeamMessageRequest` / `SendAgentMessageRequest` 新增 `#[serde(default)] pub mentions: Vec<String>`（slot_id 列表，additive；缺省/`[]` → 空；显式 `null` 反序列化失败 → 400，Lead 已接受）。
-- 校验（`team_mentions.rs` `validate_mentions`）：`trim()` → 去重保序 → 原始输入长度上限 `MAX_TEAM_MENTIONS = 20`（去重前判）→ 逐个 slot_id 必须精确等于本团队当前 roster 成员（`scheduler.list_agents()`）；空串/未知/他团队/已移除/超限 → `TeamError::InvalidRequest` → HTTP 400，**原子失败**（不写 mailbox、不投影、不触发 run）。错误文案：`team mention slot_id must not be empty`、`at most 20 team mentions are allowed`、`invalid team mention slot_id: {slot}`。
+- 校验（`team_mentions.rs` `validate_mentions`）：`trim()` → 去重保序 → 原始输入长度上限 `MAX_TEAM_MENTIONS = 20`（去重前判）→ 逐个 slot_id 必须精确等于本团队当前 roster 成员（`scheduler.list_agents()`）；空串/未知/他团队/已移除/超限 → `TeamError::InvalidRequest` → HTTP 400（响应 `error_code="BAD_REQUEST"`：`routes.rs:70-76` → `ApiError::BadRequest` → `common/error.rs:145`；`InvalidRequest` 是 `TeamError` 变体名、非 HTTP error code），**原子失败**（不写 mailbox、不投影、不触发 run）。错误文案：`team mention slot_id must not be empty`、`at most 20 team mentions are allowed`、`invalid team mention slot_id: {slot}`。
 - 注入（**投影 B**）：仅 `mailbox` 内容 + `steer` 内容追加 agent 可见块（`enqueue_user_message` 在 slash 命令识别之后、写 mailbox 之前；`try_steer_enqueued_message` 用同一 enriched 内容），**用户可见投影保持原文**（前端不解析新 marker、无 chip 回显）：
   - 块格式：`[[AION_TEAM_MENTIONS]]` + 首行提示（无 tab）+ 每个成员一行 `name<TAB>slot<TAB>role: lead|teammate` + `[[/AION_TEAM_MENTIONS]]`；成员 name 取自 roster（`\t`/`\r`/`\n` 单行化为空格），不取客户端输入。
   - 提示行：`The user mentioned these team members in this message. Deliver to them with the existing team_send_message tool (to: slot_id); this block alone sends nothing.`（**块本身不投递**；被提及成员不自动收件，由 agent 调既有 `team_send_message`）。
   - 与附件共存：正文含 `[[AION_FILES]]` 时块插在其**之前**（保持文件块为最后一节，避免破坏文件 chips 解析）；否则 `{content}\n\n{block}`。
-  - **slash 命令**：原生 slash 命令消息**忽略 mentions、命令字节不变**（不注入块；`debug!` `team mentions ignored for native slash command`）；不阻断发送。
+  - **slash 命令**：原生 slash 命令消息**忽略 mentions、命令字节不变**（不注入块；`debug!` `team mentions ignored for native slash command`——debug 级默认 `info` 不落盘（`tracing_init.rs:49`），需 AionCore `--log-level debug`（`cli.rs:54`；Electron 是否透传未核实））；不阻断发送。
 - 常量：`crates/aionui-common/src/constants.rs:18-19` `AIONUI_TEAM_MENTIONS_MARKER = "[[AION_TEAM_MENTIONS]]"`、`AIONUI_TEAM_MENTIONS_END_MARKER = "[[/AION_TEAM_MENTIONS]]"`。
 
 ## 3. 代码地图
 
-- AionCore（`0b9b78f5`）：`crates/aionui-common/src/constants.rs:18-19`；`crates/aionui-api-types/src/team.rs:332,346`（+serde 测试 `:1831/:1848`）；`crates/aionui-team/src/team_mentions.rs`（`MAX_TEAM_MENTIONS :17`、`TEAM_MENTIONS_HINT :22-23`、`validate_mentions :44`、`build_team_mentions_block :79`、`insert_team_mentions_block :102`）；`crates/aionui-team/src/lib.rs`（`mod team_mentions;`）；`session.rs:1063/1073/1094/1101`（`send_message_with_mentions` / `send_message_to_agent_with_mentions`，旧方法委托 `&[]`）、`:1347-1448`（`enqueue_user_message` 校验/slash 识别/注入）、`:1504` steer；`service.rs:3144/3151/3175/3181`；`routes.rs:733/747`（`InvalidRequest` 既有映射 `:70-76` → 400）；测试 `session_service_integration.rs:11843/:11909/:11967`。
+- AionCore（`0b9b78f5`）：`crates/aionui-common/src/constants.rs:18-19`；`crates/aionui-api-types/src/team.rs:332,346`（+serde 测试 `:1831/:1848`）；`crates/aionui-team/src/team_mentions.rs`（`MAX_TEAM_MENTIONS :17`、`TEAM_MENTIONS_HINT :22-23`、`validate_mentions :44`、`build_team_mentions_block :79`、`insert_team_mentions_block :102`）；`crates/aionui-team/src/lib.rs`（`mod team_mentions;`）；`session.rs:1063/1073/1094/1101`（`send_message_with_mentions` / `send_message_to_agent_with_mentions`，旧方法委托 `&[]`）、`:1347-1448`（`enqueue_user_message` 校验/slash 识别/注入）、`:1504` steer；`service.rs:3144/3151/3175/3181`；`routes.rs:733/747`（`InvalidRequest` 既有映射 `:70-76` → `ApiError::BadRequest` → 400 / `error_code="BAD_REQUEST"`）；测试 `session_service_integration.rs:11843/:11909/:11967`。
 - AionUi（`c135e1e52`）：`packages/desktop/src/common/types/team/teamTypes.ts:137,141`；`renderer/utils/chat/teamMention.ts`；`renderer/components/chat/SendBox/index.tsx:588-591,780-791,2116-2125`；`renderer/components/chat/AtSessionMenu/index.tsx:32,74-75`；`renderer/pages/team/hooks/TeamPermissionContext.tsx:22,28,107`；`renderer/pages/team/TeamPage.tsx:582,1044`；`renderer/pages/conversation/platforms/acp/AcpSendBox.tsx:134,304-306`、`aionrs/AionrsSendBox.tsx:148,315-317`；`common/adapter/ipcBridge.ts:2746-2758`；`renderer/pages/team/components/TeamChatView.tsx:34,169-201`；`renderer/services/i18n/{i18n-keys.d.ts,locales/*/conversation.json,locales/*/messages.json}`。
 
 ## 4. Lead 拍板（2026-12-31，已定）
@@ -48,7 +48,7 @@
 
 ## 7. 未验证 / 真机
 
-- MT-243（pending，`2.2.2-fork.84` 起可验）：团队 `@@` 菜单/副标题/过滤/空态、选人发送→用户气泡原文无 marker、目标成员唤醒/steer 内容含 `[[AION_TEAM_MENTIONS]]` 块并可用 `team_send_message` 回投、非团队会话不变、`crossSessionEnabled` 关闭不可用、slash 命令忽略 mentions、非法 mentions 400/null 400。
+- MT-243（pending，`2.2.2-fork.84` 起可验）：团队 `@@` 菜单/副标题/过滤/空态、选人发送→用户气泡原文无 marker、被发送对象（Lead/该 teammate）的 mailbox/steer 副本含 `[[AION_TEAM_MENTIONS]]` 块并由其 `team_send_message` 投递给被提及成员（被提及成员不自动收件；块本身不投递）、非团队会话不变、`crossSessionEnabled` 关闭不可用、slash 命令忽略 mentions、非法 mentions 400/null 400。
 - 未验证：跨仓联调（前端→AionCore Team API 真实 wire 往返）、真实模型收到块后是否照提示调用 `team_send_message`、被提及成员忙时 steer 的实际呈现、13 locale 母语校对、窄屏/RTL 下菜单布局。
 
 ## 8. 回滚
