@@ -39,6 +39,7 @@ import ContentWidthFrame from '@/renderer/components/layout/ContentWidthFrame';
 import TeamActivityView from './activity/TeamActivityView';
 import type { ActivityIdentityResolver } from './activity/MessageCard';
 import MemberSkillsChip from './skills/MemberSkillsChip';
+import MemberSkillAssignModal from './skills/MemberSkillAssignModal';
 import SkillRequestsButton from './skills/SkillRequestsButton';
 import SkillRequestsPanel from './skills/SkillRequestsPanel';
 import { useTeamMemberSkills, useTeamSkillCatalog, useTeamSkillRequests } from './skills/useTeamSkills';
@@ -679,6 +680,8 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   });
   const skillCatalog = useTeamSkillCatalog(team.id);
   const { skillsBySlot, setSlotSkills } = useTeamMemberSkills(team.id, assistants);
+  // REQ-036 Phase 2 (P5-1761): the member whose skill-assignment modal is open.
+  const [assignTarget, setAssignTarget] = useState<TeamAssistant | null>(null);
   const [skillPanelOpen, setSkillPanelOpen] = useState(false);
   const skillPanelAnchorRef = useRef<HTMLElement | null>(null);
   const skillRequestsBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -923,6 +926,26 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     [mutateTeam, setSlotSkills, team.id]
   );
 
+  const handleAssignMemberSkills = useCallback(
+    async (assistant: TeamAssistant, names: string[]) => {
+      const api = ipcBridge.team?.setAgentSkills;
+      if (!api || typeof api.invoke !== 'function') throw new Error('skill management unavailable');
+      const updated = await api.invoke({ team_id: team.id, slot_id: assistant.slot_id, add: names });
+      if (Array.isArray(updated)) setSlotSkills(assistant.slot_id, updated);
+      void mutateTeam();
+    },
+    [mutateTeam, setSlotSkills, team.id]
+  );
+
+  const closeAssignModal = useCallback(() => {
+    setAssignTarget(null);
+    // Hand focus back to the skills chip that owns the popover/entry point.
+    requestAnimationFrame(() => {
+      const chip = document.querySelector('[data-testid="member-skills-chip"]');
+      if (chip instanceof HTMLElement) chip.focus?.();
+    });
+  }, []);
+
   const handleRemoveTaskSkill = useCallback(
     async (taskId: string, skill: string) => {
       const api = ipcBridge.team?.removeTaskSkill;
@@ -1045,6 +1068,16 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     >
       <TeamIdentityProvider colorOfConversation={colorOfConversation}>
         {messageContext}
+        {assignTarget && skillsBySlot.get(assignTarget.slot_id) !== undefined ? (
+          <MemberSkillAssignModal
+            teamId={team.id}
+            member={{ slot_id: assignTarget.slot_id, assistant_name: assignTarget.assistant_name }}
+            memberSkills={skillsBySlot.get(assignTarget.slot_id)}
+            onAssigned={(names) => handleAssignMemberSkills(assignTarget, names)}
+            onListUpdated={() => void mutateTeam()}
+            onClose={closeAssignModal}
+          />
+        ) : null}
         <ChatLayout
           title={team.name}
           siderTitle={siderTitle}
@@ -1080,6 +1113,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                     onRemoveSkill={(skill) => handleRemoveMemberSkill(activeAssistant, skill)}
                     onListUpdated={() => void mutateTeam()}
                     catalog={skillCatalog}
+                    onAddSkill={ipcBridge.team?.setAgentSkills ? () => setAssignTarget(activeAssistant) : undefined}
                   />
                 )}
                 <SkillRequestsButton

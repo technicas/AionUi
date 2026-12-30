@@ -200,21 +200,46 @@ export const useTeamSkillRequests = (
 
 // ── optional skill catalog ──────────────────────────────────────────────────
 
-export const useTeamSkillCatalog = (teamId: string | undefined): TeamSkillCatalogEntry[] => {
-  const supported = Boolean(teamId && ipcBridge.team?.listSkills);
-  return (
-    useSWR<TeamSkillCatalogEntry[]>(
-      supported && teamId ? `team-skills/${teamId}` : null,
-      async () => {
-        const api = ipcBridge.team?.listSkills;
-        if (!teamId || !api || typeof api.invoke !== 'function') return [];
-        const result = await api.invoke({ team_id: teamId });
-        return Array.isArray(result?.skills) ? result.skills : [];
-      },
-      { fallbackData: [] }
-    ).data ?? []
-  );
+const fetchTeamSkillCatalog = async (teamId: string): Promise<TeamSkillCatalogEntry[]> => {
+  const api = ipcBridge.team?.listSkills;
+  if (!api || typeof api.invoke !== 'function') return [];
+  const result = await api.invoke({ team_id: teamId });
+  return Array.isArray(result?.skills) ? result.skills : [];
 };
+
+export type TeamSkillCatalogState = {
+  skills: TeamSkillCatalogEntry[];
+  loading: boolean;
+  failed: boolean;
+  retry: () => Promise<void>;
+};
+
+/**
+ * Skill catalog with its load state (P5-1761): the assign modal needs loading /
+ * failed / retry on top of the entries. Shares the `team-skills/{teamId}` SWR key
+ * with {@link useTeamSkillCatalog}, so both hooks read the same cache.
+ */
+export const useTeamSkillCatalogState = (teamId: string | undefined): TeamSkillCatalogState => {
+  const supported = Boolean(teamId && ipcBridge.team?.listSkills);
+  const { data, error, mutate } = useSWR<TeamSkillCatalogEntry[]>(
+    supported && teamId ? `team-skills/${teamId}` : null,
+    () => fetchTeamSkillCatalog(teamId as string)
+  );
+  const retry = useCallback(async () => {
+    if (!supported || !teamId) return;
+    await mutate();
+  }, [mutate, supported, teamId]);
+  const skills = data ?? [];
+  return {
+    skills,
+    loading: Boolean(supported && teamId) && data === undefined && !error,
+    failed: Boolean(supported && teamId && error),
+    retry,
+  };
+};
+
+export const useTeamSkillCatalog = (teamId: string | undefined): TeamSkillCatalogEntry[] =>
+  useTeamSkillCatalogState(teamId).skills;
 
 // ── member skills snapshot ──────────────────────────────────────────────────
 

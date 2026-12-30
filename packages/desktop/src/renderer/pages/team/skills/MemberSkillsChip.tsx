@@ -10,7 +10,7 @@
  * hiding. Empty array still renders `技能 0` so the empty state is reachable.
  */
 
-import { Message, Tooltip } from '@arco-design/web-react';
+import { Button, Message, Tooltip } from '@arco-design/web-react';
 import { Caution, CloseSmall, Lightning } from '@icon-park/react';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -41,6 +41,8 @@ export type MemberSkillsChipProps = {
   loading?: boolean;
   loadFailed?: boolean;
   onRetry?: () => void;
+  /** Opens the skill-assignment picker for this member (shown only with canManage). */
+  onAddSkill?: () => void;
 };
 
 type RemoveError = { kind: 'retryable' | 'forbidden'; skill: string };
@@ -57,6 +59,7 @@ export const MemberSkillsChip: React.FC<MemberSkillsChipProps> = ({
   loading = false,
   loadFailed = false,
   onRetry,
+  onAddSkill,
 }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -292,6 +295,22 @@ export const MemberSkillsChip: React.FC<MemberSkillsChipProps> = ({
           )}
 
           <div className={styles.popDivider} />
+          {canManage && onAddSkill ? (
+            <div className={styles.popActions}>
+              <Button
+                size='small'
+                type='secondary'
+                data-testid='member-skills-add'
+                disabled={Boolean(busySkill)}
+                onClick={() => {
+                  close(true);
+                  onAddSkill();
+                }}
+              >
+                {t(`${SKILLS}memberAssignOpen`)}
+              </Button>
+            </div>
+          ) : null}
           <p className={styles.popNote}>
             {canManage ? t(`${SKILLS}nextTurnHint`) : t(`${SKILLS}memberRemoveNoPermission`)}
           </p>

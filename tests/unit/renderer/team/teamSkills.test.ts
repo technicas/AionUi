@@ -17,12 +17,15 @@ import {
 import type { TeamSkillRequest } from '@/common/types/team/teamTypes';
 import {
   assistantSkillCount,
+  availableSkillsForMember,
+  classifySkillAssignError,
   classifySkillMutationError,
   classifySkillRequestError,
   findSkillDescription,
   formatPendingCount,
   groupMemberSkills,
   groupTaskSkills,
+  MAX_SKILLS_PER_ASSIGN,
   memberSkillsFromConversationExtra,
   normalizeMemberSkills,
   normalizeTaskSkills,
@@ -402,5 +405,73 @@ describe('team skill wire mappers (P5-1064 §9.5 + legacy tolerance)', () => {
       [{ name: 'cron', source: 'team' }]
     );
     expect(fromBackendAgentSkillsResponse({})).toBeUndefined();
+  });
+});
+
+describe('skill assignment helpers (P5-1761)', () => {
+  it('exposes the backend per-call limit of 20', () => {
+    expect(MAX_SKILLS_PER_ASSIGN).toBe(20);
+  });
+
+  it('lists catalog entries a member does not own yet, excluding auto-inject entries, sorted by name', () => {
+    const catalog = [
+      { name: 'zeta', description: 'Zeta tool' },
+      { name: 'cron', description: 'Run cron jobs' },
+      { name: 'alpha', description: 'Alpha tool' },
+      { name: 'auto-skill', description: 'Auto', auto_inject: true },
+      { name: 'pdf', description: 'PDF' },
+      { name: 'alpha', description: 'Duplicate alpha' },
+      { name: '  spaced  ', description: 'Spaced' },
+    ];
+    const memberSkills = [
+      { name: 'cron', source: 'team' as const },
+      { name: 'pdf', source: 'assistant_default' as const },
+      { name: 'xlsx', source: 'auto_inject' as const },
+    ];
+    const available = availableSkillsForMember(catalog, memberSkills);
+    expect(available.map((entry) => entry.name)).toEqual(['alpha', 'spaced', 'zeta']);
+    expect(available[0].description).toBe('Alpha tool');
+  });
+
+  it('handles empty / unknown member skills and an empty catalog', () => {
+    expect(availableSkillsForMember([], undefined)).toEqual([]);
+    expect(availableSkillsForMember([{ name: 'alpha' }], undefined).map((entry) => entry.name)).toEqual(['alpha']);
+    expect(availableSkillsForMember([{ name: 'auto', auto_inject: true }], undefined)).toEqual([]);
+  });
+
+  it('maps assign errors: forbidden / stale / unknown-skill / limit / retryable / failed', () => {
+    expect(classifySkillAssignError(new Error('offline'))).toMatchObject({ kind: 'retryable', retryable: true });
+    expect(classifySkillAssignError(httpError(401, 'UNAUTHORIZED'))).toMatchObject({
+      kind: 'forbidden',
+      retryable: false,
+    });
+    expect(classifySkillAssignError(httpError(403, 'FORBIDDEN'))).toMatchObject({
+      kind: 'forbidden',
+      retryable: false,
+    });
+    expect(classifySkillAssignError(httpError(404, 'NOT_FOUND'))).toMatchObject({ kind: 'stale', retryable: false });
+    expect(classifySkillAssignError(httpError(409, 'TEAM_MEMBER_REMOVING'))).toMatchObject({
+      kind: 'stale',
+      retryable: false,
+    });
+    expect(classifySkillAssignError(httpError(422, 'TEAM_SKILL_UNKNOWN', { unknown_skills: ['alpha'] }))).toMatchObject(
+      { kind: 'unknown-skill', retryable: false, unknownSkills: ['alpha'] }
+    );
+    expect(classifySkillAssignError(httpError(422, '', { unknown_skills: ['beta'] }))).toMatchObject({
+      kind: 'unknown-skill',
+      unknownSkills: ['beta'],
+    });
+    expect(classifySkillAssignError(httpError(422, 'TEAM_SKILL_UNSUPPORTED'))).toMatchObject({
+      kind: 'failed',
+      retryable: false,
+    });
+    expect(
+      classifySkillAssignError(httpError(400, '', undefined, 'at most 20 skills are allowed per add/remove list'))
+    ).toMatchObject({ kind: 'limit', retryable: false });
+    expect(
+      classifySkillAssignError(httpError(400, '', undefined, 'at least one of add or remove must be non-empty'))
+    ).toMatchObject({ kind: 'failed', retryable: false });
+    expect(classifySkillAssignError(httpError(500, 'INTERNAL'))).toMatchObject({ kind: 'retryable', retryable: true });
+    expect(classifySkillAssignError(httpError(503, 'INTERNAL'))).toMatchObject({ kind: 'retryable', retryable: true });
   });
 });

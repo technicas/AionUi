@@ -349,3 +349,89 @@ export const classifySkillMutationError = (error: unknown): SkillMutationErrorIn
   }
   return { kind: 'retryable', status: error.status, detail, retryable: true };
 };
+
+// ── member skill assignment (REQ-036 Phase 2, P5-1761) ────────────────────
+
+/** Maximum skills per add/remove request (mirrors the backend MAX_TEAM_SKILLS_PER_CALL). */
+export const MAX_SKILLS_PER_ASSIGN = 20;
+
+/**
+ * Catalog entries that can still be assigned to a member: excludes every name the
+ * member already has (any source) and auto-injected entries (always present, so the
+ * backend would only report them as already present). Sorted by name for a stable
+ * picker list; duplicate catalog entries are collapsed to the first one.
+ */
+export const availableSkillsForMember = (
+  catalog: ReadonlyArray<TeamSkillCatalogEntry>,
+  memberSkills: ReadonlyArray<TeamMemberSkill> | undefined
+): TeamSkillCatalogEntry[] => {
+  const existing = new Set((memberSkills ?? []).map((skill) => skill.name.trim()));
+  const seen = new Set<string>();
+  const out: TeamSkillCatalogEntry[] = [];
+  for (const entry of catalog) {
+    const name = entry.name.trim();
+    if (!name || entry.auto_inject === true || existing.has(name) || seen.has(name)) continue;
+    seen.add(name);
+    out.push(entry.name === name ? entry : { ...entry, name });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+};
+
+export type SkillAssignErrorKind = 'forbidden' | 'stale' | 'unknown-skill' | 'limit' | 'retryable' | 'failed';
+
+export type SkillAssignErrorInfo = {
+  kind: SkillAssignErrorKind;
+  status?: number;
+  code?: string;
+  detail?: string;
+  retryable: boolean;
+  /** Skill names the backend reported as unknown (422 TEAM_SKILL_UNKNOWN). */
+  unknownSkills?: string[];
+};
+
+const assignLimitMessageRe = /at most \d+ skills/i;
+
+const stringListFromDetails = (details: unknown, key: string): string[] | undefined => {
+  if (!details || typeof details !== 'object') return undefined;
+  const value = (details as Record<string, unknown>)[key];
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : undefined;
+};
+
+/**
+ * Classify a `setAgentSkills` add failure (P5-1761). Mirrors the backend contract:
+ *  - 401/403            → forbidden (no retry)
+ *  - 404/409            → stale (member/list changed; close and refresh)
+ *  - 422 TEAM_SKILL_UNKNOWN (or details.unknown_skills) → unknown-skill (refresh catalog)
+ *  - 400 "at most N skills…" → limit
+ *  - other 4xx          → failed (no retry)
+ *  - 5xx / transport    → retryable
+ */
+export const classifySkillAssignError = (error: unknown): SkillAssignErrorInfo => {
+  if (!isBackendHttpError(error)) {
+    return {
+      kind: 'retryable',
+      retryable: true,
+      detail: error instanceof Error ? error.message : error === undefined ? undefined : String(error),
+    };
+  }
+  const status = error.status;
+  const code = error.code || undefined;
+  const detail = error.backendMessage || undefined;
+  if (status === 401 || status === 403) {
+    return { kind: 'forbidden', status, code, detail, retryable: false };
+  }
+  if (status === 404 || status === 409) {
+    return { kind: 'stale', status, code, detail, retryable: false };
+  }
+  const unknownSkills = stringListFromDetails(error.details, 'unknown_skills');
+  if (error.code === 'TEAM_SKILL_UNKNOWN' || unknownSkills !== undefined) {
+    return { kind: 'unknown-skill', status, code, detail, retryable: false, unknownSkills };
+  }
+  if (status === 400 && detail !== undefined && assignLimitMessageRe.test(detail)) {
+    return { kind: 'limit', status, code, detail, retryable: false };
+  }
+  if (status >= 500) {
+    return { kind: 'retryable', status, code, detail, retryable: true };
+  }
+  return { kind: 'failed', status, code, detail, retryable: false };
+};

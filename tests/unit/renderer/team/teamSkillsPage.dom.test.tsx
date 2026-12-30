@@ -13,6 +13,7 @@ import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { TTeam, TeamAssistant } from '@/common/types/team/teamTypes';
+import { BackendHttpError } from '@/common/adapter/httpBridge';
 
 const LOCALES_DIR = path.resolve(process.cwd(), 'packages/desktop/src/renderer/services/i18n/locales');
 const flatten = (
@@ -360,5 +361,97 @@ describe('TeamPage skills wiring (REQ-036)', () => {
     );
     expect(messageMocks.success).toHaveBeenCalledWith('Removed team skill cron; it takes effect next turn');
     expect(state.mutateTeam).toHaveBeenCalled();
+  });
+
+  it('assigns a skill to the active member from the skills chip modal and sends only add', async () => {
+    state.listSkills.mockResolvedValue({
+      skills: [
+        { name: 'cron', description: 'Run cron jobs' },
+        { name: 'again', description: 'Do it again' },
+      ],
+    });
+    state.setAgentSkills.mockResolvedValue([
+      { name: 'again', source: 'team' },
+      { name: 'cron', source: 'team' },
+      { name: 'pdf', source: 'assistant_default' },
+    ]);
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('member-skills-chip')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('team-tab-w1'));
+    await waitFor(() =>
+      expect(screen.getByTestId('member-skills-chip').getAttribute('aria-label')).toBe(
+        'View skills of Worker (2, 1 team-assigned)'
+      )
+    );
+    fireEvent.click(screen.getByTestId('member-skills-chip'));
+    fireEvent.click(screen.getByTestId('member-skills-add'));
+
+    await screen.findByTestId('member-skill-assign-modal');
+    expect(screen.getByText('Add skills to Worker')).toBeInTheDocument();
+    const option = await screen.findByTestId('member-skill-assign-option-again');
+    fireEvent.click(option.querySelector('input[type="checkbox"]') as HTMLInputElement);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('member-skill-assign-confirm'));
+    });
+
+    await waitFor(() => expect(state.setAgentSkills).toHaveBeenCalledTimes(1));
+    const body = state.setAgentSkills.mock.calls[0][0] as Record<string, unknown>;
+    expect(body).toEqual({ team_id: 't1', slot_id: 'w1', add: ['again'] });
+    expect('remove' in body).toBe(false);
+    await waitFor(() =>
+      expect(screen.getByTestId('member-skills-chip').getAttribute('aria-label')).toBe(
+        'View skills of Worker (3, 2 team-assigned)'
+      )
+    );
+    await waitFor(() => expect(screen.queryByTestId('member-skill-assign-modal')).toBeNull());
+    expect(state.mutateTeam).toHaveBeenCalled();
+    expect(messageMocks.success).toHaveBeenCalledWith('Added 1 skill; it takes effect next turn');
+  });
+
+  it('keeps the assignment modal open with a retry when the request fails, then closes on retry success', async () => {
+    state.listSkills.mockResolvedValue({ skills: [{ name: 'again', description: 'Do it again' }] });
+    state.setAgentSkills
+      .mockRejectedValueOnce(
+        new BackendHttpError({
+          method: 'POST',
+          path: '/api/teams/t1/agent-skills',
+          status: 500,
+          body: { code: 'INTERNAL', error: 'boom' },
+        })
+      )
+      .mockResolvedValueOnce([
+        { name: 'again', source: 'team' },
+        { name: 'cron', source: 'team' },
+        { name: 'pdf', source: 'assistant_default' },
+      ]);
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('member-skills-chip')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('team-tab-w1'));
+    await waitFor(() =>
+      expect(screen.getByTestId('member-skills-chip').getAttribute('aria-label')).toBe(
+        'View skills of Worker (2, 1 team-assigned)'
+      )
+    );
+    fireEvent.click(screen.getByTestId('member-skills-chip'));
+    fireEvent.click(screen.getByTestId('member-skills-add'));
+    await screen.findByTestId('member-skill-assign-modal');
+    fireEvent.click(
+      (await screen.findByTestId('member-skill-assign-option-again')).querySelector(
+        'input[type="checkbox"]'
+      ) as HTMLInputElement
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('member-skill-assign-confirm'));
+    });
+    expect(await screen.findByTestId('member-skill-assign-error')).toHaveTextContent(
+      'Failed to add skills. Please retry.'
+    );
+    expect(screen.getByTestId('member-skill-assign-modal')).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('member-skill-assign-retry'));
+    });
+    await waitFor(() => expect(state.setAgentSkills).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByTestId('member-skill-assign-modal')).toBeNull());
   });
 });

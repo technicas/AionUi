@@ -163,6 +163,28 @@ describe('MemberSkillsChip', () => {
     );
   });
 
+  it('shows the add-skills button only when canManage and onAddSkill are provided and closes the popover before calling it', () => {
+    const onAddSkill = vi.fn();
+    renderChip({ onAddSkill });
+    fireEvent.click(screen.getByTestId('member-skills-chip'));
+    const add = screen.getByTestId('member-skills-add');
+    expect(add.textContent).toBe('Add skills');
+    fireEvent.click(add);
+    expect(onAddSkill).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('member-skills-popover')).toBeNull();
+    expect(screen.getByTestId('member-skills-chip').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('hides the add-skills button without onAddSkill or when the viewer cannot manage', () => {
+    renderChip();
+    fireEvent.click(screen.getByTestId('member-skills-chip'));
+    expect(screen.queryByTestId('member-skills-add')).toBeNull();
+    cleanup();
+    renderChip({ onAddSkill: vi.fn(), canManage: false });
+    fireEvent.click(screen.getByTestId('member-skills-chip'));
+    expect(screen.queryByTestId('member-skills-add')).toBeNull();
+  });
+
   it('removes a team skill through Popconfirm and shows a next-turn toast', async () => {
     const { onRemoveSkill } = renderChip();
     fireEvent.click(screen.getByTestId('member-skills-chip'));
