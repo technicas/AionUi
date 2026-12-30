@@ -16,10 +16,12 @@ Candidates JSON (no fork-specific data is hard-coded in this script):
   "recommended": ["Y16", "Y17", ...]                # ids (in this order) that make up the table for this release
 }
 
-Verdict: a recommended item is OK when newLine > 0 and oldLine == 0 (newly present, absent in prev);
-regression items must have newLine > 0 (and oldLine > 0 for the baseline). Strings in the
-recommended list must not contain an ASCII comma (verify splits -AionCoreStrings on ','); such
-items are reported as BAD-COMMA and make the probe exit 3 so they are never silently used.
+Verdict: a recommended item is OK when newLine > 0 and oldLine == 0 (newly present, absent in prev).
+Regression zero hits (new or prev) are printed as info only (`regression zero ...`) and do NOT change
+the exit code. Strings in the recommended list must not contain an ASCII comma (verify splits
+-AionCoreStrings on ','); such items are reported as BAD-COMMA and make the probe exit 3 so they are
+never silently used. stdout is forced to UTF-8 (errors=replace); --out / --json-out are written before
+anything is printed.
 
 Exit: 0 ok; 2 usage/input error; 3 recommended item not OK (zero-new / prev>0 / bad comma).
 """
@@ -28,6 +30,13 @@ import hashlib
 import json
 import os
 import sys
+
+# Windows: stdout redirected/piped with `python -I` defaults to the ANSI code page (gbk); force UTF-8 so
+# non-GBK candidate strings (locale strings etc.) never raise UnicodeEncodeError.
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+if hasattr(sys.stderr, 'reconfigure'):
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
 CHUNK = 16 * 1024 * 1024
 
@@ -112,7 +121,6 @@ def main(argv=None):
 
     def emit(s=''):
         out_lines.append(s)
-        print(s)
 
     new_sha = sha256_file(args.new)
     old_sha = sha256_file(args.old)
@@ -182,7 +190,6 @@ def main(argv=None):
             os.makedirs(d, exist_ok=True)
         with open(args.out, 'w', encoding='utf-8', newline='\n') as f:
             f.write('\n'.join(out_lines) + '\n')
-        print('[info] written: ' + args.out)
     if args.json_out:
         result = {
             'name': cand.get('name', ''),
@@ -200,6 +207,11 @@ def main(argv=None):
             os.makedirs(d, exist_ok=True)
         with open(args.json_out, 'w', encoding='utf-8', newline='\n') as f:
             json.dump(result, f, ensure_ascii=False, indent=1)
+    # print only after every requested file is written (a failing stdout must never lose --out / --json-out)
+    print('\n'.join(out_lines))
+    if args.out:
+        print('[info] written: ' + args.out)
+    if args.json_out:
         print('[info] written: ' + args.json_out)
     return 3 if bad else 0
 

@@ -10,6 +10,12 @@ import hashlib
 import os
 import sys
 
+# Windows: stdout redirected/piped with `python -I` defaults to the ANSI code page (gbk); force UTF-8.
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+if hasattr(sys.stderr, 'reconfigure'):
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+
 
 def walk(root):
     d = {}

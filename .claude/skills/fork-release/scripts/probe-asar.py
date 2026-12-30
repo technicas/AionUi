@@ -18,8 +18,11 @@ Candidates JSON:
   "info": [ {"id": "I1", "s": "..."} ],
   "recommended": ["X1", "X33", ...]     # ids, in order; must be newLine>0 & oldLine==0 & no ASCII comma
 }
-Verdict: recommended item OK = newLine > 0 and oldLine == 0 and no ASCII comma; regression must have
-newLine > 0. builtin checks are evaluated with their req (gt0 / eq N / range min..max).
+Verdict: recommended item OK = newLine > 0 and oldLine == 0 and no ASCII comma; regression zero hits
+are printed as info only (`regression: new>0 … zero=…`) and do NOT change the exit code. builtin
+checks are evaluated with their req (gt0 / eq N / range min..max) and the toolSteps display line uses
+the builtin entry's own expected value (no hard-coded number). stdout is forced to UTF-8
+(errors=replace); --out / --json-out are written before anything is printed.
 Exit: 0 ok; 2 usage/input error; 3 recommended item not OK (or --strict-builtin and a builtin mismatch).
 """
 import argparse
@@ -27,6 +30,13 @@ import hashlib
 import json
 import os
 import sys
+
+# Windows: stdout redirected/piped with `python -I` defaults to the ANSI code page (gbk); force UTF-8 so
+# non-GBK candidate strings (Japanese/Korean locale strings etc.) never raise UnicodeEncodeError.
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+if hasattr(sys.stderr, 'reconfigure'):
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
 CHUNK = 16 * 1024 * 1024
 
@@ -129,7 +139,6 @@ def main(argv=None):
 
     def emit(s=''):
         out_lines.append(s)
-        print(s)
 
     new_sha = sha256_file(args.new)
     old_sha = sha256_file(args.old)
@@ -181,7 +190,11 @@ def main(argv=None):
     emit('builtin checks: %d/%d OK ; mismatch=%s' % (len(builtin) - len(builtin_bad), len(builtin), builtin_bad))
     for tag, (s, req, n, mn, mx) in zip(b_tags, builtin):
         if 'toolSteps' in s:
-            emit('toolSteps new=%d old=%d ; new==33: %s' % (new_lines[idx[tag]], old_lines[idx[tag]], new_lines[idx[tag]] == 33))
+            # dynamic display line: no hard-coded expected value (uses the builtin entry's own req/n)
+            if req == 'eq' and n is not None:
+                emit('toolSteps new=%d old=%d ; new==%d: %s' % (new_lines[idx[tag]], old_lines[idx[tag]], n, new_lines[idx[tag]] == n))
+            else:
+                emit('toolSteps new=%d old=%d ; check=%s' % (new_lines[idx[tag]], old_lines[idx[tag]], 'OK' if s not in builtin_bad else 'MISMATCH'))
     reg_zero = [t for t in reg_tags if new_lines[idx[t]] <= 0]
     emit('regression: new>0 %d/%d ; zero=%s' % (len(reg_tags) - len(reg_zero), len(reg_tags), reg_zero))
     rec_rows = []
@@ -205,7 +218,6 @@ def main(argv=None):
             os.makedirs(d, exist_ok=True)
         with open(args.out, 'w', encoding='utf-8', newline='\n') as f:
             f.write('\n'.join(out_lines) + '\n')
-        print('[info] written: ' + args.out)
     if args.json_out:
         result = {
             'name': cand.get('name', ''),
@@ -225,6 +237,11 @@ def main(argv=None):
             os.makedirs(d, exist_ok=True)
         with open(args.json_out, 'w', encoding='utf-8', newline='\n') as f:
             json.dump(result, f, ensure_ascii=False, indent=1)
+    # print only after every requested file is written (a failing stdout must never lose --out / --json-out)
+    print('\n'.join(out_lines))
+    if args.out:
+        print('[info] written: ' + args.out)
+    if args.json_out:
         print('[info] written: ' + args.json_out)
     if bad:
         return 3

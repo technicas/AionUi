@@ -13,8 +13,15 @@ Exit: 0 ok; 2 input error (missing tar / dst already exists).
 """
 import argparse
 import os
-import sys
 import tarfile
+import sys
+
+# Windows: stdout redirected/piped with `python -I` defaults to the ANSI code page (gbk); force UTF-8 so
+# non-ASCII member names (e.g. `--show` listings) never raise UnicodeEncodeError.
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+if hasattr(sys.stderr, 'reconfigure'):
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
 
 def main(argv=None):

@@ -16,6 +16,13 @@ import os
 import re
 import sys
 
+# Windows: stdout redirected/piped with `python -I` defaults to the ANSI code page (gbk); force UTF-8 so
+# non-GBK characters in the inventory context (e.g. U+2212 minus in docs text) never raise UnicodeEncodeError.
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+if hasattr(sys.stderr, 'reconfigure'):
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Placeholder inventory for docs/fork (read-only).')
@@ -69,13 +76,16 @@ def main(argv=None):
                             out.append('%s:%d  [other:%s]  %s' % (rel, i, o, l[:600]))
                             break
     txt = '\n'.join(out) + ('\n' if out else '')
-    print('inventory lines=%d bytes=%d placeholders=%d' % (len(out), len(txt.encode('utf-8')), total_tokens))
-    print(txt, end='')
+    head = 'inventory lines=%d bytes=%d placeholders=%d' % (len(out), len(txt.encode('utf-8')), total_tokens)
+    # write --out BEFORE printing: a failing stdout must never lose the result file
     if args.out:
         d = os.path.dirname(os.path.abspath(args.out))
         if d:
             os.makedirs(d, exist_ok=True)
         open(args.out, 'w', encoding='utf-8', newline='\n').write(txt)
+    print(head)
+    print(txt, end='')
+    if args.out:
         print('[info] written: ' + args.out)
     return 0
 

@@ -13,14 +13,21 @@ Mapping JSON:
   "residual": ["待回填", "<待回填", "<HEAD>", ...]                   # tokens that must be 0 after all rules (optional; default ["待回填"])
 }
 
-Behaviour: every .md under --docs is loaded; rules are applied in order (literal replace, all files);
-any rule whose hit count does not match (or is 0 when no count is given) fails the run; any residual token
-left after the rules fails the run. Only when everything is OK: dry-run prints the plan; --apply first
-copies every scanned .md into --backup-dir (default: <docs>/.backfill-before is NOT used; default = mapping
-directory / "before_docs") and then writes the changed files. Nothing is written on failure.
+Behaviour: the rules are validated BEFORE any file is read/replaced — an empty or non-string `find`
+(an empty find would corrupt every file via bytes.replace(b'', ...)), a non-string `replace`, a rule
+missing find/replace or an invalid `count` exits 2 with nothing written. Then every .md under --docs
+is loaded; rules are applied in order (literal replace, all files); any rule whose hit count does not
+match (or is 0 when no count is given) fails the run; any residual token left after the rules fails the
+run. Only when everything is OK: dry-run prints the plan; --apply first copies every scanned .md into
+--backup-dir and then writes the changed files. --apply REQUIRES an explicit --backup-dir, and the
+backup dir must not be inside --docs (a backup inside docs would be scanned by later runs). Nothing
+is written on failure.
+
+stdout is forced to UTF-8 (errors=replace). With --apply every write happens BEFORE anything is
+printed (a failing stdout must never lose the written state or the report).
 
 Usage:
-  python backfill.py --docs D:\\AionUi\\AionUi\\docs\\fork --map map.json [--backup-dir <dir>] [--apply]
+  python backfill.py --docs D:\\AionUi\\AionUi\\docs\\fork --map map.json --backup-dir D:\\AionUi\\.build\\tmp\\p<NNNN>\\before_docs [--apply]
 Exit: 0 ok (dry-run OK / APPLIED); 1 validation failed (nothing written); 2 usage/input error.
 """
 import argparse
@@ -31,16 +38,48 @@ import os
 import shutil
 import sys
 
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+if hasattr(sys.stderr, 'reconfigure'):
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+
 
 def sha256_bytes(b):
     return hashlib.sha256(b).hexdigest()
+
+
+def validate_spec(spec):
+    """Return None when ok, else an error message (pure; touches no file)."""
+    if not isinstance(spec, dict):
+        return 'mapping JSON must be an object with rules[]'
+    rules = spec.get('rules', [])
+    residual = spec.get('residual', ['待回填'])
+    if not isinstance(rules, list) or not rules:
+        return 'mapping has no rules'
+    for i, rule in enumerate(rules):
+        n = i + 1
+        if not isinstance(rule, dict):
+            return 'rule #%d is not an object' % n
+        if 'find' not in rule or 'replace' not in rule:
+            return 'rule #%d needs find/replace' % n
+        if not isinstance(rule['find'], str) or rule['find'] == '':
+            return 'rule #%d has an empty or non-string find (an empty find would corrupt every file)' % n
+        if not isinstance(rule['replace'], str):
+            return 'rule #%d has a non-string replace' % n
+        if 'count' in rule and rule['count'] is not None:
+            c = rule['count']
+            if isinstance(c, bool) or not isinstance(c, int) or c < 0:
+                return 'rule #%d has an invalid count (expect a non-negative integer)' % n
+    if not isinstance(residual, list) or any((not isinstance(t, str)) or t == '' for t in residual):
+        return 'residual must be a list of non-empty strings'
+    return None
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Generic placeholder backfill (dry-run default; --apply writes).')
     ap.add_argument('--docs', required=True, help='docs root (scans every .md recursively)')
     ap.add_argument('--map', required=True, help='mapping JSON (rules / residual)')
-    ap.add_argument('--backup-dir', default='', help='backup directory for the pre-apply copies (default: <map dir>/before_docs)')
+    ap.add_argument('--backup-dir', default='', help='backup directory for the pre-apply copies (REQUIRED with --apply; must not be inside --docs)')
     ap.add_argument('--apply', action='store_true', help='write the changed files (after backing up all scanned .md)')
     args = ap.parse_args(argv)
 
@@ -56,11 +95,31 @@ def main(argv=None):
     except Exception as e:
         sys.stderr.write('ERROR: bad mapping JSON: %s\n' % e)
         return 2
+    err = validate_spec(spec)
+    if err:
+        sys.stderr.write('ERROR: %s (nothing written)\n' % err)
+        return 2
     rules = spec.get('rules', [])
     residual = spec.get('residual', ['待回填'])
-    if not isinstance(rules, list) or not rules:
-        sys.stderr.write('ERROR: mapping has no rules\n')
+
+    if args.apply and not args.backup_dir:
+        sys.stderr.write('ERROR: --apply requires an explicit --backup-dir (e.g. D:\\AionUi\\.build\\tmp\\p<TaskId>\\before_docs); refusing to guess a backup location (nothing written)\n')
         return 2
+    if args.backup_dir:
+        babs = os.path.abspath(args.backup_dir)
+        dabs = os.path.abspath(args.docs)
+        try:
+            inside = (os.path.commonpath([babs, dabs]) == dabs)
+        except ValueError:
+            inside = False
+        if inside:
+            sys.stderr.write('ERROR: --backup-dir must not be inside --docs (it would be scanned by later runs): %s (nothing written)\n' % args.backup_dir)
+            return 2
+
+    out = []
+
+    def emit(s=''):
+        out.append(s)
 
     files = []
     for root, _, names in os.walk(args.docs):
@@ -72,13 +131,10 @@ def main(argv=None):
     for f in files:
         conns[f] = open(f, 'rb').read()
     before_hash = {f: sha256_bytes(b) for f, b in conns.items()}
-    print('files=%d' % len(files))
+    emit('files=%d' % len(files))
 
     ok = True
     for i, rule in enumerate(rules):
-        if 'find' not in rule or 'replace' not in rule:
-            sys.stderr.write('ERROR: rule #%d needs find/replace\n' % (i + 1))
-            return 2
         fb = str(rule['find']).encode('utf-8')
         rb = str(rule['replace']).encode('utf-8')
         exp = rule.get('count', None)
@@ -100,7 +156,7 @@ def main(argv=None):
         if not good:
             ok = False
         label = str(rule['find'])[:80].replace('\n', '\\n')
-        print('[%s] count=%d expected=%s :: %s :: %s' % ('OK' if good else 'MISMATCH', total, exp_txt, label, ', '.join(per)))
+        emit('[%s] count=%d expected=%s :: %s :: %s' % ('OK' if good else 'MISMATCH', total, exp_txt, label, ', '.join(per)))
 
     for token in residual:
         tb = str(token).encode('utf-8')
@@ -108,18 +164,20 @@ def main(argv=None):
         st = 'OK' if tot == 0 else 'RESIDUAL'
         if tot != 0:
             ok = False
-        print('[%s] residual %r = %d' % (st, token, tot))
+        emit('[%s] residual %r = %d' % (st, token, tot))
 
     changed = [f for f in files if sha256_bytes(conns[f]) != before_hash[f]]
-    print('changed files=%d :: %s' % (len(changed), ', '.join(os.path.relpath(f, args.docs) for f in changed)))
+    emit('changed files=%d :: %s' % (len(changed), ', '.join(os.path.relpath(f, args.docs) for f in changed)))
     if not ok:
-        print('RESULT: FAIL (nothing written)')
+        emit('RESULT: FAIL (nothing written)')
+        print('\n'.join(out))
         return 1
     if not args.apply:
-        print('RESULT: DRY-RUN OK (nothing written)')
+        emit('RESULT: DRY-RUN OK (nothing written)')
+        print('\n'.join(out))
         return 0
 
-    backup = args.backup_dir or os.path.join(os.path.dirname(os.path.abspath(args.map)), 'before_docs')
+    backup = args.backup_dir
     os.makedirs(backup, exist_ok=True)
     for f in files:
         rel = os.path.relpath(f, args.docs)
@@ -128,11 +186,13 @@ def main(argv=None):
         shutil.copyfile(f, dst)
     for f in changed:
         open(f, 'wb').write(conns[f])
-    print('backup=%s (files=%d)' % (backup, len(files)))
-    print('written files=%d' % len(changed))
+    emit('backup=%s (files=%d)' % (backup, len(files)))
+    emit('written files=%d' % len(changed))
     for f in changed:
-        print('  %s sha256 %s' % (os.path.relpath(f, args.docs), sha256_bytes(conns[f])))
-    print('RESULT: APPLIED')
+        emit('  %s sha256 %s' % (os.path.relpath(f, args.docs), sha256_bytes(conns[f])))
+    emit('RESULT: APPLIED')
+    # printed only after all writes are done
+    print('\n'.join(out))
     return 0
 
 

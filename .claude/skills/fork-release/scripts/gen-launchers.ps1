@@ -58,13 +58,13 @@ $targetSlash = (($Root -replace '\\', '/') + '/.build/aioncore-target')
 
 $bundleLines = @(
   '@echo off',
-  ('set RUSTUP_HOME=' + $Root + '\.tools\rust'),
-  ('set CARGO_HOME=' + $Root + '\.tools\rust'),
-  ('set CARGO_TARGET_DIR=' + $targetSlash),
-  'set CARGO_NET_OFFLINE=true',
-  ('set SCCACHE_DIR=' + $Root + '\.build\sccache'),
-  ('set PATH=' + $Root + '\.tools\sccache;' + $Root + '\.tools\rust\bin;%PATH%'),
-  ('cd /d ' + $AionCoreSrcDir),
+  ('set "RUSTUP_HOME=' + $Root + '\.tools\rust"'),
+  ('set "CARGO_HOME=' + $Root + '\.tools\rust"'),
+  ('set "CARGO_TARGET_DIR=' + $targetSlash + '"'),
+  'set "CARGO_NET_OFFLINE=true"',
+  ('set "SCCACHE_DIR=' + $Root + '\.build\sccache"'),
+  ('set "PATH=' + $Root + '\.tools\sccache;' + $Root + '\.tools\rust\bin;%PATH%"'),
+  ('cd /d "' + $AionCoreSrcDir + '"'),
   ('> "' + $OutDir + '\bundle.start.iso" echo %DATE% %TIME%'),
   ('cargo build --release > "' + $OutDir + '\bundle.log" 2>&1'),
   ('> "' + $OutDir + '\bundle.exit" echo exit=%ERRORLEVEL%'),
@@ -77,11 +77,11 @@ if ($ProxyUrl) {
   foreach ($v in 'http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY') { $nsisLines.Add('set "' + $v + '=' + $ProxyUrl + '"') }
 }
 $nsisLines.Add('> "' + $OutDir + '\nsis.start" echo %DATE% %TIME%')
-$nsisLines.Add('cd /d ' + $AionUiDir)
-$nsisLines.Add('set AIONUI_HUB_SKIP=1')
-$nsisLines.Add('set AIONUI_BUILD_OUT_DIR=')
-$nsisLines.Add('set AIONUI_BACKEND_LOCAL_BUNDLE_DIR=' + $BundleDir)
-$nsisLines.Add('set AIONUI_PACK_OUT_DIR=' + $PackOutDir)
+$nsisLines.Add('cd /d "' + $AionUiDir + '"')
+$nsisLines.Add('set "AIONUI_HUB_SKIP=1"')
+$nsisLines.Add('set "AIONUI_BUILD_OUT_DIR="')
+$nsisLines.Add('set "AIONUI_BACKEND_LOCAL_BUNDLE_DIR=' + $BundleDir + '"')
+$nsisLines.Add('set "AIONUI_PACK_OUT_DIR=' + $PackOutDir + '"')
 $nsisLines.Add('node scripts/build-with-builder.js x64 --win --x64 > "' + $OutDir + '\nsis.log" 2>&1')
 $nsisLines.Add('> "' + $OutDir + '\nsis.exit" echo exit=%ERRORLEVEL%')
 $nsisLines.Add('> "' + $OutDir + '\nsis.end" echo %DATE% %TIME%')
