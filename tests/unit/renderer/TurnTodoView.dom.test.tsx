@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -112,6 +114,52 @@ describe('TurnTodoView rendering', () => {
     expect(within(rows[2]).queryByTestId('turn-todo-tag')).toBeNull();
     expect(rows[0].textContent).toContain('Pending');
     expect(rows[2].textContent).toContain('Completed');
+  });
+
+  it('renders the in-progress glyph as one spinner span and keeps rows free of control semantics', () => {
+    const longText = 'design the card with a deliberately long task title that must stay on a single line';
+    const entries = makeEntries([
+      { content: 'task pending', status: 'pending' },
+      { content: longText, status: 'in_progress', active_text: 'designing the card' },
+      { content: 'task done', status: 'completed' },
+      { content: 'task failed', status: 'failed' },
+      { content: 'task cancelled', status: 'cancelled' },
+      { content: 'task skipped', status: 'skipped' },
+    ]);
+    const { container } = render(<TurnTodoView entries={entries} running variant='card' uid='turn-glyph' />);
+    const list = screen.getByTestId('turn-todo-list');
+    const rows = Array.from(list.querySelectorAll('[data-testid="turn-todo-item"]')) as HTMLElement[];
+    expect(rows).toHaveLength(6);
+
+    const markOf = (row: HTMLElement): HTMLElement => row.querySelector('[aria-hidden="true"]') as HTMLElement;
+    // In progress: one flat spinner element, no nested ring + dot structure.
+    const activeMark = markOf(rows[1]);
+    expect(activeMark.getAttribute('aria-hidden')).toBe('true');
+    expect(activeMark.children).toHaveLength(1);
+    const spinner = activeMark.firstElementChild as HTMLElement;
+    expect(spinner.className).toContain('mkSpin');
+    expect(spinner.children).toHaveLength(0);
+    // Pending: a plain dot element with no children either.
+    const pendingMark = markOf(rows[0]);
+    expect(pendingMark.children).toHaveLength(1);
+    const dot = pendingMark.firstElementChild as HTMLElement;
+    expect(dot.className).toContain('mkPending');
+    expect(dot.children).toHaveLength(0);
+    // The removed ring/dot classes never render.
+    expect(container.querySelector('[class*="mkRing"], [class*="mkDot"]')).toBeNull();
+
+    // Single-line ellipsis relies on the title tooltip carrying the full task text.
+    const activeText = within(rows[1]).getByTitle(longText);
+    expect(activeText.textContent).toBe(longText);
+
+    // Rows are a status mirror, not controls: nothing inside the list is clickable or single-selectable.
+    const interactiveSelector =
+      'button, input, select, textarea, a, [role="radio"], [role="checkbox"], [role="option"], [role="tab"], [role="button"], [tabindex]';
+    expect(list.querySelectorAll(interactiveSelector)).toHaveLength(0);
+    for (const row of rows) {
+      expect(row.hasAttribute('tabindex')).toBe(false);
+      expect(row.hasAttribute('role')).toBe(false);
+    }
   });
 
   it('exposes header, progressbar semantics, failed badge, now text and separate copy button', () => {
@@ -281,5 +329,143 @@ describe('TurnTodoView copy', () => {
     });
     expect(screen.getByTestId('turn-todo-copy').getAttribute('data-copied')).toBe('false');
     expect(screen.getByTestId('turn-todo-copy').getAttribute('aria-label')).toBe('Copy list');
+  });
+});
+
+const todoCssPath = path.resolve(
+  process.cwd(),
+  'packages/desktop/src/renderer/pages/conversation/Messages/components/TurnTodo/TurnTodo.module.css'
+);
+const todoCssSource = fs.readFileSync(todoCssPath, 'utf-8');
+
+const cssRule = (selector: string): string => {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = todoCssSource.match(new RegExp(`^${escaped}\\s*\\{([^}]*)\\}`, 'm'));
+  return match?.[1] ?? '';
+};
+
+describe('P5-1641 TurnTodo compact spec CSS invariants', () => {
+  it('replaces the ring + dot glyph with a 4px pending dot and a 12px arc spinner', () => {
+    expect(todoCssSource).not.toContain('mkRing');
+    expect(todoCssSource).not.toContain('mkDot');
+    expect(todoCssSource).not.toContain('td-pulse');
+
+    const pending = cssRule('.mkPending');
+    expect(pending).toContain('width: 4px');
+    expect(pending).toContain('height: 4px');
+    expect(pending).toContain('border: 0');
+    expect(pending).toContain('border-radius: 50%');
+    expect(pending).toContain('background: color-mix(in srgb, var(--text-secondary) 38%, transparent)');
+
+    const spin = cssRule('.mkSpin');
+    expect(spin).toContain('width: 12px');
+    expect(spin).toContain('height: 12px');
+    expect(spin).toContain('box-sizing: border-box');
+    expect(spin).toContain('border-radius: 50%');
+    expect(spin).toContain('border: 1.5px solid color-mix(in srgb, var(--primary) 26%, transparent)');
+    expect(spin).toContain('border-top-color: var(--primary)');
+    expect(spin).toContain('animation: td-spin 0.9s linear infinite');
+    expect(todoCssSource).toMatch(/@keyframes\s+td-spin\s*\{\s*to\s*\{\s*transform:\s*rotate\(360deg\);\s*\}\s*\}/);
+
+    // Reduced motion stops the spinner through the explicit .mkSpin entry as well.
+    const reducedMotion = todoCssSource.slice(todoCssSource.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(reducedMotion).toContain('.mkSpin');
+    expect(reducedMotion).toContain('animation: none !important');
+  });
+
+  it('keeps the compact 26px row, 32px card header and non-interactive row styling', () => {
+    expect(cssRule('.todo')).toContain('margin: 4px 0');
+    const head = cssRule('.head');
+    expect(head).toContain('min-height: 26px');
+    expect(head).toContain('padding: 3px 6px 3px 10px');
+    expect(cssRule('.toggle')).toContain('height: 26px');
+    const mark = cssRule('.mark');
+    expect(mark).toContain('width: 22px');
+    expect(mark).toContain('height: 22px');
+    expect(mark).toContain('border-radius: 7px');
+    expect(cssRule('.meter')).toContain('margin: 0 10px 2px');
+    expect(cssRule('.scroll')).toContain('max-height: min(208px, 34vh)');
+
+    const item = cssRule('.item');
+    expect(item).toContain('grid-template-columns: 18px minmax(0, 1fr) auto');
+    expect(item).toContain('align-items: center');
+    expect(item).toContain('min-height: 18px');
+    expect(item).toContain('padding: 4px 10px');
+    expect(item).not.toContain('cursor');
+    expect(todoCssSource).not.toMatch(/\.item[^{}]*:(?:hover|active)\b/);
+
+    const itemMark = cssRule('.itemMark');
+    expect(itemMark).toContain('width: 18px');
+    expect(itemMark).toContain('height: 18px');
+
+    const itemText = cssRule('.itemText');
+    expect(itemText).toContain('font-size: 13px');
+    expect(itemText).toContain('line-height: 18px');
+    expect(itemText).toContain('-webkit-line-clamp: 1');
+
+    const active = cssRule(".item[data-state='in_progress']");
+    expect(active).toContain('background: transparent');
+    expect(active).toContain('inset 2px 0 0 var(--primary)');
+    expect(cssRule("[dir='rtl'] .item[data-state='in_progress']")).toContain('inset -2px 0 0 var(--primary)');
+  });
+
+  it('styles tags as compact badges and drops pill chrome', () => {
+    const tag = cssRule('.tag');
+    expect(tag).toContain('height: 16px');
+    expect(tag).toContain('padding: 0 6px');
+    expect(tag).toContain('border: 0');
+    expect(tag).toContain('border-radius: 4px');
+    expect(tag).toContain('font-size: 11px');
+    expect(tag).toContain('line-height: 16px');
+    expect(tag).toContain('font-weight: 600');
+
+    const active = cssRule(".tag[data-state='in_progress']");
+    expect(active).toContain('color: var(--primary)');
+    expect(active).toContain('background: transparent');
+    expect(active).toContain('border: 0');
+    expect(active).toContain('padding: 0');
+    expect(active).toContain('font-weight: 600');
+
+    const failed = cssRule(".tag[data-state='failed']");
+    expect(failed).toContain('color: color-mix(in srgb, var(--danger) 60%, var(--text-primary))');
+    expect(failed).toContain('background: color-mix(in srgb, var(--danger) 11%, transparent)');
+    expect(failed).toContain('border: 0');
+    expect(failed).toContain('border-radius: 4px');
+
+    const mutedBlock = todoCssSource.match(
+      /^\.tag\[data-state='cancelled'\],\s*\.tag\[data-state='skipped'\]\s*\{([^}]*)\}/m
+    );
+    const muted = mutedBlock?.[1] ?? '';
+    expect(muted).toContain('color: var(--text-secondary)');
+    expect(muted).toContain('background: color-mix(in srgb, var(--text-secondary) 10%, transparent)');
+    expect(muted).toContain('border: 0');
+    expect(muted).toContain('border-radius: 4px');
+  });
+
+  it('keeps the bar overrides, narrow container rules and token-only colors', () => {
+    const barHead = cssRule(".todo[data-variant='bar'] .head");
+    expect(barHead).toContain('padding: 3px 0 3px 8px');
+    expect(barHead).toContain('min-height: 24px');
+    expect(cssRule(".todo[data-variant='bar'] .toggle")).toContain('height: 24px');
+    const barCopy = cssRule(".todo[data-variant='bar'] .copy");
+    expect(barCopy).toContain('width: 22px');
+    expect(barCopy).toContain('height: 22px');
+    expect(cssRule(".todo[data-variant='bar'] .meter")).toContain('margin: 0 8px 2px');
+    expect(cssRule(".todo[data-variant='bar'] .scroll")).toContain('max-height: min(18vh, 156px)');
+    expect(cssRule(".todo[data-variant='bar'] .item")).toContain('padding-inline: 8px');
+
+    const containerStart = todoCssSource.indexOf('@container (max-width: 430px)');
+    const containerEnd = todoCssSource.indexOf('@media (prefers-reduced-motion: reduce)');
+    expect(containerStart).toBeGreaterThan(-1);
+    expect(containerEnd).toBeGreaterThan(containerStart);
+    const narrow = todoCssSource.slice(containerStart, containerEnd);
+    expect(narrow).toMatch(/\.now\s*\{\s*display:\s*none;\s*\}/);
+    expect(narrow).toMatch(/\.head\s*\{\s*padding-inline:\s*8px 4px;\s*\}/);
+    expect(narrow).toMatch(/\.item\s*\{\s*padding-inline:\s*8px;\s*\}/);
+    expect(narrow).toMatch(/\.meter\s*\{\s*margin-inline:\s*8px;\s*\}/);
+
+    // Token-only colors: no hex literals and no raw rgb()/hsl() colors.
+    expect(todoCssSource).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(todoCssSource).not.toMatch(/\b(?:rgb|rgba|hsl|hsla)\(/);
   });
 });

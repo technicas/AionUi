@@ -44,11 +44,7 @@ const TodoItemMark: React.FC<{ status: TodoStatus }> = ({ status }) => {
         </span>
       );
     case 'in_progress':
-      return (
-        <span className={styles.mkRing}>
-          <span className={styles.mkDot} />
-        </span>
-      );
+      return <span className={styles.mkSpin} />;
     case 'failed':
       return (
         <span className={styles.mkFailed}>

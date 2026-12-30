@@ -15,7 +15,7 @@
   --td-rail: var(--bg-6);
   position: relative;
   width: 100%;
-  margin: 6px 0;
+  margin: 4px 0;
   border: 1px solid var(--td-border);
   border-radius: 12px;
   background: var(--td-rest);
@@ -64,8 +64,8 @@
 .head {
   display: flex;
   align-items: center;
-  min-height: 36px;
-  padding: 4px 6px 4px 10px;
+  min-height: 26px;
+  padding: 3px 6px 3px 10px;
   gap: 2px;
 }
 
@@ -75,7 +75,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 28px;
+  height: 26px;
   padding: 0;
   margin: 0;
   border: 0;
@@ -98,8 +98,8 @@
 
 .mark {
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: 7px;
   display: grid;
   place-items: center;
@@ -237,7 +237,7 @@
   display: flex;
   gap: 0;
   height: 4px;
-  margin: 0 10px 4px;
+  margin: 0 10px 2px;
   border-radius: 999px;
   background: var(--td-track);
   overflow: hidden;
@@ -274,7 +274,7 @@
 }
 
 .scroll {
-  max-height: min(240px, 40vh);
+  max-height: min(208px, 34vh);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -283,11 +283,11 @@
 .item {
   --sep: inset 0 1px 0 0 var(--td-rule);
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
   column-gap: 8px;
-  align-items: start;
-  min-height: 32px;
-  padding: 6px 10px;
+  align-items: center;
+  min-height: 18px;
+  padding: 4px 10px;
   box-shadow: var(--sep);
 }
 
@@ -297,7 +297,7 @@
 }
 
 .item[data-state='in_progress'] {
-  background: color-mix(in srgb, var(--primary) 6%, transparent);
+  background: transparent;
   box-shadow:
     inset 2px 0 0 var(--primary),
     var(--sep);
@@ -310,8 +310,8 @@
 }
 
 .itemMark {
-  width: 24px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   display: grid;
   place-items: center;
   overflow: visible;
@@ -320,12 +320,12 @@
 .itemText {
   min-width: 0;
   font-size: 13px;
-  line-height: 20px;
+  line-height: 18px;
   color: var(--text-secondary);
   unicode-bidi: plaintext;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   overflow: hidden;
   overflow-wrap: anywhere;
 }
@@ -340,80 +340,66 @@
 }
 
 .tag {
-  align-self: start;
-  height: 20px;
+  align-self: center;
+  height: 16px;
   display: inline-flex;
   align-items: center;
-  padding: 0 7px;
+  padding: 0 6px;
   margin-top: 0;
-  border-radius: 999px;
+  border: 0;
+  border-radius: 4px;
   font-size: 11px;
-  line-height: 1;
-  font-weight: 500;
+  line-height: 16px;
+  font-weight: 600;
   white-space: nowrap;
   unicode-bidi: plaintext;
 }
 
 .tag[data-state='in_progress'] {
-  color: color-mix(in srgb, var(--primary) 60%, var(--text-primary));
-  background: color-mix(in srgb, var(--primary) 11%, transparent);
-  border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
+  color: var(--primary);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-weight: 600;
 }
 
 .tag[data-state='failed'] {
   color: color-mix(in srgb, var(--danger) 60%, var(--text-primary));
   background: color-mix(in srgb, var(--danger) 11%, transparent);
-  border: 1px solid color-mix(in srgb, var(--danger) 22%, transparent);
+  border: 0;
+  border-radius: 4px;
 }
 
 .tag[data-state='cancelled'],
 .tag[data-state='skipped'] {
   color: var(--text-secondary);
   background: color-mix(in srgb, var(--text-secondary) 10%, transparent);
-  border: 1px solid transparent;
+  border: 0;
+  border-radius: 4px;
 }
 
 /* Row status glyphs */
 .mkPending {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  border: 0;
+  background: color-mix(in srgb, var(--text-secondary) 38%, transparent);
+}
+
+.mkSpin {
   width: 12px;
   height: 12px;
+  box-sizing: border-box;
   border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, var(--text-secondary) 55%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--primary) 26%, transparent);
+  border-top-color: var(--primary);
+  animation: td-spin 0.9s linear infinite;
 }
 
-.mkRing {
-  position: relative;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, var(--primary) 55%, transparent);
-  display: grid;
-  place-items: center;
-}
-
-.mkDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--primary);
-  position: relative;
-}
-
-.mkDot::after {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: 50%;
-  animation: td-pulse 1.8s ease-in-out infinite;
-}
-
-@keyframes td-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 38%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 0%, transparent);
+@keyframes td-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
@@ -448,7 +434,6 @@
 }
 
 .mark > span,
-.itemMark > span > span,
 .chev > span,
 .copy > span {
   display: inline-flex;
@@ -482,8 +467,8 @@
 }
 
 .todo[data-variant='bar'] .head {
-  padding: 4px 0 4px 8px;
-  min-height: 32px;
+  padding: 3px 0 3px 8px;
+  min-height: 24px;
 }
 
 .todo[data-variant='bar'] .toggle {
@@ -496,7 +481,7 @@
 }
 
 .todo[data-variant='bar'] .meter {
-  margin: 0 8px 4px;
+  margin: 0 8px 2px;
 }
 
 .todo[data-variant='bar'] .list {
@@ -504,7 +489,7 @@
 }
 
 .todo[data-variant='bar'] .scroll {
-  max-height: min(22vh, 180px);
+  max-height: min(18vh, 156px);
 }
 
 .todo[data-variant='bar'] .item {
@@ -552,7 +537,7 @@
   .todo *,
   .toggle,
   .chev svg,
-  .mkDot::after,
+  .mkSpin,
   .meter > span {
     animation: none !important;
     transition: none !important;
