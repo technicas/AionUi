@@ -18,6 +18,8 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] `BUNDLE_DIR` and `PACK_OUT` do not exist; previous pack-out/bundle dirs retained as rollback.
 - [ ] Scratch directory `%TEMP%\<TOPIC>\` created; nothing written into repo/user data/desktop.
 - [ ] `aionrs` tag/rev matches the task (fork.58 upgraded to `v0.2.19` = `0640155…`; earlier releases pinned `v0.2.18` = `9109ee0d…`).
+- [ ] **Script (MVP-1)**: `pwsh -NoProfile -File .claude/skills/fork-release/scripts/collect-release-state.ps1 -TaskId <NNNN> -Strict -OutFile "$env:TEMP\p<NNNN>\collect.md"` → exit 0 and `verdict` != `BLOCK` (blockers: residual compile/build process, update-app chain not guarded, D: < 200 GiB); warnings recorded as-is.
+- [ ] **Preflight args (MVP-1)**: `pwsh -NoProfile -File .claude/skills/fork-release/scripts/get-preflight-args.ps1 -Version <VERSION> -TaskId <NNNN> [-TaskAlias "P5-xxxx=<sha>[+<sha>]"]` → `ready=True` (exit 0); commits whose subject only carries a BUG id must be mapped with `-TaskAlias` (one task, several commits joined with `+`); unresolved → exit 3, never guess; the `PreflightScript` path exists.
 
 ## B. Documentation consistency before build (必查, AGENTS #5)
 
@@ -59,6 +61,8 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 
 ## E. update-app.cmd (必查 — before verify)
 
+- [ ] **Script (MVP-1)**: `pwsh -NoProfile -File .claude/skills/fork-release/scripts/rewrite-update-app.ps1 -NewPackOut "<PACK_OUT>" -TaskId <NNNN> -Sim` (dry-run first) → then `-Apply -Sim`; require `sims_all_pass=True` (5/5: S0 before control, S1 normal → new dir once built, S2 new missing → previous, S3 → next rollback, S4 → next), backup `%TEMP%\p<NNNN>\update-app.cmd.before` kept, before/after sha256 recorded. The script refuses CRLF/BOM or any unguarded `set "PACKSRC=` line from line 23 on.
+- [ ] **Never insert** a new line above the old unconditional line 22 (BUG-215, fork.82: verify 149/0/0 PASS yet the double-click still installed fork.81); every line from line 23 on that sets `PACKSRC` carries the `if not exist "%PACKSRC%\AionUi.exe" ` prefix.
 - [ ] Line 22 `PACKSRC` → new `<PACK_OUT>\win-unpacked`.
 - [ ] Line 23 fallback → previous `<PREV_PACK_OUT>\win-unpacked`.
 - [ ] Line 24+ shows older pack-out dirs shifted down, none removed.
@@ -75,6 +79,7 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] Bundled `resources\bundled-aioncore\win32-x64\aioncore.exe` sha256/size equals bundle dir; `--version` matches.
 - [ ] Script exit code 0; output archived in report/backfill.
 - [ ] New release strings included via `-Strings` (asar OR aioncore), `-AsarStrings`, `-AionCoreStrings` when built-in defaults miss them; array `@('a','b')` and comma string `"a,b"` / `'a','b'` are normalized identically (split, trim, strip quotes, drop empty, dedupe) — in-session `& .\scripts\verify-fork-pack.ps1 ... -AsarStrings @('a','b')` avoids quoting pitfalls.
+- [ ] **Cross-process args (fork.82)**: when invoking via `pwsh -NoProfile -File` from another shell, pass `-AsarStrings` / `-AionCoreStrings` as one comma-joined string (`$asarStr = ($asar -join ',')`) and assert item count / dedupe count / no ASCII comma first — a `string[]` splatted to child `pwsh` is split into positional args (`verify-fork-pack.ps1: 找不到接受自变量 'subagent_count' 的位置参数。`).
 - [ ] Built-in exact counts are **release-coupled**: when a release legitimately changes `sessionDisplayMode` / `contextWindow` / key counts, update the default list in the script (and SKILL reference) or record use of `-LenientStrings`; never silently ignore a red result.
 - [ ] Optional lighter checks (default remains full): `-SkipPrev` (no previous-pack scan), `-SkipStrings` (skip string counts), `-OnlyGit` (repos only, no PackPath needed), `-LenientStrings` (string failures → WARN), `-AionCoreCommit <sha>` (replace the AionCore clean check with a build-commit-exists check when the AionCore worktree is concurrently dirty), `-SkipAionCoreClean` (skip only the AionCore clean check); every Summary (including `-OnlyGit`) prints `checks, failed, warned`.
 

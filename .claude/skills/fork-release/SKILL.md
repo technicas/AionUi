@@ -2,8 +2,10 @@
 name: fork-release
 description: |
   Self-maintained fork release workflow for AionUi (2.2.2-fork.N). Use when the
-  user says "出包", "发布新版本", "出个正式包", "2.2.2-fork.N", or asks to package
-  a fork build with AionCore bundle + NSIS + update-app.cmd + doc-center archive.
+  user says "出包", "发布新版本", "出个正式包", "2.2.2-fork.N", "门禁", or asks to
+  package a fork build with AionCore bundle + NSIS + update-app.cmd + doc-center archive,
+  collect release state, derive preflight arguments, rewrite update-app.cmd (with rollback
+  simulations), or run the release checklist.
 ---
 
 # Fork Release Skill
@@ -42,6 +44,30 @@ Fixed machine paths (verify they still hold; do not invent new ones):
 - Rust toolchain `D:\AionUi\.tools\rust`, shared target `D:\AionUi\.build\aioncore-target`
 - doc-center repo `D:\doc-center` (push to local Gitea only)
 
+## 脚本工具链（MVP-1，`scripts/`）
+
+Three helper scripts live in `.claude/skills/fork-release/scripts/` (details: `scripts/README.md`). They are **read-only or dry-run by default** and never touch `D:\AionUi\App` or run `update-app.cmd` itself.
+
+| Script                              | When                                | What it does                                                                                                                                                                                                                                                      | Exit / notes                                                                                                                                                                                                            |
+| ----------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/collect-release-state.ps1` | Before a gate or a pack (step 1)    | Read-only state report: 3 repos HEAD/origin/ahead/dirty, `package.json` version, `update-app.cmd` rollback-chain check, `docs/fork` placeholder counts, `.build` targets, drives/proxy/processes, tool versions (Markdown or `-Json`)                             | `-TaskId <NNNN>`; `-Strict` → exit 2 when blockers exist (residual compile/build process, missing or unguarded update-app chain, D: < 200 GiB); `-SkipNet` skips the proxy probe                                        |
+| `scripts/get-preflight-args.ps1`    | Before preflight #1/#2 (steps 3, 7) | Derives `-AionUiCommit`, `-AionCoreCommits`, `-AionCoreTasks`, `-AionCoreTaskShas`, `-AionrsCommits`, `-AionrsTag`, `-AionrsTasks` from live git state and prints the ready-to-run preflight command                                                              | `-Version 2.2.2-fork.N -TaskId <NNNN>` mandatory; `-TaskAlias "P5-xxxx=<sha>[+<sha>]"` for commits whose subject only carries a BUG id (one task, several commits joined with `+`); unresolved → exit 3 (never guesses) |
+| `scripts/rewrite-update-app.ps1`    | Step 5 (update-app, before verify)  | Replaces line 22 with the new unconditional `PACKSRC`, inserts the old line 22 guarded (`if not exist "%PACKSRC%\AionUi.exe" ...`) as line 23, shifts line 24+ down untouched; refuses unguarded chains / CRLF / BOM; `-Sim` runs 5 `cmd /c` rollback simulations | dry-run unless `-Apply`; `-Apply` backs up to `%TEMP%\p<TaskId>\update-app.cmd.before` (refuses to overwrite an existing backup) and re-reads the file to confirm the written sha256; sim failure → exit 4              |
+
+**阶段 × 人工闸门**（脚本只做采集/参数/模板/断言；以下闸门永不自动化）：
+
+| 阶段 | 动作 / 脚本                                                                                                                                         | 人工闸门（谁）                                                                                   |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 0    | 用户宣布 `fork.N`；Lead 派工、定出包任务号 `<NNNN>` 与写者                                                                                          | **用户宣布**（此前只做只读准备）                                                                 |
+| 1    | `collect-release-state.ps1 -TaskId <NNNN> -Strict`                                                                                                  | —（BLOCK 未清不得继续）                                                                          |
+| 2    | 门禁串行：AionCore → AionUi（`scripts/gate-push.ps1`，每仓仅一次；aionrs 无新提交不跑）                                                             | **Lead/用户宣布后**；push 后不重跑                                                               |
+| 3    | 落仓本地提交（上游写者）→ Inventory → `get-preflight-args.ps1` → preflight #1                                                                       | 落仓提交由上游写者                                                                               |
+| 4    | archive（Python tarfile）→ bundle（WMI 脱离）→ probe C → NSIS（WMI 脱离）→ probe A → 冒烟 → `rewrite-update-app.ps1`（dry-run → `-Apply` → `-Sim`） | **Lead 派工开始出包**；`-Apply` 改共享 update-app 前须 dry-run 通过                              |
+| 5    | verify 首跑（A/C 定稿、`N=70+A+C`；`pwsh -File` 传逗号串）                                                                                          | 任一串 new=0 / verify FAIL → **停下原文回报 Lead**（不删项、不改 `-LenientStrings`、不重跑掩盖） |
+| 6    | 回填 `--dry-run` → `--apply` → oxfmt → `git diff --check` → 显式 `git add` → 本地 commit                                                            | 写者本地提交；**不 push**                                                                        |
+| 7    | preflight #2（FAIL 仅 C4/D3 post-build）+ verify post（同参）                                                                                       | —                                                                                                |
+| 8    | 报告 → doc-center（显式 add + commit + push 本机 Gitea）→ memory → 规则 19 通知                                                                     | **Lead 核验后发用户**；归档只推本机 Gitea                                                        |
+
 ## Workflow
 
 **Order matters:** `update-app.cmd` (step 5) MUST be updated before the verify script
@@ -51,6 +77,7 @@ on committed state.
 
 ### 1. Pre-flight (evidence first)
 
+- [ ] **Script (MVP-1)**: `pwsh -NoProfile -File .claude/skills/fork-release/scripts/collect-release-state.ps1 -TaskId <NNNN> -Strict -OutFile "$env:TEMP\p<NNNN>\collect.md"` — exit 0 and `verdict` not `BLOCK` (exit 2 = blockers: residual compile/build process, update-app chain not guarded, D: < 200 GiB). Resolve every blocker before continuing; warnings (e.g. tracked changes in AionCore during parallel work) are recorded as-is.
 - [ ] `git -C <repo> rev-parse HEAD`, `git -C <repo> branch --show-current`, `git -C <repo> status --porcelain` for **both** repos: must be on `maintain/v2.2.x`, clean working tree, HEADs equal the task baseline.
 - [ ] Record unpushed counts: `git rev-list --count origin/maintain/v2.2.x..HEAD` (both repos).
 - [ ] No residual compile processes (`cargo`, `rustc`, `makensis`). Running `aioncore.exe` app processes are fine — do not kill them.
@@ -96,9 +123,8 @@ on committed state.
 
 ### 5. Update `D:\AionUi\update-app.cmd` (before verify)
 
-- Line 22 → `set "PACKSRC=<PACK_OUT>\win-unpacked"`.
-- Line 23 → `if not exist "%PACKSRC%\AionUi.exe" set "PACKSRC=<PREV_PACK_OUT>\win-unpacked"`.
-- Following lines keep older rollbacks shifted down by one (p880/p875/...). Preserve file line endings; never point at unverified output; never touch `D:\AionUi\App`.
+- **Use the script (MVP-1)**: `pwsh -NoProfile -File .claude/skills/fork-release/scripts/rewrite-update-app.ps1 -NewPackOut "<PACK_OUT>" -TaskId <NNNN> -Sim` (dry-run: prints before/after sha256/size/LF + lines 22–25, writes nothing), then re-run with `-Apply -Sim` (backup to `%TEMP%\p<NNNN>\update-app.cmd.before`, refuses to overwrite an existing backup, re-reads the file to confirm the written sha256) and require `sims_all_pass=True` (5/5: S0 before control, S1 normal, S2 new missing → previous, S3 → next rollback, S4 → next). The script **replaces** line 22 with `set "PACKSRC=<PACK_OUT>\win-unpacked"`, inserts the old line 22 as line 23 with the `if not exist "%PACKSRC%\AionUi.exe" ` prefix, shifts line 24+ down by one untouched, and refuses CRLF/BOM or any unguarded `set "PACKSRC=` line from line 23 on. **Never** insert a new line above the old unconditional line 22 (BUG-215, fork.82: verify passed 149/0/0 while the user's double-click still installed fork.81).
+- Resulting shape: Line 22 → `set "PACKSRC=<PACK_OUT>\win-unpacked"` (unconditional); Line 23 → `if not exist "%PACKSRC%\AionUi.exe" set "PACKSRC=<PREV_PACK_OUT>\win-unpacked"`; following lines keep older rollbacks shifted down by one (each with the same `if not exist "%PACKSRC%\AionUi.exe" ` prefix; never drop or reorder them). Preserve file line endings; never point at unverified output; never touch `D:\AionUi\App`; the `cmd /c` sim is mandatory in addition to `verify-fork-pack.ps1` (verify only checks statically, not cmd execution order).
 - `D:\AionUi\update-app.cmd` is outside git and now appends a detailed log to `D:\AionUi\update-app.log` on every run (header: time/selected PACKSRC/source+current target FileVersion; [1/4]–[4/4] results; robocopy full output + exit code; after-copy target FileVersion; error/STATUS; final `Log:` path) — read that log first when troubleshooting an update (P5-951). Keep the PACKSRC chain lines (verify asserts line 22/23) in place; if testing an edit, copy the script to `%TEMP%\pNNN`, rewrite paths, and neutralize `taskkill`/`Start-Process`/`Get-Process` checks — never run the real script while AionUi is running.
 - Update this **before** running the verify script (step 6).
 
@@ -128,6 +154,7 @@ pwsh -NoProfile -File scripts/verify-fork-pack.ps1 `
 - Non-zero exit = not deliverable; fix the cause (do not paper over). Record the full output in the report/backfill.
 - Add version-specific new strings with `-Strings` (asar OR aioncore), `-AsarStrings`, `-AionCoreStrings`. Both forms are accepted and normalized identically (split on comma, trim, strip single/double quotes, drop empty, dedupe): in-session `& .\scripts\verify-fork-pack.ps1 ... -AsarStrings @('a','b')` or a comma string `-AsarStrings "a,b"` / `-AsarStrings 'a','b'` (also works through `pwsh -File`). Example (fork.57): `-AionCoreStrings @('channel attachment policy rejected','outside_allowed_roots','invalid_path','sensitive_name')`.
 - **Version coupling**: the built-in exact counts (`sessionDisplayMode`, `contextWindow`, per-key counts, etc.) are release-coupled. fork.62 起（vite 8/rolldown 产物）为 `sessionDisplayMode=80`、`toolSteps=33`、`查看步骤=3`、`停止任务=3`、`teammate-fold-body=1`（fork.61 及更早为 146/46/2/2/2；`contextWindow` 与四键在 fork.62 实测 109/27，仅 `gt0` 断言）；`turn-activity-tail` 容忍 1–2 行（脚本 `req = 'range'`，min 1 / max 2；逐字出现次数稳定 8/8，行数随 rolldown 布局在 1↔2 波动：fork.63 1 / fork.64 2 / fork.65 1 / fork.66 2）。If a release legitimately changes them, update the default list in the script (and the reference table here) or use `-LenientStrings`; never silently ignore a red result. `enabled_skills` / `SKILL.md` / `9109ee0` are info-only non-regression metrics.
+- **Cross-process arguments (fork.82)**: when invoking through `pwsh -NoProfile -File` from another PowerShell, pass `-AsarStrings` / `-AionCoreStrings` as a **single comma-joined string** (a `string[]` splatted to child `pwsh` is flattened into positional arguments → `verify-fork-pack.ps1: 找不到接受自变量 'subagent_count' 的位置参数。`). Assert item count, dedupe count and no ASCII comma first (`$asarStr = ($asar -join ',')`); in-session `& .\scripts\verify-fork-pack.ps1 ... -AsarStrings @('a','b')` still accepts arrays.
 - Re-run once after the backfill commit (step 7) to confirm clean repos and the final unpushed counts; after backfill a fastest check is `-OnlyGit` or the full run (~50s) per checklist.
 
 ### 7. Backfill (local commit, no push)
@@ -159,6 +186,7 @@ pwsh -NoProfile -File scripts/verify-fork-pack.ps1 `
 - **Never `taskkill`/kill running user processes from release/build scripts** (`AionUi.exe`, `aioncore.exe`, `electron.exe`, etc.). If `win-unpacked` or the pack output is locked, clean only this run's pack output or abort with an error message; never force-kill (BUG-173 / `f5860ca55`). Running app processes must be left untouched.
 - Never build or deliver from an unrecorded HEAD; never skip sha256; never use cached/remote artifacts as this build's output.
 - Do not hardcode version numbers, paths, hashes or commit IDs in this skill — always take them from the task inputs and measured output.
+- Skill scripts (`scripts/`) are read-only or dry-run by default: `rewrite-update-app.ps1` writes `update-app.cmd` only with `-Apply`, and never runs `update-app.cmd` itself. Scripts never replace the human gates (user announces the milestone, Lead dispatches gates/pack, release owner applies and reports); they never re-implement the `gate-push.ps1` / `verify-fork-pack.ps1` checks.
 
 ## Reference: actual runs
 
