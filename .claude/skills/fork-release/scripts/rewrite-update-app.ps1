@@ -16,8 +16,10 @@
   New pack-out ROOT directory (e.g. D:\AionUi\.build\pack-out-p1630-fork83) — do NOT append \win-unpacked: the script
   appends it itself; line22 becomes set "PACKSRC=<NewPackOut>\win-unpacked". A value that has a
   win-unpacked path segment anywhere (last segment or nested: `win-unpacked`, `...\win-unpacked`,
-  `D:/.../win-unpacked`, `...\win-unpacked\sub`, any slash style or case) is refused (it would
-  otherwise produce ...\win-unpacked\win-unpacked or nest the new dir under a win-unpacked dir).
+  `D:/.../win-unpacked`, `...\win-unpacked\sub`, `win-unpacked.`, any slash style or case) is refused
+  (it would otherwise produce ...\win-unpacked\win-unpacked or nest the new dir under a win-unpacked
+  dir). Each segment is normalized by trimming trailing dots/spaces before the comparison (Windows
+  ignores them in a path segment), so `win-unpacked.`, `win-unpacked..`, `win-unpacked ` are refused too.
 .PARAMETER TaskId
   Release task number; when > 0, default BackupDir = %TEMP%\p<TaskId> and default SimDir = %TEMP%\p<TaskId>\sim.
 .PARAMETER BackupDir
@@ -52,7 +54,7 @@ function Fail([string]$msg) { [Console]::Error.WriteLine('ERROR: ' + $msg); exit
 if (-not (Test-Path -LiteralPath $File)) { Fail "missing: $File" }
 $NewPackOut = $NewPackOut.TrimEnd('\')
 $npSegs = @((($NewPackOut -replace '/', '\').TrimEnd('\')) -split '\\')
-if (@($npSegs | Where-Object { $_ -ieq 'win-unpacked' }).Count -gt 0) { Fail 'NewPackOut must be the pack-out ROOT (e.g. D:\AionUi\.build\pack-out-p<NNNN>-fork<NN>), not a path with a win-unpacked segment (win-unpacked, ...\win-unpacked, D:/.../win-unpacked, ...\win-unpacked\sub, any case): the script appends \win-unpacked itself (passing it would produce ...\win-unpacked\win-unpacked or nest the new dir under a win-unpacked dir)' }
+if (@($npSegs | Where-Object { $_.TrimEnd([char[]]@('.', ' ')) -ieq 'win-unpacked' }).Count -gt 0) { Fail 'NewPackOut must be the pack-out ROOT (e.g. D:\AionUi\.build\pack-out-p<NNNN>-fork<NN>), not a path with a win-unpacked segment (win-unpacked, ...\win-unpacked, D:/.../win-unpacked, ...\win-unpacked\sub, win-unpacked., any case; a segment is normalized by trimming trailing dots/spaces first): the script appends \win-unpacked itself (passing it would produce ...\win-unpacked\win-unpacked or nest the new dir under a win-unpacked dir)' }
 $bytes = [IO.File]::ReadAllBytes($File)
 $shaBefore = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
 $text = [Text.Encoding]::UTF8.GetString($bytes)

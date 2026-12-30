@@ -21,8 +21,11 @@ match (or is 0 when no count is given) fails the run; any residual token left af
 run. Only when everything is OK: dry-run prints the plan; --apply first copies every scanned .md into
 --backup-dir and then writes the changed files. --apply REQUIRES an explicit --backup-dir, and the
 backup dir must not be inside --docs (a backup inside docs would be scanned by later runs; the
-containment test compares both paths after os.path.normcase, so a different drive-letter / directory
-case or slash style cannot bypass it). Nothing
+containment test resolves both paths with os.path.realpath -- junctions / symlinks / existing 8.3
+short names -- strips a leading \\\\?\\ (or \\\\?\\UNC\\) prefix via _real() and compares them after
+os.path.normcase, so a different drive-letter / directory case, slash style, extended-length prefix
+or a directory alias pointing inside --docs cannot bypass it; if realpath raises OSError the test
+falls back to the lexical normcase comparison). Nothing
 is written on failure.
 
 stdout is forced to UTF-8 (errors=replace). With --apply every write happens BEFORE anything is
@@ -48,6 +51,19 @@ if hasattr(sys.stderr, 'reconfigure'):
 
 def sha256_bytes(b):
     return hashlib.sha256(b).hexdigest()
+
+
+def _real(p):
+    """Resolve a path for the containment test: os.path.realpath (follows junctions / symlinks and
+    expands existing 8.3 short names on Windows), strip a leading extended-length prefix (\\\\?\\UNC\\
+    -> \\\\server\\share, \\\\?\\ -> plain) and normcase. Raises OSError when realpath cannot resolve
+    the path; the caller then falls back to the lexical normcase(abspath) comparison."""
+    r = os.path.realpath(p)
+    if r.startswith('\\\\?\\UNC\\'):
+        r = '\\\\' + r[8:]
+    elif r.startswith('\\\\?\\'):
+        r = r[4:]
+    return os.path.normcase(r)
 
 
 def validate_spec(spec):
@@ -111,12 +127,21 @@ def main(argv=None):
         babs = os.path.abspath(args.backup_dir)
         dabs = os.path.abspath(args.docs)
         try:
-            # normcase both sides: on Windows the containment test is case-insensitive and slash-style
-            # insensitive (os.path.commonpath is lexical and preserves the casing of its inputs, so
-            # '--docs D:\x\docs --backup-dir d:\x\DOCS\bk' would otherwise look "outside").
-            inside = (os.path.normcase(os.path.commonpath([babs, dabs])) == os.path.normcase(dabs))
+            # Resolve both sides first: os.path.realpath follows junctions / symlinks / existing 8.3
+            # short names; _real() strips a leading \\?\ (or \\?\UNC\) prefix and normcases. So a
+            # different drive-letter / directory case, slash style, extended-length prefix or a
+            # directory alias that points inside --docs cannot bypass the containment test.
+            br = _real(babs)
+            dr = _real(dabs)
+            inside = (os.path.commonpath([br, dr]) == dr)
         except ValueError:
             inside = False
+        except OSError:
+            # realpath failed (permissions / unusual link): fall back to the lexical normcase comparison
+            try:
+                inside = (os.path.normcase(os.path.commonpath([babs, dabs])) == os.path.normcase(dabs))
+            except ValueError:
+                inside = False
         if inside:
             sys.stderr.write('ERROR: --backup-dir must not be inside --docs (it would be scanned by later runs): %s (nothing written)\n' % args.backup_dir)
             return 2

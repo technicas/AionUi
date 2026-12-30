@@ -129,8 +129,9 @@ python -I $S\backfill.py --docs D:\AionUi\AionUi\docs\fork --map "$S\examples\fo
 - `rewrite-update-app.ps1` refuses CRLF/BOM files, a line22 that is not `set "PACKSRC=..."`, any line from line23 on
   that contains `set "PACKSRC=` without the `if not exist "%PACKSRC%\AionUi.exe" ` prefix (BUG-215 guard), and a
   `-NewPackOut` whose path has a `win-unpacked` segment anywhere (last or nested, any slash style or case:
-  `win-unpacked`, `...\win-unpacked`, `D:/.../win-unpacked`, `...\win-unpacked\sub`; pass the pack-out ROOT — the script
-  appends `\win-unpacked` itself). It replaces line22 and inserts the old
+  `win-unpacked`, `...\win-unpacked`, `D:/.../win-unpacked`, `...\win-unpacked\sub`, `win-unpacked.`; pass the pack-out ROOT — the script
+  appends `\win-unpacked` itself). Each segment is normalized by trimming trailing dots/spaces before the comparison
+  (Windows ignores them in a path segment), so `win-unpacked.`, `win-unpacked..`, `win-unpacked ` are refused too. It replaces line22 and inserts the old
   line22 as guarded line23, asserts every other line is byte-identical, backs up to
   `%TEMP%\p<TaskId>\update-app.cmd.before` (refuses to overwrite an existing backup) and re-reads the written file to
   confirm the sha256.
@@ -173,9 +174,11 @@ python -I $S\backfill.py --docs D:\AionUi\AionUi\docs\fork --map "$S\examples\fo
   is left untouched. On a fresh path it creates one row, prints `SMOKE_ROW=... SQLITE_VERSION=...` and `SMOKE_OK`,
   and removes only the db file it created itself. Always await it with `Start-Process -Wait` (a bare `&` returns
   immediately); never pass an existing file (e.g. a user database) as the db path. A missing `<module dir>` or
-  `<db path>` argument prints `SMOKE_USAGE: ...` and exits 2 before the module is required.
+  `<db path>` argument prints `SMOKE_USAGE: ...` and exits 2 before the module is required. `SMOKE_USAGE` is
+  verified with system `node` (0-arg and missing-db invocations exit 2 before `require(modPath)`; nothing is loaded
+  or written); the Electron-as-Node missing-arg path is not run separately (the argv layout is proven by the positive smoke).
 - `smoke.ps1` is the dry-run-first wrapper around `sqlite-smoke.js`: it validates `-PackOut` (pack-out ROOT; a
-  `win-unpacked` segment is refused), `-WorkDir` (directory path; an existing file / invalid path / missing drive
+  `win-unpacked` segment is refused; segments are normalized by trimming trailing dots/spaces first, so `win-unpacked.` is refused too), `-WorkDir` (directory path; an existing file / invalid path / missing drive
   root → exit 2; created only with `-Run`), `-DbName` (plain file name) and the fresh db path (`SMOKE_DB_EXISTS` →
   exit 2, never deleted), prints the exact Start-Process command and launches nothing unless `-Run` is given. With
   `-Run` it saves/sets `ELECTRON_RUN_AS_NODE=1`, reads it back (not `1` → exit 2, nothing launched), runs
@@ -186,8 +189,11 @@ python -I $S\backfill.py --docs D:\AionUi\AionUi\docs\fork --map "$S\examples\fo
 - `inventory.py` is read-only (`--out` is written before printing; stdout is forced to UTF-8). `backfill.py` is
   dry-run unless `--apply` is given. Rules are validated before any file is read: an empty/non-string `find`, a
   non-string `replace` or an invalid `count` exits 2 with nothing written (an empty `find` would corrupt every
-  file). With `--apply` an explicit `--backup-dir` is REQUIRED and must not be inside `--docs` (containment is tested
-  with `os.path.normcase` on both sides, so a different drive-letter/directory case or slash style cannot bypass it);
+  file). With `--apply` an explicit `--backup-dir` is REQUIRED and must not be inside `--docs` (containment resolves
+  both paths with `os.path.realpath` — junctions / symlinks / existing 8.3 short names — strips a leading `\\?\`
+  (or `\\?\UNC\`) prefix via `_real()` and compares them after `os.path.normcase`, so a different
+  drive-letter/directory case, slash style, extended-length prefix or a directory alias pointing inside `--docs`
+  cannot bypass it; if `realpath` raises `OSError` it falls back to the lexical `normcase` comparison);
   it first copies every scanned `.md` there and then writes the changed files (all writes happen before anything is
   printed). On any rule count mismatch or residual token it writes nothing and exits 1.
 - `extract-src.py` refuses to touch an existing `--dst` (never deletes a directory); use a fresh directory per pack.

@@ -12,6 +12,8 @@
   Preconditions (any failure => exit 2, nothing launched, no file written/deleted):
     - -PackOut is the pack-out ROOT (e.g. D:\AionUi\.build\pack-out-p<NNNN>-fork<NN>); a value with a `win-unpacked`
       path segment anywhere (any slash style or case) is refused — the wrapper appends `win-unpacked` itself.
+      Each segment is normalized by trimming trailing dots/spaces before the comparison (Windows ignores them
+      in a path segment), so `win-unpacked.`, `win-unpacked..`, `win-unpacked ` are refused too.
       win-unpacked\AionUi.exe, win-unpacked\resources\app.asar.unpacked\node_modules\better-sqlite3 and the sibling
       sqlite-smoke.js must exist.
     - -WorkDir is a valid directory path (file => refused; missing => created only with -Run); -DbName is a plain file
@@ -46,7 +48,7 @@ function Fail([string]$msg) { [Console]::Error.WriteLine('ERROR: ' + $msg); exit
 if (-not $PackOut) { Fail '-PackOut is required (the pack-out ROOT, e.g. D:\AionUi\.build\pack-out-p<NNNN>-fork<NN>)' }
 $PackOutNorm = ($PackOut -replace '/', '\').TrimEnd('\')
 $npSegs = @($PackOutNorm -split '\\')
-if (@($npSegs | Where-Object { $_ -ieq 'win-unpacked' }).Count -gt 0) { Fail 'PackOut must be the pack-out ROOT (e.g. D:\AionUi\.build\pack-out-p<NNNN>-fork<NN>), not a path with a win-unpacked segment (the wrapper appends \win-unpacked itself)' }
+if (@($npSegs | Where-Object { $_.TrimEnd([char[]]@('.', ' ')) -ieq 'win-unpacked' }).Count -gt 0) { Fail 'PackOut must be the pack-out ROOT (e.g. D:\AionUi\.build\pack-out-p<NNNN>-fork<NN>), not a path with a win-unpacked segment (win-unpacked, ...\win-unpacked, win-unpacked., any case; a segment is normalized by trimming trailing dots/spaces first): the wrapper appends \win-unpacked itself' }
 if (-not $WorkDir) { Fail '-WorkDir is required (an evidence directory, e.g. D:\AionUi\.build\tmp\p<NNNN>\smoke)' }
 if ($WorkDir -match '[<>"|?*\x00-\x1F]') { Fail ('-WorkDir contains characters that are invalid in a path: ' + $WorkDir) }
 try { $wdFull = [IO.Path]::GetFullPath($WorkDir) } catch { Fail ('-WorkDir is not a valid path: ' + $_.Exception.Message) }
