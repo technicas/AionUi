@@ -749,7 +749,7 @@
   "cuaCapabilityStatusPlatformUnsupported": "La plataforma actual no es compatible (solo Windows 11 x64 / macOS 14+)",
   "cuaCapabilityStatusUnknown": "No se puede detectar el estado de dsh",
   "cuaCapabilityInstallHint": "Comando de instalación:",
-  "cuaCapabilityRiskHint": "Aprobación: en el modo predeterminado, cada llamada a herramientas CUA sigue requiriendo tu aprobación en la tarjeta de confirmación. El modo YOLO ejecuta acciones de escritorio automáticamente; actívalo con cuidado.",
+  "cuaCapabilityRiskHint": "Aprobación: en las sesiones integradas de Aion Agent, cada llamada a una herramienta CUA sigue requiriendo tu aprobación en la tarjeta de confirmación o de autorización en todos los modos, incluido YOLO (no hay «permitir siempre»). Otros tipos de Agent siguen su propio modo de permisos. CUA controla directamente el teclado y el ratón de tu escritorio: actívalo solo en sesiones de confianza.",
   "cuaSyncError": "Error al sincronizar la configuración de CUA",
   "imageGeneration": "Generación de imágenes",
   "imageGenerationToggle": "Activar herramienta de generación de imágenes",

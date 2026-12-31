@@ -761,7 +761,7 @@
   "cuaCapabilityStatusPlatformUnsupported": "현재 플랫폼은 지원되지 않습니다(Windows 11 x64 / macOS 14+ 전용)",
   "cuaCapabilityStatusUnknown": "dsh 상태를 감지할 수 없습니다",
   "cuaCapabilityInstallHint": "설치 명령:",
-  "cuaCapabilityRiskHint": "승인: 기본 모드에서는 CUA 도구 호출마다 확인 카드에서 승인해야 합니다. YOLO 모드는 데스크톱 작업을 자동으로 실행하므로 신중히 켜세요.",
+  "cuaCapabilityRiskHint": "승인: 내장 Aion Agent 세션에서는 기본 모드와 YOLO 등 모든 모드에서 CUA 도구 호출마다 확인 카드 또는 승인 카드에서 매번 승인해야 합니다(\"항상 허용\" 없음). 다른 종류의 Agent는 각자의 권한 모드에 따릅니다. CUA는 데스크톱 키보드와 마우스를 직접 조작하므로 신뢰하는 세션에서만 켜세요.",
   "cuaSyncError": "CUA 설정 동기화 실패",
   "imageGeneration": "이미지 생성",
   "imageGenerationToggle": "이미지 생성 도구 활성화",

@@ -761,7 +761,7 @@
   "cuaCapabilityStatusPlatformUnsupported": "目前平台不支援（僅支援 Windows 11 x64 / macOS 14+）",
   "cuaCapabilityStatusUnknown": "無法偵測 dsh 狀態",
   "cuaCapabilityInstallHint": "安裝指令：",
-  "cuaCapabilityRiskHint": "審批：預設模式下每次 CUA 工具呼叫仍需在確認卡中核准；YOLO 模式會自動執行桌面操作，請謹慎開啟。",
+  "cuaCapabilityRiskHint": "審批：內建 Aion Agent 工作階段在預設模式、YOLO 等所有模式下，每次 CUA 工具呼叫都需在確認卡或授權詢問卡中逐次核准（沒有「總是允許」）；其它類型的 Agent 受各自權限模式影響。CUA 會直接操作桌面鍵鼠，請只在信任的工作階段中開啟。",
   "cuaSyncError": "同步 CUA 設定失敗",
   "imageGeneration": "圖像生成",
   "imageGenerationToggle": "啟用圖像生成工具",

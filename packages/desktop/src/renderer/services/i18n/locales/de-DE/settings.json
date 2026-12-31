@@ -751,7 +751,7 @@
   "cuaCapabilityStatusPlatformUnsupported": "Aktuelle Plattform wird nicht unterstützt (nur Windows 11 x64 / macOS 14+)",
   "cuaCapabilityStatusUnknown": "dsh-Status kann nicht ermittelt werden",
   "cuaCapabilityInstallHint": "Installationsbefehl:",
-  "cuaCapabilityRiskHint": "Freigabe: Im Standardmodus erfordert jeder CUA-Toolaufruf weiterhin Ihre Freigabe in der Bestätigungskarte. Der YOLO-Modus führt Desktop-Aktionen automatisch aus – bitte vorsichtig aktivieren.",
+  "cuaCapabilityRiskHint": "Freigabe: In integrierten Aion-Agent-Sitzungen erfordert jeder CUA-Toolaufruf in allen Modi – auch im YOLO-Modus – weiterhin Ihre Freigabe in der Bestätigungs- oder Berechtigungskarte (kein „Immer erlauben“). Andere Agent-Typen folgen ihrem eigenen Berechtigungsmodus. CUA steuert Tastatur und Maus Ihres Desktops direkt – aktivieren Sie es nur in Sitzungen, denen Sie vertrauen.",
   "cuaSyncError": "CUA-Einstellung konnte nicht synchronisiert werden",
   "imageGeneration": "Bildgenerierung",
   "imageGenerationToggle": "Bildgenerierungs-Tool aktivieren",

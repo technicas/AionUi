@@ -761,7 +761,7 @@
   "cuaCapabilityStatusPlatformUnsupported": "現在のプラットフォームは非対応です（Windows 11 x64 / macOS 14+ のみ）",
   "cuaCapabilityStatusUnknown": "dsh の状態を検出できません",
   "cuaCapabilityInstallHint": "インストールコマンド：",
-  "cuaCapabilityRiskHint": "承認：既定モードでは CUA ツールの呼び出しごとに確認カードでの承認が必要です。YOLO モードはデスクトップ操作を自動実行するため、慎重に有効にしてください。",
+  "cuaCapabilityRiskHint": "承認：内蔵 Aion Agent セッションでは、既定モード・YOLO などすべてのモードで、CUA ツールの呼び出しごとに確認カードまたは許可カードでの承認が必要です（「常に許可」はありません）。その他の種類の Agent は各自の権限モードに従います。CUA はデスクトップのキーボードとマウスを直接操作します。信頼できるセッションでのみ有効にしてください。",
   "cuaSyncError": "CUA 設定の同期に失敗しました",
   "imageGeneration": "画像生成",
   "imageGenerationToggle": "画像生成ツールを有効にする",

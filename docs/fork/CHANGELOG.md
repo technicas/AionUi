@@ -96,6 +96,12 @@
 
 ## 2026-12-31
 
+### 未发布（2.2.2-fork.85 候选｜工作分支 `fork85-wip-2`，从 `5cf95cada` 起）
+
+> 说明：本节记录 fork.85 候选提交，**尚未出包、未占版本**（根 `package.json` 仍为 `2.2.2-fork.84`）；出包时并入正式段并回填提交 sha。与上方 fork.84 段内历史 wip 名「fork.85（原 fork85-wip）」无关（那是已并入 fork.84 的旧分支；本地旧 `fork85-wip` 指针未动）；本次工作分支为 `fork85-wip-2`。
+
+- **P2 CUA 设置卡片风险提示文案纠正（用户可见；P5-1802）**：`settings.cuaCapabilityRiskHint` 值×13 locale 改为与现行审批行为一致——内置 Aion Agent 会话在默认模式、YOLO 等所有模式下每次 CUA 调用逐次批准（没有「总是允许」），其它类型 Agent 受各自权限模式影响；只改值不增删键（`i18n-keys.d.ts` 无 diff）；新增 `tests/unit/settings/cuaRiskHintLocales.test.ts`（28 例）；手册 `c10-cua.md`/`c12-faq-and-limits.md` 同步；FEATURES L45 尾注；ISSUES REQ-052 加注。设计 `design-drafts/p1800/design.md`（Lead 审定批准）。
+
 ### 09:55 正式包 2.2.2-fork.84（TurnActivity 大回合 B2 改版（BUG-220）+ 团队会话 @@ 提及（REQ-027）+ bypassPermissions 自动放行（REQ-067）+ 实时日志收敛（REQ-068/P5-1634）+ 测试防线（P5-1699）+ fork-release 发版工具链 + Worktree 前后端余项（REQ-053）+ 成员技能「用户直接分配」选择器（REQ-036 Phase 2）+ skills-market 清理与 import-url 回滚（REQ-056）+ 启动自检 state 边界（REQ-066，行为变更）+ aionrs S 批（REQ-047/050/051；aionrs v0.2.35））
 
 - 基线：AionUi 构建时 HEAD `0281ddb24`（`release: build 2.2.2-fork.84` 落仓提交：版本号/占位 + 合并台账/文档落仓；其后纯格式化提交 1 `style(fork-release): format vendored release tooling (P5-1781)`：仅 oxfmt 对齐 fork-release 示例与 sqlite-smoke.js，无逻辑变化；代码基线 `b564d6c51..0281ddb24` 含 fork87-wip 11 提交 + 落仓 1 + 纯格式化 1；门禁范围 `5fc47480b..0281ddb24` 38 提交 = maintain ahead 25 + fork87-wip 11 + 落仓 1 + 纯格式化 1；已推 origin `0281ddb24`；回填提交另计；门禁 PASS `%TEMP%\aionui-gate-AionUi\gate-20261231-093550.log`：`Test Files  740 passed (740)；Tests  7840 passed | 4 skipped (7844)`）+ AionCore `a1abf47f`（`9f5ebd4a..a1abf47f` 16 提交 = maintain ahead 10 + fork87-wip 5 + bump 1；已推 origin `9f5ebd4a..a1abf47f`；门禁 PASS `Summary [ 671.796s] 11257 tests run: 11257 passed (3 leaky), 53 skipped`）+ aionrs v0.2.35 `abb9bfb0f`（`abb9bfb0f36b3ca1cf4193bda682087b3426aecb`；`fd1106c`/`faec15c`/`2aa0ea3` + `chore(main): release 0.2.35`；`just push` + 轻量 tag `v0.2.35` 已推；nextest 3248 passed/2 skipped）。

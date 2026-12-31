@@ -761,7 +761,7 @@
   "cuaCapabilityStatusPlatformUnsupported": "Geçerli platform desteklenmiyor (yalnızca Windows 11 x64 / macOS 14+)",
   "cuaCapabilityStatusUnknown": "dsh durumu algılanamıyor",
   "cuaCapabilityInstallHint": "Kurulum komutu:",
-  "cuaCapabilityRiskHint": "Onay: varsayılan modda her CUA araç çağrısı için onay kartında onay gerekir. YOLO modu masaüstü işlemlerini otomatik çalıştırır, dikkatle açın.",
+  "cuaCapabilityRiskHint": "Onay: yerleşik Aion Agent oturumlarında, YOLO dahil tüm modlarda her CUA araç çağrısı onay kartında veya yetki kartında yine tek tek onay gerektirir (\"her zaman izin ver\" yok). Diğer Agent türleri kendi izin modlarına uyar. CUA masaüstü klavye ve faresini doğrudan kontrol eder — yalnızca güvendiğiniz oturumlarda açın.",
   "cuaSyncError": "CUA ayarı eşitlenemedi",
   "imageGeneration": "Görüntü Oluşturma",
   "imageGenerationToggle": "Görüntü oluşturma aracını etkinleştir",
