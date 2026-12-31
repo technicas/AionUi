@@ -98,7 +98,7 @@
 
 ### 未发布（2.2.2-fork.85 候选｜工作分支 `fork85-wip-2`，从 `5cf95cada` 起）
 
-> 说明：本节记录 fork.85 候选提交，**尚未出包、未占版本**（根 `package.json` 仍为 `2.2.2-fork.84`）；出包时并入正式段并回填提交 sha。与上方 fork.84 段内历史 wip 名「fork.85（原 fork85-wip）」无关（那是已并入 fork.84 的旧分支；本地旧 `fork85-wip` 指针未动）；本次工作分支为 `fork85-wip-2`。
+> 说明：本节记录 fork.85 候选提交，**尚未出包、未占版本**（根 `package.json` 仍为 `2.2.2-fork.84`）；出包时并入正式段并回填提交 sha。与下方 fork.84 段内历史 wip 名「fork.85（原 fork85-wip）」无关（那是已并入 fork.84 的旧分支；本地旧 `fork85-wip` 指针未动）；本次工作分支为 `fork85-wip-2`。
 
 - **P2 CUA 设置卡片风险提示文案纠正（用户可见；P5-1802）**：`settings.cuaCapabilityRiskHint` 值×13 locale 改为与现行审批行为一致——内置 Aion Agent 会话在默认模式、YOLO 等所有模式下每次 CUA 调用逐次批准（没有「总是允许」），其它类型 Agent 受各自权限模式影响；只改值不增删键（`i18n-keys.d.ts` 无 diff）；新增 `tests/unit/settings/cuaRiskHintLocales.test.ts`（28 例）；手册 `c10-cua.md`/`c12-faq-and-limits.md` 同步；FEATURES L45 尾注；ISSUES REQ-052 加注。设计 `design-drafts/p1800/design.md`（Lead 审定批准）。
 - **P1 设置页「自动续跑」总开关说明文案（用户可见；P5-1802）**：`settings.teamAutoContinueEnabledDesc` 值×13 locale 写明——全局总开关（默认开启）只决定是否允许自动续跑；每个团队默认关闭，需在团队页点「开启自动续跑」或在对话中批准长程确认卡，两层都开才自动续跑；关闭后所有团队不续跑、团队页不再显示自动续跑入口；只改值不增删键（`i18n-keys.d.ts` 无 diff）；新增 `tests/unit/settings/teamAutoContinueDescLocales.test.ts`（29 例）；手册 `c03-team-autonomy-optin.md` 同步（引文＋适用版本），`c03-team-long-run.md` 核对不改；FEATURES L75 改注；ISSUES REQ-065 加注。
