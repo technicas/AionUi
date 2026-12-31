@@ -1602,7 +1602,7 @@
   "extraHeadersCount_one": "{{count}} 个请求头",
   "extraHeadersCount_other": "{{count}} 个请求头",
   "teamAutoContinueEnabled": "自动续跑",
-  "teamAutoContinueEnabledDesc": "团队会话中，任务板还有未完成任务时自动继续下一轮，直到完成或用完预算。不弹桌面通知。",
+  "teamAutoContinueEnabledDesc": "全局总开关（默认开启）：只决定是否允许自动续跑。每个团队默认关闭，需在团队页点「开启自动续跑」或在对话中批准长程确认卡才会生效——两层都开才自动续跑。生效后，任务板还有未完成任务时会自动继续下一轮，直到完成或用完预算；不弹桌面通知。关闭此开关后所有团队都不续跑，团队页也不再显示自动续跑入口。",
   "teamAutoContinueMaxTurns": "最大续跑轮数",
   "teamAutoContinueMaxTurnsDesc": "达到后停止自动续跑。范围 1–500，默认 50。",
   "teamAutoContinueMaxDuration": "最长续跑时长",

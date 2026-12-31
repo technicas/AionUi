@@ -1586,7 +1586,7 @@
   "extraHeadersUnsupported": "Mevcut arka uç özel başlıkları kaydetmeyi desteklemiyor; bu başlıklar kaydedilmedi.",
   "extraHeadersCount": "{{count}} özel başlık",
   "teamAutoContinueEnabled": "Otomatik devam",
-  "teamAutoContinueEnabledDesc": "Ekip oturumlarında görev panosunda tamamlanmamış görevler varken otomatik olarak sonraki tura devam eder; bitene veya bütçe tükenene kadar sürer. Masaüstü bildirimi gösterilmez.",
+  "teamAutoContinueEnabledDesc": "Genel ana anahtar (varsayılan olarak açık): yalnızca otomatik devamın izin verilip verilmeyeceğini belirler. Her ekip varsayılan olarak kapalıdır; ekip sayfasından elle açılmalı veya uzun süreli çalışma onay kartı onaylanmalıdır — ikisi de açıkken otomatik devam eder. Açıldığında, görev panosunda tamamlanmamış görevler varken ekip sonraki tura otomatik devam eder; iş bitene veya bütçe tükenene kadar sürer. Masaüstü bildirimi gösterilmez. Bu anahtar kapatılırsa hiçbir ekip otomatik devam etmez ve ekip sayfalarında otomatik devam girişi gösterilmez.",
   "teamAutoContinueMaxTurns": "En fazla otomatik devam turu",
   "teamAutoContinueMaxTurnsDesc": "Bu değere ulaşıldığında otomatik devam durur. Aralık 1–500, varsayılan 50.",
   "teamAutoContinueMaxDuration": "En fazla otomatik devam süresi",

@@ -1589,7 +1589,7 @@
   "extraHeadersUnsupported": "O back-end atual ainda não suporta salvar cabeçalhos personalizados; estes cabeçalhos não foram salvos.",
   "extraHeadersCount": "{{count}} cabeçalhos personalizados",
   "teamAutoContinueEnabled": "Continuação automática",
-  "teamAutoContinueEnabledDesc": "Nas sessões de equipe, continua automaticamente para o próximo turno enquanto o quadro de tarefas tiver tarefas inacabadas, até terminar ou o orçamento acabar. Sem notificações na área de trabalho.",
+  "teamAutoContinueEnabledDesc": "Interruptor global (ligado por padrão): decide apenas se a continuação automática é permitida. Cada equipe começa desligada e precisa ser ativada manualmente na página da equipe ou pela aprovação do cartão de confirmação de execução longa — os dois precisam estar ligados. Depois de ativada, a equipe continua automaticamente para o próximo turno enquanto o quadro de tarefas tiver tarefas inacabadas, até terminar ou o orçamento acabar. Sem notificações na área de trabalho. Desligar este interruptor interrompe a continuação automática de todas as equipes e oculta a entrada de continuação automática nas páginas de equipe.",
   "teamAutoContinueMaxTurns": "Máximo de turnos de continuação automática",
   "teamAutoContinueMaxTurnsDesc": "A continuação automática para ao atingir esse valor. Intervalo 1–500, padrão 50.",
   "teamAutoContinueMaxDuration": "Duração máxima da continuação automática",

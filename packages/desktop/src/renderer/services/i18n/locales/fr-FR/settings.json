@@ -1586,7 +1586,7 @@
   "extraHeadersUnsupported": "Le backend actuel ne prend pas encore en charge l'enregistrement des en-têtes personnalisés ; ces en-têtes n'ont pas été enregistrés.",
   "extraHeadersCount": "{{count}} en-têtes personnalisés",
   "teamAutoContinueEnabled": "Poursuite automatique",
-  "teamAutoContinueEnabledDesc": "Dans les sessions d'équipe, passe automatiquement au tour suivant tant que le tableau contient des tâches inachevées, jusqu'à la fin ou l'épuisement du budget. Aucune notification sur le bureau.",
+  "teamAutoContinueEnabledDesc": "Interrupteur général (activé par défaut) : il détermine seulement si la poursuite automatique est autorisée. Chaque équipe est désactivée par défaut et doit être activée manuellement sur la page de l'équipe ou via la carte de confirmation du mode longue durée — les deux doivent être activés. Une fois activée, l'équipe passe automatiquement au tour suivant tant que le tableau contient des tâches inachevées, jusqu'à la fin ou l'épuisement du budget. Aucune notification sur le bureau. Désactiver cet interrupteur arrête la poursuite automatique pour toutes les équipes et masque l'entrée correspondante sur les pages d'équipe.",
   "teamAutoContinueMaxTurns": "Nombre maximal de tours de poursuite automatique",
   "teamAutoContinueMaxTurnsDesc": "La poursuite automatique s’arrête lorsque ce nombre est atteint. Plage 1–500, par défaut 50.",
   "teamAutoContinueMaxDuration": "Durée maximale de la poursuite automatique",

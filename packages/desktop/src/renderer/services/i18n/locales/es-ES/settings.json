@@ -1586,7 +1586,7 @@
   "extraHeadersUnsupported": "El backend actual todavía no admite guardar encabezados personalizados; estos encabezados no se guardaron.",
   "extraHeadersCount": "{{count}} encabezados personalizados",
   "teamAutoContinueEnabled": "Continuación automática",
-  "teamAutoContinueEnabledDesc": "En las sesiones de equipo, continúa automáticamente al siguiente turno mientras el tablero tenga tareas inacabadas, hasta terminar o agotar el presupuesto. Sin notificaciones de escritorio.",
+  "teamAutoContinueEnabledDesc": "Interruptor global (activado por defecto): solo decide si se permite la continuación automática. Cada equipo empieza desactivado y hay que activarlo manualmente en la página del equipo o aprobar la tarjeta de confirmación de ejecución prolongada: ambos interruptores deben estar activados. Una vez activado, el equipo continúa automáticamente al siguiente turno mientras el tablero tenga tareas inacabadas, hasta terminar o agotar el presupuesto. Sin notificaciones de escritorio. Si desactiva este interruptor, ningún equipo continuará automáticamente y la entrada de continuación automática dejará de mostrarse en las páginas de equipo.",
   "teamAutoContinueMaxTurns": "Máximo de turnos de continuación automática",
   "teamAutoContinueMaxTurnsDesc": "La continuación automática se detiene al alcanzar este valor. Rango 1–500, predeterminado 50.",
   "teamAutoContinueMaxDuration": "Duración máxima de la continuación automática",

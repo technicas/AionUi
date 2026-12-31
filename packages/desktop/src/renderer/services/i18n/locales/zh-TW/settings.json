@@ -1588,7 +1588,7 @@
   "extraHeadersUnsupported": "目前後端暫不支援儲存自訂請求標頭，這些請求標頭未被儲存。",
   "extraHeadersCount": "{{count}} 個請求標頭",
   "teamAutoContinueEnabled": "自動續跑",
-  "teamAutoContinueEnabledDesc": "團隊會話中，任務板還有未完成任務時自動繼續下一輪，直到完成或用完預算。不彈桌面通知。",
+  "teamAutoContinueEnabledDesc": "全域總開關（預設開啟）：只決定是否允許自動續跑。每個團隊預設關閉，需在團隊頁點「開啟自動續跑」或在對話中核准長程確認卡才會生效——兩層都開才會自動續跑。生效後，任務板還有未完成任務時會自動繼續下一輪，直到完成或用完預算；不彈桌面通知。關閉此開關後所有團隊都不續跑，團隊頁也不再顯示自動續跑入口。",
   "teamAutoContinueMaxTurns": "最大續跑輪數",
   "teamAutoContinueMaxTurnsDesc": "達到後停止自動續跑。範圍 1–500，預設 50。",
   "teamAutoContinueMaxDuration": "最長續跑時長",

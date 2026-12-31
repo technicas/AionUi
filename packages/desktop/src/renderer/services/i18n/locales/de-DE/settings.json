@@ -1586,7 +1586,7 @@
   "extraHeadersUnsupported": "Das aktuelle Backend kann benutzerdefinierte Header noch nicht speichern; diese Header wurden nicht gespeichert.",
   "extraHeadersCount": "{{count}} benutzerdefinierte Header",
   "teamAutoContinueEnabled": "Automatische Fortsetzung",
-  "teamAutoContinueEnabledDesc": "In Teamsitzungen automatisch mit der nächsten Runde fortfahren, solange das Aufgabenboard unerledigte Aufgaben enthält, bis alles erledigt oder das Budget aufgebraucht ist. Keine Desktop-Benachrichtigungen.",
+  "teamAutoContinueEnabledDesc": "Globaler Hauptschalter (standardmäßig an): Er legt nur fest, ob automatisches Fortfahren erlaubt ist. Jedes Team ist standardmäßig aus und muss auf der Teamseite manuell aktiviert oder über die Bestätigungskarte für den Langzeitmodus bestätigt werden – erst wenn beide Schalter an sind, läuft es automatisch weiter. Danach setzt das Team automatisch die nächste Runde fort, solange das Aufgabenboard unerledigte Aufgaben enthält, bis alles erledigt oder das Budget aufgebraucht ist. Keine Desktop-Benachrichtigungen. Wenn Sie diesen Schalter ausschalten, läuft kein Team mehr automatisch weiter und der Einstieg dafür wird auf Teamseiten ausgeblendet.",
   "teamAutoContinueMaxTurns": "Maximale Fortsetzungsrunden",
   "teamAutoContinueMaxTurnsDesc": "Die automatische Fortsetzung stoppt, wenn dieser Wert erreicht ist. Bereich 1–500, Standard 50.",
   "teamAutoContinueMaxDuration": "Maximale Fortsetzungsdauer",
