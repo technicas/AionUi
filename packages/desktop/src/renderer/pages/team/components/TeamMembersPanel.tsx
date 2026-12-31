@@ -98,7 +98,11 @@ const PanelRow: React.FC<PanelRowProps> = ({
   const configuredRulesLabel = t('team.memberRules.configured', { defaultValue: 'Member rules set' });
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: assistant.slot_id,
-    disabled: !managing || isLeader,
+    // P5-1802: a boolean `disabled` only disables dragging — dnd-kit keeps the droppable enabled,
+    // so dropping onto the Leader row used to resolve to over=leader and reorderAssistants ignored it
+    // (toIndex=-1). The object form turns the Leader row off as a drop target: dragging onto it then
+    // snaps to the nearest teammate (the first one) with a real preview.
+    disabled: isLeader ? { draggable: true, droppable: true } : !managing,
   });
 
   useEffect(() => {
@@ -535,10 +539,14 @@ const TeamMembersPanel: React.FC<TeamMembersPanelProps> = ({
 
   const handleDragEnd = useCallback(
     ({ active, over }: DragEndEvent) => {
-      if (!over || active.id === over.id) return;
-      onReorder(String(active.id), String(over.id));
+      if (!over) return;
+      const overId = String(over.id);
+      // P5-1802: only teammates are valid drop targets (the Leader row stays pinned first).
+      if (!teammateSlots.includes(overId)) return;
+      if (String(active.id) === overId) return;
+      onReorder(String(active.id), overId);
     },
-    [onReorder]
+    [onReorder, teammateSlots]
   );
 
   const closeOrStepBack = useCallback(() => {
