@@ -35,6 +35,15 @@ const MERMAID_ZOOM_STEP = 0.25;
 // overlay) instead of a pan, when drag-to-pan is enabled.
 const PAN_CLICK_THRESHOLD = 4;
 
+/**
+ * BUG-221: decide whether a change of the rendered `svg` closes the zoom overlay.
+ * The first arrival (null -> svg) keeps the overlay state, so a click that landed
+ * before the `[svg]` passive effect ran is not undone by it. Replacing or clearing
+ * an already-rendered diagram closes the overlay (previous behaviour for re-renders).
+ */
+export const shouldCloseZoomOverlayOnSvgChange = (previousSvg: string | null, nextSvg: string | null): boolean =>
+  previousSvg !== null && previousSvg !== nextSvg;
+
 let initializedTheme: 'light' | 'dark' | null = null;
 const ensureMermaidInitialized = (theme: 'light' | 'dark') => {
   if (initializedTheme === theme) return;
@@ -74,12 +83,20 @@ function MermaidBlock({ code, style, showOpenInPanelButton = true, enablePanZoom
   } | null>(null);
   const [isPanning, setIsPanning] = useState(false);
 
+  const previousSvgRef = useRef<string | null>(null);
+
   // Reset the view whenever a fresh diagram renders so a re-render never leaves the
   // user staring at an off-screen, zoomed-in fragment of the previous diagram.
-  // A re-render also replaces the overlay content, so close it as well.
+  // Replacing or clearing an already-rendered diagram also closes the overlay (it
+  // replaces the overlay content). The first arrival (null -> svg) keeps the overlay
+  // state, so a click that landed before this passive effect ran is not undone (BUG-221).
   useEffect(() => {
+    const previousSvg = previousSvgRef.current;
+    previousSvgRef.current = svg;
     setTransform({ scale: 1, x: 0, y: 0 });
-    setIsZoomOpen(false);
+    if (shouldCloseZoomOverlayOnSvgChange(previousSvg, svg)) {
+      setIsZoomOpen(false);
+    }
   }, [svg]);
 
   const zoomBy = (delta: number) =>

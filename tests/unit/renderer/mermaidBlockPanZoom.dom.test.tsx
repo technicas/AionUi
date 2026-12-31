@@ -5,7 +5,7 @@
  */
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
 const renderMock = vi.hoisted(() => vi.fn());
@@ -59,7 +59,7 @@ vi.mock('@icon-park/react', () => ({
   Close: makeIcon('close'),
 }));
 
-import MermaidBlock from '@/renderer/components/Markdown/MermaidBlock';
+import MermaidBlock, { shouldCloseZoomOverlayOnSvgChange } from '@/renderer/components/Markdown/MermaidBlock';
 
 // jsdom lacks the pointer capture API used by the drag handlers.
 beforeAll(() => {
@@ -160,5 +160,79 @@ describe('MermaidBlock pan/zoom', () => {
     const inner = diagram.firstElementChild as HTMLElement;
     expect(inner.style.transform).toContain('translate(50px, 30px)');
     expect(screen.queryByTestId('mermaid-zoom-overlay')).toBeNull();
+  });
+
+  it('only closes the zoom overlay when a rendered diagram is replaced or cleared (BUG-221)', () => {
+    // First arrival (null -> svg) must not undo a click that landed before the [svg] effect ran.
+    expect(shouldCloseZoomOverlayOnSvgChange(null, '<svg/>')).toBe(false);
+    expect(shouldCloseZoomOverlayOnSvgChange(null, null)).toBe(false);
+    expect(shouldCloseZoomOverlayOnSvgChange('<svg/>', '<svg/>')).toBe(false);
+    // A replaced or cleared diagram still closes the overlay (previous behaviour for re-renders).
+    expect(shouldCloseZoomOverlayOnSvgChange('<svg/>', '<svg id="second"/>')).toBe(true);
+    expect(shouldCloseZoomOverlayOnSvgChange('<svg/>', null)).toBe(true);
+  });
+
+  it('closes the overlay when the diagram is replaced and lets the new diagram reopen it (BUG-221)', async () => {
+    const view = render(<MermaidBlock code={'graph TD; A-->B'} />);
+    const firstDiagram = await screen.findByTestId('mermaid-diagram');
+    fireEvent.click(firstDiagram);
+    expect(screen.getByTestId('diagram-zoom-overlay')).toBeInTheDocument();
+
+    renderMock.mockResolvedValueOnce({ svg: '<svg width="10" height="10"></svg>' });
+    view.rerender(<MermaidBlock code={'graph TD; B-->C'} />);
+
+    await waitFor(() => expect(screen.queryByTestId('diagram-zoom-overlay')).toBeNull(), { timeout: 2000 });
+    await waitFor(
+      () => expect(screen.getByTestId('mermaid-diagram').querySelector('svg')?.getAttribute('width')).toBe('10'),
+      { timeout: 2000 }
+    );
+    fireEvent.click(screen.getByTestId('mermaid-diagram'));
+    expect(screen.getByTestId('diagram-zoom-overlay')).toBeInTheDocument();
+  });
+
+  it('closes the overlay when the diagram is cleared (BUG-221)', async () => {
+    const view = render(<MermaidBlock code={'graph TD; A-->B'} />);
+    const diagram = await screen.findByTestId('mermaid-diagram');
+    fireEvent.click(diagram);
+    expect(screen.getByTestId('diagram-zoom-overlay')).toBeInTheDocument();
+
+    view.rerender(<MermaidBlock code={''} />);
+
+    await waitFor(() => expect(screen.queryByTestId('diagram-zoom-overlay')).toBeNull(), { timeout: 2000 });
+  });
+
+  it('keeps the overlay open when the click lands before the first [svg] effect flushes (BUG-221)', async () => {
+    const actEnv = globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const previousActEnv = actEnv.IS_REACT_ACT_ENVIRONMENT;
+    let resolveRender!: (value: { svg: string }) => void;
+    renderMock.mockReset().mockReturnValueOnce(
+      new Promise<{ svg: string }>((resolve) => {
+        resolveRender = resolve;
+      })
+    );
+    try {
+      render(<MermaidBlock code={'graph TD; A-->B'} />);
+      await waitFor(() => expect(renderMock).toHaveBeenCalledTimes(1), { timeout: 2000 });
+      // Drive React outside `act` from here so the passive [svg] effect is scheduled, not flushed.
+      actEnv.IS_REACT_ACT_ENVIRONMENT = false;
+      const clicked = await new Promise<boolean>((resolveClick) => {
+        const observer = new MutationObserver(() => {
+          const diagram = document.querySelector('[data-testid="mermaid-diagram"]');
+          if (diagram) {
+            observer.disconnect();
+            diagram.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            resolveClick(true);
+          }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        resolveRender({ svg: '<svg width="120" height="80"></svg>' });
+      });
+      expect(clicked).toBe(true);
+      // Let the scheduled passive effects flush before asserting.
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(screen.getByTestId('diagram-zoom-overlay')).toBeInTheDocument();
+    } finally {
+      actEnv.IS_REACT_ACT_ENVIRONMENT = previousActEnv;
+    }
   });
 });

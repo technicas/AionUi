@@ -97,6 +97,12 @@
 
 ## 2026-12-31
 
+### 未发布（2.2.2-fork.86 候选｜工作分支 `fork86-wip-2`，从 `dc3e0a51e` 起）
+
+> 说明：本节记录 fork.86 候选提交，**尚未出包、未占版本**（根 `package.json` 仍为 `2.2.2-fork.85`）；出包时并入正式段并回填提交 sha。旧本地分支 `fork86-wip` 为历史残留未动。
+
+- **BUG-221 门禁时序 flake 根因修复（内部稳定性 + 交互边界；P5-1809）**：`MermaidBlock.tsx` 新增导出纯函数 `shouldCloseZoomOverlayOnSvgChange(prev, next) = prev !== null && prev !== next`，`useEffect([svg])` 加 `previousSvgRef`：首次 svg 到位（null→svg）不再 `setIsZoomOpen(false)`（点击先于 passive effect 时不再丢缩放意图），仅替换/清空已渲染图才关闭 overlay；不改 `DiagramZoomOverlay`/`WavedromBlock`/`CodeBlock`。`tests/unit/renderer/mermaidBlockPanZoom.dom.test.tsx` 原 7 例保留 +4 例（判据五态单测、换图关闭/新图可再开、清空关闭、deferred 非 act 点击先到）；红 `1 failed | 9 passed (10)`（判据 `TypeError: shouldCloseZoomOverlayOnSvgChange is not a function`）与 deferred 未修复红（4/4 次 `Unable to find an element by: [data-testid="diagram-zoom-overlay"]`）→ 修复后 `11 passed (11)`；回归 7 文件 72 passed；i18n 0 新键；ISSUES BUG-221 open→fixed（待验证）+ BUGFIXES 行 + 新建 `docs/fork/bugs/BUG-221.md`；手册不改（grep `mermaid|zoom` 仅命中 `c01-zoom.md` 界面缩放）；FEATURES 不改。
+
 ### 11:35 正式包 2.2.2-fork.85（CUA 设置风险提示与现行逐次确认一致 + 自动续跑总开关说明明确两层开关 + 成员拖到 Leader 行落在队友首位与拖拽自动化测试 + 成员技能目录刷新与分配弹窗不再静默消失）
 
 - 基线：AionUi 构建时 HEAD `371f65d8c`（`release: build 2.2.2-fork.85` 落仓提交：版本号/占位 + 正式段/映射行落仓；代码基线 `5cf95cada..371f65d8c` 含 fork.85 5 提交 + 落仓 1；门禁范围 `0281ddb24..371f65d8c` 10 提交 = fork.84 后未推送 4 个 docs/台账提交（`b43fffc1a` fork.84 回填、`47170126e` 使用手册落仓、`1a35ee2c0` FEATURES 修正、`5cf95cada` 手册勘误）+ fork.85 5 提交（`c4911abbf`/`a17ee0fea`/`aca0840cb`/`5e79238b9`/`23cecf8bc`）+ 落仓 1；`git rev-list --count 0281ddb24..371f65d8c` 实测 10；已推 origin `371f65d8c`；回填提交另计；门禁 PASS `%TEMP%\aionui-gate-AionUi\gate-20261231-112225.log`：`Test Files  744 passed (744)；Tests  7910 passed | 4 skipped (7914)`）+ AionCore `a1abf47f`（无改动；`9f5ebd4a..a1abf47f` 16 提交同 fork.84，已推 origin `9f5ebd4a..a1abf47f`；本版未重跑 AionCore 门禁）+ aionrs v0.2.35 `abb9bfb0f`（`abb9bfb0f36b3ca1cf4193bda682087b3426aecb`；同 fork.84，未变）。
