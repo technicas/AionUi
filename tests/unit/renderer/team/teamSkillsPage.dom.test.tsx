@@ -454,4 +454,106 @@ describe('TeamPage skills wiring (REQ-036)', () => {
     await waitFor(() => expect(state.setAgentSkills).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByTestId('member-skill-assign-modal')).toBeNull());
   });
+
+  it('revalidates the skill catalog when a stale assignment error refreshes the team list (P5-1802)', async () => {
+    state.listSkills.mockResolvedValue({
+      skills: [
+        { name: 'cron', description: 'Run cron jobs' },
+        { name: 'again', description: 'Do it again' },
+      ],
+    });
+    state.setAgentSkills.mockRejectedValueOnce(
+      new BackendHttpError({
+        method: 'POST',
+        path: '/api/teams/t1/agent-skills',
+        status: 409,
+        body: { code: 'CONFLICT', error: 'member changed' },
+      })
+    );
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('member-skills-chip')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('team-tab-w1'));
+    await waitFor(() =>
+      expect(screen.getByTestId('member-skills-chip').getAttribute('aria-label')).toBe(
+        'View skills of Worker (2, 1 team-assigned)'
+      )
+    );
+    fireEvent.click(screen.getByTestId('member-skills-chip'));
+    fireEvent.click(screen.getByTestId('member-skills-add'));
+    await screen.findByTestId('member-skill-assign-modal');
+    const option = await screen.findByTestId('member-skill-assign-option-again');
+    const callsBefore = state.listSkills.mock.calls.length;
+    expect(callsBefore).toBeGreaterThan(0);
+    fireEvent.click(option.querySelector('input[type="checkbox"]') as HTMLInputElement);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('member-skill-assign-confirm'));
+    });
+    await waitFor(() => expect(screen.queryByTestId('member-skill-assign-modal')).toBeNull());
+    await waitFor(() => expect(state.mutateTeam).toHaveBeenCalled());
+    // P5-1802: the stale refresh must also revalidate the catalog (team-skills/{teamId}).
+    await waitFor(() => expect(state.listSkills.mock.calls.length).toBeGreaterThan(callsBefore));
+  });
+
+  it('keeps the assignment modal open when the member skill snapshot disappears (P5-1802)', async () => {
+    // w1 skills come only from the assistant snapshot, not from the conversation snapshot.
+    state.conversations['w1-conv'] = { id: 'w1-conv', extra: { workspace: '/w' } };
+    state.listSkills.mockResolvedValue({
+      skills: [
+        { name: 'cron', description: 'Run cron jobs' },
+        { name: 'again', description: 'Do it again' },
+      ],
+    });
+    const teamWithW1Skills = (withSkills: boolean): TTeam => ({
+      ...team(),
+      assistants: [
+        assistant('lead', 'Lead', 'leader'),
+        {
+          ...assistant('w1', 'Worker', 'teammate'),
+          ...(withSkills
+            ? {
+                skills: [
+                  { name: 'cron', source: 'team' as const },
+                  { name: 'pdf', source: 'assistant_default' as const },
+                ],
+              }
+            : {}),
+        },
+      ],
+    });
+    const swrValue = { provider: () => new Map(), dedupingInterval: 0 };
+    const renderView = (withSkills: boolean) =>
+      render(
+        <SWRConfig value={swrValue}>
+          <MemoryRouter>
+            <TeamPage team={teamWithW1Skills(withSkills)} />
+          </MemoryRouter>
+        </SWRConfig>
+      );
+    const view = renderView(true);
+    await waitFor(() => expect(screen.getByTestId('member-skills-chip')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('team-tab-w1'));
+    await waitFor(() =>
+      expect(screen.getByTestId('member-skills-chip').getAttribute('aria-label')).toBe(
+        'View skills of Worker (2, 1 team-assigned)'
+      )
+    );
+    fireEvent.click(screen.getByTestId('member-skills-chip'));
+    fireEvent.click(screen.getByTestId('member-skills-add'));
+    await screen.findByTestId('member-skill-assign-modal');
+    await screen.findByTestId('member-skill-assign-option-again');
+
+    // Team refresh drops the member's skill snapshot: the slot leaves skillsBySlot…
+    view.rerender(
+      <SWRConfig value={swrValue}>
+        <MemoryRouter>
+          <TeamPage team={teamWithW1Skills(false)} />
+        </MemoryRouter>
+      </SWRConfig>
+    );
+
+    // …yet the already-open modal stays (memberSkills=undefined → every catalog entry offered).
+    expect(screen.getByTestId('member-skill-assign-modal')).toBeInTheDocument();
+    expect(await screen.findByTestId('member-skill-assign-option-cron')).toBeInTheDocument();
+    expect(screen.getByTestId('member-skill-assign-option-again')).toBeInTheDocument();
+  });
 });

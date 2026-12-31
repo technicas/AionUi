@@ -42,7 +42,7 @@ import MemberSkillsChip from './skills/MemberSkillsChip';
 import MemberSkillAssignModal from './skills/MemberSkillAssignModal';
 import SkillRequestsButton from './skills/SkillRequestsButton';
 import SkillRequestsPanel from './skills/SkillRequestsPanel';
-import { useTeamMemberSkills, useTeamSkillCatalog, useTeamSkillRequests } from './skills/useTeamSkills';
+import { useTeamMemberSkills, useTeamSkillCatalogState, useTeamSkillRequests } from './skills/useTeamSkills';
 import TeamWarmupOverlay from './components/TeamWarmupOverlay';
 import TeamAutonomyStatus from './components/TeamAutonomyStatus';
 import MessageTeamLongRunConfirm from '@/renderer/pages/conversation/Messages/MessageTeamLongRunConfirm';
@@ -678,7 +678,13 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
   const skillRequests = useTeamSkillRequests(team.id, () => {
     void mutateTeam();
   });
-  const skillCatalog = useTeamSkillCatalog(team.id);
+  // P5-1802 (F1): `useTeamSkillCatalogState` exposes the SWR retry so a stale list refresh can
+  // revalidate `team-skills/{teamId}` alongside the team list (both share the same SWR key).
+  const { skills: skillCatalog, retry: retrySkillCatalog } = useTeamSkillCatalogState(team.id);
+  const refreshSkillLists = useCallback(() => {
+    void mutateTeam();
+    void retrySkillCatalog();
+  }, [mutateTeam, retrySkillCatalog]);
   const { skillsBySlot, setSlotSkills } = useTeamMemberSkills(team.id, assistants);
   // REQ-036 Phase 2 (P5-1761): the member whose skill-assignment modal is open.
   const [assignTarget, setAssignTarget] = useState<TeamAssistant | null>(null);
@@ -1068,13 +1074,13 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
     >
       <TeamIdentityProvider colorOfConversation={colorOfConversation}>
         {messageContext}
-        {assignTarget && skillsBySlot.get(assignTarget.slot_id) !== undefined ? (
+        {assignTarget ? (
           <MemberSkillAssignModal
             teamId={team.id}
             member={{ slot_id: assignTarget.slot_id, assistant_name: assignTarget.assistant_name }}
             memberSkills={skillsBySlot.get(assignTarget.slot_id)}
             onAssigned={(names) => handleAssignMemberSkills(assignTarget, names)}
-            onListUpdated={() => void mutateTeam()}
+            onListUpdated={refreshSkillLists}
             onClose={closeAssignModal}
           />
         ) : null}
@@ -1111,7 +1117,7 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
                     skills={skillsBySlot.get(activeAssistant.slot_id)}
                     canManage
                     onRemoveSkill={(skill) => handleRemoveMemberSkill(activeAssistant, skill)}
-                    onListUpdated={() => void mutateTeam()}
+                    onListUpdated={refreshSkillLists}
                     catalog={skillCatalog}
                     onAddSkill={ipcBridge.team?.setAgentSkills ? () => setAssignTarget(activeAssistant) : undefined}
                   />
