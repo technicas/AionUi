@@ -23,7 +23,9 @@ if (!modPath || !dbPath) {
 }
 const Database = require(modPath);
 if (fs.existsSync(dbPath)) {
-  console.error('SMOKE_REFUSED: db path already exists; refusing to delete it: ' + dbPath + ' (pass a path that does not exist yet)');
+  console.error(
+    'SMOKE_REFUSED: db path already exists; refusing to delete it: ' + dbPath + ' (pass a path that does not exist yet)'
+  );
   process.exit(2);
 }
 const db = new Database(dbPath);

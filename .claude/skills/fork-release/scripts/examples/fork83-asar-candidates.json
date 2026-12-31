@@ -1,372 +1,372 @@
 {
- "name": "fork83-asar (sample inputs from P5-1630; fork.83 final table A=42 = regression 20 + recommended 22)",
- "builtin": [
-  {
-   "s": "contextWindow",
-   "req": "gt0"
-  },
-  {
-   "s": "contextWindowPlaceholder",
-   "req": "gt0"
-  },
-  {
-   "s": "contextWindowTip",
-   "req": "gt0"
-  },
-  {
-   "s": "contextWindowRange",
-   "req": "gt0"
-  },
-  {
-   "s": "contextWindowClearUnsupported",
-   "req": "gt0"
-  },
-  {
-   "s": "teammate-fold-toggle",
-   "req": "eq",
-   "n": 1
-  },
-  {
-   "s": "teammate-fold-body",
-   "req": "eq",
-   "n": 1
-  },
-  {
-   "s": "teammate-fold-toolbar",
-   "req": "eq",
-   "n": 1
-  },
-  {
-   "s": "teammate-fold-all",
-   "req": "eq",
-   "n": 1
-  },
-  {
-   "s": "turn-activity-tail",
-   "req": "range",
-   "min": 1,
-   "max": 2
-  },
-  {
-   "s": "turn-activity-truncated-chip",
-   "req": "eq",
-   "n": 1
-  },
-  {
-   "s": "truncatedTail",
-   "req": "eq",
-   "n": 27
-  },
-  {
-   "s": "sessionDisplayMode",
-   "req": "eq",
-   "n": 80
-  },
-  {
-   "s": "toolSteps",
-   "req": "eq",
-   "n": 33
-  },
-  {
-   "s": "查看步骤",
-   "req": "eq",
-   "n": 3
-  },
-  {
-   "s": "停止任务",
-   "req": "eq",
-   "n": 3
-  },
-  {
-   "s": "后台任务",
-   "req": "eq",
-   "n": 3
-  },
-  {
-   "s": "unsupportedEncoding",
-   "req": "eq",
-   "n": 27
-  },
-  {
-   "s": "saveUnmappable",
-   "req": "eq",
-   "n": 27
-  },
-  {
-   "s": "AIONUI_CHANNEL_SEND",
-   "req": "eq",
-   "n": 1
-  },
-  {
-   "s": "UNSUPPORTED_ENCODING",
-   "req": "eq",
-   "n": 1
-  },
-  {
-   "s": "ENCODING_UNMAPPABLE",
-   "req": "eq",
-   "n": 1
-  },
-  {
-   "s": "ContextResetAdvisory",
-   "req": "eq",
-   "n": 0
-  },
-  {
-   "s": "AIONUI_TEAM_CONTEXT_ADVISORY",
-   "req": "eq",
-   "n": 0
-  }
- ],
- "regression": [
-  "chat.contentWidth",
-  "chat-content-measure",
-  "settings.contentWidth",
-  "contentWidthDesc",
-  "subagentWithLabel",
-  "subagent_count",
-  "team-content-measure",
-  "team-content-stage",
-  "team.memberRules.title",
-  "team.memberRules.description",
-  "team.memberRules.edit",
-  "member-rules-modal",
-  "member-rules-input",
-  "team-tab-edit-rules-",
-  "成员规则与助手规则走同一注入通道",
-  "Member rules use the same injection channel as assistant rules.",
-  "team.memberRules.placeholderOptional",
-  "Member rules (optional)",
-  "单聊与团队单聊视图",
-  "single chats and the team single-chat view"
- ],
- "groups": [
-  {
-   "name": "fork.83 candidates: X1 version + X33-X70 old candidates + X71-X78 new (P5-1648 P1.2)",
-   "items": [
+  "name": "fork83-asar (sample inputs from P5-1630; fork.83 final table A=42 = regression 20 + recommended 22)",
+  "builtin": [
     {
-     "id": "X1",
-     "s": "2.2.2-fork.83"
+      "s": "contextWindow",
+      "req": "gt0"
     },
     {
-     "id": "X33",
-     "s": "team.autonomy.optInNoticeSeen."
+      "s": "contextWindowPlaceholder",
+      "req": "gt0"
     },
     {
-     "id": "X34",
-     "s": "team.autonomy.offLabel"
+      "s": "contextWindowTip",
+      "req": "gt0"
     },
     {
-     "id": "X35",
-     "s": "team.autonomy.enable"
+      "s": "contextWindowRange",
+      "req": "gt0"
     },
     {
-     "id": "X36",
-     "s": "team.autonomy.enableTooltip"
+      "s": "contextWindowClearUnsupported",
+      "req": "gt0"
     },
     {
-     "id": "X37",
-     "s": "team.autonomy.enableFailed"
+      "s": "teammate-fold-toggle",
+      "req": "eq",
+      "n": 1
     },
     {
-     "id": "X38",
-     "s": "team.autonomy.optInNotice"
+      "s": "teammate-fold-body",
+      "req": "eq",
+      "n": 1
     },
     {
-     "id": "X39",
-     "s": "team.autonomy.optInNoticeDismiss"
+      "s": "teammate-fold-toolbar",
+      "req": "eq",
+      "n": 1
     },
     {
-     "id": "X40",
-     "s": "team-autonomy-enable"
+      "s": "teammate-fold-all",
+      "req": "eq",
+      "n": 1
     },
     {
-     "id": "X41",
-     "s": "team-autonomy-popover-enable"
+      "s": "turn-activity-tail",
+      "req": "range",
+      "min": 1,
+      "max": 2
     },
     {
-     "id": "X42",
-     "s": "team-autonomy-opt-in-dismiss"
+      "s": "turn-activity-truncated-chip",
+      "req": "eq",
+      "n": 1
     },
     {
-     "id": "X43",
-     "s": "自动续跑已关闭"
+      "s": "truncatedTail",
+      "req": "eq",
+      "n": 27
     },
     {
-     "id": "X44",
-     "s": "开启自动续跑"
+      "s": "sessionDisplayMode",
+      "req": "eq",
+      "n": 80
     },
     {
-     "id": "X45",
-     "s": "开启后按预算自动续跑，直到停止或预算用完"
+      "s": "toolSteps",
+      "req": "eq",
+      "n": 33
     },
     {
-     "id": "X46",
-     "s": "开启自动续跑失败，请重试"
+      "s": "查看步骤",
+      "req": "eq",
+      "n": 3
     },
     {
-     "id": "X47",
-     "s": "自动续跑已改为手动开启"
+      "s": "停止任务",
+      "req": "eq",
+      "n": 3
     },
     {
-     "id": "X48",
-     "s": "知道了"
+      "s": "后台任务",
+      "req": "eq",
+      "n": 3
     },
     {
-     "id": "X49",
-     "s": "再次点击「开启自动续跑」可恢复；发送普通消息不会自动恢复"
+      "s": "unsupportedEncoding",
+      "req": "eq",
+      "n": 27
     },
     {
-     "id": "X50",
-     "s": "Auto-continue off"
+      "s": "saveUnmappable",
+      "req": "eq",
+      "n": 27
     },
     {
-     "id": "X51",
-     "s": "Turn on auto-continue"
+      "s": "AIONUI_CHANNEL_SEND",
+      "req": "eq",
+      "n": 1
     },
     {
-     "id": "X52",
-     "s": "Runs automatically within the budget until stopped or the budget runs out"
+      "s": "UNSUPPORTED_ENCODING",
+      "req": "eq",
+      "n": 1
     },
     {
-     "id": "X53",
-     "s": "Failed to turn on auto-continue. Please try again."
+      "s": "ENCODING_UNMAPPABLE",
+      "req": "eq",
+      "n": 1
     },
     {
-     "id": "X54",
-     "s": "Auto-continue now starts only when you turn it on"
+      "s": "ContextResetAdvisory",
+      "req": "eq",
+      "n": 0
     },
     {
-     "id": "X55",
-     "s": "Got it"
-    },
-    {
-     "id": "X56",
-     "s": "Turn on auto-continue again to resume; sending a regular message will not resume it"
-    },
-    {
-     "id": "X57",
-     "s": "global_enabled"
-    },
-    {
-     "id": "X58",
-     "s": "team.memberRules.titleWithName"
-    },
-    {
-     "id": "X59",
-     "s": "team.memberRules.configured"
-    },
-    {
-     "id": "X60",
-     "s": "成员规则 · {{name}}"
-    },
-    {
-     "id": "X61",
-     "s": "已设置成员规则"
-    },
-    {
-     "id": "X62",
-     "s": "Member rules · {{name}}"
-    },
-    {
-     "id": "X63",
-     "s": "Member rules set"
-    },
-    {
-     "id": "X64",
-     "s": "Save an empty field to clear the member rules."
-    },
-    {
-     "id": "X65",
-     "s": "メンバールール · {{name}}"
-    },
-    {
-     "id": "X66",
-     "s": "メンバールール設定済み"
-    },
-    {
-     "id": "X67",
-     "s": "已設定成員規則"
-    },
-    {
-     "id": "X68",
-     "s": "member-rules-title"
-    },
-    {
-     "id": "X69",
-     "s": "team-panel-rules-configured-"
-    },
-    {
-     "id": "X70",
-     "s": "Member rules ·"
-    },
-    {
-     "id": "X71",
-     "s": "x-aioncore-shutdown-token"
-    },
-    {
-     "id": "X72",
-     "s": "/internal/shutdown"
-    },
-    {
-     "id": "X73",
-     "s": "AIONCORE_SHUTDOWN_TOKEN"
-    },
-    {
-     "id": "X74",
-     "s": "[aioncore] graceful shutdown completed in"
-    },
-    {
-     "id": "X75",
-     "s": "local shutdown endpoint unavailable (missing port or token); force-killing"
-    },
-    {
-     "id": "X76",
-     "s": "local shutdown request not accepted"
-    },
-    {
-     "id": "X77",
-     "s": "graceful shutdown did not exit within"
-    },
-    {
-     "id": "X78",
-     "s": "mkSpin"
+      "s": "AIONUI_TEAM_CONTEXT_ADVISORY",
+      "req": "eq",
+      "n": 0
     }
-   ]
-  }
- ],
- "info": [
-  {
-   "id": "I1",
-   "s": "2.2.2-fork.82"
-  },
-  {
-   "id": "I2",
-   "s": "Conversation content width"
-  }
- ],
- "recommended": [
-  "X1",
-  "X33",
-  "X34",
-  "X35",
-  "X38",
-  "X40",
-  "X43",
-  "X47",
-  "X50",
-  "X58",
-  "X59",
-  "X60",
-  "X61",
-  "X62",
-  "X63",
-  "X64",
-  "X68",
-  "X69",
-  "X71",
-  "X72",
-  "X73",
-  "X74"
- ]
+  ],
+  "regression": [
+    "chat.contentWidth",
+    "chat-content-measure",
+    "settings.contentWidth",
+    "contentWidthDesc",
+    "subagentWithLabel",
+    "subagent_count",
+    "team-content-measure",
+    "team-content-stage",
+    "team.memberRules.title",
+    "team.memberRules.description",
+    "team.memberRules.edit",
+    "member-rules-modal",
+    "member-rules-input",
+    "team-tab-edit-rules-",
+    "成员规则与助手规则走同一注入通道",
+    "Member rules use the same injection channel as assistant rules.",
+    "team.memberRules.placeholderOptional",
+    "Member rules (optional)",
+    "单聊与团队单聊视图",
+    "single chats and the team single-chat view"
+  ],
+  "groups": [
+    {
+      "name": "fork.83 candidates: X1 version + X33-X70 old candidates + X71-X78 new (P5-1648 P1.2)",
+      "items": [
+        {
+          "id": "X1",
+          "s": "2.2.2-fork.83"
+        },
+        {
+          "id": "X33",
+          "s": "team.autonomy.optInNoticeSeen."
+        },
+        {
+          "id": "X34",
+          "s": "team.autonomy.offLabel"
+        },
+        {
+          "id": "X35",
+          "s": "team.autonomy.enable"
+        },
+        {
+          "id": "X36",
+          "s": "team.autonomy.enableTooltip"
+        },
+        {
+          "id": "X37",
+          "s": "team.autonomy.enableFailed"
+        },
+        {
+          "id": "X38",
+          "s": "team.autonomy.optInNotice"
+        },
+        {
+          "id": "X39",
+          "s": "team.autonomy.optInNoticeDismiss"
+        },
+        {
+          "id": "X40",
+          "s": "team-autonomy-enable"
+        },
+        {
+          "id": "X41",
+          "s": "team-autonomy-popover-enable"
+        },
+        {
+          "id": "X42",
+          "s": "team-autonomy-opt-in-dismiss"
+        },
+        {
+          "id": "X43",
+          "s": "自动续跑已关闭"
+        },
+        {
+          "id": "X44",
+          "s": "开启自动续跑"
+        },
+        {
+          "id": "X45",
+          "s": "开启后按预算自动续跑，直到停止或预算用完"
+        },
+        {
+          "id": "X46",
+          "s": "开启自动续跑失败，请重试"
+        },
+        {
+          "id": "X47",
+          "s": "自动续跑已改为手动开启"
+        },
+        {
+          "id": "X48",
+          "s": "知道了"
+        },
+        {
+          "id": "X49",
+          "s": "再次点击「开启自动续跑」可恢复；发送普通消息不会自动恢复"
+        },
+        {
+          "id": "X50",
+          "s": "Auto-continue off"
+        },
+        {
+          "id": "X51",
+          "s": "Turn on auto-continue"
+        },
+        {
+          "id": "X52",
+          "s": "Runs automatically within the budget until stopped or the budget runs out"
+        },
+        {
+          "id": "X53",
+          "s": "Failed to turn on auto-continue. Please try again."
+        },
+        {
+          "id": "X54",
+          "s": "Auto-continue now starts only when you turn it on"
+        },
+        {
+          "id": "X55",
+          "s": "Got it"
+        },
+        {
+          "id": "X56",
+          "s": "Turn on auto-continue again to resume; sending a regular message will not resume it"
+        },
+        {
+          "id": "X57",
+          "s": "global_enabled"
+        },
+        {
+          "id": "X58",
+          "s": "team.memberRules.titleWithName"
+        },
+        {
+          "id": "X59",
+          "s": "team.memberRules.configured"
+        },
+        {
+          "id": "X60",
+          "s": "成员规则 · {{name}}"
+        },
+        {
+          "id": "X61",
+          "s": "已设置成员规则"
+        },
+        {
+          "id": "X62",
+          "s": "Member rules · {{name}}"
+        },
+        {
+          "id": "X63",
+          "s": "Member rules set"
+        },
+        {
+          "id": "X64",
+          "s": "Save an empty field to clear the member rules."
+        },
+        {
+          "id": "X65",
+          "s": "メンバールール · {{name}}"
+        },
+        {
+          "id": "X66",
+          "s": "メンバールール設定済み"
+        },
+        {
+          "id": "X67",
+          "s": "已設定成員規則"
+        },
+        {
+          "id": "X68",
+          "s": "member-rules-title"
+        },
+        {
+          "id": "X69",
+          "s": "team-panel-rules-configured-"
+        },
+        {
+          "id": "X70",
+          "s": "Member rules ·"
+        },
+        {
+          "id": "X71",
+          "s": "x-aioncore-shutdown-token"
+        },
+        {
+          "id": "X72",
+          "s": "/internal/shutdown"
+        },
+        {
+          "id": "X73",
+          "s": "AIONCORE_SHUTDOWN_TOKEN"
+        },
+        {
+          "id": "X74",
+          "s": "[aioncore] graceful shutdown completed in"
+        },
+        {
+          "id": "X75",
+          "s": "local shutdown endpoint unavailable (missing port or token); force-killing"
+        },
+        {
+          "id": "X76",
+          "s": "local shutdown request not accepted"
+        },
+        {
+          "id": "X77",
+          "s": "graceful shutdown did not exit within"
+        },
+        {
+          "id": "X78",
+          "s": "mkSpin"
+        }
+      ]
+    }
+  ],
+  "info": [
+    {
+      "id": "I1",
+      "s": "2.2.2-fork.82"
+    },
+    {
+      "id": "I2",
+      "s": "Conversation content width"
+    }
+  ],
+  "recommended": [
+    "X1",
+    "X33",
+    "X34",
+    "X35",
+    "X38",
+    "X40",
+    "X43",
+    "X47",
+    "X50",
+    "X58",
+    "X59",
+    "X60",
+    "X61",
+    "X62",
+    "X63",
+    "X64",
+    "X68",
+    "X69",
+    "X71",
+    "X72",
+    "X73",
+    "X74"
+  ]
 }

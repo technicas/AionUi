@@ -1,309 +1,309 @@
 {
- "name": "fork83-core (sample inputs from P5-1630; fork.83 final table C=79 = regression 58 + recommended 21)",
- "notes": "Y41 verify form is the comma-free prefix 'Received local shutdown request over HTTP' (the original stdout message 'Received local shutdown request over HTTP, shutting down...' contains an ASCII comma which verify's comma-splitting Normalize-StringList cannot take as one string; the original is kept in info I9 and in the probe evidence).",
- "regression": [
-  "moved to the background automatically",
-  "Command blocked by sleep guard",
-  "Command still running after",
-  "foreground auto-background",
-  "exec_auto_background_ms",
-  "exec_sleep_guard_ms",
-  "sleep guard",
-  "the task board is the fuel",
-  "fresh budget cycle",
-  "auto-continue backoff",
-  "empty_board_backoff_level",
-  "Failed to load CUA MCP server",
-  "aionui-cua",
-  "agent_type",
-  "TaskCreate",
-  "TaskUpdate",
-  "TaskList",
-  "TaskOutput",
-  "TaskStop",
-  "subagent_type",
-  "general-purpose",
-  "fork is only available from a live parent context",
-  "Spawn is not available to forked sub-agents",
-  "fork sub-agent",
-  "task_created",
-  "post_compact",
-  "permission_denied",
-  "automatically after a configurable grace period",
-  "<recalled_memories>",
-  "memory.recall.max_selected",
-  "micro_time_only",
-  "non_user_origin",
-  "Use Simplified Chinese for your visible replies",
-  "internal reasoning/thinking text",
-  "aionrs hook invocation",
-  "subagent_count",
-  "; stderr:",
-  "stderr_tail",
-  "meta_source",
-  "params._meta",
-  "request._meta",
-  "request.meta",
-  "demoted_leader_count",
-  "team leader role swap failed; written notices invalidated",
-  "team leader change failed to invalidate written notices",
-  "member has no assistant bound",
-  "team member rules live roster sync failed",
-  "team member rules conversation sync failed",
-  "team_set_member_rules",
-  "set-member-rules",
-  "member rules exceed 32000 characters",
-  "Set or clear a team member's own rules (appended after the assistant rules; takes effect on the member's next turn). Lead only.",
-  "Agent slot_id whose member rules to update",
-  "Member rules text; empty or whitespace clears the member rules",
-  "member_rules",
-  "assistant_rules_base",
-  "member_rules_updated",
-  "member rules: marked pending for the next turn"
- ],
- "groups": [
-  {
-   "name": "old candidates Y16-Y30 (fork.83 prep 3.3)",
-   "items": [
+  "name": "fork83-core (sample inputs from P5-1630; fork.83 final table C=79 = regression 58 + recommended 21)",
+  "notes": "Y41 verify form is the comma-free prefix 'Received local shutdown request over HTTP' (the original stdout message 'Received local shutdown request over HTTP, shutting down...' contains an ASCII comma which verify's comma-splitting Normalize-StringList cannot take as one string; the original is kept in info I9 and in the probe evidence).",
+  "regression": [
+    "moved to the background automatically",
+    "Command blocked by sleep guard",
+    "Command still running after",
+    "foreground auto-background",
+    "exec_auto_background_ms",
+    "exec_sleep_guard_ms",
+    "sleep guard",
+    "the task board is the fuel",
+    "fresh budget cycle",
+    "auto-continue backoff",
+    "empty_board_backoff_level",
+    "Failed to load CUA MCP server",
+    "aionui-cua",
+    "agent_type",
+    "TaskCreate",
+    "TaskUpdate",
+    "TaskList",
+    "TaskOutput",
+    "TaskStop",
+    "subagent_type",
+    "general-purpose",
+    "fork is only available from a live parent context",
+    "Spawn is not available to forked sub-agents",
+    "fork sub-agent",
+    "task_created",
+    "post_compact",
+    "permission_denied",
+    "automatically after a configurable grace period",
+    "<recalled_memories>",
+    "memory.recall.max_selected",
+    "micro_time_only",
+    "non_user_origin",
+    "Use Simplified Chinese for your visible replies",
+    "internal reasoning/thinking text",
+    "aionrs hook invocation",
+    "subagent_count",
+    "; stderr:",
+    "stderr_tail",
+    "meta_source",
+    "params._meta",
+    "request._meta",
+    "request.meta",
+    "demoted_leader_count",
+    "team leader role swap failed; written notices invalidated",
+    "team leader change failed to invalidate written notices",
+    "member has no assistant bound",
+    "team member rules live roster sync failed",
+    "team member rules conversation sync failed",
+    "team_set_member_rules",
+    "set-member-rules",
+    "member rules exceed 32000 characters",
+    "Set or clear a team member's own rules (appended after the assistant rules; takes effect on the member's next turn). Lead only.",
+    "Agent slot_id whose member rules to update",
+    "Member rules text; empty or whitespace clears the member rules",
+    "member_rules",
+    "assistant_rules_base",
+    "member_rules_updated",
+    "member rules: marked pending for the next turn"
+  ],
+  "groups": [
     {
-     "id": "Y16",
-     "s": "conflicting autonomy update"
+      "name": "old candidates Y16-Y30 (fork.83 prep 3.3)",
+      "items": [
+        {
+          "id": "Y16",
+          "s": "conflicting autonomy update"
+        },
+        {
+          "id": "Y17",
+          "s": "auto-continue switch is explicitly enabled together with long-running mode"
+        },
+        {
+          "id": "Y18",
+          "s": "global_enabled"
+        },
+        {
+          "id": "Y19",
+          "s": "autonomy user-message backoff load failed"
+        },
+        {
+          "id": "Y20",
+          "s": "disable_autonomy_by_default"
+        },
+        {
+          "id": "Y21",
+          "s": "UPDATE team_autonomy_state SET enabled = 0 WHERE enabled <> 0;"
+        },
+        {
+          "id": "Y22",
+          "s": "UPDATE team_autonomy_state SET enabled = 0"
+        },
+        {
+          "id": "Y23",
+          "s": "053_disable_autonomy_by_default.sql"
+        },
+        {
+          "id": "Y24",
+          "s": "assistant rules: stale rebuild outcome ignored; newer pending revision kept"
+        },
+        {
+          "id": "Y25",
+          "s": "tool result image persisted to managed fallback directory"
+        },
+        {
+          "id": "Y26",
+          "s": "additional tool result images degraded to text placeholders"
+        },
+        {
+          "id": "Y27",
+          "s": "no_store"
+        },
+        {
+          "id": "Y28",
+          "s": "unsupported_mime"
+        },
+        {
+          "id": "Y29",
+          "s": "create_dir_failed"
+        },
+        {
+          "id": "Y30",
+          "s": "fallback_failed"
+        }
+      ]
     },
     {
-     "id": "Y17",
-     "s": "auto-continue switch is explicitly enabled together with long-running mode"
-    },
-    {
-     "id": "Y18",
-     "s": "global_enabled"
-    },
-    {
-     "id": "Y19",
-     "s": "autonomy user-message backoff load failed"
-    },
-    {
-     "id": "Y20",
-     "s": "disable_autonomy_by_default"
-    },
-    {
-     "id": "Y21",
-     "s": "UPDATE team_autonomy_state SET enabled = 0 WHERE enabled <> 0;"
-    },
-    {
-     "id": "Y22",
-     "s": "UPDATE team_autonomy_state SET enabled = 0"
-    },
-    {
-     "id": "Y23",
-     "s": "053_disable_autonomy_by_default.sql"
-    },
-    {
-     "id": "Y24",
-     "s": "assistant rules: stale rebuild outcome ignored; newer pending revision kept"
-    },
-    {
-     "id": "Y25",
-     "s": "tool result image persisted to managed fallback directory"
-    },
-    {
-     "id": "Y26",
-     "s": "additional tool result images degraded to text placeholders"
-    },
-    {
-     "id": "Y27",
-     "s": "no_store"
-    },
-    {
-     "id": "Y28",
-     "s": "unsupported_mime"
-    },
-    {
-     "id": "Y29",
-     "s": "create_dir_failed"
-    },
-    {
-     "id": "Y30",
-     "s": "fallback_failed"
+      "name": "new candidates Y31-Y58 (P5-1656 delta 2.2)",
+      "items": [
+        {
+          "id": "Y31",
+          "s": "Database startup self-check decision"
+        },
+        {
+          "id": "Y32",
+          "s": "clean_fresh"
+        },
+        {
+          "id": "Y33",
+          "s": "first_run"
+        },
+        {
+          "id": "Y34",
+          "s": "unclean"
+        },
+        {
+          "id": "Y35",
+          "s": "interval_expired"
+        },
+        {
+          "id": "Y36",
+          "s": "starts_expired"
+        },
+        {
+          "id": "Y37",
+          "s": "forced_by_env"
+        },
+        {
+          "id": "Y38",
+          "s": "disabled_by_env"
+        },
+        {
+          "id": "Y39",
+          "s": "Database clean-shutdown marker recorded"
+        },
+        {
+          "id": "Y40",
+          "s": "shutdown: clean-shutdown marker persisted"
+        },
+        {
+          "id": "Y41",
+          "s": "Received local shutdown request over HTTP"
+        },
+        {
+          "id": "Y42",
+          "s": "local shutdown requested over HTTP; starting graceful shutdown"
+        },
+        {
+          "id": "Y43",
+          "s": "LOCAL_SHUTDOWN_LOOPBACK_REQUIRED"
+        },
+        {
+          "id": "Y44",
+          "s": "SHUTDOWN_TOKEN_REQUIRED"
+        },
+        {
+          "id": "Y45",
+          "s": "INVALID_SHUTDOWN_TOKEN"
+        },
+        {
+          "id": "Y46",
+          "s": "AIONCORE_SHUTDOWN_TOKEN"
+        },
+        {
+          "id": "Y47",
+          "s": "x-aioncore-shutdown-token"
+        },
+        {
+          "id": "Y48",
+          "s": "/internal/shutdown"
+        },
+        {
+          "id": "Y49",
+          "s": "shutting_down"
+        },
+        {
+          "id": "Y50",
+          "s": "startup-check.json"
+        },
+        {
+          "id": "Y51",
+          "s": "failed to serialize the database startup-check state"
+        },
+        {
+          "id": "Y52",
+          "s": "idx_messages_stale_runtime"
+        },
+        {
+          "id": "Y53",
+          "s": "CREATE INDEX IF NOT EXISTS idx_messages_stale_runtime"
+        },
+        {
+          "id": "Y54",
+          "s": "INDEXED BY idx_messages_stale_runtime"
+        },
+        {
+          "id": "Y55",
+          "s": "054_startup_recovery_partial_index"
+        },
+        {
+          "id": "Y56",
+          "s": "AgentRegistry hydrated (path-only; version probes deferred)"
+        },
+        {
+          "id": "Y57",
+          "s": "AgentRegistry startup version probe task failed to join"
+        },
+        {
+          "id": "Y58",
+          "s": "AgentRegistry startup version probe failed and no pending slow probes were scheduled"
+        }
+      ]
     }
-   ]
-  },
-  {
-   "name": "new candidates Y31-Y58 (P5-1656 delta 2.2)",
-   "items": [
+  ],
+  "info": [
     {
-     "id": "Y31",
-     "s": "Database startup self-check decision"
+      "id": "I1",
+      "s": "Database startup self-check disabled by"
     },
     {
-     "id": "Y32",
-     "s": "clean_fresh"
+      "id": "I2",
+      "s": "Database WAL checkpointed at startup"
     },
     {
-     "id": "Y33",
-     "s": "first_run"
+      "id": "I3",
+      "s": "outbound channel full, ping dropped"
     },
     {
-     "id": "Y34",
-     "s": "unclean"
+      "id": "I4",
+      "s": "local shutdown request rejected"
     },
     {
-     "id": "Y35",
-     "s": "interval_expired"
+      "id": "I5",
+      "s": "AgentRegistry startup version probe: row changed while probing; verdict not applied"
     },
     {
-     "id": "Y36",
-     "s": "starts_expired"
+      "id": "I6",
+      "s": "hydrate_path_only"
     },
     {
-     "id": "Y37",
-     "s": "forced_by_env"
+      "id": "I7",
+      "s": "spawn_startup_version_probe"
     },
     {
-     "id": "Y38",
-     "s": "disabled_by_env"
+      "id": "I8",
+      "s": "run_startup_version_probe"
     },
     {
-     "id": "Y39",
-     "s": "Database clean-shutdown marker recorded"
-    },
-    {
-     "id": "Y40",
-     "s": "shutdown: clean-shutdown marker persisted"
-    },
-    {
-     "id": "Y41",
-     "s": "Received local shutdown request over HTTP"
-    },
-    {
-     "id": "Y42",
-     "s": "local shutdown requested over HTTP; starting graceful shutdown"
-    },
-    {
-     "id": "Y43",
-     "s": "LOCAL_SHUTDOWN_LOOPBACK_REQUIRED"
-    },
-    {
-     "id": "Y44",
-     "s": "SHUTDOWN_TOKEN_REQUIRED"
-    },
-    {
-     "id": "Y45",
-     "s": "INVALID_SHUTDOWN_TOKEN"
-    },
-    {
-     "id": "Y46",
-     "s": "AIONCORE_SHUTDOWN_TOKEN"
-    },
-    {
-     "id": "Y47",
-     "s": "x-aioncore-shutdown-token"
-    },
-    {
-     "id": "Y48",
-     "s": "/internal/shutdown"
-    },
-    {
-     "id": "Y49",
-     "s": "shutting_down"
-    },
-    {
-     "id": "Y50",
-     "s": "startup-check.json"
-    },
-    {
-     "id": "Y51",
-     "s": "failed to serialize the database startup-check state"
-    },
-    {
-     "id": "Y52",
-     "s": "idx_messages_stale_runtime"
-    },
-    {
-     "id": "Y53",
-     "s": "CREATE INDEX IF NOT EXISTS idx_messages_stale_runtime"
-    },
-    {
-     "id": "Y54",
-     "s": "INDEXED BY idx_messages_stale_runtime"
-    },
-    {
-     "id": "Y55",
-     "s": "054_startup_recovery_partial_index"
-    },
-    {
-     "id": "Y56",
-     "s": "AgentRegistry hydrated (path-only; version probes deferred)"
-    },
-    {
-     "id": "Y57",
-     "s": "AgentRegistry startup version probe task failed to join"
-    },
-    {
-     "id": "Y58",
-     "s": "AgentRegistry startup version probe failed and no pending slow probes were scheduled"
+      "id": "I9",
+      "s": "Received local shutdown request over HTTP, shutting down..."
     }
-   ]
-  }
- ],
- "info": [
-  {
-   "id": "I1",
-   "s": "Database startup self-check disabled by"
-  },
-  {
-   "id": "I2",
-   "s": "Database WAL checkpointed at startup"
-  },
-  {
-   "id": "I3",
-   "s": "outbound channel full, ping dropped"
-  },
-  {
-   "id": "I4",
-   "s": "local shutdown request rejected"
-  },
-  {
-   "id": "I5",
-   "s": "AgentRegistry startup version probe: row changed while probing; verdict not applied"
-  },
-  {
-   "id": "I6",
-   "s": "hydrate_path_only"
-  },
-  {
-   "id": "I7",
-   "s": "spawn_startup_version_probe"
-  },
-  {
-   "id": "I8",
-   "s": "run_startup_version_probe"
-  },
-  {
-   "id": "I9",
-   "s": "Received local shutdown request over HTTP, shutting down..."
-  }
- ],
- "recommended": [
-  "Y16",
-  "Y17",
-  "Y18",
-  "Y19",
-  "Y24",
-  "Y25",
-  "Y26",
-  "Y31",
-  "Y32",
-  "Y39",
-  "Y40",
-  "Y41",
-  "Y42",
-  "Y43",
-  "Y44",
-  "Y45",
-  "Y46",
-  "Y47",
-  "Y48",
-  "Y52",
-  "Y56"
- ]
+  ],
+  "recommended": [
+    "Y16",
+    "Y17",
+    "Y18",
+    "Y19",
+    "Y24",
+    "Y25",
+    "Y26",
+    "Y31",
+    "Y32",
+    "Y39",
+    "Y40",
+    "Y41",
+    "Y42",
+    "Y43",
+    "Y44",
+    "Y45",
+    "Y46",
+    "Y47",
+    "Y48",
+    "Y52",
+    "Y56"
+  ]
 }

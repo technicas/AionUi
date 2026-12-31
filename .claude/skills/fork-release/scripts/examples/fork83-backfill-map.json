@@ -1,131 +1,131 @@
 {
- "name": "fork83-backfill (sample mapping used for the P5-1630 fork.83 backfill; 22 rules + residual tokens)",
- "notes": "Sample input data only — the backfill.py script has no fork/version-specific values hard-coded. Replace 'replace' values with the real release numbers from your own build.",
- "rules": [
-  {
-   "find": "<待回填（落仓：AionUi HEAD）>",
-   "replace": "5fc47480b",
-   "count": 6
-  },
-  {
-   "find": "<待回填（出包：sha256）>",
-   "replace": "313c130197b7c51956bf09803fca4613520803c5e408b23be91425aef9611df9",
-   "count": 3
-  },
-  {
-   "find": "待回填（出包：HH:MM）",
-   "replace": "00:50",
-   "count": 1
-  },
-  {
-   "find": "<待回填（门禁：push 范围）>",
-   "replace": "58c2c0103..5fc47480b",
-   "count": 1
-  },
-  {
-   "find": "<待回填（门禁：AionCore push 范围）>",
-   "replace": "087f4e04..9f5ebd4a",
-   "count": 3
-  },
-  {
-   "find": "<待回填（门禁：AionCore Summary 原文）>",
-   "replace": "Summary [ 503.963s] 11182 tests run: 11182 passed (3 leaky), 53 skipped",
-   "count": 3
-  },
-  {
-   "find": "<待回填（门禁：push 右端 sha）>",
-   "replace": "5fc47480b",
-   "count": 1
-  },
-  {
-   "find": "<待回填（门禁：AionUi 日志路径）>",
-   "replace": "%TEMP%\\aionui-gate-AionUi\\gate-20261231-003229.log",
-   "count": 1
-  },
-  {
-   "find": "<待回填（门禁：AionUi Summary 原文）>",
-   "replace": "Test Files  737 passed (737)；Tests  7744 passed | 4 skipped (7748)",
-   "count": 1
-  },
-  {
-   "find": "<待回填（门禁：AionCore 日志路径）>",
-   "replace": "%TEMP%\\aionui-gate-AionCore\\gate-20261231-001152.log",
-   "count": 1
-  },
-  {
-   "find": "待回填（门禁：时间/范围）>`）+ AionCore",
-   "replace": "00:34:39 58c2c0103..5fc47480b`）+ AionCore",
-   "count": 1
-  },
-  {
-   "find": "待回填（门禁：时间/范围）>`；含 `253e100c`",
-   "replace": "00:29:13 087f4e04..9f5ebd4a`；含 `253e100c`",
-   "count": 1
-  },
-  {
-   "find": "`待回填（落仓：commit sha）` 另计（`待回填（落仓：文件数）`）",
-   "replace": "`5fc47480b` 另计（`8 文件 +255/−147`）",
-   "count": 1
-  },
-  {
-   "find": "落仓提交 `待回填（落仓：文件数）`）",
-   "replace": "落仓提交 `8 文件 +255/−147`）",
-   "count": 1
-  },
-  {
-   "find": "<待回填（出包：exe 路径）>",
-   "replace": "D:\\AionUi\\.build\\pack-out-p1630-fork83\\AionUi-2.2.2-fork.83-win-x64.exe",
-   "count": 1
-  },
-  {
-   "find": "<待回填（出包：…）>",
-   "replace": "241,109,038 B / sha512 uBkZULJ3hCYLqQnTUTuT35SfyVdgjkTTzmETt1pGf6KxOJCdAGjwsnzb1VexAZpk68Ez5jbVVRf/7LxR8C5AOg==",
-   "count": 1
-  },
-  {
-   "find": "<待回填（出包：bundle 路径/sha256/构建信息）>",
-   "replace": "`D:\\AionUi\\.build\\aioncore-bundle-p1630\\aioncore.exe`（147,330,048 B，sha256 `ec86abdc4429223bbdf81e0255068de5eea5fafa9e7f846fbae1fc9ac052caa4`，mtime 2026-12-31 00:42:23，`--version` → `aioncore 0.2.2`；源码来自 `git archive 9f5ebd4a` 解包目录 `D:\\AionUi\\.build\\aioncore-src-p1630`（无 `.git`，2450 文件；migrations 54）；cargo build --release WMI PID 19252，00:38:20→`Finished` 4m 03s（`bundle.end` 00:42:24），`bundle.exit`=`exit=0`，warning 0 vs fork.82 0，编译 33 条 `Compiling`（fork.82 33 条）；`managed-resources` 来自 `aioncore-bundle-p1592`（2186 文件逐文件 SHA256 比对 0 差异）；probe（行计数 new/prev）：推荐 C=79 全部 new>0 old=0（新推荐 14 = Y31/Y32/Y39/Y40/Y41sub/Y42/Y43/Y44/Y45/Y46/Y47/Y48/Y52/Y56；回归 58 全 new>0 且 old>0；非推荐档 ZERO：旧候选 `Y20 disable_autonomy_by_default`、`Y23 053_disable_autonomy_by_default.sql`，新候选 `Y49 shutting_down`、`Y55 054_startup_recovery_partial_index`；Y41 原文含 ASCII 逗号，verify 用无逗号前缀子串 `Received local shutdown request over HTTP`（new=1/old=0）；`probe-core.out` 18,376 B sha256 `46ae8e6638d0bdf704131ee0ba5507d8d6dfc87faa8ec4df53a01454ce0f62c9`）",
-   "count": 1
-  },
-  {
-   "find": "<待回填（出包：N）>",
-   "replace": "191",
-   "count": 1
-  },
-  {
-   "find": "<待回填（出包：verify 日志路径与 sha256）>",
-   "replace": "`D:\\AionUi\\.build\\tmp\\p1630\\evidence\\verify.log`（24,871 B / 406 行 / sha256 `eb9f11826f52dd5c20df49a9ead0917cf2675711e30001726b653f24a965f9fa`）",
-   "count": 1
-  },
-  {
-   "find": "（A=… C=…）",
-   "replace": "（A=42 C=79）",
-   "count": 1
-  },
-  {
-   "find": "<待回填（出包：update-app sha256）>",
-   "replace": "580d2b7c1ef40f3055b3ca697b772096bed5596b6f05b2e655a2d34562afc0c5",
-   "count": 1
-  },
-  {
-   "find": "（P0=0/P1=0/P2=2/P3=8）（已填）",
-   "replace": "（P0=0/P1=0/P2=2/P3=8）",
-   "count": 2
-  }
- ],
- "residual": [
-  "待回填",
-  "<待回填",
-  "待出包回填",
-  "<落仓提交>",
-  "<HEAD>",
-  "<..>",
-  "A=…",
-  "（A=…",
-  "（已填）",
-  "初算推荐 147",
-  "推荐 A=19",
-  "<P3_SHA>",
-  "P5-1657 待回填"
- ]
+  "name": "fork83-backfill (sample mapping used for the P5-1630 fork.83 backfill; 22 rules + residual tokens)",
+  "notes": "Sample input data only — the backfill.py script has no fork/version-specific values hard-coded. Replace 'replace' values with the real release numbers from your own build.",
+  "rules": [
+    {
+      "find": "<待回填（落仓：AionUi HEAD）>",
+      "replace": "5fc47480b",
+      "count": 6
+    },
+    {
+      "find": "<待回填（出包：sha256）>",
+      "replace": "313c130197b7c51956bf09803fca4613520803c5e408b23be91425aef9611df9",
+      "count": 3
+    },
+    {
+      "find": "待回填（出包：HH:MM）",
+      "replace": "00:50",
+      "count": 1
+    },
+    {
+      "find": "<待回填（门禁：push 范围）>",
+      "replace": "58c2c0103..5fc47480b",
+      "count": 1
+    },
+    {
+      "find": "<待回填（门禁：AionCore push 范围）>",
+      "replace": "087f4e04..9f5ebd4a",
+      "count": 3
+    },
+    {
+      "find": "<待回填（门禁：AionCore Summary 原文）>",
+      "replace": "Summary [ 503.963s] 11182 tests run: 11182 passed (3 leaky), 53 skipped",
+      "count": 3
+    },
+    {
+      "find": "<待回填（门禁：push 右端 sha）>",
+      "replace": "5fc47480b",
+      "count": 1
+    },
+    {
+      "find": "<待回填（门禁：AionUi 日志路径）>",
+      "replace": "%TEMP%\\aionui-gate-AionUi\\gate-20261231-003229.log",
+      "count": 1
+    },
+    {
+      "find": "<待回填（门禁：AionUi Summary 原文）>",
+      "replace": "Test Files  737 passed (737)；Tests  7744 passed | 4 skipped (7748)",
+      "count": 1
+    },
+    {
+      "find": "<待回填（门禁：AionCore 日志路径）>",
+      "replace": "%TEMP%\\aionui-gate-AionCore\\gate-20261231-001152.log",
+      "count": 1
+    },
+    {
+      "find": "待回填（门禁：时间/范围）>`）+ AionCore",
+      "replace": "00:34:39 58c2c0103..5fc47480b`）+ AionCore",
+      "count": 1
+    },
+    {
+      "find": "待回填（门禁：时间/范围）>`；含 `253e100c`",
+      "replace": "00:29:13 087f4e04..9f5ebd4a`；含 `253e100c`",
+      "count": 1
+    },
+    {
+      "find": "`待回填（落仓：commit sha）` 另计（`待回填（落仓：文件数）`）",
+      "replace": "`5fc47480b` 另计（`8 文件 +255/−147`）",
+      "count": 1
+    },
+    {
+      "find": "落仓提交 `待回填（落仓：文件数）`）",
+      "replace": "落仓提交 `8 文件 +255/−147`）",
+      "count": 1
+    },
+    {
+      "find": "<待回填（出包：exe 路径）>",
+      "replace": "D:\\AionUi\\.build\\pack-out-p1630-fork83\\AionUi-2.2.2-fork.83-win-x64.exe",
+      "count": 1
+    },
+    {
+      "find": "<待回填（出包：…）>",
+      "replace": "241,109,038 B / sha512 uBkZULJ3hCYLqQnTUTuT35SfyVdgjkTTzmETt1pGf6KxOJCdAGjwsnzb1VexAZpk68Ez5jbVVRf/7LxR8C5AOg==",
+      "count": 1
+    },
+    {
+      "find": "<待回填（出包：bundle 路径/sha256/构建信息）>",
+      "replace": "`D:\\AionUi\\.build\\aioncore-bundle-p1630\\aioncore.exe`（147,330,048 B，sha256 `ec86abdc4429223bbdf81e0255068de5eea5fafa9e7f846fbae1fc9ac052caa4`，mtime 2026-12-31 00:42:23，`--version` → `aioncore 0.2.2`；源码来自 `git archive 9f5ebd4a` 解包目录 `D:\\AionUi\\.build\\aioncore-src-p1630`（无 `.git`，2450 文件；migrations 54）；cargo build --release WMI PID 19252，00:38:20→`Finished` 4m 03s（`bundle.end` 00:42:24），`bundle.exit`=`exit=0`，warning 0 vs fork.82 0，编译 33 条 `Compiling`（fork.82 33 条）；`managed-resources` 来自 `aioncore-bundle-p1592`（2186 文件逐文件 SHA256 比对 0 差异）；probe（行计数 new/prev）：推荐 C=79 全部 new>0 old=0（新推荐 14 = Y31/Y32/Y39/Y40/Y41sub/Y42/Y43/Y44/Y45/Y46/Y47/Y48/Y52/Y56；回归 58 全 new>0 且 old>0；非推荐档 ZERO：旧候选 `Y20 disable_autonomy_by_default`、`Y23 053_disable_autonomy_by_default.sql`，新候选 `Y49 shutting_down`、`Y55 054_startup_recovery_partial_index`；Y41 原文含 ASCII 逗号，verify 用无逗号前缀子串 `Received local shutdown request over HTTP`（new=1/old=0）；`probe-core.out` 18,376 B sha256 `46ae8e6638d0bdf704131ee0ba5507d8d6dfc87faa8ec4df53a01454ce0f62c9`）",
+      "count": 1
+    },
+    {
+      "find": "<待回填（出包：N）>",
+      "replace": "191",
+      "count": 1
+    },
+    {
+      "find": "<待回填（出包：verify 日志路径与 sha256）>",
+      "replace": "`D:\\AionUi\\.build\\tmp\\p1630\\evidence\\verify.log`（24,871 B / 406 行 / sha256 `eb9f11826f52dd5c20df49a9ead0917cf2675711e30001726b653f24a965f9fa`）",
+      "count": 1
+    },
+    {
+      "find": "（A=… C=…）",
+      "replace": "（A=42 C=79）",
+      "count": 1
+    },
+    {
+      "find": "<待回填（出包：update-app sha256）>",
+      "replace": "580d2b7c1ef40f3055b3ca697b772096bed5596b6f05b2e655a2d34562afc0c5",
+      "count": 1
+    },
+    {
+      "find": "（P0=0/P1=0/P2=2/P3=8）（已填）",
+      "replace": "（P0=0/P1=0/P2=2/P3=8）",
+      "count": 2
+    }
+  ],
+  "residual": [
+    "待回填",
+    "<待回填",
+    "待出包回填",
+    "<落仓提交>",
+    "<HEAD>",
+    "<..>",
+    "A=…",
+    "（A=…",
+    "（已填）",
+    "初算推荐 147",
+    "推荐 A=19",
+    "<P3_SHA>",
+    "P5-1657 待回填"
+  ]
 }
