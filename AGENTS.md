@@ -47,6 +47,8 @@ This repository is a self-maintained fork. Before starting any fork work:
 
 21. **Design / brief-plan before any change.** Any feature, bug fix, optimization, test/flake fix or behavior change must have a design draft (`D:\AionUi\design-drafts\pXXXX\design.md`) or a brief plan section in `ISSUES.md` (symptom, root cause with file:line, approach, acceptance) reviewed by the Lead before implementation starts. No plan → no implementation; no emergency exception. Pure ledger/docs/rollback backfill edits are exempt.
 
+22. **User manual stays current**: every user-visible feature or behavior change (REQ/BUG) must, when completed, add or update the matching chapter under [`docs/fork/manual/`](docs/fork/manual/README.md) (user perspective: what it is / where / how to use / defaults & switches / limitations & known issues / applicable version) and update the status list in [`docs/fork/manual/chapters/c12-faq-and-limits.md`](docs/fork/manual/chapters/c12-faq-and-limits.md), in the same commit as the feature's ledger write-back (ISSUES/FEATURES/CHANGELOG). Follow the structure and status labels in `docs/fork/manual/README.md`. The diagnosing engineer checks this during ledger tasks; a user-visible change with no matching manual update blocks that ledger task from being reported complete. (2026-12-31 user rule: 「做功能顺手写使用手册」)
+
 ## Code Conventions
 
 ### File & Directory Structure
