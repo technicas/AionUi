@@ -17,20 +17,21 @@
 
 ## 2. API、WS 事件、错误码
 
-- **HTTP（`crates/aionui-conversation/src/routes.rs:182-186,499-547`）**：
+- **HTTP（`crates/aionui-conversation/src/routes.rs:182-186,499-570`）**：
   - `GET /api/conversations/{id}/goal` → `ConversationGoalStateResponse{conversation_id, goal: ConversationGoalDto|null}`
-  - `PUT /api/conversations/{id}/goal`（body `{text, done_criteria?}`）→ 同上
+  - `PUT /api/conversations/{id}/goal`（body `{text, done_criteria?}`）→ 同上；畸形 body（缺字段/类型错/非法 JSON）→ **400 `GOAL_INVALID_INPUT`**，固定文案：`JsonRejection::JsonDataError` → `Invalid Goal request body: missing required fields or wrong field types`；`JsonRejection::JsonSyntaxError` → `Invalid Goal request body: malformed JSON`（不转发 axum/serde `body_text()`——实测类型错会回显标量请求值，如 integer `123`）；缺 `Content-Type` → 415 `UNSUPPORTED_MEDIA_TYPE`、体超限 → 413 `PAYLOAD_TOO_LARGE` 仍走通用 `ApiError` 映射（helper `goal_put_json_rejection` `routes.rs:508-528`；`put_goal` `routes.rs:530-543`，`:536` `body.map_err(goal_put_json_rejection)`；P5-1810，`2.2.2-fork.86` 候选，AionCore `ebeb5ba3`）
   - `DELETE /api/conversations/{id}/goal` → `{deleted: bool}`
   - `POST /api/conversations/{id}/goal/stop` → state response
   - `POST /api/conversations/{id}/goal/resume` → state response
   - 统一包装 `ApiResponse{success, data}`；错误体 `ErrorResponse{success:false, error, code}`。
 - **DTO（`crates/aionui-api-types/src/conversation_goal.rs:50-72`）**：`conversation_id, text, done_criteria?, status, pause_reason?, last_stop_reason?, turns_used, wall_clock_started_at?, no_progress_count, last_continue_at?, budget{max_turns,max_wall_clock_hours,max_no_progress}, epoch, created_at, updated_at, completed_at?`（snake_case；可选字段 None 省略）。
-- **错误码（`conversation_goal.rs:7-10`；`routes.rs:121-144`）**：`GOAL_UNSUPPORTED_CONVERSATION` 409、`GOAL_NOT_FOUND` 404、`GOAL_INVALID_STATE` 409、`GOAL_INVALID_INPUT` 400。
+- **错误码（`conversation_goal.rs:7-10`；`routes.rs:121-144`）**：`GOAL_UNSUPPORTED_CONVERSATION` 409、`GOAL_NOT_FOUND` 404、`GOAL_INVALID_STATE` 409、`GOAL_INVALID_INPUT` 400（业务校验 + `PUT` 畸形 body 显式映射，见上）。
 - **输入限制**：`text` trim 后非空且 `chars().count() ≤ 2000`；`done_criteria` trim 后空视为 None，否则 `chars().count() ≤ 1000`（`goal/mod.rs:45-46,295-315`）。
-- **WS 事件（`conversation_goal.rs:13-15,97-127`；`goal/mod.rs:168-219`）**：
+- **WS 事件（`conversation_goal.rs:13-15,97-135`；`goal/mod.rs:168-223`）**：
   - `goal.stateChanged`：`{user_id, conversation_id, goal: DTO|null}`（删除时 `goal:null`）
-  - `goal.continued`：`{user_id, conversation_id, turn_id?(None 时字段省略), turns_used, max_turns, origin:"auto_continue", continued_at}`
-  - `goal.stopped`：`{user_id, conversation_id, reason, turns_used, max_turns, stopped_at}`
+  - `goal.continued`：`{user_id, conversation_id, epoch, turn_id?(None 时字段省略), turns_used, max_turns, origin:"auto_continue", continued_at}`
+  - `goal.stopped`：`{user_id, conversation_id, epoch, reason, turns_used, max_turns, stopped_at}`
+  - `epoch`（`#[serde(default)] pub epoch: u64`，`conversation_goal.rs:110-111,129-130`）：预算世代，与 `ConversationGoalDto.epoch` 一致，始终序列化；广播时取行值（`broadcast_goal_continued` `goal/mod.rs:179-201` 取 `scheduled.epoch`，排程调用点 `goal/mod.rs:899`；`broadcast_goal_stopped` `goal/mod.rs:203-223` 取 `row.epoch`，调用点 `:266/:366/:485`）；旧帧无该字段反序列化为 `0`=未知；`goal.stateChanged` 不变（`goal: DTO` 已含 `epoch`）。P5-1810（`2.2.2-fork.86` 候选，AionCore `ebeb5ba3`）。
   - 广播按 payload `user_id` 定向（`aionui-realtime/src/manager.rs:452-466`），仅该用户连接收到。
 
 ## 3. 状态机（`crates/aionui-conversation/src/goal/state.rs`）
@@ -73,6 +74,6 @@
 - 不支持 team-owned / 渠道 / 已归档会话（返回 `GOAL_UNSUPPORTED_CONVERSATION` 409；前端隐藏）。
 - 完成标记依赖模型遵守提示且仅匹配最后一个非空行；标记在聊天消息渲染中是否不可见未验证。
 - 重启恢复、idle 清理保护、真实 30s watchdog、跨进程/慢客户端事件延迟、真实模型触发完成标记均未真机验证。
-- **P5-1218 非阻断观察 backlog（4 条）**：① `goal.continued.turn_id` 为 None 时后端省略字段（非 `null`；前端 `turn_id?: string | null` 兼容，文档/测试按缺省口径）；② `goal.continued`/`goal.stopped` payload 无 `epoch`，极端跨 epoch 延迟事件可能使前端 `turns_used` 单调取大（建议后续加 epoch 字段或前端 epoch 守卫）；③ 输入上限计数口径：后端 `chars().count()` vs 前端 `maxLength`（UTF-16 code unit，emoji 前端更严，无越界）；④ 畸形 JSON body 的 `JsonRejection` 不走 `GOAL_INVALID_INPUT`（前端恒发合法 JSON；可统一映射加固）。
-- **未验证**：未真机（MT-201 pending）；测试/构建未复跑（仅 P5-1218 只读源码契约复核，0 阻断）；未抓真实 HTTP/WS 帧；代码已 push（AionCore `f4b1e3c9`/`2e8e85a7`、AionUi `27dbc319d`/`20f2f2bb9`/`5760a6314`），`2.2.2-fork.71` 起可验。
+- **P5-1218 非阻断观察 backlog（4 条）**：① `goal.continued.turn_id` 为 None 时后端省略字段（非 `null`；前端 `turn_id?: string | null` 兼容，文档/测试按缺省口径）；② `goal.continued`/`goal.stopped` payload 无 `epoch`，极端跨 epoch 延迟事件可能使前端 `turns_used` 单调取大（建议后续加 epoch 字段或前端 epoch 守卫）——**已修（`2.2.2-fork.86` 候选，P5-1810，AionCore `ebeb5ba3`；未出包、未真机）：两 payload 已带 `epoch`（旧帧=0）；前端 epoch 守卫本轮未做（`useConversationGoal.ts` 仍按 `turns_used` 取大，极端跨 epoch 迟到事件的理论窗口仍在，后端帧已带 epoch 供后续）**；③ 输入上限计数口径：后端 `chars().count()` vs 前端 `maxLength`（UTF-16 code unit，emoji 前端更严，无越界）；④ 畸形 JSON body 的 `JsonRejection` 不走 `GOAL_INVALID_INPUT`（前端恒发合法 JSON；可统一映射加固）——**已修（`2.2.2-fork.86` 候选，P5-1810，AionCore `ebeb5ba3`；未出包、未真机）：`PUT /goal` 缺字段/类型错/非法 JSON → 400 `GOAL_INVALID_INPUT` 固定文案（415/413 不变）**。
+- **未验证**：未真机（MT-201 pending）；测试/构建未复跑（仅 P5-1218 只读源码契约复核，0 阻断）；未抓真实 HTTP/WS 帧；代码已 push（AionCore `f4b1e3c9`/`2e8e85a7`、AionUi `27dbc319d`/`20f2f2bb9`/`5760a6314`），`2.2.2-fork.71` 起可验。fork.86 候选 F2（P5-1810，AionCore `ebeb5ba3`）仅跑受影响 crate 单测（`aionui-api-types` 616 passed / `aionui-conversation` 862 passed）与 clippy/fmt，未跑全量门禁、未 push、未出包、未真机。
 - 验收：见 [MANUAL-TESTS.md](../MANUAL-TESTS.md) MT-201（`2.2.2-fork.71` 起可验；pending）。
