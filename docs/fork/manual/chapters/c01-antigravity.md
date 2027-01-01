@@ -72,7 +72,7 @@ AionUi 会把你装的 `agy` 版本与「已验证版本」比较，不一致时
 ## 适用版本
 
 - `2.2.2-fork.86`：2027-01-02 用户实测 `agy 1.6.7` 内置 Antigravity 直连可用（基础回合、多轮续聊、工具调用+权限审批通过；其余未测）；此版本对 `agy` 的已验证版本为 `1.3.5`（`1.6.7` 显示「较新」提示）。
-- `2.2.2-fork.87` 起（候选，尚未出包）：`agy` 已验证版本升为 `1.6.7`（`1.6.7` 无提示；`1.3.5`–`1.6.6` 提示较旧；高于 `1.6.7` 提示较新；均不阻断）。
+- `2.2.2-fork.87` 起：`agy` 已验证版本升为 `1.6.7`（`1.6.7` 无提示；`1.3.5`–`1.6.6` 提示较旧；高于 `1.6.7` 提示较新；均不阻断）。
 - `2.2.2-fork.84` 及更早已包含内置 Antigravity 直连（首次引入版本待核）；历史真机记录见文末内部说明。
 
 对应开发说明（内部）：`docs/fork/ISSUES.md` BUG-142（`agy acp` 专项，open、暂缓）；`docs/fork/bugs/BUG-142.md`「2027-01-02 现状注记」；`docs/fork/MANUAL-TESTS.md` MT-249（真机）、MT-102（BUG-140 hooks）、MT-079（BUG-082）；`docs/fork/ISSUES.md` BUG-082 / BUG-140 等 agy 直连历史项；AionCore `crates/aionui-session/src/backend/cli_version.rs`（`VERIFIED_AGY_VERSION`）与 `backend/antigravity/`。
