@@ -2090,7 +2090,7 @@ MT-128 结论：选一个：通过 / 失败
 >
 > 过程：测试提示词由 Lead 提供，用户自行在 Antigravity 会话粘贴发送并口述结果「必测正常」；无截图/原文留存。T1 基础回合（`1+1` 只输出答案）通过；T2 `--conversation` 多轮续聊（先记暗号「蓝色海豚」再问）通过；T3 工具调用 + 权限审批（列出当前工作区文件，读到审批、批准后结果回填）通过。
 >
-> **未测 / 选测**：T4 读单文件回传、T5 停止、T6 Plan 模式、T7 模型列表未测。**备注**：此时 AionCore `VERIFIED_AGY_VERSION` 仍为 `1.3.5`，1.6.7 在直连/探测中属「较新版本」Info 提示（不阻断）；`agy acp` 原生 transport 仍归 BUG-142（open、暂缓）。
+> **未测 / 选测**：T4 读单文件回传、T5 停止、T6 Plan 模式、T7 模型列表未测。**备注**：此时 AionCore `VERIFIED_AGY_VERSION` 仍为 `1.3.5`，1.6.7 在直连/探测中属「较新版本」Info 提示（不阻断）；`agy acp` 原生 transport 仍归 BUG-142（open、暂缓）。（2027-01-02 后续：fork.87 候选 AionCore `d0994ce7` 起 `VERIFIED_AGY_VERSION=1.6.7`；复核 P5-1826 PASS；尚未出包）
 
 ## 已通过
 
