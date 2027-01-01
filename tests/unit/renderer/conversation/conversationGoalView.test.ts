@@ -17,6 +17,7 @@ import {
   goalDismissKey,
   goalErrorKey,
   goalRemainingMs,
+  isStaleGoalEventEpoch,
   resolveGoalErrorKind,
 } from '@/renderer/pages/conversation/goal/conversationGoalView';
 
@@ -265,5 +266,24 @@ describe('goal pure helpers do not throw on dirty budgets', () => {
     expect(deriveGoalBudgetSummary(t, dirty, units)).toBeNull();
     expect(deriveGoalBudgetChips(t, dirty, units, Date.now())).toEqual([]);
     expect(vi.isMockFunction(vi.fn())).toBe(true);
+  });
+});
+
+describe('isStaleGoalEventEpoch (F2 epoch guard)', () => {
+  it('flags only events whose epoch is known (> 0) and differs from a known displayed epoch', () => {
+    const cases: Array<[number | undefined, number | undefined, boolean]> = [
+      [undefined, 2, false],
+      [0, 2, false],
+      [2, 2, false],
+      [1, 2, true],
+      [3, 2, true],
+      [1, undefined, false],
+      [1, 0, false],
+    ];
+    for (const [eventEpoch, currentEpoch, expected] of cases) {
+      expect(isStaleGoalEventEpoch(eventEpoch, currentEpoch), `(${String(eventEpoch)}, ${String(currentEpoch)})`).toBe(
+        expected
+      );
+    }
   });
 });

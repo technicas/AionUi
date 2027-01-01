@@ -46,6 +46,18 @@ export const goalDismissKey = (goal: ConversationGoalDto): string =>
   `goal:${goal.conversation_id}:${goal.epoch}:${goal.status}`;
 
 /**
+ * F2 epoch guard (P5-1829): true when a goal event names an epoch other than the displayed goal's epoch
+ * (an older or a newer budget cycle). Both sides must be known (> 0): a missing / 0 event epoch (pre-epoch
+ * frames) or an unknown displayed epoch never counts as stale, so those events keep the legacy behaviour.
+ */
+export const isStaleGoalEventEpoch = (eventEpoch: number | undefined, currentEpoch: number | undefined): boolean =>
+  typeof eventEpoch === 'number' &&
+  eventEpoch > 0 &&
+  typeof currentEpoch === 'number' &&
+  currentEpoch > 0 &&
+  eventEpoch !== currentEpoch;
+
+/**
  * Derive the UI state from the single Goal DTO. Unsupported conversations and
  * initial loading/failed reads map to non-rendered states (no placeholder pill).
  */

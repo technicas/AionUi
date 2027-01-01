@@ -328,4 +328,131 @@ describe('useConversationGoal', () => {
     });
     expect(result.current.goal?.status).toBe('paused');
   });
+
+  describe('epoch guard (P5-1829)', () => {
+    it('ignores goal.continued from an older epoch', async () => {
+      mocks.get.mockResolvedValueOnce(response(makeGoal({ epoch: 2, turns_used: 2 })));
+      const { result } = renderHook(() => useConversationGoal('conv-1', { supported: true }));
+      await waitFor(() => expect(result.current.goal?.turns_used).toBe(2));
+
+      act(() => {
+        mocks.handlers.continued?.({
+          conversation_id: 'conv-1',
+          epoch: 1,
+          turn_id: null,
+          turns_used: 5,
+          max_turns: 50,
+          origin: 'auto_continue',
+          continued_at: 3000,
+        });
+      });
+
+      expect(result.current.goal?.turns_used).toBe(2);
+      expect(result.current.goal?.epoch).toBe(2);
+    });
+
+    it('applies goal.continued from the displayed epoch', async () => {
+      mocks.get.mockResolvedValueOnce(response(makeGoal({ epoch: 2, turns_used: 2 })));
+      const { result } = renderHook(() => useConversationGoal('conv-1', { supported: true }));
+      await waitFor(() => expect(result.current.goal?.turns_used).toBe(2));
+
+      act(() => {
+        mocks.handlers.continued?.({
+          conversation_id: 'conv-1',
+          epoch: 2,
+          turn_id: null,
+          turns_used: 3,
+          max_turns: 50,
+          origin: 'auto_continue',
+          continued_at: 3000,
+        });
+      });
+
+      expect(result.current.goal?.turns_used).toBe(3);
+    });
+
+    it('treats goal.continued with epoch 0 (pre-epoch frame) as legacy', async () => {
+      mocks.get.mockResolvedValueOnce(response(makeGoal({ epoch: 2, turns_used: 2 })));
+      const { result } = renderHook(() => useConversationGoal('conv-1', { supported: true }));
+      await waitFor(() => expect(result.current.goal?.turns_used).toBe(2));
+
+      act(() => {
+        mocks.handlers.continued?.({
+          conversation_id: 'conv-1',
+          epoch: 0,
+          turn_id: null,
+          turns_used: 4,
+          max_turns: 50,
+          origin: 'auto_continue',
+          continued_at: 3000,
+        });
+      });
+
+      expect(result.current.goal?.turns_used).toBe(4);
+    });
+
+    it('ignores goal.continued from an epoch other than the displayed one (newer too)', async () => {
+      mocks.get.mockResolvedValueOnce(response(makeGoal({ epoch: 2, turns_used: 2 })));
+      const { result } = renderHook(() => useConversationGoal('conv-1', { supported: true }));
+      await waitFor(() => expect(result.current.goal?.turns_used).toBe(2));
+
+      act(() => {
+        mocks.handlers.continued?.({
+          conversation_id: 'conv-1',
+          epoch: 3,
+          turn_id: null,
+          turns_used: 4,
+          max_turns: 50,
+          origin: 'auto_continue',
+          continued_at: 3000,
+        });
+      });
+
+      expect(result.current.goal?.turns_used).toBe(2);
+      expect(result.current.goal?.epoch).toBe(2);
+    });
+
+    it('ignores goal.stopped from an older epoch without scheduling a reconcile GET', async () => {
+      mocks.get.mockResolvedValueOnce(response(makeGoal({ epoch: 2, status: 'active', turns_used: 2 })));
+      const { result } = renderHook(() => useConversationGoal('conv-1', { supported: true, stoppedReconcileMs: 20 }));
+      await waitFor(() => expect(result.current.goal?.status).toBe('active'));
+
+      act(() => {
+        mocks.handlers.stopped?.({
+          conversation_id: 'conv-1',
+          epoch: 1,
+          reason: 'user_stop',
+          turns_used: 5,
+          max_turns: 50,
+          stopped_at: 3000,
+        });
+      });
+      await new Promise((resolve) => setTimeout(resolve, 60));
+
+      expect(mocks.get).toHaveBeenCalledTimes(1);
+      expect(result.current.goal?.status).toBe('active');
+    });
+
+    it('reconciles goal.stopped from the displayed epoch', async () => {
+      mocks.get
+        .mockResolvedValueOnce(response(makeGoal({ epoch: 2, status: 'active' })))
+        .mockResolvedValueOnce(response(makeGoal({ epoch: 2, status: 'stopped', last_stop_reason: 'user_stop' })));
+      const { result } = renderHook(() => useConversationGoal('conv-1', { supported: true, stoppedReconcileMs: 20 }));
+      await waitFor(() => expect(result.current.goal?.status).toBe('active'));
+
+      act(() => {
+        mocks.handlers.stopped?.({
+          conversation_id: 'conv-1',
+          epoch: 2,
+          reason: 'user_stop',
+          turns_used: 3,
+          max_turns: 50,
+          stopped_at: 3000,
+        });
+      });
+
+      await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(result.current.goal?.status).toBe('stopped'));
+    });
+  });
 });

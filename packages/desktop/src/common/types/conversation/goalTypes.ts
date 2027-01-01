@@ -52,6 +52,8 @@ export type GoalStateChangedPayload = {
 export type GoalContinuedPayload = {
   user_id?: string;
   conversation_id: string;
+  /** Budget epoch this frame belongs to, matching `ConversationGoalDto.epoch`. Pre-epoch frames omit it (undefined) or send 0 (unknown). */
+  epoch?: number;
   turn_id?: string | null;
   turns_used: number;
   max_turns: number;
@@ -62,6 +64,8 @@ export type GoalContinuedPayload = {
 export type GoalStoppedPayload = {
   user_id?: string;
   conversation_id: string;
+  /** Budget epoch this frame belongs to, matching `ConversationGoalDto.epoch`. Pre-epoch frames omit it (undefined) or send 0 (unknown). */
+  epoch?: number;
   reason: TeamAutonomyStopReason;
   turns_used: number;
   max_turns: number;

@@ -13,7 +13,7 @@ import type {
   GoalStoppedPayload,
 } from '@/common/types/conversation/goalTypes';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { resolveGoalErrorKind, type GoalErrorKind } from './conversationGoalView';
+import { isStaleGoalEventEpoch, resolveGoalErrorKind, type GoalErrorKind } from './conversationGoalView';
 
 /** Fallback GET reconcile delay after `goal.stopped` when no `stateChanged` arrived. */
 export const GOAL_STOPPED_RECONCILE_MS = 1500;
@@ -130,7 +130,7 @@ export const useConversationGoal = (conversation_id: string, options: UseConvers
         return;
       }
       setGoal((prev) =>
-        prev && prev.conversation_id === payload.conversation_id
+        prev && prev.conversation_id === payload.conversation_id && !isStaleGoalEventEpoch(payload.epoch, prev.epoch)
           ? { ...prev, turns_used: Math.max(prev.turns_used, payload.turns_used) }
           : prev
       );
@@ -141,6 +141,8 @@ export const useConversationGoal = (conversation_id: string, options: UseConvers
         void refresh('goal.stopped');
         return;
       }
+      // P5-1829 (F2): a stopped event from another epoch must not schedule a reconcile for the displayed goal.
+      if (isStaleGoalEventEpoch(payload.epoch, goalRef.current?.epoch)) return;
       clearStoppedTimer();
       stoppedTimerRef.current = setTimeout(() => {
         stoppedTimerRef.current = null;
