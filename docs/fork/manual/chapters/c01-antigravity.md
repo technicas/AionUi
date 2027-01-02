@@ -109,4 +109,4 @@ AionUi 会把你装的 `agy` 版本与「已验证版本」比较，不一致时
 - `2.2.2-fork.88` 起：新增**实验性 ACP 灰度开关** `AIONUI_ANTIGRAVITY_ACP=1`（默认仍直连；仅普通 solo 会话（渠道/团队、已有续聊锚点、fork 不走）、agy ≥1.6.7；见上文「ACP 灰度开关（实验）」）。
 - `2.2.2-fork.84` 及更早已包含内置 Antigravity 直连（首次引入版本待核）；历史真机记录见文末内部说明。
 
-对应开发说明（内部）：`docs/fork/ISSUES.md` BUG-142（`agy acp` 专项；阶段 A opt-in 灰度已实现、未出包；复核 P5-1862 通过，P0=0/P1=0/P2=0/P3=7）；`docs/fork/bugs/BUG-142.md`「2027-01-02 现状注记」「阶段 A 实现」；`docs/fork/MANUAL-TESTS.md` MT-251（阶段 A 真机，pending）、MT-249（真机）、MT-102（BUG-140 hooks）、MT-079（BUG-082）；`docs/fork/ISSUES.md` BUG-082 / BUG-140 等 agy 直连历史项；AionCore `crates/aionui-session/src/backend/cli_version.rs`（`VERIFIED_AGY_VERSION`）与 `backend/antigravity/`。
+对应开发说明（内部）：`docs/fork/ISSUES.md` BUG-142（`agy acp` 专项；阶段 A opt-in 灰度已实现（`2.2.2-fork.88` 起包含）；复核 P5-1862 通过，P0=0/P1=0/P2=0/P3=7）；`docs/fork/bugs/BUG-142.md`「2027-01-02 现状注记」「阶段 A 实现」；`docs/fork/MANUAL-TESTS.md` MT-251（阶段 A 真机，pending）、MT-249（真机）、MT-102（BUG-140 hooks）、MT-079（BUG-082）；`docs/fork/ISSUES.md` BUG-082 / BUG-140 等 agy 直连历史项；AionCore `crates/aionui-session/src/backend/cli_version.rs`（`VERIFIED_AGY_VERSION`）与 `backend/antigravity/`。
