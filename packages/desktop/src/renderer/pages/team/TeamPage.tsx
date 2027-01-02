@@ -22,7 +22,6 @@ import {
 import ChatLayout from '@/renderer/pages/conversation/components/ChatLayout';
 import ChatSlider from '@renderer/pages/conversation/components/ChatSlider.tsx';
 import { useTeamPendingPermissions } from './hooks/useTeamPendingPermissions';
-import { useTeamAssistantRulesStatus } from './hooks/useTeamAssistantRulesStatus';
 import { buildTeamRetryStartHandler } from './components/teamSendRuntime';
 import AcpModelSelector, { type AcpWarmupStatus } from '@/renderer/components/agent/AcpModelSelector';
 import AcpRuntimeRestartButton, { useAcpRuntimeRestart } from '@/renderer/components/agent/AcpRuntimeRestartButton';
@@ -1004,7 +1003,6 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
 
   // Track pending permission confirmation counts per assistant (requirements 5, 6, 7, 8)
   const { pendingCounts } = useTeamPendingPermissions(team.id, allConversationIds);
-  const rulesStatusBySlot = useTeamAssistantRulesStatus(team.id, assistants);
 
   // Build slot_id → pendingCount map for tab badge display
   const slotPendingCounts = useMemo(() => {
@@ -1033,7 +1031,6 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
         onTabClick={handleTabClick}
         onPendingClick={handlePendingClick}
         pendingCounts={slotPendingCounts}
-        rulesStatusBySlot={rulesStatusBySlot}
         skillsBySlot={skillsBySlot}
         pendingSkillRequests={skillRequests.pendingCount}
         skillRequestsSupported={skillRequests.supported}
@@ -1050,7 +1047,6 @@ const TeamPageContent: React.FC<TeamPageContentProps> = ({
       handleTabClick,
       handlePendingClick,
       slotPendingCounts,
-      rulesStatusBySlot,
       skillsBySlot,
       skillRequests.pendingCount,
       skillRequests.supported,

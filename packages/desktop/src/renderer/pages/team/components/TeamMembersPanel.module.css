@@ -204,14 +204,7 @@
   outline: none;
 }
 
-.rowRules {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-
-/* P5-1609: persisted "rules set" badge (roster member_rules non-blank), independent of the live dot. */
+/* P5-1609: persisted "rules set" badge (roster member_rules non-blank). */
 .rowRulesConfigured {
   flex: none;
   display: inline-flex;

@@ -206,9 +206,6 @@ vi.mock('@/renderer/pages/team/hooks/useTeamSession', () => ({
     mutateTeam: (...a: unknown[]) => state.mutateTeam(...a),
   }),
 }));
-vi.mock('@/renderer/pages/team/hooks/useTeamAssistantRulesStatus', () => ({
-  useTeamAssistantRulesStatus: () => new Map(),
-}));
 vi.mock('@/renderer/pages/team/hooks/useTeamPendingPermissions', () => ({
   useTeamPendingPermissions: () => ({ pendingCounts: {} }),
 }));

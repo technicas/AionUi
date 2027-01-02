@@ -16,7 +16,6 @@ import { restrictToVerticalAxis } from '@/renderer/utils/ui/dndModifiers';
 import AgentStatusBadge from './AgentStatusBadge';
 import TeamAgentIdentity from './TeamAgentIdentity';
 import styles from './TeamMembersPanel.module.css';
-import type { AssistantRulesStatus } from '../hooks/useTeamAssistantRulesStatus';
 import { hasMemberRules } from '../utils/memberRules';
 import { assistantSkillCount, teamSkillCount as countTeamSkills } from '../skills/skillModel';
 import skillsStyles from '../skills/skills.module.css';
@@ -33,7 +32,6 @@ type PanelRowProps = {
   warmupFailed: boolean;
   color: string;
   pendingCount: number;
-  rulesStatus?: AssistantRulesStatus;
   teamSkillCount: number;
   baseSkillCount: number;
   managing: boolean;
@@ -68,7 +66,6 @@ const PanelRow: React.FC<PanelRowProps> = ({
   warmupFailed,
   color,
   pendingCount,
-  rulesStatus,
   teamSkillCount,
   baseSkillCount,
   managing,
@@ -165,25 +162,6 @@ const PanelRow: React.FC<PanelRowProps> = ({
 
   const rowBody = (
     <>
-      {rulesStatus && (
-        <span
-          data-testid={`team-panel-rules-${assistant.slot_id}`}
-          className={styles.rowRules}
-          style={{
-            background:
-              rulesStatus.status === 'failed'
-                ? 'var(--danger)'
-                : rulesStatus.status === 'applied'
-                  ? 'rgb(var(--success-6))'
-                  : 'var(--text-tertiary)',
-          }}
-          title={
-            rulesStatus.status === 'failed'
-              ? `${t('team.rulesStatus.failed')}${rulesStatus.error ? `: ${rulesStatus.error}` : ''}`
-              : t(rulesStatus.status === 'applied' ? 'team.rulesStatus.applied' : 'team.rulesStatus.pending')
-          }
-        />
-      )}
       {rowMain}
       {hasMemberRules(assistant.member_rules) && (
         <span
@@ -379,7 +357,6 @@ type TeamMembersPanelProps = {
   statusMap: StatusLookup;
   colorOf: (slot_id: string | undefined) => string;
   pendingCounts?: Map<string, number>;
-  rulesStatusBySlot?: Map<string, AssistantRulesStatus>;
   failedSlotIds?: Set<string>;
   skillsBySlot?: Map<string, TeamMemberSkill[]>;
   pendingSkillRequests?: number;
@@ -405,7 +382,6 @@ const TeamMembersPanel: React.FC<TeamMembersPanelProps> = ({
   statusMap,
   colorOf,
   pendingCounts,
-  rulesStatusBySlot,
   failedSlotIds,
   skillsBySlot,
   pendingSkillRequests = 0,
@@ -686,7 +662,6 @@ const TeamMembersPanel: React.FC<TeamMembersPanelProps> = ({
                   warmupFailed={failedSlotIds?.has(assistant.slot_id) ?? false}
                   color={colorOf(assistant.slot_id)}
                   pendingCount={pendingCounts?.get(assistant.slot_id) ?? 0}
-                  rulesStatus={rulesStatusBySlot?.get(assistant.slot_id)}
                   teamSkillCount={countTeamSkills(skillsBySlot?.get(assistant.slot_id))}
                   baseSkillCount={assistantSkillCount(skillsBySlot?.get(assistant.slot_id))}
                   managing={managing}

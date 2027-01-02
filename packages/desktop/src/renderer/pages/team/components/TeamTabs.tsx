@@ -1,7 +1,6 @@
 import { Plus } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { AssistantRulesStatus } from '../hooks/useTeamAssistantRulesStatus';
 import type { TeamMemberSkill, TeammateStatus } from '@/common/types/team/teamTypes';
 import AgentStatusBadge from './AgentStatusBadge';
 import TeamAgentIdentity from './TeamAgentIdentity';
@@ -36,8 +35,6 @@ type TeamTabViewProps = {
   color: string;
   /** Number of pending permission confirmations for this agent */
   pendingCount?: number;
-  /** REQ-025: state of the last assistant-rules update for this member. */
-  rulesStatus?: AssistantRulesStatus;
   /** REQ-036: number of team-assigned skills (shows the 6px brand dot). */
   teamSkillCount?: number;
   editing: boolean;
@@ -65,7 +62,6 @@ const TeamTabView: React.FC<TeamTabViewProps> = ({
   warmupFailed = false,
   color,
   pendingCount = 0,
-  rulesStatus,
   teamSkillCount = 0,
   editing,
   editValue,
@@ -216,25 +212,6 @@ const TeamTabView: React.FC<TeamTabViewProps> = ({
         />
       ) : (
         <div className='min-w-0 flex-1 flex items-center gap-4px'>
-          {rulesStatus && (
-            <span
-              data-testid={`team-tab-rules-${slot_id}`}
-              className='shrink-0 w-6px h-6px rounded-full'
-              style={{
-                background:
-                  rulesStatus.status === 'failed'
-                    ? 'var(--danger)'
-                    : rulesStatus.status === 'applied'
-                      ? 'rgb(var(--success-6))'
-                      : 'var(--text-tertiary)',
-              }}
-              title={
-                rulesStatus.status === 'failed'
-                  ? `${t('team.rulesStatus.failed')}${rulesStatus.error ? `: ${rulesStatus.error}` : ''}`
-                  : t(rulesStatus.status === 'applied' ? 'team.rulesStatus.applied' : 'team.rulesStatus.pending')
-              }
-            />
-          )}
           {teamSkillCount > 0 && (
             <>
               <span
@@ -314,8 +291,6 @@ type TeamTabsProps = {
   warmingUp?: boolean;
   /** warmup 失败的成员 slot：胶囊头像标红提示，引导用户移除/换模型自救。 */
   failedSlotIds?: Set<string>;
-  /** REQ-025: assistant-rules update state per slot (pending/applied/failed). */
-  rulesStatusBySlot?: Map<string, AssistantRulesStatus>;
   /** REQ-036: member skills per slot (absent slot → no indicators). */
   skillsBySlot?: Map<string, TeamMemberSkill[]>;
   /** REQ-036: pending skill request count for the panel header badge. */
@@ -344,7 +319,6 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
   onPendingClick,
   warmingUp = false,
   failedSlotIds,
-  rulesStatusBySlot,
   skillsBySlot,
   pendingSkillRequests = 0,
   skillRequestsSupported,
@@ -675,7 +649,6 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
                 warmupFailed={failedSlotIds?.has(assistant.slot_id) ?? false}
                 color={colorOf(assistant.slot_id)}
                 pendingCount={pendingCounts?.get(assistant.slot_id) ?? 0}
-                rulesStatus={rulesStatusBySlot?.get(assistant.slot_id)}
                 teamSkillCount={countTeamSkills(skillsBySlot?.get(assistant.slot_id))}
                 editing={editingSlot === assistant.slot_id}
                 editValue={editValue}
@@ -793,7 +766,6 @@ const TeamTabs: React.FC<TeamTabsProps> = ({
           statusMap={statusMap}
           colorOf={colorOf}
           pendingCounts={pendingCounts}
-          rulesStatusBySlot={rulesStatusBySlot}
           failedSlotIds={failedSlotIds}
           skillsBySlot={skillsBySlot}
           pendingSkillRequests={pendingSkillRequests}

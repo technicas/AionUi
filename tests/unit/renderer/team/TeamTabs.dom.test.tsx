@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TeamAssistant } from '@/common/types/team/teamTypes';
+import type { TeamAssistant, TeamMemberSkill } from '@/common/types/team/teamTypes';
 
 vi.mock('@/renderer/pages/team/components/AgentStatusBadge', () => ({
   default: ({ testId }: { testId: string }) => <span data-testid={testId} />,
@@ -12,11 +12,18 @@ vi.mock('@/renderer/pages/team/components/TeamAgentIdentity', () => ({
     assistant_name,
     nameTestId,
     nameNode,
+    avatarOverlay,
   }: {
     assistant_name: string;
     nameTestId?: string;
     nameNode?: React.ReactNode;
-  }) => <span data-testid={nameTestId}>{nameNode ?? assistant_name}</span>,
+    avatarOverlay?: React.ReactNode;
+  }) => (
+    <>
+      <span data-testid={nameTestId}>{nameNode ?? assistant_name}</span>
+      {avatarOverlay}
+    </>
+  ),
 }));
 
 vi.mock('@/renderer/pages/team/components/memberPicker/TeamAddMemberPopover', () => ({
@@ -34,12 +41,12 @@ vi.mock('@icon-park/react', () => ({
   Drag: makeIcon('drag'),
   Edit: makeIcon('edit'),
   FileText: makeIcon('file-text'),
+  Lightning: makeIcon('lightning'),
   Peoples: makeIcon('peoples'),
   Plus: makeIcon('plus'),
 }));
 
 import TeamTabs from '@/renderer/pages/team/components/TeamTabs';
-import type { AssistantRulesStatus } from '@/renderer/pages/team/hooks/useTeamAssistantRulesStatus';
 import type { ContentWidth } from '@/renderer/hooks/config/useContentWidth';
 import { TeamTabsProvider } from '@/renderer/pages/team/hooks/TeamTabsContext';
 
@@ -81,7 +88,6 @@ const threeAssistants = (): TeamAssistant[] => [
 
 const renderTabs = (
   warmingUp: boolean,
-  rulesStatusBySlot?: Map<string, AssistantRulesStatus>,
   statusMap = new Map(),
   extra?: {
     pendingCounts?: Map<string, number>;
@@ -90,6 +96,7 @@ const renderTabs = (
     membershipMutationBusy?: boolean;
     assistants?: TeamAssistant[];
     failedSlotIds?: Set<string>;
+    skillsBySlot?: Map<string, TeamMemberSkill[]>;
     contentWidth?: ContentWidth;
     onEditRules?: (slot_id: string) => void;
   }
@@ -108,11 +115,11 @@ const renderTabs = (
     >
       <TeamTabs
         warmingUp={warmingUp}
-        rulesStatusBySlot={rulesStatusBySlot}
         pendingCounts={extra?.pendingCounts}
         onTabClick={extra?.onTabClick}
         onPendingClick={extra?.onPendingClick}
         failedSlotIds={extra?.failedSlotIds}
+        skillsBySlot={extra?.skillsBySlot}
         contentWidth={extra?.contentWidth}
         onEditRules={extra?.onEditRules}
       />
@@ -224,26 +231,45 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
     expect(screen.queryByTestId('team-tab-rename-input-worker-slot')).not.toBeInTheDocument();
   });
 
-  it('shows a rules badge per member state and highlights failures', () => {
-    renderTabs(
-      false,
-      new Map<string, AssistantRulesStatus>([
-        ['worker-slot', { status: 'failed', error: 'EACCES' }],
-        ['lead-slot', { status: 'pending' }],
-      ])
-    );
-    const failed = screen.getByTestId('team-tab-rules-worker-slot');
-    expect(failed.getAttribute('style')).toContain('--danger');
-    expect(failed.getAttribute('title')).toContain('EACCES');
-    const pending = screen.getByTestId('team-tab-rules-lead-slot');
-    expect(pending.getAttribute('style')).toContain('--text-tertiary');
+  describe('rule status dots removed (P5-1857)', () => {
+    it('renders no rule-status dot on tabs while keeping the avatar status badge and pending indicator', () => {
+      renderTabs(false, new Map(), { pendingCounts: new Map([['worker-slot', 1]]) });
+      expect(document.querySelectorAll('[data-testid^="team-tab-rules-"]')).toHaveLength(0);
+      expect(screen.getByTestId('team-tab-status-lead-slot')).toBeInTheDocument();
+      expect(screen.getByTestId('team-tab-status-worker-slot')).toBeInTheDocument();
+      expect(screen.getByTestId('team-tab-pending-worker-slot')).toBeInTheDocument();
+    });
+
+    it('renders no live rule-status dot in the members panel while keeping the persisted rules badge and other indicators', () => {
+      const assistants = baseAssistants().map((assistant) =>
+        assistant.slot_id === 'worker-slot' ? { ...assistant, member_rules: 'Only review pull requests' } : assistant
+      );
+      renderTabs(false, new Map(), {
+        assistants,
+        pendingCounts: new Map([['worker-slot', 1]]),
+        skillsBySlot: new Map<string, TeamMemberSkill[]>([['worker-slot', [{ name: 'cron', source: 'team' }]]]),
+      });
+      openPanel();
+      const panel = screen.getByTestId('team-members-panel');
+      expect(screen.queryByTestId('team-panel-rules-worker-slot')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('team-panel-rules-lead-slot')).not.toBeInTheDocument();
+      const rulePrefixed = Array.from(panel.querySelectorAll('[data-testid^="team-panel-rules-"]')).map((el) =>
+        el.getAttribute('data-testid')
+      );
+      expect(rulePrefixed).toEqual(['team-panel-rules-configured-worker-slot']);
+      expect(screen.getByTestId('team-panel-rules-configured-worker-slot')).toBeInTheDocument();
+      expect(screen.getByTestId('team-panel-status-lead-slot')).toBeInTheDocument();
+      expect(screen.getByTestId('team-panel-status-worker-slot')).toBeInTheDocument();
+      expect(screen.getByTestId('team-panel-skills-worker-slot')).toBeInTheDocument();
+      expect(within(panel).getByText('‼️')).toBeInTheDocument();
+    });
   });
 
   describe('pending permission badge (#4357)', () => {
     it('opens the member chat from the badge without triggering the normal tab switch', () => {
       const onTabClick = vi.fn();
       const onPendingClick = vi.fn();
-      renderTabs(false, undefined, new Map(), {
+      renderTabs(false, new Map(), {
         pendingCounts: new Map([['worker-slot', 2]]),
         onTabClick,
         onPendingClick,
@@ -257,7 +283,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
     });
 
     it('renders no badge when the member has no pending confirmation', () => {
-      renderTabs(false, undefined, new Map(), { pendingCounts: new Map([['worker-slot', 0]]) });
+      renderTabs(false, new Map(), { pendingCounts: new Map([['worker-slot', 0]]) });
       expect(screen.queryByTestId('team-tab-pending-worker-slot')).not.toBeInTheDocument();
     });
   });
@@ -299,7 +325,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
 
     it('keeps add enabled while a member is working (busy)', () => {
       const statusMap = new Map([['worker-slot', { slot_id: 'worker-slot', status: 'active' as const }]]);
-      renderTabs(false, undefined, statusMap);
+      renderTabs(false, statusMap);
       expect(screen.getByTestId('team-tab-add-member')).not.toBeDisabled();
       expect(screen.getByTestId('team-members-launcher')).not.toBeDisabled();
     });
@@ -310,7 +336,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
       const assistants = baseAssistants().map((assistant) =>
         assistant.slot_id === 'worker-slot' ? { ...assistant, member_rules: 'Only review pull requests' } : assistant
       );
-      renderTabs(false, undefined, new Map(), { assistants });
+      renderTabs(false, new Map(), { assistants });
       openMenu('worker-slot');
       const badge = screen.getByTestId('team-tab-edit-rules-worker-slot-configured');
       expect(badge).toHaveAttribute('title', 'Member rules set');
@@ -331,7 +357,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
         ...assistant,
         member_rules: '   ',
       }));
-      renderTabs(false, undefined, new Map(), { assistants });
+      renderTabs(false, new Map(), { assistants });
       openMenu('worker-slot');
       expect(screen.queryByTestId('team-tab-edit-rules-worker-slot-configured')).not.toBeInTheDocument();
     });
@@ -342,8 +368,8 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
         if (assistant.slot_id === 'lead-slot') return { ...assistant, member_rules: '   ' };
         return assistant;
       });
-      // No live rulesStatusBySlot is passed: the persisted badge must not rely on in-memory status.
-      renderTabs(false, undefined, new Map(), { assistants });
+      // No live rules status is passed: the persisted badge must not rely on in-memory status.
+      renderTabs(false, new Map(), { assistants });
       openPanel();
       const configured = screen.getByTestId('team-panel-rules-configured-worker-slot');
       expect(configured).toHaveAttribute('title', 'Member rules set');
@@ -364,7 +390,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
       const assistants = baseAssistants().map((assistant) =>
         assistant.slot_id === 'lead-slot' ? { ...assistant, member_rules: 'Lead rules' } : assistant
       );
-      renderTabs(false, undefined, new Map(), { assistants });
+      renderTabs(false, new Map(), { assistants });
       openPanel();
       const configured = screen.getByTestId('team-panel-rules-configured-lead-slot');
       expect(within(configured).getByTestId('icon-file-text')).toBeInTheDocument();
@@ -451,7 +477,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
         ...assistant,
         assistant_id: `asst-${assistant.slot_id}`,
       }));
-      renderTabs(false, undefined, new Map(), { assistants, onEditRules });
+      renderTabs(false, new Map(), { assistants, onEditRules });
       openMenu('worker-slot');
       const item = screen.getByTestId('team-tab-edit-rules-worker-slot');
       expect(item).not.toHaveAttribute('aria-disabled');
@@ -462,7 +488,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
 
     it('disables the member rules item with a reason when the member has no assistant bound', () => {
       const onEditRules = vi.fn();
-      renderTabs(false, undefined, new Map(), { onEditRules });
+      renderTabs(false, new Map(), { onEditRules });
       openMenu('worker-slot');
       const item = screen.getByTestId('team-tab-edit-rules-worker-slot');
       expect(item).toHaveAttribute('aria-disabled', 'true');
@@ -473,7 +499,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
 
     it('disables set leader with a reason while a member is working', () => {
       const statusMap = new Map([['worker-slot', { slot_id: 'worker-slot', status: 'active' as const }]]);
-      renderTabs(false, undefined, statusMap);
+      renderTabs(false, statusMap);
       openMenu('worker-slot');
       const button = screen.getByTestId('team-tab-set-leader-worker-slot');
       expect(button).toHaveAttribute('aria-disabled', 'true');
@@ -483,7 +509,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
     });
 
     it('disables set leader while a membership mutation is busy', () => {
-      renderTabs(false, undefined, new Map(), { membershipMutationBusy: true });
+      renderTabs(false, new Map(), { membershipMutationBusy: true });
       openMenu('worker-slot');
       const button = screen.getByTestId('team-tab-set-leader-worker-slot');
       expect(button).toHaveAttribute('aria-disabled', 'true');
@@ -629,7 +655,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
   describe('all-members panel', () => {
     it('opens from the launcher, lists all members with leader first and selects a row', async () => {
       const onTabClick = vi.fn();
-      renderTabs(false, undefined, new Map(), { assistants: threeAssistants(), onTabClick });
+      renderTabs(false, new Map(), { assistants: threeAssistants(), onTabClick });
       const launcher = screen.getByTestId('team-members-launcher');
       const panel = openPanel();
       expect(panel).toHaveAttribute('role', 'dialog');
@@ -675,7 +701,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
     });
 
     it('enters manage mode with grips for non-leaders and row actions', () => {
-      renderTabs(false, undefined, new Map(), { assistants: threeAssistants() });
+      renderTabs(false, new Map(), { assistants: threeAssistants() });
       openPanel();
       const manage = screen.getByTestId('team-panel-manage');
       expect(manage).toHaveAttribute('aria-pressed', 'false');
@@ -729,7 +755,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
         ...assistant,
         assistant_id: `asst-${assistant.slot_id}`,
       }));
-      renderTabs(false, undefined, new Map(), { assistants, onEditRules });
+      renderTabs(false, new Map(), { assistants, onEditRules });
       openPanel();
       fireEvent.click(screen.getByTestId('team-panel-manage'));
       const button = screen.getByTestId('team-panel-edit-rules-worker-slot');
@@ -740,7 +766,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
 
     it('disables set-leader with a reason while working and all member ops in warmup', () => {
       const statusMap = new Map([['worker-slot', { slot_id: 'worker-slot', status: 'active' as const }]]);
-      const { unmount } = renderTabs(false, undefined, statusMap);
+      const { unmount } = renderTabs(false, statusMap);
       openPanel();
       fireEvent.click(screen.getByTestId('team-panel-manage'));
       const setLeader = screen.getByTestId('team-tab-set-leader-worker-slot');
@@ -755,7 +781,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
     });
 
     it('reorders with keyboard on a grip and Escape returns focus to the manage button', async () => {
-      renderTabs(false, undefined, new Map(), { assistants: threeAssistants() });
+      renderTabs(false, new Map(), { assistants: threeAssistants() });
       openPanel();
       fireEvent.click(screen.getByTestId('team-panel-manage'));
       const grip = screen.getByTestId('team-tab-drag-worker-slot');
@@ -848,7 +874,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
 
   describe('content width alignment (P5-1435)', () => {
     it('aligns the inner row to the measure when contentWidth is passed', () => {
-      renderTabs(false, undefined, new Map(), { contentWidth: 'medium' });
+      renderTabs(false, new Map(), { contentWidth: 'medium' });
       const innerRow = screen.getByTestId('team-tab-bar').firstElementChild as HTMLElement;
       expect(innerRow.style.maxWidth).toBe('960px');
       expect(innerRow.style.marginInline).toBe('auto');
@@ -863,7 +889,7 @@ describe('TeamTabs (BUG-170 / P5-901)', () => {
     });
 
     it('never caps the inner row for the full width tier', () => {
-      renderTabs(false, undefined, new Map(), { contentWidth: 'full' });
+      renderTabs(false, new Map(), { contentWidth: 'full' });
       const innerRow = screen.getByTestId('team-tab-bar').firstElementChild as HTMLElement;
       expect(innerRow.style.maxWidth).toBe('');
       expect(innerRow.style.marginInline).toBe('auto');
