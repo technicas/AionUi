@@ -33,7 +33,7 @@
 ### 1.2 v0.2.35 增量（aionrs `fd1106c`，`2.2.2-fork.84` 起）
 
 - 新增 `TOOL_INPUT_PATH`：`Grep`/`Glob` 的搜索根 `path`（与文件路径变量分开）。
-- `TOOL_INPUT_FILE_PATH` 增覆盖：`file_path`（`Read`/`Write`/`Edit`/`ViewImage`，既有）+ `file`（`LSP`）+ 第一个 `operations[].path`（`ApplyPatch`）。（2027-01-02 只读复核确认：`aionrs/crates/aion-config/src/hooks.rs:793-801,1075-1114`；`hooks_test.rs:1348-1425`；随 `2.2.2-fork.84` 起的 aionrs v0.2.35 `abb9bfb0f` 发布）
+- `TOOL_INPUT_FILE_PATH` 增覆盖：`file_path`（`Read`/`Write`/`Edit`/`ViewImage`，既有）+ `file`（`LSP`）+ 第一个 `operations[].path`（`ApplyPatch`）。（2027-01-02 只读复核确认：`aionrs/crates/aion-config/src/hooks.rs:793-801,1075-1114`；`hooks_test.rs:1384-1426`；随 `2.2.2-fork.84` 起的 aionrs v0.2.35 `abb9bfb0f` 发布）
 - `file_match` 的路径来源扩展为：`file_path`、`file`（`LSP`）、`path`（`Grep`/`Glob`）、`ApplyPatch` 每个操作的 `path`/`new_path`（任一命中即通过）；无路径输入的工具对非空 `file_match` 永不匹配。
 - 其余事件、变量、超时与阻断语义不变（事件集仍 18，技能 frontmatter 仍 10 事件）。
 
