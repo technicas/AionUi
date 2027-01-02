@@ -44,7 +44,7 @@
 - 阶段 A `DSH_CUA_CONSENT=allow` + 宿主逐次确认卡（无 always）；阶段 B aionrs 会话默认 `DSH_CUA_CONSENT=elicit`、YOLO 下 CUA 亦强制逐次确认（`check_approval` 返回 false）；限制：`check_approval` 对 `"mcp"` 泛类仍 `true`；aionrs 行显式 `allow` 被覆盖。
 - 硬杀 wrapper 时孙进程清理依赖后续 containment（未做）；`McpManager::shutdown` 仅在 `kill_and_wait` 后关闭 MCP（cancel 不关，真进程未测）。
 - 多会话共享桌面无全局互斥（用户 2026-12-21 拍板 A 不做硬互斥，未加锁）；老会话快照不变。团队会话：fork.76 起（P5-1325 设计 / P5-1328 已推送 `ef4a00ca`）在 CUA 开关开启且非渠道时由 AionCore 快照解析挂载——新团队会话创建即挂，既有团队会话在升级重启后下次 attach/预热生效，运行中进程需重启才拿到 MCP；已有团队会话不迁移 DB（惰性 patch extra）；aionrs 成员强制逐次审批（无 always + elicit），claude/codex/ACP/agy 团队成员审批受各自 CLI 权限模式（团队默认 full-auto 可能免宿主确认；未真机）。
-- 平台门控以 Win x64 为主（macOS 14+ 未验证；Linux 不支持口径待核）。
+- 平台门控 `isCuaPlatformSupported`（`packages/desktop/src/process/resources/builtinMcp/cua/launch.ts:15-20`）仅放行 `win32`+`x64` 与 `darwin`（macOS 版本由 dsh 自身把关；macOS 14+ 未真机验证）；`linux` 返回 false（`tests/unit/mcp/cua/launch.test.ts:23` 断言）→ 平台不支持（2027-01-02 只读复核）。
 - 阶段 B 未真机：dsh elicit 报文/超时/decline-cancel 后工具行为、前端 `MessageElicitation` 实时/恢复/过期、aionrs 进程真实 MCP 链路、`McpManager::shutdown` 真进程均未测；阶段 B 单测已过（随 P5-1058 批次）；未真机（MT-166 pending）。（2026-12-23 补：fork.65 真机已验证桌面 dsh + aionrs elicit 注入 `aionui-cua` + 审批 2 次通过，见 MT-191；decline/cancel、MessageElicitation 实时/恢复/过期等仍未真机。）团队会话挂载（P5-1325）AionCore P5-1328 已推送 `ef4a00ca`，真机 MT-210 待验。
 
 ## 5. 验收
