@@ -1,6 +1,6 @@
 # aionrs 配置化 LSP（REQ-054，MVP）
 
-关联：REQ-054（见 [ISSUES.md](../ISSUES.md#req-054)）、P5-1017（评估）、P5-1059（aionrs 实施）；REQ-047/REQ-051（同属 aionrs 工具面）。**状态：fixed（待验证；aionrs `8946642`（24 文件 +2538/−13）随 v0.2.24 `4a2c515` 经 AionCore `3535aed2` 升级进包；`2.2.2-fork.64` 起包含，`2.2.2-fork.63` 及更早不含；仅单测/mock，未对真实 language server 实跑）；**fork.89：新增 `hover` 第 4 动作（aionrs `44e0ea8` 随 v0.2.36 `30fefd8` + AionCore `6e296b95`，`2.2.2-fork.89` 起包含（未出包）；复核 P5-1877 通过（P0=0/P1=0/P2=0/P3=5；报告 `design-drafts/p1877/report.md` sha256 `c6f6d645…`）；未真机（MT-252 pending）；`documentSymbol`/LSP 配置面板仍未做）**）。
+关联：REQ-054（见 [ISSUES.md](../ISSUES.md#req-054)）、P5-1017（评估）、P5-1059（aionrs 实施）；REQ-047/REQ-051（同属 aionrs 工具面）。**状态：fixed（待验证；aionrs `8946642`（24 文件 +2538/−13）随 v0.2.24 `4a2c515` 经 AionCore `3535aed2` 升级进包；`2.2.2-fork.64` 起包含，`2.2.2-fork.63` 及更早不含；仅单测/mock，未对真实 language server 实跑）；**fork.89：新增 `hover` 第 4 动作（aionrs `44e0ea8` 随 v0.2.36 `30fefd8` + AionCore `6e296b95`，`2.2.2-fork.89` 起包含（已出包）；复核 P5-1877 通过（P0=0/P1=0/P2=0/P3=5；报告 `design-drafts/p1877/report.md` sha256 `c6f6d645…`）；未真机（MT-252 pending）；`documentSymbol`/LSP 配置面板仍未做）**）。
 
 ## 1. 触发与默认行为
 
