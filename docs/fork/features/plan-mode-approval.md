@@ -36,8 +36,8 @@
 - 渠道会话 deny `EnterPlanMode`/`ExitPlanMode`（无审批卡避免挂起）；团队会话按普通成员会话展示。
 - 前端长计划折叠（阈值 16 行 / 1,200 字符）；`approved=true` 带 `feedback` 返回 400（前端批准时不发 feedback）。
 - 宿主侧二次抑制已做（原「未做 `ExitPlanMode` 普通工具行二次抑制」限制已解除；`2.2.2-fork.88` 起，AionCore `9d58e202`，`capability/backend_output_sink.rs`）：`ExitPlanMode` 的普通 `emit_tool_call` 先暂存；`emit_tool_result` 为成功（`is_error=false`）则丢弃暂存 call 且不发 result，为错误（`is_error=true`，含无效 plan、不在 Plan Mode）则先补发暂存 call 再发 result——错误行保留。aionrs 仍为主抑制（成功提交不发普通工具帧；无效调用仍为普通错误行）。
-- 未真机验证：MT-162（`2.2.2-fork.62` 起可验；pending）；13 locale 母语审校/RTL/长计划渲染未目测。
+- 未全部真机：MT-162（`2.2.2-fork.62` 起可验；partial：步骤 1/2/3/4/5 通过、6 部分通过、7/8/9/10 待验，见 MANUAL-TESTS）；13 locale 母语审校/RTL/长计划渲染未目测。
 
 ## 5. 验收
 
-见 `docs/fork/MANUAL-TESTS.md` MT-162（`2.2.2-fork.62` 起可验；pending）。
+见 `docs/fork/MANUAL-TESTS.md` MT-162（`2.2.2-fork.62` 起可验；partial）。
