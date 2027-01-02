@@ -56,7 +56,7 @@ command = "rust-analyzer"
 ## 适用版本
 
 - `2.2.2-fork.64` 起提供。
-- `2.2.2-fork.89` 起：新增 `hover` 动作（悬停提示；`2.2.2-fork.89` 起包含（未出包）；aionrs v0.2.36 `44e0ea8` + AionCore `6e296b95`；复核 P5-1877 进行中）。`2.2.2-fork.88` 及更早：没有 `hover`（调用报 invalid action）。
+- `2.2.2-fork.89` 起：新增 `hover` 动作（悬停提示；`2.2.2-fork.89` 起包含（未出包）；aionrs v0.2.36 `44e0ea8` + AionCore `6e296b95`；复核 P5-1877 通过（P0=0/P1=0/P2=0/P3=5））。`2.2.2-fork.88` 及更早：没有 `hover`（调用报 invalid action）。
 - `2.2.2-fork.63` 及更早：无 LSP 工具与配置。
 
 对应开发说明（内部）：`docs/fork/features/lsp.md`（REQ-054）。
