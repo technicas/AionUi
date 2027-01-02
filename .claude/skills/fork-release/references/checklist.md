@@ -16,11 +16,14 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] Unpushed counts recorded for both repos (`git rev-list --count origin/maintain/v2.2.x..HEAD`).
 - [ ] No residual `cargo` / `rustc` / `makensis` processes; running app processes left untouched.
 - [ ] `BUNDLE_DIR` and `PACK_OUT` do not exist; previous pack-out/bundle dirs retained as rollback.
-- [ ] Scratch directory `%TEMP%\<TOPIC>\` created; nothing written into repo/user data/desktop.
+- [ ] Own evidence dir `D:\AionUi\.build\tmp\p<NNNN>\` created for evidence and reusable artifacts; `%TEMP%\p<NNNN>\` is transit only and `%TEMP%\aionui-gate-<repo>\gate-<stamp>.log` is the gate script's native log (copy/record it into the evidence dir). Nothing written into repo/user data/desktop.
 - [ ] `aionrs` tag/rev matches the task (fork.58 upgraded to `v0.2.19` = `0640155…`; earlier releases pinned `v0.2.18` = `9109ee0d…`).
-- [ ] **Script (MVP-1)**: `pwsh -NoProfile -File .claude/skills/fork-release/scripts/collect-release-state.ps1 -TaskId <NNNN> -Strict -OutFile "$env:TEMP\p<NNNN>\collect.md"` → exit 0 and `verdict` != `BLOCK` (blockers: residual compile/build process, update-app chain not guarded, D: < 200 GiB); warnings recorded as-is.
+- [ ] **Script (MVP-1)**: `pwsh -NoProfile -File .claude/skills/fork-release/scripts/collect-release-state.ps1 -TaskId <NNNN> -Strict -OutFile "D:\AionUi\.build\tmp\p<NNNN>\collect.md"` → exit 0 and `verdict` != `BLOCK` (blockers: residual compile/build process, update-app chain not guarded, D: < 200 GiB); warnings recorded as-is.
 - [ ] **Preflight args (MVP-1)**: `pwsh -NoProfile -File .claude/skills/fork-release/scripts/get-preflight-args.ps1 -Version <VERSION> -TaskId <NNNN> [-TaskAlias "P5-xxxx=<sha>[+<sha>]"]` → `ready=True` (exit 0); commits whose subject only carries a BUG id must be mapped with `-TaskAlias` (one task, several commits joined with `+`); unresolved → exit 3, never guess; the `PreflightScript` path exists.
 - [ ] **Preflight args — post-push review (MVP-2)**: after the gate push (`origin/<branch>` == HEAD) pass `-Base <previous baseline sha>` to `get-preflight-args.ps1` (AionCore range becomes `<Base>..HEAD`, `-AionCoreBaseCommits` defaults to it → same COMMAND as pre-push); without `-Base` the derivation yields 0 commits and `ready=False` (exit 3).
+- [ ] **Runbook (G6)**: either a filled `design-drafts/fork<N>-runbook.md` exists and is updated as the release proceeds, or the release records「runbook not used」in the prep/report — `references/runbook-template.md` is the command/expected/exit source when used. Precedent: fork.88 had no separate runbook file (prep + task messages carried it).
+- [ ] **Review gate (G7)**: every code/tool candidate has an independent review PASS recorded, and the PASS verdict has already been written back to the candidate section / ledgers / manual / MT before the build commit (e.g. P5-1862 PASS → P5-1867 wording backfill). A candidate section still saying「复核进行中」blocks the build.
+- [ ] **i18n (G8)**: when the release changes user-facing strings, run `git diff --name-only <base>..HEAD -- '**/i18n-keys.d.ts'` and `git diff --name-only <base>..HEAD -- packages/desktop/src/renderer/services/i18n/locales`; record「0 新键（`i18n-keys.d.ts` 无 diff）」or the new keys in the release section and the report.
 
 ## B. Documentation consistency before build (必查, AGENTS #5)
 
@@ -31,7 +34,7 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] **未接入功能**：尚未接入 AionCore/未随包的修复（如 BUG-168 aionrs `1705cde`）未写成 `<VERSION>` 已含；保持「待接入 AionCore/后续版本；`<VERSION>` 及更早仍含」，CHANGELOG 注明「本包不含」。
 - [ ] No contradictory commit hashes / statuses / known limitations across the five docs.
 - [ ] `bun x oxfmt` run on changed docs; `git diff --check` exit 0.
-- [ ] Placeholder commit created locally (Chinese message, no AI signature) and recorded as build-time HEAD.
+- [ ] Build commit created locally (message `release: build <VERSION>` — measured precedent of fork.83–88, kept although `release` is not in the AGENTS.md type list; no AI signature) and recorded as build-time HEAD; it is committed on the wip branch and then fast-forwarded (ff-only) to `maintain/v2.2.x` before the AionUi gate.
 
 ## C. AionCore bundle
 
@@ -65,7 +68,7 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 
 ## E. update-app.cmd (必查 — before verify)
 
-- [ ] **Script (MVP-1)**: `pwsh -NoProfile -File .claude/skills/fork-release/scripts/rewrite-update-app.ps1 -NewPackOut "<PACK_OUT>" -TaskId <NNNN> -Sim` (dry-run first) → then `-Apply -Sim`; require `sims_all_pass=True` (5/5: S0 before control, S1 normal → new dir once built, S2 new missing → previous, S3 → next rollback, S4 → next), backup `%TEMP%\p<NNNN>\update-app.cmd.before` kept, before/after sha256 recorded. The script refuses CRLF/BOM or any unguarded `set "PACKSRC=` line from line 23 on.
+- [ ] **Script (MVP-1)**: `pwsh -NoProfile -File .claude/skills/fork-release/scripts/rewrite-update-app.ps1 -NewPackOut "<PACK_OUT>" -TaskId <NNNN> -Sim` (dry-run first) → then `-Apply -Sim`; require `sims_all_pass=True` (5/5: S0 before control, S1 normal → new dir once built, S2 new missing → previous, S3 → next rollback, S4 → next), backup kept (`-BackupDir`, e.g. `<own dir>\backup\update-app.cmd.before`; the script default is `%TEMP%\p<NNNN>\update-app.cmd.before`), before/after sha256 recorded. The script refuses CRLF/BOM or any unguarded `set "PACKSRC=` line from line 23 on.
 - [ ] `-NewPackOut` is the pack-out **ROOT** (e.g. `D:\AionUi\.build\pack-out-p<NNNN>-fork<NN>`); the script appends `\win-unpacked` itself — a value whose path has a `win-unpacked` segment anywhere (last or nested, e.g. `...\win-unpacked` or `...\win-unpacked\sub`; segments are normalized by trimming trailing dots/spaces first, so `win-unpacked.` is refused too) is refused (exit 1); it would otherwise produce `...\win-unpacked\win-unpacked` or nest the new dir under a `win-unpacked` dir.
 - [ ] **Never insert** a new line above the old unconditional line 22 (BUG-215, fork.82: verify 149/0/0 PASS yet the double-click still installed fork.81); every line from line 23 on that sets `PACKSRC` carries the `if not exist "%PACKSRC%\AionUi.exe" ` prefix.
 - [ ] Line 22 `PACKSRC` → new `<PACK_OUT>\win-unpacked`.
@@ -109,7 +112,7 @@ so E must happen before F; backfill commits before the final clean-tree verifica
 - [ ] CHANGELOG/VERSIONING placeholders fully replaced (search `<待 <TOPIC>` returns 0).
 - [ ] Backfill includes actual fingerprints, cargo/NSIS timings, warning comparison, verification summary, update-app lines, unpushed before/after, migration count.
 - [ ] **Script (MVP-2)**: `python -I .claude/skills/fork-release/scripts/inventory.py --root D:\AionUi\AionUi\docs\fork` (read-only placeholder inventory) → `python -I .claude/skills/fork-release/scripts/backfill.py --docs D:\AionUi\AionUi\docs\fork --map <mapping.json> --backup-dir <own dir>\before_docs` dry-run → `--apply --backup-dir <own dir>\before_docs` (`--backup-dir` is REQUIRED with `--apply` and must not be inside docs; `--docs`/`--backup-dir` must be local drive-letter paths — a UNC/network/device/extended-length value in any mixed-slash or leading-whitespace form (leading `\\` or `//`, `\/`, `/\`, blanks/tab + UNC; a whitespace-only `--backup-dir` is rejected as blank) is rejected (exit 2); relative local paths stay allowed and resolve against cwd; local paths are resolved with `os.path.realpath` (junctions/symlinks/existing 8.3 short names) and compared with `os.path.normcase`; a `realpath` result that still starts with `\\` (resolves to UNC/network) and a `realpath` `OSError` are both refused fail-closed (exit 2); backs up all scanned `.md` first; nothing written on any count mismatch / residual token; invalid rules — empty/non-string `find`, non-string `replace`, invalid `count` — exit 2 before any write; the mapping JSON carries every release value).
-- [ ] `bun x oxfmt` + `git diff --check`; backfill commit local only, Chinese, no AI signature.
+- [ ] `bun x oxfmt` + `git diff --check`; backfill commit local only, message `docs(release): backfill <VERSION> release record (<PACK_TASK>)`, no AI signature.
 - [ ] `verify-fork-pack.ps1` re-run after backfill (`-OnlyGit` minimum, full recommended) shows clean repos and expected unpushed counts.
 - [ ] doc-center report written (conclusion / evidence / unverified + assumptions + 与你描述有出入 if any), explicit `git add`, Chinese commit, no AI signature, pushed to local Gitea.
 - [ ] Memory index line appended with topic + conclusion + doc-center path.

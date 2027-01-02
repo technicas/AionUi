@@ -36,6 +36,7 @@
 - **AionCore ahead <M>**（`<base>..<HEAD>`）= <列出>。
 - **aionrs <K>**。
 - 规模（按提交 stat 相加；跨提交文件有重叠，仅供量级参考）：<…>。
+- **计数口径（候选节 vs ahead）**：候选节写「自 <上版落仓/回填 sha> 起 N 提交 = 代码 a + 工具链/skill b + docs c」，而 `origin/maintain/v2.2.x..HEAD` 的 ahead 通常 = N + 1（多出的 1 个是上版回填提交：fork.88 候选 16 vs ahead 17 = `298901fdf` fork.87 回填）；两者都写明基数与口径，不混用；落仓提交与回填提交另计。
 - 功能映射：<BUG/REQ → 对应 MT 编号清单>。
 - **未占 fork.<FORK_N> 版本号、未加映射行**；fork.<FORK_N> 未宣布。
 
@@ -89,7 +90,7 @@
 - **复核状态（全部已定）**：<逐提交列出复核结论与报告路径>。真机 MT-<nnn>（<主题>）仍 pending。
 - 未测补充项：<…>。
 - 复核余项（记录，不阻断）：<P5-<id> P3-1…>。
-- **fork.<FORK_N> 未宣布、未占版本、未加映射行**；落仓时按 fork-release 流程：`package.json` → `<VERSION>`、CHANGELOG 版本映射行 + 新日期正式段（合并候选节）、VERSIONING 行、`待回填（` 占位、`inventory.py`/`backfill.py`/`preflight-check.ps1` 等（参照上版流程，另派任务）。
+- **fork.<FORK_N> 未宣布、未占版本、未加映射行**；落仓时按 fork-release 流程（另派任务）：`package.json` → `<VERSION>`；CHANGELOG 把 `## 未发布（<VERSION> 候选｜<wip>，从 <base> 起）` 候选节**改写**为 `## <DATE>` 下 `### <待回填（出包：HH:MM）> 正式包 <VERSION>（<候选标题>）`（不是并存两条），映射表加 `<VERSION>` 行；VERSIONING 加行与注记；全部待测值用 `待回填（` 占位（fork.88 落仓后实测 37 处 = CHANGELOG 34 + VERSIONING 3，以 `inventory.py` 为准，回填后归零）；随后 `inventory.py`/`backfill.py`/`preflight-check.ps1` 等（参照上版流程）。
 - 证据/参考：<设计稿/复核报告/台账路径列表>。
 
 <!-- 填写卡（不随文件交付；仅供填写时对照）
