@@ -36,9 +36,9 @@
 - 问答卡不持久化：答案作为 `tool_result` 进 session history，对话卡本身不保留（同 Claude 行为）。
 - 团队会话按普通成员会话展示（不作 Lead 冒泡）。
 - G4（跨端 `confirmation.remove` 状态同步）与 G7（活动摘要呈现真机）未做；13 locale 仅自动校验键集合与非空、未母语审校；窄屏 360px / fa-IR RTL 未真机走查。
-- 未真机（MT-160 pending）；Claude 直连 Ask 卡未真机回归；未做真实模型联调。
+- 未全部真机（MT-160 为 partial：步骤 1/2/3/4/5/6/9 通过、7 部分通过；8/10 及主题 locale a11y 等未验，见 MANUAL-TESTS）；Claude 直连 Ask 卡未真机回归；未做真实模型联调。
 - 复发/回归判据：`aionui` 会话看不到 `AskUserQuestion` 或调用即挂起；`aioncore.log` 无 `emitted AgentStreamEvent::Ask for AskUserQuestion`；作答后无 `AskResolved`/`Aionrs ask answer delivered`；停止后仍卡在提问；Ask 产生普通工具步骤卡或活动摘要工具行；渠道会话（lark/weixin/telegram/dingtalk）出现 `AskUserQuestion` 并挂起。
 
 ## 5. 验收
 
-见 `docs/fork/MANUAL-TESTS.md` MT-160（`2.2.2-fork.61` 起可验；pending）。
+见 `docs/fork/MANUAL-TESTS.md` MT-160（`2.2.2-fork.61` 起可验；partial）。
